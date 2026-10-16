@@ -17,7 +17,7 @@ java {
 dependencies {
     // --- Persistencia ---
     implementation(libs.spring.boot.starter.data.jpa)
-    implementation(libs.flyway.core)
+    implementation("org.springframework.boot:spring-boot-starter-flyway")
     implementation(libs.flyway.database.postgresql)
     runtimeOnly(libs.postgresql)
 

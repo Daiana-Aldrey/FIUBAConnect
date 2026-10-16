@@ -1,6 +1,7 @@
 package ar.edu.uba.fiuba.connect.auth.oauth2;
 
 import ar.edu.uba.fiuba.connect.config.properties.AuthProperties;
+import ar.edu.uba.fiuba.connect.user.application.UserService;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.security.core.authority.SimpleGrantedAuthority;
@@ -23,9 +24,11 @@ public class GSuiteEmailFilter extends OidcUserService {
     private static final Logger log = LoggerFactory.getLogger(GSuiteEmailFilter.class);
 
     private final AuthProperties authProperties;
+    private final UserService userService;                   
 
-    public GSuiteEmailFilter(AuthProperties authProperties) {
+    public GSuiteEmailFilter(AuthProperties authProperties, UserService userService) {
         this.authProperties = authProperties;
+        this.userService = userService;                          
     }
 
     @Override
@@ -36,6 +39,12 @@ public class GSuiteEmailFilter extends OidcUserService {
         String email = extractEmail(attributes);
         verifyEmailVerified(attributes);
         verifyDomain(email);
+
+        userService.registerIfAbsent(
+                oidcUser.getSubject(),
+                email,
+                oidcUser.getGivenName(),
+                oidcUser.getFamilyName());
 
         log.info("Login aceptado para {}", email);
 

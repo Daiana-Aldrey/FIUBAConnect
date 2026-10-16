@@ -1,0 +1,35 @@
+name: fiuba-connect
+
+services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: fiuba-connect-postgres
+    restart: unless-stopped
+    env_file:
+      - .env
+    environment:
+      POSTGRES_DB: ${POSTGRES_DB:-fiuba_connect}
+      POSTGRES_USER: ${POSTGRES_USER:-fiuba_connect}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-fiuba_connect}
+      # Checksums en desarrollo para detectar corrupción silenciosa
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-fiuba_connect} -d ${POSTGRES_DB:-fiuba_connect}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    networks:
+      - fiuba-connect
+
+volumes:
+  postgres-data:
+    driver: local
+
+networks:
+  fiuba-connect:
+    driver: bridge

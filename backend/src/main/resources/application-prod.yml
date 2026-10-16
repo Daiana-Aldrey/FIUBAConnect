@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    hikari:
+      maximum-pool-size: 20
+  flyway:
+    clean-disabled: true
+
+server:
+  shutdown: graceful
+
+management:
+  endpoint:
+    health:
+      show-details: never
+
+logging:
+  level:
+    root: WARN
+    ar.edu.uba.fiuba.connect: INFO
+  file:
+    name: ${LOG_FILE:/tmp/fiuba-connect-backend.log}

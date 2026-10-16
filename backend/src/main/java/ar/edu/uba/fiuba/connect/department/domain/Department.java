@@ -1,0 +1,24 @@
+package ar.edu.uba.fiuba.connect.department.domain;
+
+import jakarta.persistence.Column;
+import jakarta.persistence.Entity;
+import jakarta.persistence.Id;
+import jakarta.persistence.Table;
+
+@Entity
+@Table(name = "departments")
+public class Department {
+
+    @Id
+    @Column(length = 2)
+    private String code;
+
+    @Column(nullable = false, length = 100)
+    private String name;
+
+    protected Department() {
+    }
+
+    public String getCode() { return code; }
+    public String getName() { return name; }
+}

@@ -1,0 +1,83 @@
+package ar.edu.uba.fiuba.connect.user.api;
+
+import ar.edu.uba.fiuba.connect.user.application.PersonalDataService;
+import jakarta.validation.Valid;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.bind.annotation.*;
+
+import org.springframework.http.ResponseEntity;
+import io.swagger.v3.oas.annotations.Operation;
+import io.swagger.v3.oas.annotations.media.Content;
+import io.swagger.v3.oas.annotations.responses.ApiResponse;
+import io.swagger.v3.oas.annotations.responses.ApiResponses;
+import io.swagger.v3.oas.annotations.tags.Tag;
+
+@RestController
+@RequestMapping("/users")
+@Tag(name = "Perfil de usuario", description = "Datos personales del usuario autenticado")
+public class UserProfileController {
+
+    private final PersonalDataService personalDataService;
+
+    public UserProfileController(PersonalDataService personalDataService) {
+        this.personalDataService = personalDataService;
+    }
+
+    @GetMapping("/me")
+    @Operation(summary = "Obtener mi perfil")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Perfil obtenido"),
+            @ApiResponse(responseCode = "302", description = "No autenticado; redirección al login de Google",
+                    content = @Content),
+            @ApiResponse(responseCode = "404", description = "Datos personales no encontrados",
+                    content = @Content)
+    })
+    public ProfileDtos.ProfileResponse getProfile(@AuthenticationPrincipal OidcUser user) {
+        return personalDataService.getProfile(user.getSubject());
+    }
+
+    @PutMapping("/me")
+    @Operation(summary = "Actualizar mi perfil",
+            description = "Actualiza nombre, apellido, carrera, teléfono y descripción. El correo y padrón son de solo lectura.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Perfil guardado correctamente"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos",
+                    content = @Content),
+            @ApiResponse(responseCode = "302", description = "No autenticado; redirección al login de Google",
+                    content = @Content)
+    })
+    public ProfileDtos.UpdateProfileResponse updateProfile(
+            @AuthenticationPrincipal OidcUser user,
+            @Valid @RequestBody ProfileDtos.UpdateProfileRequest request) {
+        ProfileDtos.ProfileResponse profile =
+                personalDataService.updateProfile(user.getSubject(), request);
+        return new ProfileDtos.UpdateProfileResponse("Datos personales guardados correctamente", profile);
+    }
+
+    @GetMapping("/me/career")
+    @Operation(summary = "Obtener mi carrera")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Carrera obtenida"),
+            @ApiResponse(responseCode = "302", description = "No autenticado; redirección al login de Google",
+                    content = @Content),
+            @ApiResponse(responseCode = "404", description = "El usuario no tiene carrera configurada",
+                    content = @Content)
+    })
+    public ResponseEntity<ProfileDtos.CareerResponse> getOwnCareer(@AuthenticationPrincipal OidcUser user) {
+        return ResponseEntity.of(java.util.Optional.ofNullable(
+                personalDataService.getProfile(user.getSubject()).career()));
+    }
+
+    @GetMapping("/me/s_nets")
+    @Operation(summary = "Obtener mis redes sociales")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Listado de redes sociales"),
+            @ApiResponse(responseCode = "302", description = "No autenticado; redirección al login de Google",
+                    content = @Content)
+    })
+    public java.util.List<ProfileDtos.SocialNetworkResponse> getOwnSocialNetworks(
+            @AuthenticationPrincipal OidcUser user) {
+        return personalDataService.getSocialNetworks(user.getSubject());
+    }
+}

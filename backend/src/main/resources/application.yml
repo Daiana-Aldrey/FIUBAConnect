@@ -102,9 +102,8 @@ logging:
     org.springframework.security: INFO
     org.flywaydb: INFO
 
-# --- Propiedades propias de la aplicación ---
 app:
   auth:
-    # Dominio GSuite institucional permitido para el registro
     allowed-email-domain: ${FIUBA_ALLOWED_EMAIL_DOMAIN:fiuba.uba.ar}
     require-verified-email: true
+    frontend-url: ${FRONTEND_URL:http://localhost:5173}

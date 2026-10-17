@@ -1,8 +1,7 @@
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
-import { ArrowRightIcon } from '../components/Icons';
 
-/** Paso 2: avatar. Por ahora es un marcador; se implementa en la HU "Personalizar avatar". */
+/** Paso opcional: la personalización del avatar se implementará más adelante. */
 export default function AvatarStep() {
   const navigate = useNavigate();
 
@@ -11,18 +10,23 @@ export default function AvatarStep() {
       <button type="button" className="btn btn--secondary" onClick={() => navigate('/')}>
         Volver
       </button>
-      <button type="button" className="btn btn--primary" disabled>
-        <ArrowRightIcon />
-        Continuar
+      <button
+        type="button"
+        className="btn btn--primary"
+        onClick={() => navigate('/onboarding/interests')}
+      >
+        Omitir por ahora
       </button>
     </>
   );
 
   return (
     <OnboardingLayout currentStep={2} completedSteps={1} footer={footer}>
-      <p className="eyebrow">Hacélo tuyo</p>
+      <p className="eyebrow">Hacelo tuyo</p>
       <h2 className="title">Creá tu avatar</h2>
-      <p className="lead">Próximamente.</p>
+      <p className="lead">
+        La personalización de tu avatar estará disponible próximamente. Por ahora, podés omitir este paso.
+      </p>
     </OnboardingLayout>
   );
 }

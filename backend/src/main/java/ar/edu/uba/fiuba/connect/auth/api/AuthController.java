@@ -1,5 +1,6 @@
 package ar.edu.uba.fiuba.connect.auth.api;
 
+import ar.edu.uba.fiuba.connect.user.application.UserService;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -20,12 +21,18 @@ import java.util.Set;
 @Tag(name = "Autenticación", description = "Consulta de la identidad autenticada")
 public class AuthController {
 
+    private final UserService userService;                      
+
+    public AuthController(UserService userService) {             
+        this.userService = userService;                         
+    }                                                           
+
     @GetMapping("/me")
     @Operation(summary = "Obtener sesión actual", description = "Devuelve los datos de identidad del usuario autenticado con Google.")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "Sesión autenticada"),
-            @ApiResponse(responseCode = "302",
-                    description = "No hay una sesión autenticada; redirección al login de Google",
+            @ApiResponse(responseCode = "401",                   
+                    description = "No hay una sesión autenticada",
                     content = @Content)
     })
     public MeResponse me(@AuthenticationPrincipal OidcUser user, Authentication authentication) {
@@ -37,7 +44,8 @@ public class AuthController {
                 user.getPicture(),
                 authentication.getAuthorities().stream()
                         .map(GrantedAuthority::getAuthority)
-                        .collect(java.util.stream.Collectors.toUnmodifiableSet())
+                        .collect(java.util.stream.Collectors.toUnmodifiableSet()),   
+                userService.isOnboardingCompleted(user.getSubject())                 
         );
     }
 
@@ -47,7 +55,8 @@ public class AuthController {
             Object emailVerified,
             String name,
             String picture,
-            Set<String> authorities
+            Set<String> authorities,                           
+            boolean onboardingCompleted                          
     ) {
     }
 }

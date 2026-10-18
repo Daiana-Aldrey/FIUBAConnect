@@ -58,11 +58,10 @@ export default function InterestsStep() {
   const handleFinish = async () => {
     if (!canFinish || saving) return;
     const preferences: OnboardingPreferences = { interests: selected, campus, shift };
-    console.info('Preferencias elegidas', preferences);
     setSaving(true);
     setSaveError(false);
     try {
-      await completeOnboarding();
+      await completeOnboarding(preferences);
       navigate('/home', { replace: true });
     } catch {
       setSaveError(true);

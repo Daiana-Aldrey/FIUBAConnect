@@ -1,8 +1,6 @@
 package ar.edu.uba.fiuba.connect.career.api;
 
 import ar.edu.uba.fiuba.connect.career.application.CareerService;
-import ar.edu.uba.fiuba.connect.career.domain.Career;
-import ar.edu.uba.fiuba.connect.department.domain.Department;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;

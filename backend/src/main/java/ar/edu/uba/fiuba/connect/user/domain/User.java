@@ -26,6 +26,9 @@ public class User {
     @OneToOne(mappedBy = "user", cascade = CascadeType.ALL, orphanRemoval = true, optional = false)
     private PersonalData personalData;
 
+    @Column(name = "onboarding_completed", nullable = false)
+    private boolean onboardingCompleted;
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -48,9 +51,15 @@ public class User {
         return OffsetDateTime.now(ZoneOffset.UTC);
     }
 
+    public void completeOnboarding() {
+        this.onboardingCompleted = true;
+        this.updatedAt = now();
+    }
+
     public Long getId() { return id; }
     public String getGoogleId() { return googleId; }
     public PersonalData getPersonalData() { return personalData; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
+    public boolean isOnboardingCompleted() { return onboardingCompleted; }
 }

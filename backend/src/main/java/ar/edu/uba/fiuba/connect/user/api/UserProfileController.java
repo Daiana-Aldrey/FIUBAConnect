@@ -2,11 +2,13 @@ package ar.edu.uba.fiuba.connect.user.api;
 
 import ar.edu.uba.fiuba.connect.user.application.PersonalDataService;
 import jakarta.validation.Valid;
+import org.springframework.http.MediaType;
+import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
-import org.springframework.http.ResponseEntity;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.media.Content;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -53,6 +55,38 @@ public class UserProfileController {
         ProfileDtos.ProfileResponse profile =
                 personalDataService.updateProfile(user.getSubject(), request);
         return new ProfileDtos.UpdateProfileResponse("Datos personales guardados correctamente", profile);
+    }
+
+    @PatchMapping("/me/avatar")
+    @Operation(summary = "Actualizar URL del avatar",
+            description = "Guarda la URL del avatar del usuario (por ejemplo, elegida desde DiceBear).")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Avatar actualizado correctamente"),
+            @ApiResponse(responseCode = "400", description = "Datos del avatar inválidos",
+                    content = @Content),
+            @ApiResponse(responseCode = "302", description = "No autenticado; redirección al login de Google",
+                    content = @Content)
+    })
+    public ProfileDtos.UpdateAvatarResponse updateAvatarUrl(
+            @AuthenticationPrincipal OidcUser user,
+            @Valid @RequestBody ProfileDtos.UpdateAvatarRequest request) {
+        return personalDataService.updateAvatarUrl(user.getSubject(), request.avatarUrl());
+    }
+
+    @PostMapping(value = "/me/avatar/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    @Operation(summary = "Subir imagen de avatar",
+            description = "Sube un archivo de imagen desde el dispositivo y lo establece como avatar del usuario.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "200", description = "Imagen subida y avatar actualizado correctamente"),
+            @ApiResponse(responseCode = "400", description = "El archivo no es válido o está vacío",
+                    content = @Content),
+            @ApiResponse(responseCode = "302", description = "No autenticado; redirección al login de Google",
+                    content = @Content)
+    })
+    public ProfileDtos.UpdateAvatarResponse uploadCustomAvatar(
+            @AuthenticationPrincipal OidcUser user,
+            @RequestParam("file") MultipartFile file) {
+        return personalDataService.uploadCustomAvatar(user.getSubject(), file);
     }
 
     @GetMapping("/me/career")

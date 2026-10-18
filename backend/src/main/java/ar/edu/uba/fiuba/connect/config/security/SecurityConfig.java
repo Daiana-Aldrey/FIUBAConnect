@@ -54,9 +54,9 @@ public class SecurityConfig {
                                 "/actuator/health/**",
                                 "/api-docs/**",
                                 "/v3/api-docs/**",
-                                "/api-docs/**",
                                 "/swagger-ui/**",
-                                "/swagger-ui.html"
+                                "/swagger-ui.html",
+                                "/uploads/avatars/**" // <-- Permite ver las imágenes del avatar públicamente
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

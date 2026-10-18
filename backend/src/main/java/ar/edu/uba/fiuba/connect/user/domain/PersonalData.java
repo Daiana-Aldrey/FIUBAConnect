@@ -35,6 +35,8 @@ public class PersonalData {
     @Column(length = 300)
     private String bio;
 
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
 
     protected PersonalData() {
     }
@@ -56,6 +58,10 @@ public class PersonalData {
         this.bio = normalize(bio);
     }
 
+    public void setAvatarUrl(String avatarUrl) {
+            this.avatarUrl = avatarUrl;
+        }
+
     private static String normalize(String value) {
         return value == null || value.isBlank() ? null : value.trim();
     }
@@ -67,4 +73,5 @@ public class PersonalData {
     public String getCareerCode() { return careerCode; }
     public String getPhone() { return phone; }
     public String getBio() { return bio; }
+    public String getAvatarUrl() { return avatarUrl; }
 }

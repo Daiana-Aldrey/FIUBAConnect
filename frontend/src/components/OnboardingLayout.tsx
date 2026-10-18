@@ -8,16 +8,22 @@ const STEPS = [
 ];
 
 interface Props {
-  /** Paso actual, empezando en 1. */
   currentStep: number;
-  /** Cantidad de pasos ya completados (se muestran con tilde). */
   completedSteps: number;
   children: ReactNode;
-  footer: ReactNode;
+  footer?: ReactNode;
+  hideUpcomingSteps?: boolean;
 }
 
-/** Estructura común de las 3 pantallas de "Primeros pasos": panel izquierdo + contenido. */
-export default function OnboardingLayout({ currentStep, completedSteps, children, footer }: Props) {
+export default function OnboardingLayout({
+  currentStep,
+  completedSteps,
+  children,
+  footer,
+  hideUpcomingSteps = false,
+}: Props) {
+  const visibleSteps = hideUpcomingSteps ? STEPS.slice(0, currentStep) : STEPS;
+
   return (
     <div className="onboarding">
       <aside className="onboarding__aside">
@@ -32,7 +38,7 @@ export default function OnboardingLayout({ currentStep, completedSteps, children
         </div>
 
         <ol className="stepper">
-          {STEPS.map((step, index) => {
+          {visibleSteps.map((step, index) => {
             const number = index + 1;
             const done = number <= completedSteps;
             const active = number === currentStep;
@@ -49,14 +55,16 @@ export default function OnboardingLayout({ currentStep, completedSteps, children
           })}
         </ol>
 
-        <p className="aside__footer">
-          Paso {currentStep} de {STEPS.length}
-        </p>
+        {!hideUpcomingSteps && (
+          <p className="aside__footer">
+            Paso {currentStep} de {STEPS.length}
+          </p>
+        )}
       </aside>
 
       <main className="onboarding__main">
         <div className="onboarding__content">{children}</div>
-        <footer className="onboarding__footer">{footer}</footer>
+        {footer && <footer className="onboarding__footer">{footer}</footer>}
       </main>
     </div>
   );

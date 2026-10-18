@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
+import { completeOnboarding } from '../api/onboarding';
 import {
   ArrowRightIcon,
   BookIcon,
@@ -26,6 +27,7 @@ import {
 } from '../data/onboardingOptions';
 import '../styles/interests.css';
 
+
 const INTEREST_ICONS: Record<InterestId, ReactNode> = {
   DEPORTES: <UsersIcon />,
   PROYECTOS: <GridIcon />,
@@ -42,6 +44,8 @@ export default function InterestsStep() {
   const [selected, setSelected] = useState<InterestId[]>([]);
   const [campus, setCampus] = useState<CampusId | ''>('');
   const [shift, setShift] = useState<ShiftId | ''>('');
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState(false);
 
   const toggleInterest = (id: InterestId) => {
     setSelected((current) =>
@@ -51,11 +55,19 @@ export default function InterestsStep() {
 
   const canFinish = selected.length >= MIN_INTERESTS && campus !== '' && shift !== '';
 
-  const handleFinish = () => {
-    if (!canFinish) return;
+  const handleFinish = async () => {
+    if (!canFinish || saving) return;
     const preferences: OnboardingPreferences = { interests: selected, campus, shift };
     console.info('Preferencias elegidas', preferences);
-    navigate('/home');
+    setSaving(true);
+    setSaveError(false);
+    try {
+      await completeOnboarding();
+      navigate('/home', { replace: true });
+    } catch {
+      setSaveError(true);
+      setSaving(false);
+    }
   };
 
   const counterText =
@@ -66,7 +78,7 @@ export default function InterestsStep() {
       <button type="button" className="btn btn--secondary" onClick={() => navigate('/onboarding/avatar')}>
         Volver
       </button>
-      <button type="button" className="btn btn--primary" disabled={!canFinish} onClick={handleFinish}>
+      <button type="button" className="btn btn--primary" disabled={!canFinish || saving} onClick={handleFinish}>
         <ArrowRightIcon />
         Entrar a FIUBA Connect
       </button>
@@ -105,6 +117,12 @@ export default function InterestsStep() {
           ? `${counterText} · elegí al menos ${MIN_INTERESTS}`
           : counterText}
       </p>
+
+      {saveError && (
+        <div className="notice notice--error" role="alert" style={{ marginTop: 24 }}>
+          <span>No pudimos guardar tus datos. Intentá de nuevo.</span>
+        </div>
+      )}  
 
       <h3 className="subtitle">¿Cuáles son tus preferencias?</h3>
       <div className="prefs">

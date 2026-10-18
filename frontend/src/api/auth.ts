@@ -5,6 +5,7 @@ export interface CurrentUser {
   emailVerified: boolean;
   name: string;
   picture?: string;
+  onboardingCompleted: boolean;
 }
 
 /**

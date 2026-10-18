@@ -1,3 +1,5 @@
+import type { JSX } from 'react';
+
 // Íconos simples en SVG (trazo), para no depender de librerías externas.
 type IconProps = { size?: number };
 
@@ -48,7 +50,7 @@ export const AlertIcon = ({ size = 22 }: IconProps) => (
   </svg>
 );
 
-//iconos de intereses
+// Íconos de intereses y navegación
 
 export const UsersIcon = ({ size = 26 }: IconProps) => (
   <svg {...base(size)}>
@@ -119,3 +121,65 @@ export const ChevronDownIcon = ({ size = 20 }: IconProps) => (
     <path d="m6 9 6 6 6-6" />
   </svg>
 );
+
+// --- Adaptador Dinámico para usar por Nombre ---
+
+export type IconName =
+  | 'arrow'
+  | 'check'
+  | 'lock'
+  | 'mail'
+  | 'message'
+  | 'forum'
+  | 'alert'
+  | 'users'
+  | 'grid'
+  | 'book'
+  | 'sparkles'
+  | 'search'
+  | 'palette'
+  | 'building'
+  | 'chevron-down'
+  | 'refresh';
+
+interface GenericIconProps {
+  name: IconName | string;
+  size?: number;
+}
+
+export function Icon({ name, size = 20 }: GenericIconProps): JSX.Element {
+  switch (name) {
+    case 'arrow':
+      return <ArrowRightIcon size={size} />;
+    case 'check':
+      return <CheckIcon size={size} />;
+    case 'lock':
+      return <LockIcon size={size} />;
+    case 'mail':
+      return <MailIcon size={size} />;
+    case 'message':
+    case 'forum':
+      return <ChatIcon size={size} />;
+    case 'alert':
+      return <AlertIcon size={size} />;
+    case 'users':
+      return <UsersIcon size={size} />;
+    case 'grid':
+      return <GridIcon size={size} />;
+    case 'book':
+      return <BookIcon size={size} />;
+    case 'sparkles':
+    case 'refresh':
+      return <SparkleIcon size={size} />;
+    case 'search':
+      return <SearchIcon size={size} />;
+    case 'palette':
+      return <PaletteIcon size={size} />;
+    case 'building':
+      return <BuildingIcon size={size} />;
+    case 'chevron-down':
+      return <ChevronDownIcon size={size} />;
+    default:
+      return <GridIcon size={size} />;
+  }
+}

@@ -1,0 +1,338 @@
+.personal-page.home {
+  --color-aside: #1c3129;
+  --color-aside-text: #d8dfda;
+  --color-aside-muted: #a0b2a7;
+  --color-text: #e8e8e5;
+  --color-muted: #aaa7a0;
+  --color-primary: #1c3129;
+  --color-accent: #91d4bd;
+  --color-border: #393e3d;
+  --home-bg: #1e2021;
+  --home-surface: #191b1c;
+  --home-border: #393e3d;
+  color: var(--color-text);
+}
+
+.personal-title {
+  margin: 8px 0;
+  font: 700 32px var(--font-heading);
+}
+
+.personal-description {
+  margin: 0 0 30px;
+  color: var(--color-muted);
+}
+
+.personal-form {
+  max-width: 850px;
+  padding: 32px;
+}
+
+.personal-form h2 {
+  margin: 0;
+}
+
+.personal-form > p {
+  margin: 10px 0 30px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.personal-fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.personal-fields label {
+  display: grid;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.personal-fields input,
+.personal-fields select,
+.personal-fields textarea {
+  width: 100%;
+  padding: 14px;
+  border: 1px solid var(--home-border);
+  border-radius: 9px;
+  background: var(--home-surface);
+  color: var(--color-text);
+  font: 14px var(--font-body);
+}
+
+.personal-fields input:disabled,
+.personal-fields select:disabled {
+  color: var(--color-muted);
+  opacity: 0.7;
+}
+
+.personal-fields textarea {
+  resize: vertical;
+}
+
+.personal-fields input:focus-visible,
+.personal-fields select:focus-visible,
+.personal-fields textarea:focus-visible {
+  outline: 2px solid var(--color-accent);
+  outline-offset: 2px;
+}
+
+.personal-full-width {
+  grid-column: 1 / -1;
+}
+
+.personal-actions {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 16px;
+  margin-top: 32px;
+}
+
+.personal-actions button,
+.personal-back {
+  padding: 13px 22px;
+  border: 1px solid var(--home-border);
+  border-radius: 9px;
+  color: var(--color-text);
+  font: 600 14px var(--font-body);
+  text-decoration: none;
+}
+
+.personal-actions button[type="submit"] {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+}
+
+.personal-actions button.personal-back {
+  background: transparent;
+  cursor: pointer;
+}
+
+.personal-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.personal-feedback {
+  padding: 12px 16px;
+  margin-top: 20px;
+  border: 1px solid;
+  border-radius: 9px;
+}
+
+.personal-feedback-success {
+  color: #91d4bd;
+  border-color: #477b65;
+}
+
+.personal-feedback-error {
+  color: #f2aaaa;
+  border-color: #8d4545;
+}
+
+.personal-onboarding {
+  --color-text: #e8e8e5;
+  --color-muted: #aaa7a0;
+  --color-accent: #91d4bd;
+  --color-primary: #1c3129;
+  --home-surface: #191b1c;
+  --home-border: #393e3d;
+  color: var(--color-text);
+}
+
+.personal-onboarding .personal-form {
+  max-width: none;
+  padding: 24px;
+  border: 1px solid var(--home-border);
+  border-radius: 12px;
+  background: var(--home-surface);
+}
+
+/* Redes sociales opcionales */
+.personal-networks {
+  margin-top: 28px;
+  padding-top: 24px;
+  border-top: 1px solid var(--home-border, #393e3d);
+}
+
+.personal-networks > h2 {
+  margin-bottom: 8px;
+}
+
+.personal-networks > p {
+  margin-bottom: 20px;
+}
+
+.personal-network-row {
+  display: grid;
+  grid-template-columns: minmax(140px, 1fr) minmax(180px, 2fr) auto;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.personal-network-add,
+.personal-network-remove {
+  cursor: pointer;
+  border: 1px solid #477b65;
+  border-radius: 8px;
+  padding: 11px 15px;
+  color: #91d4bd;
+  background: transparent;
+}
+
+.personal-network-remove {
+  border-color: #8d4545;
+  color: #f2aaaa;
+}
+
+.personal-network-add:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Alineación de los campos de redes sociales */
+.personal-form .personal-network-row label {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.personal-form .personal-network-row input {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid var(--home-border, #393e3d);
+  border-radius: 8px;
+  background: #1c1f1f;
+  color: #e8e8e5;
+  font: inherit;
+}
+
+.personal-form .personal-network-row input::placeholder {
+  color: #8f9793;
+}
+
+.personal-form .personal-network-remove {
+  min-height: 44px;
+}
+
+/* Perfil guardado: vista de solo lectura */
+.personal-summary {
+  padding: 32px;
+}
+
+.personal-summary-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 24px;
+  padding-bottom: 28px;
+  margin-bottom: 28px;
+  border-bottom: 1px solid var(--home-border, #393e3d);
+}
+
+.personal-summary-top h2 {
+  margin: 8px 0;
+  font-size: 28px;
+}
+
+.personal-summary-top p:last-child,
+.personal-read-section p {
+  color: var(--color-muted);
+}
+
+.personal-edit-button {
+  flex-shrink: 0;
+  border: 1px solid #477b65;
+  border-radius: 9px;
+  padding: 12px 20px;
+  background: #1c3129;
+  color: #b8e9d3;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.personal-read-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 26px;
+  margin: 24px 0;
+}
+
+.personal-read-grid dt {
+  margin-bottom: 8px;
+  color: var(--color-muted);
+  font-size: 13px;
+}
+
+.personal-read-grid dd {
+  margin: 0;
+  font-size: 16px;
+  font-weight: 500;
+  overflow-wrap: anywhere;
+}
+
+.personal-read-section {
+  padding: 24px 0;
+  border-top: 1px solid var(--home-border, #393e3d);
+}
+
+.personal-read-section h3 {
+  margin: 0 0 16px;
+}
+
+.personal-read-socials {
+  display: grid;
+  gap: 14px;
+  padding: 0;
+  list-style: none;
+}
+
+.personal-read-socials li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}
+
+.personal-read-socials a {
+  color: #91d4bd;
+  overflow-wrap: anywhere;
+}
+
+.personal-summary-back {
+  display: inline-flex;
+  margin-top: 18px;
+}
+
+@media (max-width: 700px) {
+  .personal-summary {
+    padding: 20px;
+  }
+
+  .personal-summary-top {
+    flex-direction: column;
+  }
+
+  .personal-read-grid,
+  .personal-fields,
+  .personal-form .personal-network-row {
+    grid-template-columns: 1fr;
+  }
+
+  .personal-form {
+    padding: 20px;
+  }
+
+  .personal-onboarding .personal-form {
+    padding: 18px;
+  }
+}

@@ -23,6 +23,14 @@ public class SocialNetwork {
     protected SocialNetwork() {
     }
 
+    public static SocialNetwork create(PersonalData owner, String name, String url) {
+        SocialNetwork network = new SocialNetwork();
+        network.personalData = owner;
+        network.name = name;
+        network.url = url;
+        return network;
+    }
+
     public String getName() { return name; }
     public String getUrl() { return url; }
 }

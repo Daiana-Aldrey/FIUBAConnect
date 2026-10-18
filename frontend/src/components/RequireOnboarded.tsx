@@ -6,7 +6,7 @@ type Status = 'loading' | 'anonymous' | 'pending' | 'onboarded';
 
 /**
  * Deja pasar solo a usuarios logueados que completaron el onboarding.
- * Sin sesión vuelve al login; con onboarding pendiente, al primer paso.
+ * Sin sesión vuelve al login, con onboarding pendiente, al primer paso.
  */
 export default function RequireOnboarded({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<Status>('loading');
@@ -22,6 +22,6 @@ export default function RequireOnboarded({ children }: { children: ReactNode }) 
 
   if (status === 'loading') return null;
   if (status === 'anonymous') return <Navigate to="/" replace />;
-  if (status === 'pending') return <Navigate to="/onboarding/avatar" replace />;
+  if (status === 'pending') return <Navigate to="/onboarding/datos-personales" replace />;
   return <>{children}</>;
 }

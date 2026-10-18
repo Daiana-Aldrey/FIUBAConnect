@@ -29,10 +29,15 @@ export default function HomeSidebar() {
         ))}
       </nav>
 
-      <div className="home-sidebar__account">
+      <Link
+        className="home-sidebar__account"
+        to="/perfil/datos-personales"
+        aria-label="Editar mis datos personales"
+        style={{ color: 'inherit', textDecoration: 'none' }}
+      >
         <span className="home-avatar"><HomeIcon name="user" /></span>
         <div><strong>Mi perfil</strong><span>Tu cuenta FIUBA</span></div>
-      </div>
+      </Link>
     </aside>
   );
 }

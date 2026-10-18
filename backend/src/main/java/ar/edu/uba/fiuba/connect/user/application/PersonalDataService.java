@@ -2,6 +2,7 @@ package ar.edu.uba.fiuba.connect.user.application;
 
 import ar.edu.uba.fiuba.connect.user.api.ProfileDtos;
 import ar.edu.uba.fiuba.connect.user.domain.PersonalData;
+import ar.edu.uba.fiuba.connect.user.domain.SocialNetwork;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.career.application.CareerService;
 import ar.edu.uba.fiuba.connect.user.infrastructure.PersonalDataRepository;
@@ -51,6 +52,74 @@ public class PersonalDataService {
 
         data.update(request.firstName(), request.lastName(), careerCode, request.phone(), request.bio());
         return toResponse(data);
+    }
+
+
+    @Transactional
+    public java.util.List<ProfileDtos.SocialNetworkResponse> updateSocialNetworks(
+            String googleId, java.util.List<ProfileDtos.SocialNetworkResponse> networks) {
+
+        if (networks == null || networks.size() > 10) {
+            throw new ProfileValidationException(
+                    "socialNetworks", "Se permiten hasta 10 redes sociales");
+        }
+
+        PersonalData data = getOrCreate(googleId);
+        java.util.Set<String> names = new java.util.HashSet<>();
+        java.util.List<SocialNetwork> updated = new java.util.ArrayList<>();
+
+        for (ProfileDtos.SocialNetworkResponse item : networks) {
+            if (item == null || item.name() == null || item.link() == null) {
+                throw new ProfileValidationException(
+                        "socialNetworks", "Cada red necesita un nombre y un enlace");
+            }
+
+            String name = item.name().trim();
+            String url = item.link().trim();
+
+            if (name.isEmpty() || name.length() > 50) {
+                throw new ProfileValidationException(
+                        "socialNetworks", "El nombre de la red debe tener entre 1 y 50 caracteres");
+            }
+
+            if (url.isEmpty() || url.length() > 500) {
+                throw new ProfileValidationException(
+                        "socialNetworks", "El enlace debe tener entre 1 y 500 caracteres");
+            }
+
+            java.net.URI uri;
+            try {
+                uri = java.net.URI.create(url);
+            } catch (IllegalArgumentException exception) {
+                throw new ProfileValidationException(
+                        "socialNetworks", "Ingresá un enlace válido");
+            }
+
+            if (!(uri.getScheme() != null &&
+                    (uri.getScheme().equalsIgnoreCase("https") ||
+                     uri.getScheme().equalsIgnoreCase("http"))) ||
+                    uri.getHost() == null) {
+                throw new ProfileValidationException(
+                        "socialNetworks", "El enlace debe comenzar con http:// o https://");
+            }
+
+            if (!names.add(name.toLowerCase(java.util.Locale.ROOT))) {
+                throw new ProfileValidationException(
+                        "socialNetworks", "No podés repetir una red social");
+            }
+
+            updated.add(SocialNetwork.create(data, name, url));
+        }
+
+        socialNetworkRepository.deleteAll(
+                socialNetworkRepository.findAllByPersonalDataId(data.getId()));
+        socialNetworkRepository.flush();
+        socialNetworkRepository.saveAll(updated);
+
+        return updated.stream()
+                .map(network -> new ProfileDtos.SocialNetworkResponse(
+                        network.getName(), network.getUrl()))
+                .toList();
     }
 
     private PersonalData getOrCreate(String googleId) {

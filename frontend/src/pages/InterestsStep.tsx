@@ -27,7 +27,6 @@ import {
 } from '../data/onboardingOptions';
 import '../styles/interests.css';
 
-
 const INTEREST_ICONS: Record<InterestId, ReactNode> = {
   DEPORTES: <UsersIcon />,
   PROYECTOS: <GridIcon />,
@@ -77,9 +76,10 @@ export default function InterestsStep() {
       <button type="button" className="btn btn--secondary" onClick={() => navigate('/onboarding/avatar')}>
         Volver
       </button>
+
       <button type="button" className="btn btn--primary" disabled={!canFinish || saving} onClick={handleFinish}>
         <ArrowRightIcon />
-        Entrar a FIUBA Connect
+        {saving ? 'Guardando...' : 'Entrar a FIUBA Connect'}
       </button>
     </>
   );
@@ -92,6 +92,7 @@ export default function InterestsStep() {
         Elegí al menos dos temas para recomendarte eventos, proyectos y personas afines.
       </p>
 
+      {/* Grilla de Intereses */}
       <div className="interest-grid" role="group" aria-label="Intereses">
         {INTERESTS.map(({ id, label }) => {
           const isSelected = selected.includes(id);
@@ -118,15 +119,19 @@ export default function InterestsStep() {
       </p>
 
       {saveError && (
-        <div className="notice notice--error" role="alert" style={{ marginTop: 24 }}>
+        <div className="notice notice--error" role="alert" style={{ marginTop: 12 }}>
           <span>No pudimos guardar tus datos. Intentá de nuevo.</span>
         </div>
       )}  
 
+      {/* Preferencias de Sede y Turno (Campos obligatorios con *) */}
       <h3 className="subtitle">¿Cuáles son tus preferencias?</h3>
       <div className="prefs">
+        {/* Campo Sede */}
         <label className="prefs__field">
-          <span className="field-label">Sede</span>
+          <span className="field-label">
+            Sede {!campus && <span className="required-tag">obligatorio</span>}
+          </span>
           <span className="select">
             <select value={campus} onChange={(e) => setCampus(e.target.value as CampusId | '')}>
               <option value="" disabled>
@@ -142,8 +147,11 @@ export default function InterestsStep() {
           </span>
         </label>
 
+        {/* Campo Turno */}
         <label className="prefs__field">
-          <span className="field-label">Turno</span>
+          <span className="field-label">
+            Turno {!shift && <span className="required-tag">obligatorio</span>}
+          </span>
           <span className="select">
             <select value={shift} onChange={(e) => setShift(e.target.value as ShiftId | '')}>
               <option value="" disabled>

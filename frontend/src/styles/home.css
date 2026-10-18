@@ -1,85 +1,29 @@
-/* La home reutiliza la paleta del registro sin alterar sus estilos globales. */
-.home {
-  --home-bg: color-mix(in srgb, var(--color-bg) 18%, white);
-  --home-surface: #fff;
-  --home-border: color-mix(in srgb, var(--color-border) 40%, white);
-  --home-soft-green: color-mix(in srgb, var(--color-badge-bg) 30%, white);
-  display: grid;
-  grid-template-columns: 224px minmax(0, 1fr);
-  min-height: 100%;
-  color: var(--color-text);
-  background: var(--home-bg);
-}
-.home button, .home input { font-family: inherit; }
-.home button { cursor: pointer; }
-.home button:disabled { cursor: default; opacity: 1; }
-.home svg { flex-shrink: 0; }
-.home :focus-visible { outline: 3px solid var(--color-accent); outline-offset: 4px; }
-.home-sidebar :focus-visible { outline-color: var(--color-aside-text); }
-.home-skip-link { position: fixed; top: -80px; left: 16px; z-index: 5; padding: 12px 18px; color: var(--color-primary); background: white; }
-.home-skip-link:focus { top: 16px; }
-
-.home-sidebar {
-  position: sticky;
-  top: 0;
-  height: 100dvh;
-  overflow-y: auto;
-  display: flex;
-  flex-direction: column;
-  padding: 28px 16px 20px;
-  color: var(--color-aside-text);
-  background: var(--color-aside);
-}
-.home-brand { display: flex; gap: 12px; align-items: center; margin: 0 10px 40px; text-decoration: none; color: var(--color-primary-text); }
-.home-brand__mark { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--color-aside-muted); border-radius: 10px; font-size: 21px; font-weight: 800; }
-.home-brand__name { display: grid; gap: 3px; }
-.home-brand__name strong { font-size: 14px; letter-spacing: .6px; }
-.home-brand__name > span { font-size: 8px; text-transform: uppercase; letter-spacing: 2.3px; }
-.home-sidebar__label { margin: 0 10px 14px; color: var(--color-aside-text); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 1.5px; }
-.home-nav { display: grid; gap: 5px; }
-.home-nav__item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 12px; border: 0; border-radius: 8px; color: var(--color-aside-text); background: transparent; font-size: 13px; text-align: left; text-decoration: none; }
-.home-nav__item--active { color: white; background: color-mix(in srgb, var(--color-aside) 75%, var(--color-badge-bg)); font-weight: 700; }
-.home-nav__item--active:hover { background: color-mix(in srgb, var(--color-aside) 60%, var(--color-badge-bg)); }
-.home-sidebar__account { margin-top: auto; padding: 22px 8px 0; border-top: 1px solid color-mix(in srgb, var(--color-aside-muted) 35%, var(--color-aside)); display: flex; gap: 10px; align-items: center; }
-.home-avatar { display: grid; place-items: center; width: 34px; height: 34px; border-radius: 50%; background: var(--color-badge-bg); color: var(--color-primary); }
-.home-sidebar__account strong { display: block; font-size: 12px; }
-.home-sidebar__account div > span { display: block; margin-top: 4px; font-size: 10px; }
-
-.home-workspace { min-width: 0; }
-.home-topbar { min-height: 66px; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--home-border); background: var(--home-surface); }
-.home-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--color-muted); font-size: 11px; }
-.home-breadcrumb strong { color: var(--color-text); font-weight: 600; }
-.home-topbar__actions { display: flex; align-items: center; gap: 16px; }
-.home-search { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--home-border); border-radius: 8px; background: transparent; color: var(--color-muted); font-size: 11px; }
-.home-search small { font-size: 9px; padding: 2px 4px; background: var(--home-bg); border-radius: 3px; }
-.home-year { border: 1px solid var(--home-border); border-radius: 20px; padding: 8px 14px; font-size: 11px; font-weight: 600; }
-.home-icon-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: 1px solid var(--home-border); border-radius: 50%; color: var(--color-muted); background: transparent; }
-
-.home-main { width: min(100%, 1280px); margin: 0 auto; padding: 36px 32px 80px; }
+/* Solo contenido del inicio; el marco compartido vive en app-layout.css. */
+.home-icon-button { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 32px; height: 32px; padding: 0; border: 1px solid var(--app-border); border-radius: 50%; color: var(--color-muted); background: transparent; }
 .home-eyebrow { margin: 0 0 8px; color: var(--color-accent); font-size: 9px; font-weight: 700; letter-spacing: .45px; line-height: 1.5; text-transform: uppercase; }
 .home-heading h1 { margin: 0 0 8px; font: 700 28px/1.25 var(--font-heading); letter-spacing: -.8px; }
 .home-heading > p:last-child { margin: 0; color: var(--color-muted); font-size: 13px; line-height: 1.7; }
-.home-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--home-border); margin: 22px 0; }
+.home-tabs { display: flex; gap: 4px; border-bottom: 1px solid var(--app-border); margin: 22px 0; }
 .home-tabs a, .home-tabs button { display: block; padding: 12px 16px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--color-muted); font-size: 11px; text-decoration: none; }
 .home-tabs a[aria-current] { border-bottom-color: var(--color-primary); color: var(--color-primary); font-weight: 600; }
 .home-section-heading { display: flex; justify-content: space-between; gap: 16px; align-items: end; margin-bottom: 12px; }
-.home h2 { margin: 0; font-family: var(--font-heading); font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
+.home-page h2 { margin: 0; font-family: var(--font-heading); font-size: 18px; font-weight: 700; letter-spacing: -.3px; }
 .home-section-hint { margin: 0; color: var(--color-muted); font-size: 10px; line-height: 1.6; text-align: right; }
 .home-academic__actions { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 22px; }
-.home-academic-card { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 14px 12px; border: 1px solid var(--home-border); border-radius: 10px; background: var(--home-surface); color: var(--color-text); text-align: left; }
+.home-academic-card { min-width: 0; display: flex; align-items: center; gap: 10px; padding: 14px 12px; border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-surface); color: var(--color-text); text-align: left; }
 .home-academic-card__text { min-width: 0; }
 .home-academic-card__text strong { display: block; font-size: 11px; font-weight: 600; line-height: 1.5; }
 .home-academic-card__text > span { display: block; margin-top: 4px; color: var(--color-muted); font-size: 9px; line-height: 1.5; }
-.home-soon { margin-left: auto; padding: 4px 6px; background: var(--home-bg); border-radius: 20px; color: var(--color-muted); font-size: 8px; white-space: nowrap; }
+.home-soon { margin-left: auto; padding: 4px 6px; background: var(--app-bg); border-radius: 20px; color: var(--color-muted); font-size: 8px; white-space: nowrap; }
 .home-icon-tile { display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; width: 34px; height: 34px; border-radius: 8px; }
-.home-icon-tile--green { background: var(--home-soft-green); color: var(--color-accent); }
+.home-icon-tile--green { background: var(--app-soft-green); color: var(--color-accent); }
 .home-icon-tile--purple { background: #f0edfb; color: #7863b5; }
 .home-icon-tile--blue { background: #eaf1f9; color: #4479ac; }
 .home-icon-tile--warm { background: #f8eee6; color: #9a663f; }
 
 .home-dashboard { display: grid; grid-template-columns: minmax(0, 2fr) minmax(280px, 1fr); gap: 20px; align-items: start; }
 .home-dashboard__primary, .home-dashboard__secondary { display: grid; gap: 20px; min-width: 0; }
-.home-panel { min-width: 0; padding: 22px; border: 1px solid var(--home-border); border-radius: 12px; background: var(--home-surface); box-shadow: 0 3px 10px #10302c03; }
+.home-panel { min-width: 0; padding: 22px; border: 1px solid var(--app-border); border-radius: 12px; background: var(--app-surface); box-shadow: 0 3px 10px #10302c03; }
 .home-panel__header { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .home-panel__header .home-eyebrow { margin-bottom: 6px; }
 .home-text-button { display: inline-flex; align-items: center; gap: 10px; padding: 0; border: 0; background: transparent; color: var(--color-accent); font-size: 11px; white-space: nowrap; }
@@ -89,45 +33,30 @@
 .home-empty p { max-width: 350px; margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.8; }
 .home-empty--compact { min-height: 175px; padding: 24px 0; }
 .home-empty--compact p { max-width: 240px; }
-.home-agenda__footer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--home-border); padding-top: 14px; color: var(--color-muted); font-size: 11px; }
-.home-activity .home-panel__header { border-bottom: 1px solid var(--home-border); padding-bottom: 18px; }
+.home-agenda__footer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--app-border); padding-top: 14px; color: var(--color-muted); font-size: 11px; }
+.home-activity .home-panel__header { border-bottom: 1px solid var(--app-border); padding-bottom: 18px; }
 .home-library h2 { font-size: 16px; }
-.home-library__footer { border-top: 1px solid var(--home-border); padding-top: 14px; }
-.home-progress { display: flex; align-items: center; gap: 14px; padding: 18px; background: var(--home-soft-green); border-radius: 12px; }
+.home-library__footer { border-top: 1px solid var(--app-border); padding-top: 14px; }
+.home-progress { display: flex; align-items: center; gap: 14px; padding: 18px; background: var(--app-soft-green); border-radius: 12px; }
 .home-progress__ring { display: grid; place-items: center; width: 54px; height: 54px; flex-shrink: 0; border: 4px solid var(--color-badge-bg); border-radius: 50%; color: var(--color-accent); font-size: 14px; }
 .home-progress h2 { color: var(--color-muted); font: 400 9px var(--font-body); text-transform: uppercase; letter-spacing: .7px; }
 .home-progress strong { display: block; margin-top: 9px; font-size: 11px; line-height: 1.5; }
 .home-progress p { margin: 5px 0 0; font-size: 10px; line-height: 1.6; color: var(--color-muted); }
-.home-assistant { display: grid; place-items: center; position: fixed; bottom: 20px; right: 22px; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--color-primary); color: white; box-shadow: 0 4px 16px #10302c20; }
+
 
 @media (max-width: 1400px) {
   .home-academic-card { flex-wrap: wrap; }
   .home-academic-card__text { flex: 1; }
   .home-soon { margin-left: 44px; }
 }
+
 @media (max-width: 1100px) {
-  .home { grid-template-columns: 200px minmax(0, 1fr); }
-  .home-main { padding: 28px 24px 80px; }
-  .home-topbar { padding: 14px 24px; }
   .home-dashboard { grid-template-columns: minmax(0, 1fr); }
   .home-dashboard__secondary { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); align-items: start; }
   .home-section-hint { display: none; }
 }
+
 @media (max-width: 700px) {
-  .home { grid-template-columns: minmax(0, 1fr); }
-  .home-sidebar { position: static; height: auto; padding: 18px 16px 12px; }
-  .home-brand { margin: 0 8px 18px; }
-  .home-sidebar__label, .home-sidebar__account { display: none; }
-  .home-nav { display: flex; overflow-x: auto; padding-bottom: 4px; }
-  .home-nav__item { width: auto; flex-shrink: 0; padding: 10px 12px; font-size: 12px; }
-  .home-nav__item svg { width: 17px; height: 17px; }
-  .home-topbar { padding: 12px 16px; gap: 12px; }
-  .home-topbar__actions { gap: 10px; }
-  .home-search span, .home-search small { display: none; }
-  .home-search { padding: 7px; }
-  .home-year { display: none; }
-  .home-breadcrumb { font-size: 10px; gap: 8px; }
-  .home-main { padding: 28px 16px 88px; }
   .home-heading h1 { font-size: 26px; }
   .home-academic__actions { grid-template-columns: minmax(0, 1fr); gap: 8px; }
   .home-academic-card { flex-wrap: nowrap; padding: 14px 12px; }
@@ -138,5 +67,4 @@
   .home-panel__header .home-eyebrow { font-size: 8px; }
   .home-empty { padding: 24px 0; }
   .home-text-button { font-size: 10px; }
-  .home-assistant { width: 44px; height: 44px; bottom: 16px; right: 16px; }
 }

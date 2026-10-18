@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import HomeIcon, { type HomeIconName } from './HomeIcon';
 
@@ -8,7 +9,60 @@ const sections: { label: string; icon: HomeIconName }[] = [
   { label: 'Vida universitaria', icon: 'campus' },
 ];
 
+interface ProfileData {
+  firstName?: string;
+  lastName?: string;
+  avatarUrl?: string;
+}
+
 export default function AppSidebar() {
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string>('Mi perfil');
+
+  useEffect(() => {
+    let isMounted = true;
+    const localAvatar = localStorage.getItem('user_avatar');
+
+    fetch('/api/users/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((profileData: ProfileData | null) => {
+        if (!isMounted) return;
+
+        const finalAvatar = profileData?.avatarUrl || localAvatar;
+        if (finalAvatar) {
+          setAvatarUrl(finalAvatar);
+        }
+
+    
+        if (profileData?.firstName) {
+          setUserName(`${profileData.firstName} ${profileData.lastName ?? ''}`.trim());
+        } else {
+        
+          fetch('/api/auth/me')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((authData) => {
+              if (isMounted && authData) {
+                const nameFromAuth = authData.givenName || authData.name || authData.email;
+                if (nameFromAuth) {
+                  setUserName(nameFromAuth);
+                }
+              }
+            })
+            .catch(() => {});
+        }
+      })
+      .catch((err) => {
+        console.error('Error al cargar perfil en sidebar:', err);
+        if (isMounted && localAvatar) {
+          setAvatarUrl(localAvatar);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
   return (
     <aside className="app-sidebar">
       <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
@@ -30,8 +84,27 @@ export default function AppSidebar() {
       </nav>
 
       <div className="app-sidebar__account">
-        <span className="app-avatar"><HomeIcon name="user" /></span>
-        <div><strong>Mi perfil</strong><span>Tu cuenta FIUBA</span></div>
+        <span className="app-avatar">
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt="Avatar de usuario"
+              style={{
+                width: '100%',
+                height: '100%',
+                borderRadius: '50%',
+                objectFit: 'cover',
+              }}
+              onError={() => setAvatarUrl(null)}
+            />
+          ) : (
+            <HomeIcon name="user" />
+          )}
+        </span>
+        <div>
+          <strong>{userName}</strong>
+          <span>Tu cuenta FIUBA</span>
+        </div>
       </div>
     </aside>
   );

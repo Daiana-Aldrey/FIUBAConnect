@@ -1,4 +1,11 @@
-/* ---------- Tokens del diseño (ajustalos con los valores exactos de Figma) ---------- */
+.session-status {
+  min-height: 100dvh;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  text-align: center;
+}
+
 :root {
   --color-aside: #10302c;          /* panel izquierdo */
   --color-aside-text: #c9d3cf;

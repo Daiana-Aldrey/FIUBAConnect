@@ -22,10 +22,11 @@ export const GOOGLE_LOGIN_URL = `${BACKEND_URL}/api/oauth2/authorization/google`
  * Devuelve el usuario logueado, o null si no hay sesión (el backend responde 401).
  * Cualquier otro error se propaga.
  */
-export async function fetchCurrentUser(): Promise<CurrentUser | null> {
+export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUser | null> {
   const response = await fetch('/api/auth/me', {
     credentials: 'include',
     headers: { Accept: 'application/json' },
+    signal,
   });
 
   if (response.status === 401) {

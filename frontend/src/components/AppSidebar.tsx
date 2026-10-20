@@ -83,7 +83,7 @@ export default function AppSidebar() {
         ))}
       </nav>
 
-      <div className="app-sidebar__account">
+      <Link className="app-sidebar__account" to="/perfil/datos-personales" style={{ textDecoration: "none", color: "inherit" }}>
         <span className="app-avatar">
           {avatarUrl ? (
             <img
@@ -105,7 +105,7 @@ export default function AppSidebar() {
           <strong>{userName}</strong>
           <span>Tu cuenta FIUBA</span>
         </div>
-      </div>
+      </Link>
     </aside>
   );
 }

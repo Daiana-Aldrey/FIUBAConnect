@@ -103,6 +103,16 @@ public class UserProfileController {
                 personalDataService.getProfile(user.getSubject()).career()));
     }
 
+
+    @PutMapping("/me/s_nets")
+    @Operation(summary = "Guardar mis redes sociales",
+            description = "Reemplaza la lista de redes sociales; enviar [] para eliminarlas")
+    public java.util.List<ProfileDtos.SocialNetworkResponse> updateSocialNetworks(
+            @AuthenticationPrincipal OidcUser user,
+            @RequestBody java.util.List<ProfileDtos.SocialNetworkResponse> networks) {
+        return personalDataService.updateSocialNetworks(user.getSubject(), networks);
+    }
+
     @GetMapping("/me/s_nets")
     @Operation(summary = "Obtener mis redes sociales")
     @ApiResponses({

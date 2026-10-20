@@ -27,7 +27,7 @@ export default function LoginStep() {
           setStatus('anonymous');
           return;
         }
-        navigate(current.onboardingCompleted ? '/home' : '/onboarding/avatar', { replace: true });
+        navigate(current.onboardingCompleted ? '/home' : '/onboarding/datos-personales', { replace: true });
       })
       .catch(() => setStatus('error'));
   }, [navigate]);

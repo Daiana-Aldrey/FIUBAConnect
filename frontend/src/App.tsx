@@ -5,8 +5,9 @@ import AvatarStep from './pages/AvatarStep';
 import InterestsStep from './pages/InterestsStep';
 import HomePage from './pages/HomePage';
 import PersonalDataPage from './pages/PersonalDataPage';
-import RequireOnboarded from './components/RequireOnboarded';
 import RequirePersonalData from './components/RequirePersonalData';
+import RequireSession from './components/RequireSession';
+import AppLayout from './layouts/AppLayout';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -18,11 +19,29 @@ export default function App() {
   return (
     <Routes>
       <Route path="/" element={<LoginStep />} />
-      <Route path="/onboarding/datos-personales" element={<PersonalDataPage onboarding />} />
-      <Route path="/onboarding/avatar" element={<RequirePersonalData><AvatarStep /></RequirePersonalData>} />
-      <Route path="/onboarding/interests" element={<RequirePersonalData><InterestsStep /></RequirePersonalData>} />
-      <Route path="/home" element={<RequireOnboarded><HomePage /></RequireOnboarded>} />
-        <Route path="/perfil/datos-personales" element={<RequireOnboarded><PersonalDataPage /></RequireOnboarded>} />
+
+      <Route element={<RequireSession key="onboarding" onboarding="pending" />}>
+        <Route
+          path="/onboarding/datos-personales"
+          element={<PersonalDataPage onboarding />}
+        />
+        <Route
+          path="/onboarding/avatar"
+          element={<RequirePersonalData><AvatarStep /></RequirePersonalData>}
+        />
+        <Route
+          path="/onboarding/interests"
+          element={<RequirePersonalData><InterestsStep /></RequirePersonalData>}
+        />
+      </Route>
+
+      <Route element={<RequireSession key="app" onboarding="completed" />}>
+        <Route element={<AppLayout />}>
+          <Route path="/home" element={<HomePage />} />
+          <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
+        </Route>
+      </Route>
+
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

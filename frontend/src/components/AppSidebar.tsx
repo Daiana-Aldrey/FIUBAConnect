@@ -1,0 +1,111 @@
+import { useEffect, useState } from 'react';
+import { Link, NavLink } from 'react-router-dom';
+import HomeIcon, { type HomeIconName } from './HomeIcon';
+
+const sections: { label: string; icon: HomeIconName }[] = [
+  { label: 'Planificador', icon: 'calendar' },
+  { label: 'Foros', icon: 'message' },
+  { label: 'Conexiones', icon: 'people' },
+  { label: 'Vida universitaria', icon: 'campus' },
+];
+
+interface ProfileData {
+  firstName?: string;
+  lastName?: string;
+  avatarUrl?: string;
+}
+
+export default function AppSidebar() {
+  const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
+  const [userName, setUserName] = useState<string>('Mi perfil');
+
+  useEffect(() => {
+    let isMounted = true;
+    const localAvatar = localStorage.getItem('user_avatar');
+
+    fetch('/api/users/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((profileData: ProfileData | null) => {
+        if (!isMounted) return;
+
+        const finalAvatar = profileData?.avatarUrl || localAvatar;
+        if (finalAvatar) {
+          setAvatarUrl(finalAvatar);
+        }
+
+    
+        if (profileData?.firstName) {
+          setUserName(`${profileData.firstName} ${profileData.lastName ?? ''}`.trim());
+        } else {
+        
+          fetch('/api/auth/me')
+            .then((res) => (res.ok ? res.json() : null))
+            .then((authData) => {
+              if (isMounted && authData) {
+                const nameFromAuth = authData.givenName || authData.name || authData.email;
+                if (nameFromAuth) {
+                  setUserName(nameFromAuth);
+                }
+              }
+            })
+            .catch(() => {});
+        }
+      })
+      .catch((err) => {
+        console.error('Error al cargar perfil en sidebar:', err);
+        if (isMounted && localAvatar) {
+          setAvatarUrl(localAvatar);
+        }
+      });
+
+    return () => {
+      isMounted = false;
+    };
+  }, []);
+
+  return (
+    <aside className="app-sidebar">
+      <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
+        <span className="app-brand__mark" aria-hidden="true">F</span>
+        <span className="app-brand__name"><strong>FIUBA</strong><span>Connect</span></span>
+      </Link>
+
+      <p className="app-sidebar__label">Espacio académico</p>
+      <nav className="app-nav" aria-label="Navegación principal">
+        <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/home" end>
+          <HomeIcon name="home" />Inicio
+        </NavLink>
+        {sections.map(({ label, icon }) => (
+          <button className="app-nav__item" type="button" key={label} disabled
+            title="Próximamente" aria-label={`${label} (próximamente)`}>
+            <HomeIcon name={icon} />{label}
+          </button>
+        ))}
+      </nav>
+
+      <Link className="app-sidebar__account" to="/perfil/datos-personales" style={{ textDecoration: "none", color: "inherit" }}>
+        <span className="app-avatar">
+          {avatarUrl ? (
+            <img
+              src={avatarUrl}
+              alt="Avatar de usuario"
+              style={{
+                width: '100%',
+                height: '100%',
+                borderRadius: '50%',
+                objectFit: 'cover',
+              }}
+              onError={() => setAvatarUrl(null)}
+            />
+          ) : (
+            <HomeIcon name="user" />
+          )}
+        </span>
+        <div>
+          <strong>{userName}</strong>
+          <span>Tu cuenta FIUBA</span>
+        </div>
+      </Link>
+    </aside>
+  );
+}

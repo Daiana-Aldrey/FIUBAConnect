@@ -1,5 +1,4 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import HomeSidebar from '../components/HomeSidebar';
 import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
 import OnboardingLayout from '../components/OnboardingLayout';
@@ -221,19 +220,5 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
     );
   }
 
-  return (
-    <div className="home personal-page">
-      <HomeSidebar />
-      <div className="home-workspace">
-        <header className="home-topbar">
-          <nav className="home-breadcrumb" aria-label="Ubicación">
-            <span>FIUBA Connect</span>
-            <span>/</span>
-            <strong>Datos personales</strong>
-          </nav>
-        </header>
-        <main className="home-main">{content}</main>
-      </div>
-    </div>
-  );
+  return <section className="personal-page">{content}</section>;
 }

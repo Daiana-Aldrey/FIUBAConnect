@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { AlertIcon, LockIcon, MailIcon } from '../components/Icons';
 import { fetchCurrentUser, GOOGLE_LOGIN_URL, loginErrorMessage } from '../api/auth';
+import '../styles/login.css';
 
 type Status = 'loading' | 'anonymous' | 'error';
 
@@ -32,44 +33,46 @@ export default function LoginStep() {
   }, [navigate]);
   
   return (
-    <OnboardingLayout currentStep={1} completedSteps={0} hideUpcomingSteps>
-      <span className="badge">Cuenta verificada FIUBA</span>
-      <h2 className="title">Empecemos por tu cuenta</h2>
-      <p className="lead">
-        Usá tu cuenta institucional para acceder a tu información académica y mantener segura la
-        comunidad.
-      </p>
+    <OnboardingLayout currentStep={1} completedSteps={0} hideUpcomingSteps className="onboarding--login">
+      <section className="login-card">
+        <span className="badge">Cuenta verificada FIUBA</span>
+        <h2 className="title">Empecemos por tu cuenta</h2>
+        <p className="lead">
+          Usá tu cuenta institucional para acceder a tu información académica y mantener segura la
+          comunidad.
+        </p>
 
-      {errorMessage && (
-        <div className="notice notice--error" role="alert">
-          <AlertIcon />
-          <span>{errorMessage}</span>
+        {errorMessage && (
+          <div className="notice notice--error" role="alert">
+            <AlertIcon size={20} />
+            <span>{errorMessage}</span>
+          </div>
+        )}
+
+        {status === 'loading' && <p className="muted">Verificando tu sesión…</p>}
+
+        {status === 'error' && (
+          <div className="notice notice--error" role="alert">
+            <AlertIcon size={20} />
+            <span>No pudimos conectarnos con el servidor. ¿Está levantado el backend?</span>
+          </div>
+        )}
+
+        {status === 'anonymous' && (
+          <div className="login-card__action">
+            <span className="field-label">Correo institucional</span>
+            <a className="btn btn--outline btn--block" href={GOOGLE_LOGIN_URL}>
+              <MailIcon />
+              Ingresar con mi cuenta @fi.uba.ar
+            </a>
+          </div>
+        )}
+
+        <div className="notice notice--subtle">
+          <LockIcon size={18} />
+          <span>Solo usamos tu correo para validar que pertenecés a FIUBA.</span>
         </div>
-      )}
-
-      {status === 'loading' && <p className="muted">Verificando tu sesión…</p>}
-
-      {status === 'error' && (
-        <div className="notice notice--error" role="alert">
-          <AlertIcon />
-          <span>No pudimos conectarnos con el servidor. ¿Está levantado el backend?</span>
-        </div>
-      )}
-
-      {status === 'anonymous' && (
-        <>
-          <label className="field-label">Correo institucional</label>
-          <a className="btn btn--outline btn--block" href={GOOGLE_LOGIN_URL}>
-            <MailIcon />
-            Ingresar con mi cuenta @fi.uba.ar
-          </a>
-        </>
-      )}
-
-      <div className="notice">
-        <LockIcon />
-        <span>Solo usamos tu correo para validar que pertenecés a FIUBA.</span>
-      </div>
+      </section>
     </OnboardingLayout>
   );
 }

@@ -1,6 +1,7 @@
 package ar.edu.uba.fiuba.connect.auth.api;
 
 import ar.edu.uba.fiuba.connect.user.application.UserService;
+import ar.edu.uba.fiuba.connect.user.domain.User;
 import org.springframework.security.core.Authentication;
 import org.springframework.security.core.GrantedAuthority;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -36,6 +37,9 @@ public class AuthController {
                     content = @Content)
     })
     public MeResponse me(@AuthenticationPrincipal OidcUser user, Authentication authentication) {
+        // La sesión puede sobrevivir a que el usuario se borre de la base: si falta, se vuelve a registrar.
+        User dbUser = userService.registerIfAbsent(
+                user.getSubject(), user.getEmail(), user.getGivenName(), user.getFamilyName());
         return new MeResponse(
                 user.getAttribute("sub"),
                 user.getAttribute("email"),
@@ -45,7 +49,7 @@ public class AuthController {
                 authentication.getAuthorities().stream()
                         .map(GrantedAuthority::getAuthority)
                         .collect(java.util.stream.Collectors.toUnmodifiableSet()),   
-                userService.isOnboardingCompleted(user.getSubject())                 
+                dbUser.isOnboardingCompleted()                 
         );
     }
 

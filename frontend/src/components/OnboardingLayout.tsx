@@ -13,6 +13,8 @@ interface Props {
   children: ReactNode;
   footer?: ReactNode;
   hideUpcomingSteps?: boolean;
+  /** Clase extra para que cada paso pueda acotar sus estilos. */
+  className?: string;
 }
 
 export default function OnboardingLayout({
@@ -21,11 +23,12 @@ export default function OnboardingLayout({
   children,
   footer,
   hideUpcomingSteps = false,
+  className,
 }: Props) {
   const visibleSteps = hideUpcomingSteps ? STEPS.slice(0, currentStep) : STEPS;
 
   return (
-    <div className="onboarding">
+    <div className={className ? `onboarding ${className}` : 'onboarding'}>
       <aside className="onboarding__aside">
         <div className="logo" aria-label="FIUBA Connect">F</div>
 

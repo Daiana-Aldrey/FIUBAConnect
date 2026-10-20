@@ -49,13 +49,6 @@ public class UserService {
                 });
     }
 
-    @Transactional(readOnly = true)
-    public boolean isOnboardingCompleted(String googleId) {
-        return userRepository.findByGoogleId(googleId)
-                .map(User::isOnboardingCompleted)
-                .orElse(false);
-    }
-
     /**
      * Guarda los intereses y preferencias que el usuario eligió al registrarse
      * y marca el onboarding como completado. Solo se puede hacer una vez.

@@ -41,7 +41,22 @@ public final class ProfileDtos {
             String lastName,
             CareerResponse career,
             String phone,
-            String bio
+            String bio,
+            @Schema(description = "URL o ruta de la foto de perfil/avatar", example = "https://api.dicebear.com/9.x/bottts/svg?seed=Ada")
+            String avatarUrl
+    ) {
+    }
+
+    public record UpdateAvatarRequest(
+            @Schema(description = "URL o ruta de la foto de perfil/avatar", example = "https://api.dicebear.com/9.x/bottts/svg?seed=Ada")
+            @NotBlank(message = "La URL del avatar no puede estar vacía")
+            String avatarUrl
+    ) {
+    }
+
+    public record UpdateAvatarResponse(
+            String message,
+            String avatarUrl
     ) {
     }
 

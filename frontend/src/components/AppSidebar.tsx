@@ -33,11 +33,9 @@ export default function AppSidebar() {
           setAvatarUrl(finalAvatar);
         }
 
-    
         if (profileData?.firstName) {
           setUserName(`${profileData.firstName} ${profileData.lastName ?? ''}`.trim());
         } else {
-        
           fetch('/api/auth/me')
             .then((res) => (res.ok ? res.json() : null))
             .then((authData) => {
@@ -63,6 +61,16 @@ export default function AppSidebar() {
     };
   }, []);
 
+  // Función para obtener las iniciales del nombre del usuario
+  const initials = (() => {
+    if (!userName || userName === 'Mi perfil') return '';
+    const parts = userName.trim().split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+    return parts[0] ? parts[0][0].toUpperCase() : '';
+  })();
+
   return (
     <aside className="app-sidebar">
       <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
@@ -84,7 +92,18 @@ export default function AppSidebar() {
       </nav>
 
       <Link className="app-sidebar__account" to="/perfil/datos-personales" style={{ textDecoration: "none", color: "inherit" }}>
-        <span className="app-avatar">
+        <span
+          className="app-avatar"
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            justifyContent: 'center',
+            fontWeight: 700,
+            fontSize: '14px',
+            textTransform: 'uppercase',
+            userSelect: 'none',
+          }}
+        >
           {avatarUrl ? (
             <img
               src={avatarUrl}
@@ -97,6 +116,8 @@ export default function AppSidebar() {
               }}
               onError={() => setAvatarUrl(null)}
             />
+          ) : initials ? (
+            initials
           ) : (
             <HomeIcon name="user" />
           )}

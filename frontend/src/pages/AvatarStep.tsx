@@ -263,7 +263,14 @@ export default function AvatarStep() {
   const currentAvatarUrl = buildCustomAvatarUrl();
 
   const handleSaveAndContinue = () => {
+    localStorage.setItem('user_avatar_type', 'CUSTOM');
     localStorage.setItem('user_avatar', currentAvatarUrl);
+    navigate('/onboarding/interests');
+  };
+
+  const handleSkip = () => {
+    localStorage.setItem('user_avatar_type', 'INITIALS');
+    localStorage.removeItem('user_avatar');
     navigate('/onboarding/interests');
   };
 
@@ -277,7 +284,7 @@ export default function AvatarStep() {
       <button
         type="button"
         className="skip-action"
-        onClick={() => navigate('/onboarding/interests')}
+        onClick={handleSkip}
       >
         Saltar este paso
       </button>

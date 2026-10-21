@@ -66,6 +66,10 @@ public class PersonalData {
         return value == null || value.isBlank() ? null : value.trim();
     }
 
+    public void setPadron(String padron) {
+        this.padron = padron;
+    }
+
     public String getInstitutionalEmail() { return institutionalEmail; }
     public String getPadron() { return padron; }
     public String getFirstName() { return firstName; }

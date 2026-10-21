@@ -55,6 +55,12 @@ public class PersonalDataService {
                 .orElseThrow(() -> new ProfileValidationException(
                         "careerCode", "La carrera seleccionada no está disponible"));
 
+        if ((data.getPadron() == null || data.getPadron().isBlank())
+                && request.padron() != null
+                && !request.padron().isBlank()) {
+            data.setPadron(request.padron().trim());
+        }
+
         data.update(request.firstName(), request.lastName(), careerCode, request.phone(), request.bio());
         return toResponse(data);
     }

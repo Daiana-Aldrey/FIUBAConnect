@@ -43,6 +43,7 @@ export interface UpdatePersonalProfile {
   careerCode: string;
   phone: string;
   bio: string;
+  padron: string;
 }
 
 export async function savePersonalProfile(

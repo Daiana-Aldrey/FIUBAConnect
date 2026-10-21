@@ -148,12 +148,24 @@ export default function PersonalDataForm({
             Cancelar
           </button>
         )}
+
         <button type="submit" disabled={saving}>
           {saving ? 'Guardando...' : 'Guardar cambios'}
         </button>
+
         {onboarding && success && (
           <Link to="/onboarding/avatar" className="personal-back">
             Continuar al avatar
+          </Link>
+        )}
+
+        {!onboarding && (
+          <Link
+            to="/perfil/avatar"
+            className="personal-back"
+            style={{ textDecoration: 'none', textAlign: 'center' }}
+          >
+            Cambiar avatar
           </Link>
         )}
       </div>

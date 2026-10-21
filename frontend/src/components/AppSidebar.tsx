@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import HomeIcon, { type HomeIconName } from './HomeIcon';
 
@@ -19,19 +19,14 @@ export default function AppSidebar() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Mi perfil');
 
-  useEffect(() => {
-    let isMounted = true;
+  const loadProfile = useCallback(() => {
     const localAvatar = localStorage.getItem('user_avatar');
 
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((profileData: ProfileData | null) => {
-        if (!isMounted) return;
-
         const finalAvatar = profileData?.avatarUrl || localAvatar;
-        if (finalAvatar) {
-          setAvatarUrl(finalAvatar);
-        }
+        setAvatarUrl(finalAvatar || null);
 
         if (profileData?.firstName) {
           setUserName(`${profileData.firstName} ${profileData.lastName ?? ''}`.trim());
@@ -39,7 +34,7 @@ export default function AppSidebar() {
           fetch('/api/auth/me')
             .then((res) => (res.ok ? res.json() : null))
             .then((authData) => {
-              if (isMounted && authData) {
+              if (authData) {
                 const nameFromAuth = authData.givenName || authData.name || authData.email;
                 if (nameFromAuth) {
                   setUserName(nameFromAuth);
@@ -51,15 +46,27 @@ export default function AppSidebar() {
       })
       .catch((err) => {
         console.error('Error al cargar perfil en sidebar:', err);
-        if (isMounted && localAvatar) {
+        if (localAvatar) {
           setAvatarUrl(localAvatar);
         }
       });
+  }, []);
+
+  useEffect(() => {
+    loadProfile();
+
+    const handleUpdate = () => loadProfile();
+
+    window.addEventListener('avatarUpdated', handleUpdate);
+    window.addEventListener('profileUpdated', handleUpdate);
+    window.addEventListener('storage', handleUpdate);
 
     return () => {
-      isMounted = false;
+      window.removeEventListener('avatarUpdated', handleUpdate);
+      window.removeEventListener('profileUpdated', handleUpdate);
+      window.removeEventListener('storage', handleUpdate);
     };
-  }, []);
+  }, [loadProfile]);
 
   // Función para obtener las iniciales del nombre del usuario
   const initials = (() => {

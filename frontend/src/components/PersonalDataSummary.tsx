@@ -25,13 +25,30 @@ export default function PersonalDataSummary({
           <p>{profile?.career?.name || 'Carrera no informada'}</p>
         </div>
 
-        <button
-          type="button"
-          className="personal-edit-button"
-          onClick={onEdit}
-        >
-          Editar perfil
-        </button>
+        {/* Botones de acción para Avatar y Perfil */}
+        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
+          <Link
+            to="/perfil/avatar"
+            className="personal-edit-button"
+            style={{
+              textDecoration: 'none',
+              backgroundColor: 'transparent',
+              border: '1px solid currentColor',
+              display: 'inline-flex',
+              alignItems: 'center',
+            }}
+          >
+            Cambiar avatar
+          </Link>
+
+          <button
+            type="button"
+            className="personal-edit-button"
+            onClick={onEdit}
+          >
+            Editar perfil
+          </button>
+        </div>
       </div>
 
       <h3>Información personal</h3>

@@ -39,6 +39,7 @@ export default function App() {
         <Route element={<AppLayout />}>
           <Route path="/home" element={<HomePage />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
+          <Route path="/perfil/avatar" element={<AvatarStep onboarding={false} />} />
         </Route>
       </Route>
 

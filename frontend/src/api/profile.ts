@@ -121,3 +121,24 @@ export async function saveSocialNetworks(
 
   return response.json();
 }
+
+export async function saveAvatar(avatarUrl: string): Promise<{ message: string; avatarUrl: string }> {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+
+  const response = await fetch('/api/users/me/avatar', {
+    method: 'PUT',
+    credentials: 'include',
+    headers: {
+      'Content-Type': 'application/json',
+      ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}),
+    },
+    body: JSON.stringify({ avatarUrl }),
+  });
+
+  if (!response.ok) {
+    throw new Error('No se pudo guardar el avatar.');
+  }
+
+  return response.json();
+}

@@ -52,9 +52,11 @@ export default function PersonalDataForm({
         <label>
           Padrón
           <input
-            disabled
-            value={profile?.padron ?? ''}
-            readOnly
+            type="text"
+            name="padron"
+            defaultValue={profile?.padron ?? ''}
+            disabled={Boolean(profile?.padron)} 
+            placeholder={profile?.padron ? '' : ''}
           />
         </label>
 

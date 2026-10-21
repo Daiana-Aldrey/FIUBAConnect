@@ -1,4 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
+import { useNavigate } from 'react-router-dom';
 import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
 import OnboardingLayout from '../components/OnboardingLayout';
@@ -16,6 +17,7 @@ import '../styles/home.css';
 import '../styles/personal-data.css';
 
 export default function PersonalDataPage({ onboarding = false }: { onboarding?: boolean }) {
+  const navigate = useNavigate();
   const [profile, setProfile] = useState<PersonalProfile | null>(null);
   const [careers, setCareers] = useState<Career[]>([]);
   const [loading, setLoading] = useState(true);
@@ -61,6 +63,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
     const careerCode = String(fields.get('careerCode') ?? '');
     const phone = String(fields.get('phone') ?? '').trim();
     const bio = String(fields.get('bio') ?? '').trim();
+    const padron = String(fields.get('padron') ?? '').trim();
 
     if (firstName.length < 3 || firstName.length > 30) {
       setSaveError('El nombre debe tener entre 3 y 30 caracteres.');
@@ -120,6 +123,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
 
     try {
       const result = await savePersonalProfile({
+        padron,
         firstName,
         lastName,
         careerCode,
@@ -133,7 +137,14 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       setSocialNetworks(updatedNetworks);
       setSavedNetworks(updatedNetworks);
       setSuccess(result.message);
-      if (!onboarding) setEditing(false);
+
+      if (onboarding) {
+        setTimeout(() => {
+          navigate('/onboarding/avatar');
+        }, 500);
+      } else {
+        setEditing(false);
+      }
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Error al guardar el perfil.';
@@ -154,61 +165,60 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
 
   const content = (
     <>
-          <p className="home-eyebrow">MI PERFIL</p>
-          <h1 className="personal-title">Datos personales</h1>
-          <p className="personal-description">
-            Completá o actualizá tu información para mantener tu perfil al día.
-          </p>
+      <p className="home-eyebrow">MI PERFIL</p>
+      <h1 className="personal-title">Datos personales</h1>
+      <p className="personal-description">
+        Completá o actualizá tu información para mantener tu perfil al día.
+      </p>
 
-          {loading && <p>Cargando tus datos personales...</p>}
-          {error && <p role="alert">{error}</p>}
+      {loading && <p>Cargando tus datos personales...</p>}
+      {error && <p role="alert">{error}</p>}
 
+      {!loading && !error && !onboarding && !editing && (
+        <PersonalDataSummary
+          profile={profile}
+          socialNetworks={socialNetworks}
+          onEdit={() => {
+            setSaveError('');
+            setSuccess('');
+            setEditing(true);
+          }}
+        />
+      )}
 
-          {!loading && !error && !onboarding && !editing && (
-            <PersonalDataSummary
-              profile={profile}
-              socialNetworks={socialNetworks}
-              onEdit={() => {
-                setSaveError('');
-                setSuccess('');
-                setEditing(true);
-              }}
-            />
-          )}
+      {!loading && !error && success && !editing && !onboarding && (
+        <p className="personal-feedback personal-feedback-success" role="status">
+          {success}
+        </p>
+      )}
 
-          {!loading && !error && success && !editing && !onboarding && (
-            <p className="personal-feedback personal-feedback-success" role="status">
-              {success}
-            </p>
-          )}
-
-          {!loading && !error && (onboarding || editing) && (
-            <PersonalDataForm
-              profile={profile}
-              careers={careers}
-              socialNetworks={socialNetworks}
-              saveError={saveError}
-              success={success}
-              saving={saving}
-              onboarding={onboarding}
-              onSubmit={handleSubmit}
-              onFormChange={() => {
-                setSaveError('');
-                setSuccess('');
-              }}
-              onNetworksChange={(networks) => {
-                setSocialNetworks(networks);
-                setSaveError('');
-                setSuccess('');
-              }}
-              onCancel={() => {
-                setSocialNetworks(savedNetworks);
-                setSaveError('');
-                setSuccess('');
-                setEditing(false);
-              }}
-            />
-          )}
+      {!loading && !error && (onboarding || editing) && (
+        <PersonalDataForm
+          profile={profile}
+          careers={careers}
+          socialNetworks={socialNetworks}
+          saveError={saveError}
+          success={success}
+          saving={saving}
+          onboarding={onboarding}
+          onSubmit={handleSubmit}
+          onFormChange={() => {
+            setSaveError('');
+            setSuccess('');
+          }}
+          onNetworksChange={(networks) => {
+            setSocialNetworks(networks);
+            setSaveError('');
+            setSuccess('');
+          }}
+          onCancel={() => {
+            setSocialNetworks(savedNetworks);
+            setSaveError('');
+            setSuccess('');
+            setEditing(false);
+          }}
+        />
+      )}
     </>
   );
 

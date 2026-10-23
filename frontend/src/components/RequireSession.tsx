@@ -27,7 +27,7 @@ export default function RequireSession({ onboarding }: { onboarding: 'pending' |
     return (
       <main className="session-status">
         {state.status === 'loading' ? <p role="status">Verificando tu sesión…</p> : (
-          <div role="alert">
+          <div className="toast-notification toast-notification--error" role="alert">
             <h1>No pudimos verificar tu sesión</h1>
             <p>Revisá tu conexión e intentá de nuevo.</p>
             <button className="btn btn--primary" type="button" onClick={() => {

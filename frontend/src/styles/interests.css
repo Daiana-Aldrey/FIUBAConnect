@@ -162,14 +162,35 @@
   font-weight: 600;
 }
 
-.required-tag {
+.title-container {
+  display: flex;
+  align-items: center; 
+  gap: 8px;           
+}
+
+.title-container h2 {
+  margin: 0;
+}
+
+
+.required-tag,
+.opcional-tag {
   font-size: 12px;
   font-weight: 500;
+  padding: 1px 6px;
+  border-radius: 4px;
+}
+
+.required-tag {
   color: #991b1b;
   background-color: #fef2f2;
   border: 1px solid #fecaca;
-  padding: 1px 6px;
-  border-radius: 4px;
+}
+
+.opcional-tag {
+  color: #1e40af;
+  background-color: #eff6ff;
+  border: 1px solid #bfdbfe;
 }
 
 .select {

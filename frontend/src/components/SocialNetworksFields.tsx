@@ -23,9 +23,19 @@ export default function SocialNetworksFields({ networks, onChange }: Props) {
     onChange([...networks, { name: '', link: '' }]);
   }
 
+  // Se considera vacía si no hay redes o si todas las agregadas tienen los campos sin texto
+  const isSocialEmpty =
+    networks.length === 0 ||
+    networks.every(
+      (network) => !network.name.trim() && !network.link.trim()
+    );
+
   return (
     <section className="personal-networks">
-      <h2>Redes sociales (opcional)</h2>
+      <div className="title-container">
+        <h2>Redes sociales</h2>
+        {isSocialEmpty && <span className="opcional-tag">Opcional</span>}
+      </div>
       <p>Podés agregar GitHub, LinkedIn u otras redes.</p>
 
       {networks.map((network, index) => (

@@ -44,9 +44,10 @@ export default function InterestsStep() {
   const [campus, setCampus] = useState<CampusId | ''>('');
   const [shift, setShift] = useState<ShiftId | ''>('');
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useState('');
 
   const toggleInterest = (id: InterestId) => {
+    setSaveError('');
     setSelected((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
@@ -55,15 +56,24 @@ export default function InterestsStep() {
   const canFinish = selected.length >= MIN_INTERESTS && campus !== '' && shift !== '';
 
   const handleFinish = async () => {
-    if (!canFinish || saving) return;
+    if (saving) return;
+    if (!canFinish) {
+      const missing = [];
+      if (selected.length < MIN_INTERESTS) missing.push(`al menos ${MIN_INTERESTS} intereses`);
+      if (!campus) missing.push('una sede');
+      if (!shift) missing.push('un turno');
+      setSaveError(`Para continuar, elegí ${missing.join(', ')}.`);
+      return;
+    }
+
     const preferences: OnboardingPreferences = { interests: selected, campus, shift };
     setSaving(true);
-    setSaveError(false);
+    setSaveError('');
     try {
       await completeOnboarding(preferences);
       navigate('/home', { replace: true });
     } catch {
-      setSaveError(true);
+      setSaveError('No pudimos guardar tus datos. Intentá de nuevo.');
       setSaving(false);
     }
   };
@@ -77,7 +87,7 @@ export default function InterestsStep() {
         Volver
       </button>
 
-      <button type="button" className="btn btn--primary" disabled={!canFinish || saving} onClick={handleFinish}>
+      <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
         <ArrowRightIcon />
         {saving ? 'Guardando...' : 'Entrar a FIUBA Connect'}
       </button>
@@ -130,7 +140,10 @@ export default function InterestsStep() {
               Sede {!campus && <span className="required-tag">obligatorio</span>}
             </span>
             <span className="select">
-              <select value={campus} onChange={(e) => setCampus(e.target.value as CampusId | '')}>
+              <select value={campus} onChange={(e) => {
+                setCampus(e.target.value as CampusId | '');
+                setSaveError('');
+              }}>
                 <option value="" disabled>
                   Elegí una sede
                 </option>
@@ -150,7 +163,10 @@ export default function InterestsStep() {
               Turno {!shift && <span className="required-tag">obligatorio</span>}
             </span>
             <span className="select">
-              <select value={shift} onChange={(e) => setShift(e.target.value as ShiftId | '')}>
+              <select value={shift} onChange={(e) => {
+                setShift(e.target.value as ShiftId | '');
+                setSaveError('');
+              }}>
                 <option value="" disabled>
                   Elegí un turno
                 </option>
@@ -165,11 +181,7 @@ export default function InterestsStep() {
           </label>
         </div>
 
-        {saveError && (
-          <div className="notice notice--error" role="alert">
-            <span>No pudimos guardar tus datos. Intentá de nuevo.</span>
-          </div>
-        )}
+        {saveError && <div className="toast-notification toast-notification--error" role="alert">{saveError}</div>}
       </section>
     </OnboardingLayout>
   );

@@ -546,7 +546,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
                 </label>
 
                 {uploadError && (
-                  <div className="upload-error-tag">
+                  <div className="toast-notification toast-notification--error" role="alert">
                     <Icon name="lock" size={15} /> {uploadError}
                   </div>
                 )}

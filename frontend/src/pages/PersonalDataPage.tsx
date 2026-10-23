@@ -141,7 +141,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       if (onboarding) {
         setTimeout(() => {
           navigate('/onboarding/avatar');
-        }, 500);
+        }, 1200);
       } else {
         setEditing(false);
       }
@@ -172,7 +172,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       </p>
 
       {loading && <p>Cargando tus datos personales...</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="toast-notification toast-notification--error" role="alert">{error}</p>}
 
       {!loading && !error && !onboarding && !editing && (
         <PersonalDataSummary
@@ -187,7 +187,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       )}
 
       {!loading && !error && success && !editing && !onboarding && (
-        <p className="personal-feedback personal-feedback-success" role="status">
+        <p className="personal-feedback personal-feedback-success toast-notification toast-notification--success" role="status">
           {success}
         </p>
       )}

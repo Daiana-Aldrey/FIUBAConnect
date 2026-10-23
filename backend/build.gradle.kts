@@ -12,6 +12,12 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
+
+    sourceSets {
+        main {
+            resources.srcDir("src/seeds")
+        }
+    }
 }
 
 dependencies {

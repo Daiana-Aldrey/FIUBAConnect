@@ -1,0 +1,184 @@
+[
+  {
+    "title": "Período de Clases",
+    "description": "Desarrollo del período de clases cuatrimestrales (lunes a sábado según calendario académico FIUBA 2026-2027).",
+    "category": "CLASES",
+    "start_date": "2026-03-09",
+    "end_date": "2026-06-27"
+  },
+  {
+    "title": "Evaluaciones Parciales",
+    "description": "Período de evaluaciones parciales de asignaturas.",
+    "category": "EXAMENES",
+    "start_date": "2026-05-04",
+    "end_date": "2026-05-09"
+  },
+  {
+    "title": "Evaluaciones Parciales - 1ra. recuperación",
+    "description": "Primera fecha de recuperación de evaluaciones parciales.",
+    "category": "EXAMENES",
+    "start_date": "2026-06-15",
+    "end_date": "2026-06-20"
+  },
+  {
+    "title": "Evaluaciones Parciales - 2da. recuperación",
+    "description": "Segunda fecha de recuperación de evaluaciones parciales.",
+    "category": "EXAMENES",
+    "start_date": "2026-06-29",
+    "end_date": "2026-07-04"
+  },
+  {
+    "title": "Período para completar encuestas estudiantiles",
+    "description": "Habilitación de encuestas estudiantiles de fin de cursada.",
+    "category": "TRAMITES",
+    "start_date": "2026-06-22",
+    "end_date": "2026-07-18"
+  },
+  {
+    "title": "Evaluaciones Integradoras",
+    "description": "Mesas de evaluaciones integradoras / finales.",
+    "category": "INTEGRADORAS",
+    "start_date": "2026-07-06",
+    "end_date": "2026-08-08"
+  },
+  {
+    "title": "Presentación de Certificados de Trabajo / Discapacidad",
+    "description": "Recepción de certificados de trabajo o discapacidad para prioridad de inscripción.",
+    "category": "TRAMITES",
+    "start_date": "2026-02-09",
+    "end_date": "2026-02-21"
+  },
+  {
+    "title": "Publicación de oferta horaria de asignaturas para cursar",
+    "description": "Consulta de comisiones y horarios disponibles para el cuatrimestre.",
+    "category": "INSCRIPCIONES",
+    "start_date": "2026-02-23",
+    "end_date": "2026-02-28"
+  },
+  {
+    "title": "Publicación de Prioridades para Inscripción Asignat. a Cursar",
+    "description": "Publicación de turnos y prioridades en SIU Guaraní.",
+    "category": "INSCRIPCIONES",
+    "start_date": "2026-02-23",
+    "end_date": "2026-02-28"
+  },
+  {
+    "title": "Inscripción para Cursar Asignaturas",
+    "description": "Período de inscripción a materias a través de SIU Guaraní.",
+    "category": "INSCRIPCIONES",
+    "start_date": "2026-03-02",
+    "end_date": "2026-03-07"
+  },
+  {
+    "title": "Desinscripción de Asignaturas",
+    "description": "Período habilitado para darse de baja de asignaturas inscriptas.",
+    "category": "INSCRIPCIONES",
+    "start_date": "2026-03-16",
+    "end_date": "2026-03-28"
+  },
+  {
+    "title": "Inscripción para Evaluaciones Integradoras",
+    "description": "Inscripción a mesas de evaluaciones integradoras.",
+    "category": "INSCRIPCIONES",
+    "start_date": "2026-06-29",
+    "end_date": "2026-08-01"
+  },
+  {
+    "title": "Admisión de estudiantes del CBC",
+    "description": "Período de admisión e ingreso para estudiantes provenientes del CBC.",
+    "category": "TRAMITES",
+    "start_date": "2026-02-09",
+    "end_date": "2026-03-07"
+  },
+  {
+    "title": "Periodo postulaciones movilidad academica saliente (sig cuatr)",
+    "description": "Postulaciones para programas de intercambio académico para el cuatrimestre siguiente.",
+    "category": "TRAMITES",
+    "start_date": "2026-03-16",
+    "end_date": "2026-04-25"
+  },
+  {
+    "title": "Periodo de Solicitud de Prórrogas de Asignaturas Vencidas",
+    "description": "Presentación de solicitudes de prórroga de regularidad de cursada.",
+    "category": "TRAMITES",
+    "start_date": "2026-03-09",
+    "end_date": "2026-05-30"
+  },
+  {
+    "title": "Período de Solicitud de Excepciones de Correlatividades",
+    "description": "Presentación de solicitudes de excepción al régimen de correlatividades.",
+    "category": "TRAMITES",
+    "start_date": "2026-02-16",
+    "end_date": "2026-02-28"
+  },
+  {
+    "title": "Recepción de otros trámites (para el cuatrimestre siguiente)",
+    "description": "Ventanilla de recepción de trámites académicos generales.",
+    "category": "TRAMITES",
+    "start_date": "2026-04-06",
+    "end_date": "2026-06-27"
+  },
+  {
+    "title": "Publicación de oferta horaria de asignaturas de cursos de verano",
+    "description": "Publicación de materias y horarios para el Curso de Verano 2027.",
+    "category": "CURSOS_VERANO",
+    "start_date": "2026-12-14",
+    "end_date": "2026-12-19"
+  },
+  {
+    "title": "Inscripción para Cursos de Verano 2027",
+    "description": "Período de inscripción al Curso de Verano 2027.",
+    "category": "CURSOS_VERANO",
+    "start_date": "2026-12-21",
+    "end_date": "2026-12-26"
+  },
+  {
+    "title": "Desinscripción de Cursos de Verano",
+    "description": "Baja de asignaturas del Curso de Verano 2027.",
+    "category": "CURSOS_VERANO",
+    "start_date": "2027-01-18",
+    "end_date": "2027-01-23"
+  },
+  {
+    "title": "Inicio de los Cursos de Verano",
+    "description": "Comienzo de clases del Curso de Verano 2027.",
+    "category": "CURSOS_VERANO",
+    "start_date": "2027-01-18",
+    "end_date": "2027-02-27"
+  },
+  {
+    "title": "Recepción de trámites de simultaneidad entre carreras de FIUBA",
+    "description": "Solicitud de simultaneidad de carreras dentro de la facultad.",
+    "category": "TRAMITES",
+    "start_date": "2026-02-09",
+    "end_date": "2026-02-28"
+  },
+  {
+    "title": "Periodo para abonar tramite de convalidación para el sig. cuatrim.",
+    "description": "Abono de aranceles correspondientes a trámites de convalidación.",
+    "category": "TRAMITES",
+    "start_date": "2026-05-04",
+    "end_date": "2026-06-27"
+  },
+  {
+    "title": "Periodo para mesas de examen especiales",
+    "description": "Solicitud y desarrollo de mesas de examen especiales.",
+    "category": "EXAMENES",
+    "start_date": "2026-04-06",
+    "end_date": "2026-06-13"
+  },
+  {
+    "title": "Charla de Ingresantes",
+    "description": "Jornada de bienvenida e introducción para ingresantes a FIUBA.",
+    "category": "CHARLAS",
+    "start_date": "2026-03-02",
+    "end_date": "2026-03-07"
+  },
+  {
+    "title": "Charla de Bienvenida a estudiantes de movilidad academica",
+    "description": "Encuentro de recepción para estudiantes de intercambio académico.",
+    "category": "CHARLAS",
+    "start_date": "2026-03-02",
+    "end_date": "2026-03-07"
+  }
+]

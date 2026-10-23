@@ -10,6 +10,7 @@ const shapes = {
   grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
   plus: <path d="M12 5v14M5 12h14" />,
   chevron: <path d="m9 5 7 7-7 7" />,
+  'chevron-left': <path d="m15 5-7 7 7 7" />,
   arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
   search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></>,
   bell: <><path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5zM10 21h4" /></>,
@@ -18,6 +19,9 @@ const shapes = {
   filter: <path d="M4 6h16M7 12h10m-7 6h4" />,
   user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
   sparkle: <><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM20 2v4m-2-2h4" /></>,
+  eye: <><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" /><circle cx="12" cy="12" r="2.5" /></>,
+  'eye-off': <><path d="m3 3 18 18" /><path d="M10.6 6.2A11.5 11.5 0 0 1 12 6c6.5 0 10 6 10 6a18.5 18.5 0 0 1-3.1 3.7M6.2 6.8C3.5 8.4 2 12 2 12s3.5 6 10 6a10.8 10.8 0 0 0 3.4-.5" /><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2" /></>,
+  edit: <><path d="m4 16-.8 4.8L8 20l11.5-11.5a2.8 2.8 0 0 0-4-4L4 16Z" /><path d="m13.5 6.5 4 4" /></>,
 } satisfies Record<string, ReactNode>;
 
 export type HomeIconName = keyof typeof shapes;

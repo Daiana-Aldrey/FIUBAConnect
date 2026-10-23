@@ -33,6 +33,11 @@
 .home-empty p { max-width: 350px; margin: 0; color: var(--color-muted); font-size: 12px; line-height: 1.8; }
 .home-empty--compact { min-height: 175px; padding: 24px 0; }
 .home-empty--compact p { max-width: 240px; }
+.home-agenda__events { display: grid; gap: 8px; min-height: 190px; padding: 18px 0; }
+.home-agenda__event { display: flex; align-items: center; justify-content: space-between; gap: 12px; border-left: 3px solid; border-bottom: 1px solid var(--app-border); padding: 10px 8px 10px 10px; color: var(--color-text); text-decoration: none; }
+.home-agenda__event span { display: grid; gap: 4px; min-width: 0; }
+.home-agenda__event strong { overflow: hidden; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.home-agenda__event small { color: var(--color-muted); font-size: 10px; }
 .home-agenda__footer { display: flex; align-items: center; gap: 8px; border-top: 1px solid var(--app-border); padding-top: 14px; color: var(--color-muted); font-size: 11px; }
 .home-activity .home-panel__header { border-bottom: 1px solid var(--app-border); padding-bottom: 18px; }
 .home-library h2 { font-size: 16px; }

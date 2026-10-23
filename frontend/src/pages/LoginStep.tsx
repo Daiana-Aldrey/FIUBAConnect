@@ -19,6 +19,7 @@ export default function LoginStep() {
   const [status, setStatus] = useState<Status>('loading');
 
   const errorMessage = loginErrorMessage(searchParams.get('error'));
+  const returnTo = getSafeReturnPath();
 
   useEffect(() => {
     fetchCurrentUser()
@@ -27,7 +28,8 @@ export default function LoginStep() {
           setStatus('anonymous');
           return;
         }
-        navigate(current.onboardingCompleted ? '/home' : '/onboarding/datos-personales', { replace: true });
+        if (returnTo) sessionStorage.removeItem('fiuba-connect-return-to');
+        navigate(current.onboardingCompleted ? returnTo ?? '/home' : '/onboarding/datos-personales', { replace: true });
       })
       .catch(() => setStatus('error'));
   }, [navigate]);
@@ -75,4 +77,10 @@ export default function LoginStep() {
       </section>
     </OnboardingLayout>
   );
+}
+
+function getSafeReturnPath(): string | null {
+  const value = sessionStorage.getItem('fiuba-connect-return-to');
+  if (!value || !value.startsWith('/') || value.startsWith('//')) return null;
+  return value;
 }

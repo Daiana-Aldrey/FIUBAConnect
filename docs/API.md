@@ -41,6 +41,12 @@ health check son públicas; las rutas de negocio requieren autenticación.
 | `GET` | `/careers` | Sí | Listar carreras disponibles |
 | `GET` | `/careers/{code}/department` | Sí | Obtener el departamento de una carrera |
 | `GET` | `/departments/{code}` | Sí | Obtener un departamento por código |
+| `GET` | `/academic-events` | Sí | Listar eventos del calendario académico |
+| `POST` | `/academic-events` | Sí | Crear un evento académico puntual |
+| `GET` | `/agenda` | Sí | Obtener la agenda personal |
+| `POST` | `/agenda` | Sí | Agregar un evento académico o crear uno personal |
+| `PATCH` | `/agenda/{id}` | Sí | Editar un evento personal propio |
+| `DELETE` | `/agenda/{id}` | Sí | Eliminar un evento propio de la agenda |
 
 Las rutas se muestran sin el prefijo `/api`; debe agregarse al utilizarlas.
 
@@ -318,6 +324,130 @@ GET /api/departments/75
 - `200 OK`: departamento obtenido.
 - `302 Found`: usuario no autenticado; redirección al login de Google.
 - `404 Not Found`: departamento inexistente.
+
+## Calendario académico
+
+### Listar eventos académicos
+
+```http
+GET /api/academic-events?year=2026&month=3&category=INSCRIPCIONES
+```
+
+Todos los parámetros son opcionales. `year` y `month` filtran por eventos que
+se superponen con el período solicitado; un evento que atraviesa meses aparece
+en cada mes correspondiente. `category` filtra por categoría.
+
+#### Respuesta `200 OK`
+
+```json
+[
+  {
+    "id": 1,
+    "title": "Inscripción para Cursar Asignaturas",
+    "description": "Período de inscripción a materias a través de SIU Guaraní.",
+    "startDate": "2026-03-02",
+    "endDate": "2026-03-07",
+    "category": "INSCRIPCIONES",
+    "color": "#7863b5",
+    "academicEventId": 1
+  }
+]
+```
+
+El calendario oficial 2026-2027 se carga idempotentemente desde
+`backend/src/seeds/academic_events_2026.json`.
+
+### Crear un evento académico
+
+```http
+POST /api/academic-events
+Content-Type: application/json
+X-XSRF-TOKEN: <token>
+```
+
+```json
+{
+  "title": "Charla de orientación",
+  "description": "Actividad académica puntual",
+  "startDate": "2026-04-10",
+  "endDate": "2026-04-10",
+  "category": "CHARLAS"
+}
+```
+
+Devuelve `201 Created`. Por ahora no existe una interfaz ni un rol de
+moderación específico para este endpoint.
+
+## Agenda personal
+
+### Obtener mi agenda
+
+```http
+GET /api/agenda
+```
+
+Devuelve los eventos del usuario autenticado. `academicEventId` es no nulo para
+eventos académicos guardados y nulo para eventos personales.
+
+### Agregar un evento a mi agenda
+
+Para guardar un evento académico:
+
+```http
+POST /api/agenda
+Content-Type: application/json
+X-XSRF-TOKEN: <token>
+
+{"academicEventId": 1}
+```
+
+Para crear un evento personal:
+
+```json
+{
+  "title": "Entrega del trabajo práctico",
+  "startDate": "2026-04-15",
+  "endDate": "2026-04-15",
+  "category": "ENTREGA"
+}
+```
+
+`title`, `startDate` y `category` son obligatorios. Si no se envía `endDate`,
+se utiliza el mismo valor de `startDate`, por lo que el evento dura un día.
+Cuando se envían ambas fechas, `startDate` no puede ser posterior a `endDate`,
+por lo que también pueden ser la misma fecha.
+`description` y
+`color` son opcionales; si no se envía un color, se utiliza `#000000`. El
+identificador se asigna automáticamente y no debe enviarse con un valor en la
+solicitud (`academicEventId` puede omitirse o enviarse como `null`).
+Devuelve `201 Created` con título, descripción, rango, categoría, color,
+identificador y origen. No se permite guardar dos veces el mismo evento
+académico para un usuario; esa operación devuelve `400` con un error por
+campo.
+
+### Eliminar un evento de mi agenda
+
+```http
+DELETE /api/agenda/{id}
+X-XSRF-TOKEN: <token>
+```
+
+Devuelve `204 No Content`. Solo puede eliminarse un registro perteneciente al
+usuario autenticado; los identificadores ajenos responden `404`.
+
+### Editar un evento personal
+
+```http
+PATCH /api/agenda/{id}
+Content-Type: application/json
+X-XSRF-TOKEN: <token>
+```
+
+Recibe los mismos campos de un evento personal y devuelve el evento actualizado.
+Solo pueden editarse eventos personales pertenecientes al usuario autenticado.
+
+Las mutaciones requieren sesión autenticada y token CSRF. Las validaciones usan
+el formato de errores por campo documentado en esta API.
 
 ## Health check
 

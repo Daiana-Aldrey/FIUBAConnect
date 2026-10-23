@@ -1,4 +1,7 @@
+import { useEffect, useMemo, useState } from 'react';
 import HomeIcon, { type HomeIconName } from '../components/HomeIcon';
+import { Link } from 'react-router-dom';
+import { fetchAgenda, type AgendaEvent } from '../api/agenda';
 import '../styles/home.css';
 
 const academicActions: { title: string; description: string; icon: HomeIconName; tone: string }[] = [
@@ -7,10 +10,28 @@ const academicActions: { title: string; description: string; icon: HomeIconName;
   { title: 'Agendar evento', description: 'Sumá un parcial, entrega o evento personal.', icon: 'plus', tone: 'blue' },
 ];
 
-/** Inicio académico. Los módulos se conectarán a sus datos en próximos incrementos. */
+function localDate(value: Date) {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
+
 export default function HomePage() {
   const today = new Date();
   const dayLabel = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
+  const [agenda, setAgenda] = useState<AgendaEvent[]>([]);
+  const [agendaError, setAgendaError] = useState(false);
+  const upcomingEvents = useMemo(() => {
+    const todayValue = localDate(today);
+    const limitValue = localDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7));
+    return agenda
+      .filter(event => event.endDate >= todayValue && event.startDate <= limitValue)
+      .sort((first, second) => first.startDate.localeCompare(second.startDate));
+  }, [agenda]);
+
+  useEffect(() => {
+    void fetchAgenda()
+      .then(setAgenda)
+      .catch(() => setAgendaError(true));
+  }, []);
 
   return (
     <div className="home-page">
@@ -31,14 +52,16 @@ export default function HomePage() {
           <p className="home-section-hint">Tu progreso, tus materias y tus próximos pasos.</p>
         </div>
         <div className="home-academic__actions">
-          {academicActions.map(action => (
-            <button className="home-academic-card" type="button" disabled key={action.title}>
+          {academicActions.map(action => action.title === 'Agendar evento' ? <Link className="home-academic-card" to="/agenda" key={action.title}>
+              <span className={`home-icon-tile home-icon-tile--${action.tone}`}><HomeIcon name={action.icon} /></span>
+              <span className="home-academic-card__text"><strong>{action.title}</strong><span>{action.description}</span></span>
+              <HomeIcon name="chevron" size={14} />
+            </Link> : <button className="home-academic-card" type="button" disabled key={action.title}>
               <span className={`home-icon-tile home-icon-tile--${action.tone}`}><HomeIcon name={action.icon} /></span>
               <span className="home-academic-card__text"><strong>{action.title}</strong><span>{action.description}</span></span>
               <span className="home-soon">Próximamente</span>
               <HomeIcon name="chevron" size={14} />
-            </button>
-          ))}
+            </button>)}
         </div>
       </section>
 
@@ -47,14 +70,17 @@ export default function HomePage() {
           <section className="home-panel home-agenda" aria-labelledby="agenda-title">
             <header className="home-panel__header">
               <div><p className="home-eyebrow">Hoy · {dayLabel}</p><h2 id="agenda-title">Tu agenda</h2></div>
-              <button className="home-text-button" type="button" disabled title="Próximamente">Ver semana <HomeIcon name="arrow" size={16} /></button>
+              <Link className="home-text-button" to="/agenda">Ver agenda <HomeIcon name="arrow" size={16} /></Link>
             </header>
-            <div className="home-empty">
+            {agendaError ? <div className="home-empty"><span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="calendar" size={24} /></span><h3>No se pudo cargar tu agenda</h3><p>Intentá nuevamente más tarde.</p></div> : upcomingEvents.length === 0 ? <Link className="home-empty home-empty--link" to="/agenda">
               <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="calendar" size={24} /></span>
               <h3>Tu semana empieza acá</h3>
-              <p>Todavía no hay eventos para mostrar. Este será el lugar para tus clases, entregas y encuentros.</p>
-            </div>
-            <footer className="home-agenda__footer"><HomeIcon name="calendar" size={16} /><span>Sin próximos exámenes para mostrar</span></footer>
+              <p>No tenés eventos agendados para los próximos 7 días.</p>
+            </Link> : <div className="home-agenda__events">{upcomingEvents.map(event => <Link className="home-agenda__event" to="/agenda" key={event.id} style={{ borderLeftColor: event.color }}>
+              <span><strong>{event.title}</strong><small>{event.startDate === event.endDate ? event.startDate : `${event.startDate} — ${event.endDate}`}</small></span>
+              <HomeIcon name="chevron" size={14} />
+            </Link>)}</div>}
+            <footer className="home-agenda__footer"><HomeIcon name="calendar" size={16} /><span>{upcomingEvents.length ? `${upcomingEvents.length} evento${upcomingEvents.length === 1 ? '' : 's'} en los próximos 7 días` : 'Sin eventos próximos para mostrar'}</span></footer>
           </section>
 
           <section className="home-panel home-activity" aria-labelledby="activity-title">

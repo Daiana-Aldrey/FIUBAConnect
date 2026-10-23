@@ -8,6 +8,7 @@ import PersonalDataPage from './pages/PersonalDataPage';
 import RequirePersonalData from './components/RequirePersonalData';
 import RequireSession from './components/RequireSession';
 import AppLayout from './layouts/AppLayout';
+import AgendaPage from './pages/AgendaPage';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -38,6 +39,7 @@ export default function App() {
       <Route element={<RequireSession key="app" onboarding="completed" />}>
         <Route element={<AppLayout />}>
           <Route path="/home" element={<HomePage />} />
+          <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
           <Route path="/perfil/avatar" element={<AvatarStep onboarding={false} />} />
         </Route>

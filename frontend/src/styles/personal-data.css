@@ -100,6 +100,13 @@
   grid-column: 1 / -1;
 }
 
+.personal-char-counter {
+  justify-self: end;
+  color: #475569;
+  font-size: 12px;
+  font-weight: 400;
+}
+
 .personal-actions {
   display: flex;
   justify-content: flex-end;

@@ -1,7 +1,9 @@
-import type { FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import SocialNetworksFields from './SocialNetworksFields';
 import type { Career, PersonalProfile, SocialNetwork } from '../api/profile';
+
+const BIO_MAX_LENGTH = 300;
 
 interface Props {
   profile: PersonalProfile | null;
@@ -30,6 +32,8 @@ export default function PersonalDataForm({
   onNetworksChange,
   onCancel,
 }: Props) {
+  const [bioLength, setBioLength] = useState(profile?.bio?.length ?? 0);
+
   return (
     <form
       className="home-panel personal-form"
@@ -115,9 +119,14 @@ export default function PersonalDataForm({
           <textarea
             name="bio"
             rows={4}
-            maxLength={300}
+            maxLength={BIO_MAX_LENGTH}
             defaultValue={profile?.bio ?? ''}
+            aria-describedby="bio-counter"
+            onChange={(event) => setBioLength(event.target.value.length)}
           />
+          <span id="bio-counter" className="personal-char-counter" aria-live="polite">
+            {bioLength}/{BIO_MAX_LENGTH} caracteres
+          </span>
         </label>
       </div>
 

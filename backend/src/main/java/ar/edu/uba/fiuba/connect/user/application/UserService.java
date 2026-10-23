@@ -16,6 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Optional;
 
 @Service
 public class UserService {
@@ -47,6 +48,11 @@ public class UserService {
                     log.info("Usuario registrado por primera vez: {}", email);
                     return created;
                 });
+    }
+
+    @Transactional(readOnly = true)
+    public Optional<User> findByGoogleId(String googleId) {
+        return userRepository.findByGoogleId(googleId);
     }
 
     /**

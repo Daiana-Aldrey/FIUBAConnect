@@ -25,7 +25,8 @@ export default function AppSidebar() {
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((profileData: ProfileData | null) => {
-        const finalAvatar = profileData?.avatarUrl || localAvatar;
+        // Solo usar localStorage si no hay respuesta del backend (puede ser de otra cuenta)
+        const finalAvatar = profileData ? profileData.avatarUrl : localAvatar;
         setAvatarUrl(finalAvatar || null);
 
         if (profileData?.firstName) {

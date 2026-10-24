@@ -284,19 +284,21 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
       }
     };
 
-    const localAvatar = localStorage.getItem('user_avatar');
-    if (localAvatar) {
-      restoreFromUrl(localAvatar);
-    } else {
-      fetch('/api/users/me')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((data) => {
-          if (isMounted && data?.avatarUrl) {
-            restoreFromUrl(data.avatarUrl);
-          }
-        })
-        .catch(() => {});
-    }
+    // El backend es la fuente de verdad: localStorage puede tener el avatar de
+    // otra cuenta usada antes en el mismo navegador.
+    fetch('/api/users/me')
+      .then((res) => (res.ok ? res.json() : null))
+      .then((data) => {
+        if (!isMounted) return;
+        if (data) {
+          if (data.avatarUrl) restoreFromUrl(data.avatarUrl);
+          else localStorage.removeItem('user_avatar');
+          return;
+        }
+        const localAvatar = localStorage.getItem('user_avatar');
+        if (localAvatar) restoreFromUrl(localAvatar);
+      })
+      .catch(() => {});
 
     return () => {
       isMounted = false;
@@ -304,9 +306,18 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   }, []);
 
 
+  const handleGenderChange = (value: 'all' | 'female' | 'male') => {
+    setGender(value);
+    setHairIndex(0);
+    // Mostrar el pelo del género elegido en lugar del sombrero
+    setHatStep(0);
+    if (value === 'female') setFacialHairStep(0);
+  };
+
   const handlePrevAvatar = () => {
     setAvatarIndex((prev) => prev - 1);
     if (avatarStyle === 'avataaars') {
+      setHatStep(0);
       let activeHairList = AVATAAARS_ALL_HAIR;
       if (gender === 'female') activeHairList = AVATAAARS_FEMALE_HAIR;
       if (gender === 'male') activeHairList = AVATAAARS_MALE_HAIR;
@@ -317,6 +328,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   const handleNextAvatar = () => {
     setAvatarIndex((prev) => prev + 1);
     if (avatarStyle === 'avataaars') {
+      setHatStep(0);
       let activeHairList = AVATAAARS_ALL_HAIR;
       if (gender === 'female') activeHairList = AVATAAARS_FEMALE_HAIR;
       if (gender === 'male') activeHairList = AVATAAARS_MALE_HAIR;
@@ -566,7 +578,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
                           key={g.value}
                           type="button"
                           className={gender === g.value ? 'active' : ''}
-                          onClick={() => setGender(g.value as 'all' | 'female' | 'male')}
+                          onClick={() => handleGenderChange(g.value as 'all' | 'female' | 'male')}
                         >
                           {g.label}
                         </button>

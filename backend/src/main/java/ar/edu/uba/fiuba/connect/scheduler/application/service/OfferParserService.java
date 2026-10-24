@@ -2,6 +2,7 @@ package ar.edu.uba.fiuba.connect.scheduler.application.service;
 
 import ar.edu.uba.fiuba.connect.scheduler.domain.*;
 import ar.edu.uba.fiuba.connect.department.domain.Department;
+import ar.edu.uba.fiuba.connect.user.domain.Campus;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.AcademicPeriodRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionScheduleRepository;
@@ -13,6 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
+import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
 
 @Service
 public class OfferParserService {
@@ -34,12 +36,24 @@ public class OfferParserService {
     }
 
     @Transactional
-        public int parseAndIngestText(
+    public int parseAndIngestText(
             String rawText,
             AcademicPeriod period,
             StudyPlan plan,
             Department defaultDepartment) {
-        List<ParsedSectionDto> parsedDtos = parser.parseText(rawText);
+        return parseAndIngestText(
+                rawText, period, plan, defaultDepartment, Campus.PASEO_COLON, Modality.PRESENCIAL);
+    }
+
+    @Transactional
+    public int parseAndIngestText(
+            String rawText,
+            AcademicPeriod period,
+            StudyPlan plan,
+            Department defaultDepartment,
+            Campus defaultCampus,
+            Modality defaultModality) {
+        List<ParsedSectionDto> parsedDtos = parser.parseText(rawText, defaultCampus, defaultModality);
 
         for (ParsedSectionDto dto : parsedDtos) {
             Subject subject = subjectRepository.findByCodeAndStudyPlan(dto.subjectCode(), plan)
@@ -51,7 +65,7 @@ public class OfferParserService {
             section.setSubject(subject);
             section.setAcademicPeriod(period);
             section.setCourseCode(dto.courseCode());
-            section.setProfessors(List.of(dto.professors()));
+            section.setProfessors(List.of(dto.professors().split("\\s*,\\s*")));
             section.setCapacity(dto.capacity());
             section.setCampus(dto.campus());
             section.setModality(dto.modality().name());

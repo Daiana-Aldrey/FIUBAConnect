@@ -42,7 +42,7 @@ public class SectionEntity {
     @Column(name = "professor", nullable = false, length = 150)
     private List<String> professors = new ArrayList<>();
 
-    @Column(nullable = false)
+    @Column
     private Integer capacity;
 
     @Enumerated(EnumType.STRING)

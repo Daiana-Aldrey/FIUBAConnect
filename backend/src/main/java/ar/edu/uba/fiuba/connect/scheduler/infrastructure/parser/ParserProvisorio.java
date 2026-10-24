@@ -4,6 +4,9 @@ import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
 import ar.edu.uba.fiuba.connect.user.domain.Campus;
 import java.time.DayOfWeek;
 import org.springframework.stereotype.Component;
+import org.jsoup.Jsoup;
+import org.jsoup.nodes.Document;
+import org.jsoup.nodes.Element;
 
 import java.time.LocalTime;
 import java.time.format.DateTimeFormatter;
@@ -30,6 +33,74 @@ public class ParserProvisorio {
     private static final Pattern MODALITY_PATTERN = Pattern.compile("Modalidad:\\s*(PRESENCIAL|VIRTUAL|HIBRIDO)");
 
     public List<ParsedSectionDto> parseText(String rawText) {
+        return parseText(rawText, null, null);
+    }
+
+    public List<ParsedSectionDto> parseText(String rawText, Campus defaultCampus, Modality defaultModality) {
+        if (rawText.contains("comision-item")) {
+            return parseHtml(rawText, defaultCampus, defaultModality);
+        }
+        return parsePlainText(rawText, defaultCampus, defaultModality);
+    }
+
+    private List<ParsedSectionDto> parseHtml(String rawHtml, Campus defaultCampus, Modality defaultModality) {
+        if (defaultCampus == null || defaultModality == null) {
+            throw new IllegalArgumentException("La oferta HTML requiere sede y modalidad predeterminadas.");
+        }
+
+        List<ParsedSectionDto> parsedSections = new ArrayList<>();
+        Document document = Jsoup.parse(rawHtml);
+        for (Element card : document.select("a.comision-item")) {
+            String subjectCode = card.attr("data-codigo").trim();
+            String subjectName = card.attr("data-materia").trim();
+            String professors = card.attr("data-docentes").trim();
+            Element heading = card.selectFirst("h6");
+            if (subjectCode.isEmpty() || subjectName.isEmpty() || professors.isEmpty() || heading == null) {
+                throw new IllegalArgumentException("Tarjeta de comisión incompleta en la oferta HTML.");
+            }
+
+            Matcher courseMatcher = COURSE_PATTERN.matcher(heading.text());
+            if (!courseMatcher.find()) {
+                throw new IllegalArgumentException("No se pudo leer el código de curso: " + heading.text());
+            }
+
+            Matcher capacityMatcher = CAPACITY_PATTERN.matcher(card.select(".badge.bg-info").text());
+            Integer capacity = capacityMatcher.find()
+                    ? Integer.parseInt(capacityMatcher.group(1))
+                    : null;
+
+            List<ParsedScheduleDto> schedules = new ArrayList<>();
+            for (Element scheduleElement : card.select(".badge.bg-secondary")) {
+                Matcher scheduleMatcher = SCHEDULE_PATTERN.matcher(scheduleElement.text());
+                if (!scheduleMatcher.find()) {
+                    throw new IllegalArgumentException("Horario inválido: " + scheduleElement.text());
+                }
+                schedules.add(new ParsedScheduleDto(
+                        mapDay(scheduleMatcher.group(1)),
+                        LocalTime.parse(scheduleMatcher.group(2), TIME_FORMATTER),
+                        LocalTime.parse(scheduleMatcher.group(3), TIME_FORMATTER),
+                        scheduleMatcher.group(4)
+                ));
+            }
+
+            parsedSections.add(new ParsedSectionDto(
+                    subjectCode,
+                    subjectName,
+                    courseMatcher.group(1),
+                    professors,
+                    capacity,
+                    defaultCampus,
+                    defaultModality,
+                    schedules
+            ));
+        }
+        return parsedSections;
+    }
+
+    private List<ParsedSectionDto> parsePlainText(
+            String rawText,
+            Campus defaultCampus,
+            Modality defaultModality) {
         List<ParsedSectionDto> parsedSections = new ArrayList<>();
         String[] lines = rawText.split("\\r?\\n");
 
@@ -38,8 +109,8 @@ public class ParserProvisorio {
         String currentSubjectCode = null;
         String currentSubjectName = null;
         Integer currentCapacity = 0;
-        Campus currentCampus = null;
-        Modality currentModality = null;
+        Campus currentCampus = defaultCampus;
+        Modality currentModality = defaultModality;
         List<ParsedScheduleDto> currentSchedules = new ArrayList<>();
 
         for (String line : lines) {
@@ -60,8 +131,8 @@ public class ParserProvisorio {
                 currentCourseCode = courseMatcher.group(1);
                 currentProfessors = courseMatcher.group(2);
                 currentCapacity = 0;
-                currentCampus = null;
-                currentModality = null;
+                currentCampus = defaultCampus;
+                currentModality = defaultModality;
                 continue;
             }
 
@@ -78,8 +149,8 @@ public class ParserProvisorio {
                     currentCourseCode = null;
                     currentProfessors = null;
                     currentCapacity = 0;
-                    currentCampus = null;
-                    currentModality = null;
+                    currentCampus = defaultCampus;
+                    currentModality = defaultModality;
                     currentSchedules.clear();
                 }
                 currentSubjectCode = subjectMatcher.group(1);

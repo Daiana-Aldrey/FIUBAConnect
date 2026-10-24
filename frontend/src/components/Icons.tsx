@@ -145,6 +145,7 @@ export type IconName =
 interface GenericIconProps {
   name: IconName | string;
   size?: number;
+  style?: React.CSSProperties
 }
 
 export function Icon({ name, size = 20 }: GenericIconProps): JSX.Element {

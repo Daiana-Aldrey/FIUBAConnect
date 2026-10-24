@@ -7,7 +7,8 @@ import '../styles/app-layout.css';
 /** Marco de las pantallas internas. Login y registro conservan OnboardingLayout. */
 export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
   const { pathname } = useLocation();
-  const pageTitle = pathname === '/agenda' ? 'Agenda' : title;
+  const pageTitle = pathname === '/conexiones/cambio-comision' ? 'Cambio de comisión'
+    : pathname === '/conexiones' ? 'Conexiones' : pathname === '/agenda' ? 'Agenda' : title;
 
   return (
     <div className="app-shell">

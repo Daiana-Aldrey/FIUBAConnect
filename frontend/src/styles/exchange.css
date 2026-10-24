@@ -1,4 +1,3 @@
-/* Estilos del intercambio: utiliza los tokens del layout compartido. */
 .exchange-page { font-size: 13px; line-height: 1.6; }
 .exchange-page h1, .exchange-page h2 { font-family: var(--font-heading); color: var(--color-text); }
 .exchange-heading h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.25; letter-spacing: -1px; margin: 0 0 10px; }
@@ -73,3 +72,5 @@
 .exchange-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
 .exchange-empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--color-muted); line-height: 1.8; }
 .exchange-availability { margin: 22px 0; padding: 14px 18px; border-radius: 10px; background: var(--app-soft-green); color: var(--color-primary); font-size: 12px; }
+.exchange-page .exchange-button--danger { color: var(--color-error); border-color: var(--color-error); background: white; }
+.exchange-page .exchange-button--danger:hover:not(:disabled) { color: var(--color-error); border-color: var(--color-error); background: color-mix(in srgb, var(--color-error-bg) 35%, white); }

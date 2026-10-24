@@ -37,5 +37,7 @@ export function useExchange(gateway?: ExchangeGateway) {
     } finally { pending.current = false; setBusy(false); }
   }
   const publish = (request: NewExchangeRequest) => gateway ? perform(() => gateway.publish(request)) : Promise.resolve(false);
-  return { data, phase, error, busy, publish, retry: () => setRevision(value => value + 1) };
+  const cancel = (id: string) => gateway ? perform(() => gateway.cancel(id)) : Promise.resolve(false);
+  const respond = (id: string, decision: 'accept' | 'reject') => gateway ? perform(() => gateway.respond(id, decision)) : Promise.resolve(false);
+  return { data, phase, error, busy, publish, cancel, respond, retry: () => setRevision(value => value + 1) };
 }

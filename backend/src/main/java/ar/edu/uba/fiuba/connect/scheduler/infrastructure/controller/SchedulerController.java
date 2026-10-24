@@ -1,9 +1,9 @@
-package ar.edu.uba.fiuba.connect.scheduler.infra.controller;
+package ar.edu.uba.fiuba.connect.scheduler.infrastructure.controller;
 
 import ar.edu.uba.fiuba.connect.scheduler.application.SchedulePlannerService;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
-import ar.edu.uba.fiuba.connect.scheduler.infra.dto.SchedulerRequest;
-import ar.edu.uba.fiuba.connect.scheduler.infra.dto.SchedulerResponse;
+import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SchedulerRequest;
+import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SchedulerResponse;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;

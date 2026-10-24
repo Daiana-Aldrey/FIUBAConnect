@@ -1,4 +1,4 @@
-package ar.edu.uba.fiuba.connect.scheduler.infra.dto;
+package ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto;
 
 import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
 

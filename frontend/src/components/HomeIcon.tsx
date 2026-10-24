@@ -1,0 +1,33 @@
+import type { ReactNode } from 'react';
+
+const shapes = {
+  home: <><path d="m3 10 9-7 9 7v10H3z" /><path d="M9 20v-7h6v7" /></>,
+  calendar: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M7 3v4m10-4v4M3 11h18" /></>,
+  message: <><path d="M21 4H3v16l5-4h13z" /><path d="M7 8h10M7 12h6" /></>,
+  people: <><circle cx="9" cy="7" r="3" /><path d="M3 21v-3a6 6 0 0 1 12 0v3M16 4a3 3 0 0 1 0 6m2 4a5 5 0 0 1 3 4v3" /></>,
+  campus: <><path d="M3 21h18M6 21V7l6-4 6 4v14M10 21v-5h4v5M9 9h1m4 0h1m-6 3h1m4 0h1" /></>,
+  download: <><path d="M12 3v12m-5-5 5 5 5-5M4 18v3h16v-3" /></>,
+  grid: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
+  plus: <path d="M12 5v14M5 12h14" />,
+  chevron: <path d="m9 5 7 7-7 7" />,
+  arrow: <path d="M4 12h16m-6-6 6 6-6 6" />,
+  search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></>,
+  bell: <><path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5zM10 21h4" /></>,
+  book: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 17h16" /></>,
+  bookmark: <path d="M6 3h12v18l-6-4-6 4z" />,
+  filter: <path d="M4 6h16M7 12h10m-7 6h4" />,
+  user: <><circle cx="12" cy="8" r="4" /><path d="M4 21a8 8 0 0 1 16 0" /></>,
+  sparkle: <><path d="m12 3 2.5 6.5L21 12l-6.5 2.5L12 21l-2.5-6.5L3 12l6.5-2.5zM20 2v4m-2-2h4" /></>,
+} satisfies Record<string, ReactNode>;
+
+export type HomeIconName = keyof typeof shapes;
+
+/** SVG locales, sin dependencias de iconos. */
+export default function HomeIcon({ name, size = 20 }: { name: HomeIconName; size?: number }) {
+  return (
+    <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor"
+      strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true" focusable="false">
+      {shapes[name]}
+    </svg>
+  );
+}

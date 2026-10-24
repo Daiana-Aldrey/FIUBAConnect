@@ -1,0 +1,185 @@
+import type { JSX } from 'react';
+
+// Íconos simples en SVG (trazo), para no depender de librerías externas.
+type IconProps = { size?: number };
+
+const base = (size: number) => ({
+  width: size,
+  height: size,
+  viewBox: '0 0 24 24',
+  fill: 'none',
+  stroke: 'currentColor',
+  strokeWidth: 2,
+  strokeLinecap: 'round' as const,
+  strokeLinejoin: 'round' as const,
+  'aria-hidden': true,
+});
+
+export const ArrowRightIcon = ({ size = 22 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M5 12h14" />
+    <path d="m13 6 6 6-6 6" />
+  </svg>
+);
+
+export const CheckIcon = ({ size = 18 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="m5 12 5 5 9-10" />
+  </svg>
+);
+
+export const LockIcon = ({ size = 22 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="5" y="11" width="14" height="10" rx="2" />
+    <path d="M8 11V7a4 4 0 0 1 8 0v4" />
+  </svg>
+);
+
+export const MailIcon = ({ size = 22 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="3" y="5" width="18" height="14" rx="2" />
+    <path d="m3 7 9 6 9-6" />
+  </svg>
+);
+
+export const AlertIcon = ({ size = 22 }: IconProps) => (
+  <svg {...base(size)}>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 8v5" />
+    <path d="M12 16h.01" />
+  </svg>
+);
+
+// Íconos de intereses y navegación
+
+export const UsersIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <circle cx="9" cy="8" r="3.5" />
+    <path d="M3 20v-1a6 6 0 0 1 12 0v1" />
+    <path d="M16 4.5a3.5 3.5 0 0 1 0 7" />
+    <path d="M18 14a5 5 0 0 1 3 4.5V20" />
+  </svg>
+);
+
+export const GridIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="4" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="4" width="6.5" height="6.5" rx="1.5" />
+    <rect x="4" y="13.5" width="6.5" height="6.5" rx="1.5" />
+    <rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1.5" />
+  </svg>
+);
+
+export const BookIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <rect x="5" y="3" width="14" height="18" rx="2" />
+    <path d="M5 17h14" />
+  </svg>
+);
+
+export const SparkleIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M12 3v6M9 6h6" />
+    <path d="M6 13v5M3.5 15.5h5" />
+    <path d="M18 13v5M15.5 15.5h5" />
+  </svg>
+);
+
+export const SearchIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <circle cx="11" cy="11" r="6.5" />
+    <path d="m16 16 4.5 4.5" />
+  </svg>
+);
+
+export const PaletteIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M12 3a9 9 0 1 0 0 18c1.2 0 1.8-.8 1.8-1.7 0-1.1-.9-1.6-.9-2.6 0-1 .8-1.7 1.8-1.7H17a4 4 0 0 0 4-4C21 6.5 17 3 12 3z" />
+    <circle cx="7.5" cy="11" r="1" />
+    <circle cx="10" cy="7" r="1" />
+    <circle cx="14.5" cy="7" r="1" />
+  </svg>
+);
+
+export const BuildingIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M4 21h16" />
+    <path d="M6 21V9l6-5 6 5v12" />
+    <path d="M10 12h.01M14 12h.01M10 16h.01M14 16h.01" />
+  </svg>
+);
+
+export const ChatIcon = ({ size = 26 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M4 4h16v12H9l-5 4z" />
+    <path d="M8 9h8M8 12h5" />
+  </svg>
+);
+
+export const ChevronDownIcon = ({ size = 20 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="m6 9 6 6 6-6" />
+  </svg>
+);
+
+// --- Adaptador Dinámico para usar por Nombre ---
+
+export type IconName =
+  | 'arrow'
+  | 'check'
+  | 'lock'
+  | 'mail'
+  | 'message'
+  | 'forum'
+  | 'alert'
+  | 'users'
+  | 'grid'
+  | 'book'
+  | 'sparkles'
+  | 'search'
+  | 'palette'
+  | 'building'
+  | 'chevron-down'
+  | 'refresh';
+
+interface GenericIconProps {
+  name: IconName | string;
+  size?: number;
+}
+
+export function Icon({ name, size = 20 }: GenericIconProps): JSX.Element {
+  switch (name) {
+    case 'arrow':
+      return <ArrowRightIcon size={size} />;
+    case 'check':
+      return <CheckIcon size={size} />;
+    case 'lock':
+      return <LockIcon size={size} />;
+    case 'mail':
+      return <MailIcon size={size} />;
+    case 'message':
+    case 'forum':
+      return <ChatIcon size={size} />;
+    case 'alert':
+      return <AlertIcon size={size} />;
+    case 'users':
+      return <UsersIcon size={size} />;
+    case 'grid':
+      return <GridIcon size={size} />;
+    case 'book':
+      return <BookIcon size={size} />;
+    case 'sparkles':
+    case 'refresh':
+      return <SparkleIcon size={size} />;
+    case 'search':
+      return <SearchIcon size={size} />;
+    case 'palette':
+      return <PaletteIcon size={size} />;
+    case 'building':
+      return <BuildingIcon size={size} />;
+    case 'chevron-down':
+      return <ChevronDownIcon size={size} />;
+    default:
+      return <GridIcon size={size} />;
+  }
+}

@@ -35,23 +35,32 @@ FIUBAConnect/
 - Docker + Docker Compose
 - Node.js 20+ (cuando exista el frontend)
 
+
 ## Puesta en marcha
 
+### Terminal 1 — Backend
 ```bash
-# 1. Variables de entorno
-make env                     # o: cp .env.example .env
-
-# 2. Base de datos
-make up                      # levanta PostgreSQL y espera al healthcheck
-
-# 3. Backend
-make boot                    # http://localhost:8080/api
+make env     # solo la primera vez; completar credenciales en .env
+make up      # PostgreSQL
+make boot    # backend en http://localhost:8080/api
 ```
+
+### Terminal 2 — Frontend
+```bash
+cd frontend
+npm install  # solo la primera vez o al cambiar dependencias
+npm run dev  # frontend en http://localhost:5173
+```
+
+### Uso
+Abrir **http://localhost:5173**. El login con Google se inicia desde el frontend
+y, al terminar, vuelve a él. Ambas terminales deben quedar corriendo.
 
 Verificaciones:
 
 - Health: <http://localhost:8080/api/actuator/health>
 - Swagger: <http://localhost:8080/api/swagger-ui.html>
+
 
 ## Comandos
 

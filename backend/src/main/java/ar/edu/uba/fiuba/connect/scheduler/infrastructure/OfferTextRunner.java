@@ -1,5 +1,7 @@
 package ar.edu.uba.fiuba.connect.scheduler.infrastructure;
 
+import ar.edu.uba.fiuba.connect.career.domain.Career;
+import ar.edu.uba.fiuba.connect.career.infrastructure.CareerRepository;
 import ar.edu.uba.fiuba.connect.department.domain.Department;
 import ar.edu.uba.fiuba.connect.department.infrastructure.DepartmentRepository;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.OfferParserService;
@@ -19,6 +21,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.LocalDate;
 import java.util.Optional;
 
 @Component
@@ -32,6 +35,7 @@ public class OfferTextRunner implements CommandLineRunner {
     private final AcademicPeriodRepository periodRepository;
     private final StudyPlanRepository planRepository;
     private final DepartmentRepository departmentRepository;
+    private final CareerRepository careerRepository;
 
     @Value("${app.scheduler.default-campus:PASEO_COLON}")
     private Campus defaultCampus;
@@ -47,20 +51,26 @@ public class OfferTextRunner implements CommandLineRunner {
             return;
         }
 
-        Optional<AcademicPeriod> period = periodRepository.findAll().stream().findFirst();
-        Optional<StudyPlan> plan = planRepository.findAll().stream().findFirst();
-        Optional<Department> department = departmentRepository.findAll().stream().findFirst();
-        if (period.isEmpty() || plan.isEmpty() || department.isEmpty()) {
-            LOGGER.warn("Se omite la ingesta: falta un período, plan de estudio o departamento cargado.");
+        Optional<Career> career = careerRepository.findByCode("036");
+        Optional<Department> department = departmentRepository.findById("75");
+        if (career.isEmpty() || department.isEmpty()) {
+            LOGGER.warn("Se omite la ingesta: faltan la carrera seed 036 o el departamento 75.");
             return;
         }
+
+        AcademicPeriod period = periodRepository.findByYearAndSemester(2026, 2)
+            .orElseGet(() -> periodRepository.save(new AcademicPeriod(
+                2026, 2, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 12, 31))));
+        StudyPlan plan = planRepository.findByCareerAndCode(career.get(), "DEV-2026")
+            .orElseGet(() -> planRepository.save(new StudyPlan(
+                career.get(), "DEV-2026", "Plan demo 2026", true)));
 
         try {
             String rawText = Files.readString(textFile, StandardCharsets.UTF_8);
             int count = offerParserService.parseAndIngestText(
-                    rawText, period.get(), plan.get(), department.get(), defaultCampus, defaultModality);
+                    rawText, period, plan, department.get(), defaultCampus, defaultModality);
             if (count == 0) {
-                LOGGER.warn("No se reconocieron comisiones en {}.", textFile);
+                LOGGER.info("La oferta ya estaba cargada o no contiene nuevas comisiones: {}.", textFile);
                 return;
             }
             LOGGER.info("Oferta académica cargada desde {}: {} comisiones.", textFile, count);

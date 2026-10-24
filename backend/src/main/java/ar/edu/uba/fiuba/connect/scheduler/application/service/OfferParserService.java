@@ -54,12 +54,18 @@ public class OfferParserService {
             Campus defaultCampus,
             Modality defaultModality) {
         List<ParsedSectionDto> parsedDtos = parser.parseText(rawText, defaultCampus, defaultModality);
+        int ingestedSections = 0;
 
         for (ParsedSectionDto dto : parsedDtos) {
             Subject subject = subjectRepository.findByCodeAndStudyPlan(dto.subjectCode(), plan)
                 .orElseGet(() -> subjectRepository.save(
                         new Subject(plan, dto.subjectCode(), dto.subjectName(), defaultDepartment)
                 ));
+
+            if (sectionRepository.existsByAcademicPeriodAndSubjectAndCourseCode(
+                    period, subject, dto.courseCode())) {
+                continue;
+            }
 
             SectionEntity section = new SectionEntity();
             section.setSubject(subject);
@@ -71,6 +77,7 @@ public class OfferParserService {
             section.setModality(dto.modality().name());
 
             SectionEntity savedSection = sectionRepository.save(section);
+            ingestedSections++;
 
             for (ParsedScheduleDto scheduleDto : dto.schedules()) {
                 SectionScheduleEntity schedule = new SectionScheduleEntity();
@@ -84,6 +91,6 @@ public class OfferParserService {
             }
         }
 
-        return parsedDtos.size();
+        return ingestedSections;
     }
 }

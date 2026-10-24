@@ -3,6 +3,7 @@ package ar.edu.uba.fiuba.connect.scheduler.application;
 import ar.edu.uba.fiuba.connect.department.domain.Department;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.OfferParserService;
 import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
+import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionEntity;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionScheduleEntity;
@@ -12,6 +13,7 @@ import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionScheduleRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SubjectRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.parser.ParserProvisorio;
+import ar.edu.uba.fiuba.connect.user.domain.Campus;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
@@ -52,6 +54,8 @@ class OfferParserServiceIntegrationTest {
         TA045 Taller de Programación
         Comisión Curso 01 - Azcurra
         Cupo: 40
+        Sede: PASEO_COLON
+        Modalidad: PRESENCIAL
         Viernes 18:00-22:00 (Práctica)
         """;
 
@@ -68,6 +72,8 @@ class OfferParserServiceIntegrationTest {
     verify(sectionRepository).save(sectionCaptor.capture());
     assertThat(sectionCaptor.getValue().getCourseCode()).isEqualTo("01");
     assertThat(sectionCaptor.getValue().getCapacity()).isEqualTo(40);
+    assertThat(sectionCaptor.getValue().getCampus()).isEqualTo(Campus.PASEO_COLON);
+    assertThat(sectionCaptor.getValue().getModality()).isEqualTo(Modality.PRESENCIAL.name());
 
     var scheduleCaptor = org.mockito.ArgumentCaptor.forClass(SectionScheduleEntity.class);
     verify(scheduleRepository).save(scheduleCaptor.capture());

@@ -32,6 +32,13 @@ public class AcademicPeriod {
     protected AcademicPeriod() {
     }
 
+    public AcademicPeriod(Integer year, Integer semester, LocalDate startDate, LocalDate endDate) {
+        this.year = year;
+        this.semester = semester;
+        this.startDate = startDate;
+        this.endDate = endDate;
+    }
+
     public Long getId() { return id; }
     public Integer getYear() { return year; }
     public Integer getSemester() { return semester; }

@@ -53,6 +53,8 @@ public class OfferParserService {
             section.setCourseCode(dto.courseCode());
             section.setProfessors(List.of(dto.professors()));
             section.setCapacity(dto.capacity());
+            section.setCampus(dto.campus());
+            section.setModality(dto.modality().name());
 
             SectionEntity savedSection = sectionRepository.save(section);
 

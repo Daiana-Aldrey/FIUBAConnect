@@ -1,5 +1,7 @@
 package ar.edu.uba.fiuba.connect.scheduler.infrastructure.parser;
 
+import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
+import ar.edu.uba.fiuba.connect.user.domain.Campus;
 import java.time.DayOfWeek;
 import org.springframework.stereotype.Component;
 
@@ -24,6 +26,8 @@ public class ParserProvisorio {
     );
 
     private static final Pattern CAPACITY_PATTERN = Pattern.compile("Cupo:\\s*(\\d+)");
+    private static final Pattern CAMPUS_PATTERN = Pattern.compile("Sede:\\s*(PASEO_COLON|LAS_HERAS)");
+    private static final Pattern MODALITY_PATTERN = Pattern.compile("Modalidad:\\s*(PRESENCIAL|VIRTUAL|HIBRIDO)");
 
     public List<ParsedSectionDto> parseText(String rawText) {
         List<ParsedSectionDto> parsedSections = new ArrayList<>();
@@ -34,6 +38,8 @@ public class ParserProvisorio {
         String currentSubjectCode = null;
         String currentSubjectName = null;
         Integer currentCapacity = 0;
+        Campus currentCampus = null;
+        Modality currentModality = null;
         List<ParsedScheduleDto> currentSchedules = new ArrayList<>();
 
         for (String line : lines) {
@@ -46,13 +52,16 @@ public class ParserProvisorio {
                 if (currentCourseCode != null && currentSubjectCode != null) {
                     parsedSections.add(new ParsedSectionDto(
                             currentSubjectCode, currentSubjectName, currentCourseCode,
-                            currentProfessors, currentCapacity, new ArrayList<>(currentSchedules)
+                            currentProfessors, currentCapacity, currentCampus, currentModality,
+                            new ArrayList<>(currentSchedules)
                     ));
                     currentSchedules.clear();
                 }
                 currentCourseCode = courseMatcher.group(1);
                 currentProfessors = courseMatcher.group(2);
                 currentCapacity = 0;
+                currentCampus = null;
+                currentModality = null;
                 continue;
             }
 
@@ -63,11 +72,14 @@ public class ParserProvisorio {
                         && !currentSubjectCode.equals(subjectMatcher.group(1))) {
                     parsedSections.add(new ParsedSectionDto(
                             currentSubjectCode, currentSubjectName, currentCourseCode,
-                            currentProfessors, currentCapacity, new ArrayList<>(currentSchedules)
+                            currentProfessors, currentCapacity, currentCampus, currentModality,
+                            new ArrayList<>(currentSchedules)
                     ));
                     currentCourseCode = null;
                     currentProfessors = null;
                     currentCapacity = 0;
+                    currentCampus = null;
+                    currentModality = null;
                     currentSchedules.clear();
                 }
                 currentSubjectCode = subjectMatcher.group(1);
@@ -78,6 +90,18 @@ public class ParserProvisorio {
             Matcher capacityMatcher = CAPACITY_PATTERN.matcher(trimmedLine);
             if (capacityMatcher.find()) {
                 currentCapacity = Integer.parseInt(capacityMatcher.group(1));
+                continue;
+            }
+
+            Matcher campusMatcher = CAMPUS_PATTERN.matcher(trimmedLine);
+            if (campusMatcher.find()) {
+                currentCampus = Campus.valueOf(campusMatcher.group(1));
+                continue;
+            }
+
+            Matcher modalityMatcher = MODALITY_PATTERN.matcher(trimmedLine);
+            if (modalityMatcher.find()) {
+                currentModality = Modality.valueOf(modalityMatcher.group(1));
                 continue;
             }
 
@@ -99,7 +123,8 @@ public class ParserProvisorio {
         if (currentCourseCode != null && currentSubjectCode != null) {
             parsedSections.add(new ParsedSectionDto(
                     currentSubjectCode, currentSubjectName, currentCourseCode,
-                    currentProfessors, currentCapacity, new ArrayList<>(currentSchedules)
+                    currentProfessors, currentCapacity, currentCampus, currentModality,
+                    new ArrayList<>(currentSchedules)
             ));
         }
 

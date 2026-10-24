@@ -35,6 +35,13 @@ public class StudyPlan {
     protected StudyPlan() {
     }
 
+    public StudyPlan(Career career, String code, String name, boolean active) {
+        this.career = career;
+        this.code = code;
+        this.name = name;
+        this.isActive = active;
+    }
+
     public Long getId() { return id; }
     public Career getCareer() { return career; }
     public String getCode() { return code; }

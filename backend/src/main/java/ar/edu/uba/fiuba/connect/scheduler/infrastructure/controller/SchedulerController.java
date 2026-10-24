@@ -39,6 +39,6 @@ public class SchedulerController {
                 request.preferences()
         );
 
-        return ResponseEntity.ok(SchedulerResponse.from(plans));
+        return ResponseEntity.ok(SchedulerResponse.from(plans.stream().limit(3).toList()));
     }
 }

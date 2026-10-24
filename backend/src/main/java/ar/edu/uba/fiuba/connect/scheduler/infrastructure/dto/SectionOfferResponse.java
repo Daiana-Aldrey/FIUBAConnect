@@ -8,7 +8,10 @@ import ar.edu.uba.fiuba.connect.user.domain.Campus;
 
 import java.time.DayOfWeek;
 import java.time.format.DateTimeFormatter;
+import java.text.Normalizer;
 import java.util.List;
+import java.util.Locale;
+import java.util.stream.Collectors;
 
 public record SectionOfferResponse(
         String id,
@@ -40,7 +43,7 @@ public record SectionOfferResponse(
                 section.getSubject().getCode(),
                 section.getSubject().getName(),
                 section.getCourseCode(),
-                String.join(", ", section.getProfessors()),
+                visibleProfessors(section.getProfessors()),
                 section.getCampus(),
                 Modality.valueOf(section.getModality()),
                 summary,
@@ -53,6 +56,33 @@ public record SectionOfferResponse(
         String[] colors = { "violet", "blue", "green", "orange" };
         return colors[Math.floorMod(subjectCode.hashCode(), colors.length)];
     }
+
+        private static String visibleProfessors(List<String> professors) {
+                String visible = professors.stream()
+                                .filter(SectionOfferResponse::hasVisibleRank)
+                                .collect(Collectors.joining(", "));
+                return visible.isEmpty() ? "Sin docentes de los cargos seleccionados" : visible;
+        }
+
+        private static boolean hasVisibleRank(String professor) {
+                String normalized = Normalizer.normalize(professor, Normalizer.Form.NFD)
+                                .replaceAll("\\p{M}", "")
+                                .toLowerCase(Locale.ROOT);
+                return normalized.contains("profesor/a adjunto/a")
+                                || normalized.contains("jefe/a trabajos practicos");
+        }
+
+        private static String dayNameInSpanish(DayOfWeek day) {
+                return switch (day) {
+                        case MONDAY -> "Lunes";
+                        case TUESDAY -> "Martes";
+                        case WEDNESDAY -> "Miércoles";
+                        case THURSDAY -> "Jueves";
+                        case FRIDAY -> "Viernes";
+                        case SATURDAY -> "Sábado";
+                        case SUNDAY -> "Domingo";
+                };
+        }
 
     public record ScheduleResponse(
             Day day,
@@ -74,7 +104,7 @@ public record SectionOfferResponse(
             };
             return new ScheduleResponse(
                     day,
-                    dayOfWeek.name(),
+                    dayNameInSpanish(dayOfWeek),
                     schedule.getStartTime().format(TIME_FORMAT),
                     schedule.getEndTime().format(TIME_FORMAT),
                     schedule.getClassType()

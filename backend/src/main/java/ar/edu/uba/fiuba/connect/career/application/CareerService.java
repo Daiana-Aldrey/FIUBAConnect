@@ -28,7 +28,7 @@ public class CareerService {
 
     @Transactional(readOnly = true)
     public Optional<Career> findByCode(String code) {
-        return careerRepository.findById(code);
+        return careerRepository.findByCode(code);
     }
 
     @Transactional(readOnly = true)

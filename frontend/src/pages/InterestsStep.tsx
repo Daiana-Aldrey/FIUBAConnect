@@ -95,7 +95,7 @@ export default function InterestsStep() {
   );
 
   return (
-    <OnboardingLayout currentStep={3} completedSteps={2} footer={footer} className="onboarding--interests">
+    <OnboardingLayout currentStep={3} completedSteps={2} footer={footer} className="onboarding--interests" showLogout>
       <section className="interests-section">
         <p className="eyebrow">Personalizá tu experiencia</p>
         <h2 className="title">¿Qué te interesa?</h2>

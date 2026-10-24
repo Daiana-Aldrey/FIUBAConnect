@@ -2,6 +2,7 @@ import { useState, useEffect, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { Icon, type IconName } from '../components/Icons';
+import { resolveAvatarUrl, saveAvatar, uploadAvatar } from '../api/profile';
 
 import "../styles/avatarStep.css";
 
@@ -97,24 +98,17 @@ const AVATAAARS_MALE_HAIR = [
 
 const AVATAAARS_ALL_HAIR = [...AVATAAARS_FEMALE_HAIR, ...AVATAAARS_MALE_HAIR];
 
-async function persistAvatarToBackend(avatarUrl: string): Promise<boolean> {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  const csrfToken = match ? decodeURIComponent(match[1]) : null;
-
-  try {
-    const res = await fetch('/api/users/me/avatar', {
-      method: 'PUT',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}),
-      },
-      body: JSON.stringify({ avatarUrl }),
-    });
-    return res.ok;
-  } catch {
-    return false;
+/**
+ * Guarda el avatar en el backend y devuelve la URL con la que quedó guardado.
+ * Una foto propia se sube como archivo (no entra como data URL en la base).
+ */
+async function persistAvatarToBackend(avatarUrl: string, customFile: File | null): Promise<string> {
+  if (customFile) {
+    const { avatarUrl: uploadedUrl } = await uploadAvatar(customFile);
+    return resolveAvatarUrl(uploadedUrl) ?? avatarUrl;
   }
+  await saveAvatar(avatarUrl);
+  return avatarUrl;
 }
 
 interface AvatarStepProps {
@@ -133,6 +127,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
 
   // Foto subida
   const [customImageUrl, setCustomImageUrl] = useState<string | null>(null);
+  const [customImageFile, setCustomImageFile] = useState<File | null>(null);
   const [uploadError, setUploadError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -182,7 +177,10 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
 
     const reader = new FileReader();
     reader.onload = (e) => {
-      if (e.target?.result) setCustomImageUrl(e.target.result as string);
+      if (e.target?.result) {
+        setCustomImageUrl(e.target.result as string);
+        setCustomImageFile(file);
+      }
     };
     reader.readAsDataURL(file);
   };
@@ -196,7 +194,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
       
       if (!savedUrl.startsWith('https://api.dicebear.com/')) {
         setAvatarStyle('custom');
-        setCustomImageUrl(savedUrl);
+        setCustomImageUrl(resolveAvatarUrl(savedUrl));
         return;
       }
 
@@ -284,21 +282,20 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
       }
     };
 
-    // El backend es la fuente de verdad: localStorage puede tener el avatar de
-    // otra cuenta usada antes en el mismo navegador.
+    // Primero el avatar guardado en el backend; si no hay, el último elegido en este navegador
+    // (al cerrar sesión se borra, así no pasa a la cuenta de otra persona).
+    const restoreLocal = () => {
+      const localAvatar = localStorage.getItem('user_avatar');
+      if (isMounted && localAvatar) restoreFromUrl(localAvatar);
+    };
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!isMounted) return;
-        if (data) {
-          if (data.avatarUrl) restoreFromUrl(data.avatarUrl);
-          else localStorage.removeItem('user_avatar');
-          return;
-        }
-        const localAvatar = localStorage.getItem('user_avatar');
-        if (localAvatar) restoreFromUrl(localAvatar);
+        if (data?.avatarUrl) restoreFromUrl(data.avatarUrl);
+        else restoreLocal();
       })
-      .catch(() => {});
+      .catch(restoreLocal);
 
     return () => {
       isMounted = false;
@@ -417,9 +414,18 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
 
   const handleSaveAndContinue = async () => {
     setSaving(true);
-    await persistAvatarToBackend(currentAvatarUrl);
+    let savedUrl = currentAvatarUrl;
+    try {
+      savedUrl = await persistAvatarToBackend(
+        currentAvatarUrl,
+        avatarStyle === 'custom' ? customImageFile : null,
+      );
+    } catch (err) {
+      // Si falla el backend queda guardado en este navegador, como antes
+      console.error('No se pudo guardar el avatar en el servidor:', err);
+    }
     localStorage.setItem('user_avatar_type', 'CUSTOM');
-    localStorage.setItem('user_avatar', currentAvatarUrl);
+    localStorage.setItem('user_avatar', savedUrl);
 
     window.dispatchEvent(new Event('avatarUpdated'));
 
@@ -811,7 +817,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
 
 
   return (
-    <OnboardingLayout currentStep={2} completedSteps={1} footer={footer}>
+    <OnboardingLayout currentStep={2} completedSteps={1} footer={footer} showLogout>
       <p className="eyebrow">HACÉLO TUYO</p>
       <h2 className="title">Creá tu avatar</h2>
       <p className="lead">Personalizá tu avatar o subí una foto desde tu dispositivo.</p>

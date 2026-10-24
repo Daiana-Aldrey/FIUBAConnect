@@ -16,7 +16,24 @@ export interface CurrentUser {
  * las llamadas a /api desde el frontend la envían igual.
  */
 const BACKEND_URL = import.meta.env.VITE_BACKEND_URL ?? 'http://localhost:8080';
-export const GOOGLE_LOGIN_URL = `${BACKEND_URL}/api/oauth2/authorization/google`;
+const GOOGLE_LOGIN_URL = `${BACKEND_URL}/api/oauth2/authorization/google`;
+
+/** Marca que el usuario cerró sesión: el próximo login pide elegir la cuenta de Google. */
+const SELECT_ACCOUNT_KEY = 'fiuba-connect-select-account';
+
+/**
+ * URL del botón de login. Normalmente Google entra directo con la cuenta ya abierta;
+ * después de cerrar sesión se pide elegir la cuenta, para que pueda entrar otra persona.
+ */
+export function googleLoginUrl(): string {
+  let selectAccount = false;
+  try {
+    selectAccount = localStorage.getItem(SELECT_ACCOUNT_KEY) !== null;
+  } catch {
+    // Sin acceso a localStorage se usa el login normal
+  }
+  return selectAccount ? `${GOOGLE_LOGIN_URL}?select_account` : GOOGLE_LOGIN_URL;
+}
 
 /**
  * Devuelve el usuario logueado, o null si no hay sesión (el backend responde 401).
@@ -35,6 +52,8 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUse
   if (!response.ok) {
     throw new Error(`Error ${response.status} al consultar la sesión`);
   }
+  // Ya entró alguien: el próximo login vuelve a ser directo
+  localStorage.removeItem(SELECT_ACCOUNT_KEY);
   return response.json();
 }
 
@@ -50,4 +69,27 @@ export function loginErrorMessage(code: string | null): string | null {
     default:
       return 'No pudimos validar tu cuenta. Intentá de nuevo.';
   }
+}
+
+/**
+ * Cierra la sesión en el backend y borra los datos locales del usuario,
+ * para que otra persona pueda entrar desde la misma computadora.
+ */
+export async function logout(): Promise<void> {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+
+  const response = await fetch('/api/logout', {
+    method: 'POST',
+    credentials: 'include',
+    headers: csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {},
+  });
+  if (!response.ok) {
+    throw new Error(`Error ${response.status} al cerrar la sesión`);
+  }
+
+  localStorage.removeItem('user_avatar');
+  localStorage.removeItem('user_avatar_type');
+  sessionStorage.removeItem('fiuba-connect-return-to');
+  localStorage.setItem(SELECT_ACCOUNT_KEY, '1');
 }

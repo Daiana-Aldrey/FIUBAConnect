@@ -127,7 +127,7 @@ export async function saveAvatar(avatarUrl: string): Promise<{ message: string; 
   const csrfToken = match ? decodeURIComponent(match[1]) : null;
 
   const response = await fetch('/api/users/me/avatar', {
-    method: 'PUT',
+    method: 'PATCH',
     credentials: 'include',
     headers: {
       'Content-Type': 'application/json',
@@ -141,4 +141,35 @@ export async function saveAvatar(avatarUrl: string): Promise<{ message: string; 
   }
 
   return response.json();
+}
+
+/** Sube una foto propia como avatar. El backend la guarda y devuelve su ruta. */
+export async function uploadAvatar(file: File): Promise<{ message: string; avatarUrl: string }> {
+  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
+  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+
+  const formData = new FormData();
+  formData.append('file', file);
+
+  const response = await fetch('/api/users/me/avatar/upload', {
+    method: 'POST',
+    credentials: 'include',
+    headers: csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {},
+    body: formData,
+  });
+
+  if (!response.ok) {
+    throw new Error('No se pudo subir la imagen del avatar.');
+  }
+
+  return response.json();
+}
+
+/**
+ * Las fotos subidas se guardan como "/uploads/avatars/..." (relativo al backend, que vive en /api).
+ * Esto las convierte en una URL que el navegador puede cargar.
+ */
+export function resolveAvatarUrl(avatarUrl: string | null | undefined): string | null {
+  if (!avatarUrl) return null;
+  return avatarUrl.startsWith('/uploads/') ? `/api${avatarUrl}` : avatarUrl;
 }

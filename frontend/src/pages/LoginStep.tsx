@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { AlertIcon, LockIcon, MailIcon } from '../components/Icons';
-import { fetchCurrentUser, GOOGLE_LOGIN_URL, loginErrorMessage } from '../api/auth';
+import { fetchCurrentUser, googleLoginUrl, loginErrorMessage } from '../api/auth';
 import '../styles/login.css';
 
 type Status = 'loading' | 'anonymous' | 'error';
@@ -63,7 +63,7 @@ export default function LoginStep() {
         {status === 'anonymous' && (
           <div className="login-card__action">
             <span className="field-label">Correo institucional</span>
-            <a className="btn btn--outline btn--block" href={GOOGLE_LOGIN_URL}>
+            <a className="btn btn--outline btn--block" href={googleLoginUrl()}>
               <MailIcon />
               Ingresar con mi cuenta @fi.uba.ar
             </a>

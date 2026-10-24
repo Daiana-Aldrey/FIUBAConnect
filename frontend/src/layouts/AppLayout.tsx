@@ -1,6 +1,7 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar';
 import HomeIcon from '../components/HomeIcon';
+import LogoutButton from '../components/LogoutButton';
 import '../styles/app-layout.css';
 
 /** Marco de las pantallas internas. Login y registro conservan OnboardingLayout. */
@@ -25,6 +26,7 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
             <button className="app-icon-button" type="button" disabled aria-label="Notificaciones (próximamente)" title="Próximamente">
               <HomeIcon name="bell" />
             </button>
+            <LogoutButton className="app-logout" />
           </div>
         </header>
         <main id="app-content" className="app-content" tabIndex={-1}>

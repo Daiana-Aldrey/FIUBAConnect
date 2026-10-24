@@ -1,6 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import HomeIcon, { type HomeIconName } from './HomeIcon';
+import { resolveAvatarUrl } from '../api/profile';
 
 const sections: { label: string; icon: HomeIconName }[] = [
   { label: 'Planificador', icon: 'grid' },
@@ -25,8 +26,8 @@ export default function AppSidebar() {
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((profileData: ProfileData | null) => {
-        // Solo usar localStorage si no hay respuesta del backend (puede ser de otra cuenta)
-        const finalAvatar = profileData ? profileData.avatarUrl : localAvatar;
+        // Al cerrar sesión se borra localStorage, así que no queda el avatar de otra cuenta
+        const finalAvatar = resolveAvatarUrl(profileData?.avatarUrl) || localAvatar;
         setAvatarUrl(finalAvatar || null);
 
         if (profileData?.firstName) {

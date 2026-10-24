@@ -224,7 +224,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
 
   if (onboarding) {
     return (
-      <OnboardingLayout currentStep={1} completedSteps={1} hideUpcomingSteps>
+      <OnboardingLayout currentStep={1} completedSteps={1} hideUpcomingSteps showLogout>
         <section className="personal-onboarding">{content}</section>
       </OnboardingLayout>
     );

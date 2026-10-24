@@ -108,6 +108,29 @@ body {
   overflow-y: auto;
 }
 
+.aside__top {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.aside__logout {
+  padding: 6px 12px;
+  border: 1px solid var(--color-aside-muted);
+  border-radius: 20px;
+  background: transparent;
+  color: var(--color-aside-text);
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.aside__logout:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
 /* Columna Blanca Derecha */
 .onboarding__main {
   background: var(--color-bg);

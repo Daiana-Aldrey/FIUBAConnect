@@ -1,0 +1,75 @@
+/* Estilos del intercambio: utiliza los tokens del layout compartido. */
+.exchange-page { font-size: 13px; line-height: 1.6; }
+.exchange-page h1, .exchange-page h2 { font-family: var(--font-heading); color: var(--color-text); }
+.exchange-heading h1 { font-size: clamp(26px, 3vw, 34px); line-height: 1.25; letter-spacing: -1px; margin: 0 0 10px; }
+.exchange-heading > p:last-child { color: var(--color-muted); margin: 0; font-size: 14px; }
+.exchange-page .exchange-eyebrow { display: flex; align-items: center; gap: 8px; margin: 0 0 8px; color: var(--color-accent); font-size: 10px; font-weight: 700; text-transform: uppercase; letter-spacing: .7px; }
+.exchange-feedback { min-height: 28px; padding: 6px 0; color: var(--color-accent); font-size: 12px; }
+.exchange-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 22px; align-items: start; }
+.exchange-panel { min-width: 0; padding: 26px; border: 1px solid var(--app-border); border-radius: 14px; background: var(--app-surface); box-shadow: 0 3px 10px #10302c03; }
+.exchange-panel h2 { font-size: 20px; letter-spacing: -.4px; line-height: 1.4; margin: 0 0 20px; }
+.exchange-form label { display: block; font-weight: 600; margin: 0 0 8px; }
+.exchange-form select { width: 100%; min-width: 0; height: 46px; padding: 0 10px; border: 1px solid var(--app-border); border-radius: 8px; background: white; color: var(--color-text); font: inherit; text-overflow: ellipsis; }
+.exchange-form select:disabled { background: var(--app-bg); color: var(--color-muted); cursor: not-allowed; }
+.exchange-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; margin-top: 20px; }
+.exchange-muted { color: var(--color-muted); margin: 18px 0; line-height: 1.8; }
+.exchange-page .exchange-button { display: inline-flex; align-items: center; justify-content: center; min-height: 42px; padding: 10px 16px; border: 1px solid var(--app-border); border-radius: 8px; background: white; color: var(--color-primary); font-size: 12px; font-weight: 600; line-height: 1.4; cursor: pointer; }
+.exchange-page .exchange-button:hover:not(:disabled) { background: var(--app-soft-green); border-color: var(--color-accent); }
+.exchange-page .exchange-button--primary { background: var(--color-primary); color: white; border-color: var(--color-primary); }
+.exchange-page .exchange-button--primary:hover:not(:disabled) { background: var(--color-accent); }
+.exchange-page .exchange-button:disabled { cursor: default; opacity: .55; }
+.exchange-page .exchange-button--small { min-height: 34px; padding: 7px 12px; font-size: 11px; }
+.exchange-match--active { border-color: var(--color-accent); border-top: 3px solid var(--color-accent); }
+.exchange-detail { min-width: 0; scroll-margin-top: 24px; border-radius: 14px; }
+.exchange-directions { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.exchange-directions > div { padding: 16px; border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-bg); }
+.exchange-directions > div > span, .exchange-directions small { display: block; color: var(--color-muted); font-size: 11px; }
+.exchange-directions strong { display: block; font-size: 22px; color: var(--color-primary); margin: 4px 0; }
+.exchange-directions strong span { color: var(--color-accent); padding: 0 6px; }
+.exchange-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.exchange-actions > button { flex: 1; }
+.exchange-notice, .exchange-contact { padding: 14px; background: var(--app-soft-green); border-radius: 10px; color: var(--color-primary); }
+.exchange-contact { margin-top: 18px; }
+.exchange-contact strong, .exchange-contact span, .exchange-contact a { display: block; overflow-wrap: anywhere; }
+.exchange-contact a { color: var(--color-accent); margin-top: 4px; }
+.exchange-contact p { font-size: 11px; margin-bottom: 0; }
+.exchange-requests { margin-top: 24px; }
+.exchange-list-heading { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 18px; }
+.exchange-list-heading h2 { margin-bottom: 0; }
+.exchange-count { padding: 5px 11px; border-radius: 20px; background: var(--app-soft-green); color: var(--color-accent); font-size: 11px; white-space: nowrap; }
+.exchange-table { border-collapse: collapse; width: 100%; text-align: left; font-size: 12px; }
+.exchange-table th, .exchange-table td { padding: 16px 12px; border-bottom: 1px solid var(--app-border); }
+.exchange-table thead { background: var(--app-bg); color: var(--color-muted); font-size: 11px; }
+.exchange-table th[scope=row] { font-weight: 600; }
+.exchange-row--selected { background: color-mix(in srgb, var(--app-soft-green) 35%, white); }
+.exchange-route { white-space: nowrap; }
+.exchange-badge { display: inline-block; padding: 4px 10px; border: 1px solid var(--app-border); border-radius: 20px; font-size: 10px; font-weight: 600; white-space: nowrap; }
+.exchange-badge--matched { background: var(--color-primary); color: white; border-color: var(--color-primary); }
+.exchange-badge--accepted { background: var(--app-soft-green); color: var(--color-primary); }
+.exchange-badge--rejected { background: #faf0e9; color: #854426; border-color: #ead8cb; }
+.exchange-badge--cancelled { border-style: dashed; color: var(--color-muted); }
+.exchange-waiting { display: block; margin-top: 5px; color: var(--color-muted); font-size: 10px; }
+.exchange-row-actions { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; }
+.exchange-text-button { padding: 4px 0; border: 0; background: transparent; color: var(--color-accent); text-decoration: underline; text-underline-offset: 3px; font-size: 11px; cursor: pointer; }
+.exchange-confirm { margin-top: 10px; padding: 10px; border: 1px solid var(--app-border); border-radius: 8px; }
+.exchange-confirm p { margin: 0 0 6px; }
+.exchange-footnote { color: var(--color-muted); font-size: 11px; margin: 18px 0 0; }
+.exchange-error { color: var(--color-error); background: var(--color-error-bg); border-radius: 8px; padding: 10px; }
+.exchange-sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+@media (max-width: 1150px) {
+  .exchange-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 700px) {
+  .exchange-panel { padding: 20px 16px; }
+  .exchange-fields { grid-template-columns: minmax(0, 1fr); }
+  .exchange-table thead { display: none; }
+  .exchange-table, .exchange-table tbody, .exchange-table tr, .exchange-table th, .exchange-table td { display: block; }
+  .exchange-table tr { border: 1px solid var(--app-border); border-radius: 10px; margin-bottom: 12px; padding: 10px 4px; }
+  .exchange-table th, .exchange-table td { border: 0; padding: 6px 10px; }
+  .exchange-table td[data-label]::before { content: attr(data-label) ': '; color: var(--color-muted); margin-right: 8px; font-size: 11px; }
+  .exchange-directions > div { padding: 12px; }
+  .exchange-directions strong { font-size: 20px; }
+}
+.exchange-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.exchange-empty { margin: 0; padding: 28px 12px; text-align: center; color: var(--color-muted); line-height: 1.8; }
+.exchange-availability { margin: 22px 0; padding: 14px 18px; border-radius: 10px; background: var(--app-soft-green); color: var(--color-primary); font-size: 12px; }

@@ -11,6 +11,7 @@ public record SchedulerPreferences(
     // codigoMateria -> nombreDocente
     Map<String, String> preferredProfessors, 
     PlanType selectedPlanType,
+    int targetSubjectCount,
     PreferenceWeights weights
 ) {
     public record PreferenceWeights(
@@ -26,6 +27,10 @@ public record SchedulerPreferences(
     public SchedulerPreferences {
         if (weights == null) {
             weights = PreferenceWeights.defaultConfig();
+        }
+        if (targetSubjectCount <= 0) {
+            // Si no elije cantidad de materias se arma el plan para 3
+            targetSubjectCount = 3; 
         }
     }
 }

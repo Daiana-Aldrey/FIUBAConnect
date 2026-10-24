@@ -36,6 +36,13 @@ public class Subject {
     protected Subject() {
     }
 
+    public Subject(StudyPlan studyPlan, String code, String name, Department department) {
+        this.studyPlan = studyPlan;
+        this.code = code;
+        this.name = name;
+        this.department = department;
+    }
+
     public Long getId() { return id; }
     public StudyPlan getStudyPlan() { return studyPlan; }
     public String getCode() { return code; }

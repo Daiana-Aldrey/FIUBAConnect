@@ -52,7 +52,7 @@ public class SectionEntity {
     @Column(nullable = false, length = 30)
     private String modality;
 
-    protected SectionEntity() {
+    public SectionEntity() {
     }
 
     public Long getId() { return id; }
@@ -63,4 +63,12 @@ public class SectionEntity {
     public Integer getCapacity() { return capacity; }
     public Campus getCampus() { return campus; }
     public String getModality() { return modality; }
+
+    public void setSubject(Subject subject) { this.subject = subject; }
+    public void setAcademicPeriod(AcademicPeriod academicPeriod) { this.academicPeriod = academicPeriod; }
+    public void setCourseCode(String courseCode) { this.courseCode = courseCode; }
+    public void setProfessors(List<String> professors) { this.professors = professors; }
+    public void setCapacity(Integer capacity) { this.capacity = capacity; }
+    public void setCampus(Campus campus) { this.campus = campus; }
+    public void setModality(String modality) { this.modality = modality; }
 }

@@ -40,7 +40,7 @@ public class SectionScheduleEntity {
     @Column(name = "class_type", nullable = false, length = 30)
     private String classType;
 
-    protected SectionScheduleEntity() {
+    public SectionScheduleEntity() {
     }
 
     public Long getId() { return id; }
@@ -49,4 +49,10 @@ public class SectionScheduleEntity {
     public LocalTime getStartTime() { return startTime; }
     public LocalTime getEndTime() { return endTime; }
     public String getClassType() { return classType; }
+
+    public void setSection(SectionEntity section) { this.section = section; }
+    public void setDayOfWeek(DayOfWeek dayOfWeek) { this.dayOfWeek = dayOfWeek; }
+    public void setStartTime(LocalTime startTime) { this.startTime = startTime; }
+    public void setEndTime(LocalTime endTime) { this.endTime = endTime; }
+    public void setClassType(String classType) { this.classType = classType; }
 }

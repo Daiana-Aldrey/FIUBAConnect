@@ -56,6 +56,8 @@ public class AuthController {
                 user.getAttribute("email"),
                 user.getAttribute("email_verified"),
                 user.getFullName(),
+                user.getGivenName(),
+                user.getFamilyName(),
                 user.getPicture(),
                 authentication.getAuthorities().stream()
                         .map(GrantedAuthority::getAuthority)
@@ -69,6 +71,8 @@ public class AuthController {
             String email,
             Object emailVerified,
             String name,
+            String givenName,
+            String familyName,
             String picture,
             Set<String> authorities,                           
             boolean onboardingCompleted                          

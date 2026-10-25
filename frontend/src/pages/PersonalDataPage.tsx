@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
 import OnboardingLayout from '../components/OnboardingLayout';
+import { fetchCurrentUser } from '../api/auth';
 import {
   fetchPersonalProfile,
   fetchCareers,
@@ -32,10 +33,27 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
   useEffect(() => {
     let active = true;
 
-    Promise.all([fetchPersonalProfile(), fetchCareers(), fetchSocialNetworks()])
-      .then(([personalData, careersData, networksData]) => {
+    setLoading(true);
+    setError('');
+
+    Promise.all([
+      fetchPersonalProfile(),
+      fetchCareers(),
+      fetchSocialNetworks(),
+      // La precarga es opcional: si falla, se pueden completar los campos a mano.
+      onboarding ? fetchCurrentUser().catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([personalData, careersData, networksData, googleUser]) => {
         if (!active) return;
-        setProfile(personalData);
+        // Inicializar antes de montar el formulario evita pisar lo que se escriba.
+        // Los datos guardados tienen prioridad sobre los valores de Google.
+        setProfile(onboarding && googleUser ? {
+          ...personalData,
+          firstName: personalData.firstName?.trim()
+            ? personalData.firstName : googleUser.givenName?.trim() || null,
+          lastName: personalData.lastName?.trim()
+            ? personalData.lastName : googleUser.familyName?.trim() || null,
+        } : personalData);
         setCareers(careersData);
         setSocialNetworks(networksData);
         setSavedNetworks(networksData);
@@ -52,7 +70,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
     return () => {
       active = false;
     };
-  }, []);
+  }, [onboarding]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

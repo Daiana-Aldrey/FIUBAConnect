@@ -4,7 +4,7 @@ import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
 import ScheduleCalendar from "../components/planificador/ScheduleCalendar"
 import { ENABLED_SUBJECT_CODES } from "../components/planificador/constants"
-import { dayCodeFor, dayToCol, getSubjectColor, minutesToTime, nextScheduleDate, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow } from "../components/planificador/utils"
+import { dayCodeFor, dayToCol, getSubjectColor, minutesToTime, semesterScheduleDates, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow } from "../components/planificador/utils"
 import type { CampusPreference, Chair, PlanMetric, ScheduleBlock, SubjectGroup, TimeRestriction } from "../components/planificador/types"
 import {
   fetchSchedulerSections,
@@ -281,29 +281,44 @@ export default function Planificador() {
     const currentScheduleBlocks = scheduleSets[option] || []
     if (!currentPlan) return
 
+    const colorHexMap: Record<string, string> = {
+      purple: "#7c3aed",
+      green: "#16a34a",
+      blue: "#2563eb",
+      orange: "#ea580c",
+      teal: "#0d9488",
+      rose: "#e11d48",
+    }
+
     setSavingPlan(true)
-    const agendaEvents = currentScheduleBlocks.map((block) => {
-      const startTime = block.time.split("–")[0]
-      const date = nextScheduleDate(block.col, startTime)
-      return {
+    const agendaEvents = currentScheduleBlocks.flatMap((block) => {
+      const dates = semesterScheduleDates(block.col)
+      const resolvedColor = colorHexMap[block.color] || block.color
+      return dates.map((date) => ({
         academicEventId: null,
         title: `${block.name} · ${block.time}`,
         description: block.detail,
         startDate: date,
         endDate: date,
         category: "CURSADA",
-        color: block.color,
-      }
+        color: resolvedColor,
+      }))
     })
     const createdEvents: AgendaEvent[] = []
 
     try {
-      for (const event of agendaEvents) {
-        createdEvents.push(await addAgendaEvent(event))
+      const batchSize = 10
+      for (let i = 0; i < agendaEvents.length; i += batchSize) {
+        const batch = agendaEvents.slice(i, i + batchSize)
+        const batchCreated = await Promise.all(batch.map((event) => addAgendaEvent(event)))
+        createdEvents.push(...batchCreated)
       }
 
       const previousIds = JSON.parse(localStorage.getItem("official_plan_agenda_ids") || "[]") as number[]
-      await Promise.all(previousIds.map((id) => deleteAgendaEvent(id).catch(() => undefined)))
+      for (let i = 0; i < previousIds.length; i += batchSize) {
+        const batchIds = previousIds.slice(i, i + batchSize)
+        await Promise.all(batchIds.map((id) => deleteAgendaEvent(id).catch(() => undefined)))
+      }
 
       localStorage.setItem("official_plan_agenda_ids", JSON.stringify(createdEvents.map((event) => event.id)))
       localStorage.setItem("agenda_events", JSON.stringify(createdEvents))
@@ -311,7 +326,7 @@ export default function Planificador() {
       window.dispatchEvent(new CustomEvent("agenda-updated", { detail: createdEvents }))
 
       setSaved(true)
-      showToast("¡Plan guardado en tu agenda!")
+      showToast("¡Plan guardado en tu agenda por todo el cuatrimestre!")
     } catch (error) {
       await Promise.all(createdEvents.map((event) => deleteAgendaEvent(event.id).catch(() => undefined)))
       showToast(

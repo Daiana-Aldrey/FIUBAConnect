@@ -1,5 +1,5 @@
 import { useEffect, type CSSProperties, type ReactNode } from "react"
-import { CAMPUS_OPTIONS, DAYS_LIST, HOURS_OPTIONS } from "./constants"
+import { DAYS_LIST, HOURS_OPTIONS } from "./constants"
 import type { RestrictionsDrawerProps } from "./types"
 
 function DrawerButton({
@@ -36,8 +36,8 @@ export default function RestrictionsDrawer({
   subjectGroups,
   modality,
   setModality,
-  preferredCampus,
-  setPreferredCampus,
+  preferredCampus: _preferredCampus,
+  setPreferredCampus: _setPreferredCampus,
   blockedDays,
   setBlockedDays,
   timeRestrictions,
@@ -90,7 +90,7 @@ export default function RestrictionsDrawer({
             </button>
           </div>
           <p className="drawer-intro">
-            Configurá el objetivo de cursada, sede, modalidad y los límites de horarios.
+            Configurá el objetivo de cursada, modalidad y los límites de horarios.
           </p>
         </div>
 
@@ -195,9 +195,9 @@ export default function RestrictionsDrawer({
           </div>
 
           <div className="restriction-group">
-            <strong>Modalidad y sede preferidas</strong>
+            <strong>Modalidad preferidas</strong>
             <p>
-              Priorizá el formato y la sede de cursada que mejor se adapten a tu rutina.
+              Priorizá el formato de cursada que mejor se adapten a tu rutina.
             </p>
             <div className="drawer-chip-row">
               {["Presencial", "Híbrida", "Virtual"].map((value) => (
@@ -211,18 +211,7 @@ export default function RestrictionsDrawer({
                 </button>
               ))}
             </div>
-            <div className="drawer-chip-row" style={{ marginTop: "10px" }}>
-              {CAMPUS_OPTIONS.map((option) => (
-                <button
-                  key={option.label}
-                  type="button"
-                  className={`choice-chip-btn ${preferredCampus === option.value ? "active" : ""}`}
-                  onClick={() => setPreferredCampus(option.value)}
-                >
-                  Sede: {option.label}
-                </button>
-              ))}
-            </div>
+            
           </div>
 
           <div className="restriction-group">

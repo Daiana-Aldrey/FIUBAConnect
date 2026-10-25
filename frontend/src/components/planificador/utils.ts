@@ -63,6 +63,39 @@ export const minutesToTime = (minutes: number): string => {
   return `${hours.toString().padStart(2, "0")}:${remainingMinutes.toString().padStart(2, "0")}`
 }
 
+export const SEMESTER_PERIODS_2026 = [
+  { start: "2026-03-09", end: "2026-06-26" },
+  { start: "2026-08-18", end: "2026-12-03" },
+] as const
+
+export const semesterScheduleDates = (
+  dayColumn: number,
+  periods: readonly { start: string; end: string }[] = SEMESTER_PERIODS_2026,
+): string[] => {
+  const dates: string[] = []
+
+  for (const period of periods) {
+    const [startYear, startMonth, startDay] = period.start.split("-").map(Number)
+    const [endYear, endMonth, endDay] = period.end.split("-").map(Number)
+    const startDate = new Date(startYear, startMonth - 1, startDay)
+    const endDate = new Date(endYear, endMonth - 1, endDay)
+
+    const startDayColumn = (startDate.getDay() + 6) % 7
+    const daysUntilFirst = (dayColumn - startDayColumn + 7) % 7
+    const current = new Date(startYear, startMonth - 1, startDay + daysUntilFirst)
+
+    while (current <= endDate) {
+      const year = current.getFullYear()
+      const month = (current.getMonth() + 1).toString().padStart(2, "0")
+      const day = current.getDate().toString().padStart(2, "0")
+      dates.push(`${year}-${month}-${day}`)
+      current.setDate(current.getDate() + 7)
+    }
+  }
+
+  return dates
+}
+
 export const nextScheduleDate = (dayColumn: number, startTime: string, now = new Date()): string => {
   const currentDayColumn = (now.getDay() + 6) % 7
   let daysUntil = (dayColumn - currentDayColumn + 7) % 7

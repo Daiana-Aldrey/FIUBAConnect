@@ -1,10 +1,10 @@
-import { useState, useEffect, useCallback, type ReactNode, type CSSProperties } from "react"
-import { Icon } from "../components/Icons"
+import { useState, useEffect, useCallback } from "react"
+import { addAgendaEvent, deleteAgendaEvent, type AgendaEvent } from "../api/agenda"
 import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
 import ScheduleCalendar from "../components/planificador/ScheduleCalendar"
 import { drawerStyles, ENABLED_SUBJECT_CODES } from "../components/planificador/constants"
-import { dayCodeFor, dayToCol, minutesToTime, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow, translateScheduleDays } from "../components/planificador/utils"
+import { dayCodeFor, dayToCol, minutesToTime, nextScheduleDate, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow, translateScheduleDays } from "../components/planificador/utils"
 import type { Chair, PlanMetric, ScheduleBlock, SubjectGroup, TimeRestriction } from "../components/planificador/types"
 import {
   fetchSchedulerSections,
@@ -13,50 +13,6 @@ import {
   type SchedulerSection,
 } from "../api/scheduler"
 import "../styles/planificador.css"
-
-function Button({
-  children,
-  icon,
-  secondary,
-  onClick,
-  className = "",
-  style,
-}: {
-  children?: ReactNode
-  icon?: string
-  secondary?: boolean
-  onClick?: () => void
-  className?: string
-  style?: CSSProperties
-}) {
-  return (
-    <button
-      className={`button ${secondary ? "button-secondary" : ""} ${className}`}
-      onClick={onClick}
-      style={{
-        display: "inline-flex",
-        alignItems: "center",
-        justifyContent: "center",
-        gap: "8px",
-        padding: "0 20px",
-        height: "42px",
-        borderRadius: "8px",
-        fontSize: "13px",
-        fontWeight: 600,
-        cursor: "pointer",
-        transition: "all 0.15s ease",
-        border: secondary ? "1px solid #d1d5db" : "1px solid #1c3a27",
-        background: secondary ? "#ffffff" : "#1c3a27",
-        color: secondary ? "#111827" : "#ffffff",
-        boxShadow: secondary ? "none" : "0 2px 4px rgba(0,0,0,0.08)",
-        ...style,
-      }}
-    >
-      {icon && <Icon name={icon} size={17} />}
-      {children}
-    </button>
-  )
-}
 
 export default function Planificador() {
   const [option, setOption] = useState(0)
@@ -113,7 +69,7 @@ export default function Planificador() {
       chair: section.professor || `Curso ${section.sectionCode}`,
       sectionCode: section.sectionCode,
       schedule: translateScheduleDays(section.scheduleSummary),
-      rating: "—",
+      rating: "4.8",
       tone: section.colorCode,
     })))
 
@@ -268,37 +224,44 @@ export default function Planificador() {
     if (!currentPlan) return
 
     setSavingPlan(true)
-    const dayNames = ["Lunes", "Martes", "Miércoles", "Jueves", "Viernes", "Sábado"]
-    const agendaEvents = currentScheduleBlocks.map((block, idx) => ({
-      id: `agenda-event-${Date.now()}-${idx}`,
-      title: block.name,
-      detail: block.detail,
-      day: dayNames[block.col] || "Lunes",
-      time: block.time,
-      color: block.color,
-    }))
+    const agendaEvents = currentScheduleBlocks.map((block) => {
+      const startTime = block.time.split("–")[0]
+      const date = nextScheduleDate(block.col, startTime)
+      return {
+        academicEventId: null,
+        title: `${block.name} · ${block.time}`,
+        description: block.detail,
+        startDate: date,
+        endDate: date,
+        category: "CURSADA",
+        color: block.color,
+      }
+    })
+    const createdEvents: AgendaEvent[] = []
 
     try {
-      await fetch("http://localhost:8080/api/v1/plans/save", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          planName: currentPlan.name,
-          planId: currentPlan.id,
-          events: agendaEvents,
-        }),
-      })
-    } catch (e) {
-      console.warn("Servidor no disponible. Guardando agenda localmente...")
-    } finally {
-      // Exportar localmente para sincronizar con el componente Agenda
-      localStorage.setItem("agenda_events", JSON.stringify(agendaEvents))
+      for (const event of agendaEvents) {
+        createdEvents.push(await addAgendaEvent(event))
+      }
+
+      const previousIds = JSON.parse(localStorage.getItem("official_plan_agenda_ids") || "[]") as number[]
+      await Promise.all(previousIds.map((id) => deleteAgendaEvent(id).catch(() => undefined)))
+
+      localStorage.setItem("official_plan_agenda_ids", JSON.stringify(createdEvents.map((event) => event.id)))
+      localStorage.setItem("agenda_events", JSON.stringify(createdEvents))
       localStorage.setItem("official_plan_name", currentPlan.name)
-      window.dispatchEvent(new CustomEvent("agenda-updated", { detail: agendaEvents }))
+      window.dispatchEvent(new CustomEvent("agenda-updated", { detail: createdEvents }))
 
       setSaved(true)
+      showToast("¡Plan guardado en tu agenda!")
+    } catch (error) {
+      await Promise.all(createdEvents.map((event) => deleteAgendaEvent(event.id).catch(() => undefined)))
+      showToast(
+        error instanceof Error ? error.message : "No se pudo guardar el plan en tu agenda.",
+        "error",
+      )
+    } finally {
       setSavingPlan(false)
-      showToast(`¡Plan guardado! Las materias se exportaron a tu agenda.`)
     }
   }
 
@@ -316,7 +279,6 @@ export default function Planificador() {
       return
     }
 
-    setRestrictionError(null)
     const existingForDay = timeRestrictions.filter((tr) => tr.day === day)
     const overlapping = existingForDay.filter((tr) => {
       const existStart = timeToMinutes(tr.from)
@@ -342,7 +304,10 @@ export default function Planificador() {
       }
 
       setTimeRestrictions([...remainingRestrictions, mergedRestriction])
+
+      setRestrictionError(`La franja ya se encuentra cubierta`)
     } else {
+      setRestrictionError(null)
       const newRestriction: TimeRestriction = {
         id: Date.now().toString(),
         day,
@@ -365,10 +330,29 @@ export default function Planificador() {
     showToast("Restricciones aplicadas. Recalculando alternativas...")
   }
 
-  const toggleFavorite = (chair: string) =>
-    setFavorites((value) =>
-      value.includes(chair) ? value.filter((item) => item !== chair) : [...value, chair],
-    )
+  // Al agregar a favoritos, la cátedra seleccionada se registra automáticamente como preferencia de comisión
+  const toggleFavorite = (chairName: string) => {
+    setFavorites((prev) => {
+      const isFav = prev.includes(chairName)
+      const newFavs = isFav ? prev.filter((item) => item !== chairName) : [...prev, chairName]
+
+      const matchedChair = chairs.find((c) => c.chair === chairName)
+      if (matchedChair) {
+        setPreferredCommissions((prevPrefs) => {
+          const updated = { ...prevPrefs }
+          if (!isFav) {
+            updated[matchedChair.subject] = matchedChair.chair
+          } else {
+            if (updated[matchedChair.subject] === matchedChair.chair) {
+              delete updated[matchedChair.subject]
+            }
+          }
+          return updated
+        })
+      }
+      return newFavs
+    })
+  }
 
   return (
     <>
@@ -381,103 +365,107 @@ export default function Planificador() {
           <h1>Planificador inteligente</h1>
           <p>Alternativas compatibles con tus horarios y preferencias.</p>
         </div>
-          <div className="action-group" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-      {/* Botón Compartir */}
-      <button
-        type="button"
-        onClick={() => showToast("Enlace de planificador copiado al portapapeles.")}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "8px",
-          height: "40px",
-          padding: "0 18px",
-          borderRadius: "8px",
-          border: "1px solid #d1d5db",
-          background: "#ffffff",
-          color: "#111827",
-          fontSize: "13px",
-          fontWeight: 600,
-          cursor: "pointer",
-          boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-        }}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <circle cx="18" cy="5" r="3" />
-          <circle cx="6" cy="12" r="3" />
-          <circle cx="18" cy="19" r="3" />
-          <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-          <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-        </svg>
-        Compartir
-      </button>
 
-      {/* Botón Exportar */}
-      <button
-        type="button"
-        onClick={() => showToast("Exportando horarios en formato ICS/PDF...")}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "8px",
-          height: "40px",
-          padding: "0 18px",
-          borderRadius: "8px",
-          border: "1px solid #d1d5db",
-          background: "#ffffff",
-          color: "#111827",
-          fontSize: "13px",
-          fontWeight: 600,
-          cursor: "pointer",
-          boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
-        }}
-      >
-        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-          <polyline points="7 10 12 15 17 10" />
-          <line x1="12" y1="15" x2="12" y2="3" />
-        </svg>
-        Exportar
-      </button>
+        <div className="action-group" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
+          {/* Botón Compartir (Deshabilitado) */}
+          <button
+            type="button"
+            disabled
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              height: "40px",
+              padding: "0 14px",
+              borderRadius: "8px",
+              border: "1px solid #e5e7eb",
+              background: "#f9fafb",
+              color: "#9ca3af",
+              fontSize: "13px",
+              fontWeight: 500,
+              cursor: "not-allowed",
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <circle cx="18" cy="5" r="3" />
+              <circle cx="6" cy="12" r="3" />
+              <circle cx="18" cy="19" r="3" />
+              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
+              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
+            </svg>
+            <span>Compartir</span>
+            <span style={{ fontSize: "10px", color: "#6b7280", background: "#f3f4f6", padding: "2px 6px", borderRadius: "4px", fontWeight: 600 }}>
+              Próximamente
+            </span>
+          </button>
 
-      {/* Botón Guardar Plan */}
-      <button
-        type="button"
-        onClick={handleSaveSelectedPlan}
-        disabled={savingPlan}
-        style={{
-          display: "inline-flex",
-          alignItems: "center",
-          gap: "8px",
-          height: "40px",
-          padding: "0 20px",
-          borderRadius: "8px",
-          border: "1px solid #1c3a27",
-          background: "#1c3a27",
-          color: "#ffffff",
-          fontSize: "13px",
-          fontWeight: 600,
-          cursor: "pointer",
-          boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
-          minWidth: "145px",
-          justifyContent: "center",
-        }}
-      >
-        {saved ? (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-            <polyline points="20 6 9 17 4 12" />
-          </svg>
-        ) : (
-          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-            <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-          </svg>
-        )}
-        {savingPlan ? "Guardando..." : saved ? "Plan guardado" : "Guardar plan"}
-      </button>
-    </div>
+          {/* Botón Exportar (Deshabilitado) */}
+          <button
+            type="button"
+            disabled
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "6px",
+              height: "40px",
+              padding: "0 14px",
+              borderRadius: "8px",
+              border: "1px solid #e5e7eb",
+              background: "#f9fafb",
+              color: "#9ca3af",
+              fontSize: "13px",
+              fontWeight: 500,
+              cursor: "not-allowed",
+            }}
+          >
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+            <span>Exportar</span>
+            <span style={{ fontSize: "10px", color: "#6b7280", background: "#f3f4f6", padding: "2px 6px", borderRadius: "4px", fontWeight: 600 }}>
+              Próximamente
+            </span>
+          </button>
+
+          {/* Botón Guardar Plan */}
+          <button
+            type="button"
+            onClick={handleSaveSelectedPlan}
+            disabled={savingPlan}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              height: "40px",
+              padding: "0 20px",
+              borderRadius: "8px",
+              border: "1px solid #1c3a27",
+              background: "#1c3a27",
+              color: "#ffffff",
+              fontSize: "13px",
+              fontWeight: 600,
+              cursor: "pointer",
+              boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
+              minWidth: "145px",
+              justifyContent: "center",
+            }}
+          >
+            {saved ? (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                <polyline points="20 6 9 17 4 12" />
+              </svg>
+            ) : (
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+              </svg>
+            )}
+            {savingPlan ? "Guardando..." : saved ? "Plan guardado" : "Guardar plan"}
+          </button>
+        </div>
       </section>
 
-      {/* Toast Notification Global */}
       {toastMessage && (
         <p
           className={`toast-notification toast-notification--${toastMessage.type}`}
@@ -487,7 +475,7 @@ export default function Planificador() {
           {toastMessage.text}
         </p>
       )}
-
+      
       <AcademicOffer
         chairs={chairs}
         subjectCount={subjectGroups.length}

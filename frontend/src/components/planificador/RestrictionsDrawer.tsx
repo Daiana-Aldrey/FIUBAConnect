@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from "react"
+import { useEffect, type CSSProperties, type ReactNode } from "react"
 import { DAYS_LIST, HOURS_OPTIONS } from "./constants"
 import type { RestrictionsDrawerProps } from "./types"
 
@@ -69,6 +69,16 @@ export default function RestrictionsDrawer({
   onApply,
   onClose,
 }: RestrictionsDrawerProps) {
+  useEffect(() => {
+    if (restrictionError) {
+      const timer = setTimeout(() => {
+        setRestrictionError(null)
+      }, 1400)
+
+      return () => clearTimeout(timer)
+    }
+  }, [restrictionError, setRestrictionError])
+
   if (!open) return null
 
   return (
@@ -89,6 +99,7 @@ export default function RestrictionsDrawer({
         className="restrictions-drawer"
         onMouseDown={(event) => event.stopPropagation()}
         style={{
+          position: "relative", // Marco de referencia para el toast flotante
           width: "calc(100vw - 250px)",
           maxWidth: "100%",
           height: "100vh",
@@ -101,6 +112,32 @@ export default function RestrictionsDrawer({
           animation: "drawerSlideIn 0.38s cubic-bezier(0.16, 1, 0.3, 1) forwards",
         }}
       >
+        
+        {restrictionError && (
+          <div
+            role="alert"
+            style={{
+              position: "absolute",
+              top: "20px",
+              right: "80px",
+              zIndex: 50,
+              background: "#fef2f2",
+              border: "1px solid #fecaca",
+              color: "#991b1b",
+              padding: "10px 16px",
+              borderRadius: "8px",
+              fontSize: "12px",
+              fontWeight: 600,
+              boxShadow: "0 4px 14px rgba(0,0,0,0.1)",
+              pointerEvents: "none",
+              maxWidth: "380px",
+              animation: "drawerFadeIn 0.2s ease forwards",
+            }}
+          >
+            {restrictionError}
+          </div>
+        )}
+
         <div style={{ flexShrink: 0 }}>
           <div className="drawer-head" style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start" }}>
             <div>
@@ -406,8 +443,6 @@ export default function RestrictionsDrawer({
                         + Agregar franja
                       </DrawerButton>
                     </div>
-
-                    {restrictionError && <p className="toast-notification toast-notification--error" role="alert" style={{ marginTop: "12px" }}>{restrictionError}</p>}
                   </div>
                 ) : (
                   <p style={{ fontSize: "12px", color: "#6b7280", margin: 0 }}>

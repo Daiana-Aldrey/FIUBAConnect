@@ -65,6 +65,21 @@ export const minutesToTime = (minutes: number): string => {
   return `${hours.toString().padStart(2, "0")}:${remainingMinutes.toString().padStart(2, "0")}`
 }
 
+export const nextScheduleDate = (dayColumn: number, startTime: string, now = new Date()): string => {
+  const currentDayColumn = (now.getDay() + 6) % 7
+  let daysUntil = (dayColumn - currentDayColumn + 7) % 7
+  const currentMinutes = now.getHours() * 60 + now.getMinutes()
+  if (daysUntil === 0 && timeToMinutes(startTime) <= currentMinutes) {
+    daysUntil = 7
+  }
+
+  const date = new Date(now.getFullYear(), now.getMonth(), now.getDate() + daysUntil)
+  const year = date.getFullYear()
+  const month = (date.getMonth() + 1).toString().padStart(2, "0")
+  const day = date.getDate().toString().padStart(2, "0")
+  return `${year}-${month}-${day}`
+}
+
 export function cleanProfessorName(raw: string): string {
   if (!raw) return "Docente a confirmar"
 

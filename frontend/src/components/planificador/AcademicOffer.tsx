@@ -49,10 +49,9 @@ export default function AcademicOffer({
         boxSizing: "border-box",
         width: "100%",
         maxWidth: "100%",
-        overflow: "hidden",
       }}
     >
-      <div className="academic-head" style={{ marginBottom: "16px" }}>
+      <div className="academic-head" style={{ marginBottom: "18px" }}>
         <div>
           <p className="eyebrow">OFERTA ACADÉMICA</p>
           <h2 style={{ fontSize: "20px", margin: "2px 0" }}>Materias y cátedras</h2>
@@ -90,11 +89,10 @@ export default function AcademicOffer({
         </div>
       </div>
 
-      {/* Grilla ajustada a 3 columnas exactas dentro de los márgenes */}
       <div
         style={{
           display: "grid",
-          gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))",
+          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
           gap: "16px",
           width: "100%",
           boxSizing: "border-box",
@@ -115,7 +113,8 @@ export default function AcademicOffer({
                 justifyContent: "space-between",
                 padding: "16px 18px",
                 borderRadius: "12px",
-                border: "1px solid #e5e7eb",
+                border: "1px solid #d1d5db",
+                boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
                 background: "#ffffff",
                 boxSizing: "border-box",
                 minHeight: "175px",
@@ -123,10 +122,10 @@ export default function AcademicOffer({
               }}
             >
               <div>
-                {/* 1. NOMBRE DE LA MATERIA (DESTACADO) */}
+                {/* MATERIA */}
                 <h3
                   style={{
-                    fontSize: "14px",
+                    fontSize: "15px",
                     fontWeight: 700,
                     color: "#111827",
                     margin: "0 0 4px 0",
@@ -136,23 +135,25 @@ export default function AcademicOffer({
                   {chair.subject}
                 </h3>
 
-                {/* 2. PROFESOR ADJUNTO */}
+                {/*PROFESOR ADJUNTO */}
                 <p
                   style={{
-                    fontSize: "12px",
+                    fontSize: "13px",
                     fontWeight: 500,
                     color: "#4b5563",
-                    margin: "0 0 10px 0",
+                    margin: "0 0 12px 0",
+                    borderBottom: "1px dashed #e5e7eb",
+                    paddingBottom: "8px",
                   }}
                 >
                   {displayProf}
                 </p>
 
-                {/* 3. RESALTADO DE HORARIO */}
+                {/* FRANZAS HORARIAS */}
                 <div
                   style={{
                     display: "inline-block",
-                    padding: "4px 8px",
+                    padding: "4px 10px",
                     borderRadius: "6px",
                     background: "#eef7f2",
                     color: "#1c3a27",
@@ -165,14 +166,14 @@ export default function AcademicOffer({
                 </div>
               </div>
 
-              {/* 4. VALORACION Y FAVORITOS (AJUSTADO SIN SOLAPAMIENTO) */}
+              {/* FOOTER  */}
               <div
                 style={{
                   display: "flex",
                   justifyContent: "space-between",
                   alignItems: "center",
                   paddingTop: "10px",
-                  borderTop: "1px solid #f3f4f6",
+                  borderTop: "1px solid #e5e7eb",
                   marginTop: "auto",
                   width: "100%",
                   gap: "8px",
@@ -211,7 +212,7 @@ export default function AcademicOffer({
                   }}
                 >
                   <span>{isFav ? "Favorito" : "Agregar a favoritos"}</span>
-                  <StarIcon size={14} color={isFav ? "#f59e0b" : "#9ca3af"} filled={isFav} />
+                  <StarIcon size={14} color={isFav ? "#1c3a27" : "#9ca3af"} filled={isFav} />
                 </button>
               </div>
             </article>

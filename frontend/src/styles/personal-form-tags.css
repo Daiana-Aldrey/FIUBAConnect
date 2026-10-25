@@ -1,0 +1,38 @@
+/* Etiquetas del formulario personal; no modifica otros formularios. */
+.personal-form .label-header {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  column-gap: 10px;
+  row-gap: 6px;
+  min-height: 24px;
+}
+
+.personal-form .label-header .required-tag,
+.personal-form .label-header .opcional-tag {
+  display: inline-flex;
+  align-items: center;
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 3px 8px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 1.4;
+  letter-spacing: normal;
+  text-transform: none;
+  white-space: nowrap;
+}
+
+.personal-form .label-header .required-tag {
+  color: #8a2d22;
+  background: #fbece8;
+  border-color: #efd0c8;
+}
+
+.personal-form .label-header .opcional-tag {
+  color: #1f5a47;
+  background: #edf5f0;
+  border-color: #cfe2d7;
+}

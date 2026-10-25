@@ -4,6 +4,8 @@ export interface CurrentUser {
   email: string;
   emailVerified: boolean;
   name: string;
+  givenName?: string | null;
+  familyName?: string | null;
   picture?: string;
   onboardingCompleted: boolean;
 }

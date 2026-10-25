@@ -18,11 +18,11 @@ import org.springframework.context.annotation.Profile;
 import org.springframework.stereotype.Component;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.time.LocalDate;
 import java.util.Optional;
+import org.springframework.core.io.ClassPathResource;
 
 @Component
 @Profile("dev")
@@ -30,6 +30,7 @@ import java.util.Optional;
 public class OfferTextRunner implements CommandLineRunner {
 
     private static final Logger LOGGER = LoggerFactory.getLogger(OfferTextRunner.class);
+    private static final String OFFER_RESOURCE_PATH = "oferta.txt";
 
     private final OfferParserService offerParserService;
     private final AcademicPeriodRepository periodRepository;
@@ -45,9 +46,9 @@ public class OfferTextRunner implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        Path textFile = findTextFile();
-        if (textFile == null) {
-            LOGGER.info("No se encontró src/main/resources/oferta.txt; se omite la ingesta.");
+        ClassPathResource offerResource = new ClassPathResource(OFFER_RESOURCE_PATH);
+        if (!offerResource.exists()) {
+            LOGGER.info("No se encontró {} en el classpath; se omite la ingesta.", OFFER_RESOURCE_PATH);
             return;
         }
 
@@ -65,27 +66,17 @@ public class OfferTextRunner implements CommandLineRunner {
             .orElseGet(() -> planRepository.save(new StudyPlan(
                 career.get(), "DEV-2026", "Plan demo 2026", true)));
 
-        try {
-            String rawText = Files.readString(textFile, StandardCharsets.UTF_8);
+        try (InputStream inputStream = offerResource.getInputStream()) {
+            String rawText = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);
             int count = offerParserService.parseAndIngestText(
                     rawText, period, plan, department.get(), defaultCampus, defaultModality);
             if (count == 0) {
-                LOGGER.info("La oferta ya estaba cargada o no contiene nuevas comisiones: {}.", textFile);
+                LOGGER.info("La oferta ya estaba cargada o no contiene nuevas comisiones: {}.", OFFER_RESOURCE_PATH);
                 return;
             }
-            LOGGER.info("Oferta académica cargada desde {}: {} comisiones.", textFile, count);
+            LOGGER.info("Oferta académica cargada desde {}: {} comisiones.", OFFER_RESOURCE_PATH, count);
         } catch (IOException exception) {
-            LOGGER.error("No se pudo leer el archivo de oferta {}.", textFile, exception);
+            LOGGER.error("No se pudo leer el archivo de oferta {}.", OFFER_RESOURCE_PATH, exception);
         }
-    }
-
-    private Path findTextFile() {
-        Path fromWorkspaceRoot = Path.of("src/main/resources/oferta.txt");
-        if (Files.isRegularFile(fromWorkspaceRoot)) {
-            return fromWorkspaceRoot;
-        }
-
-        Path fromBackendDirectory = Path.of("../src/main/resources/oferta.txt");
-        return Files.isRegularFile(fromBackendDirectory) ? fromBackendDirectory : null;
     }
 }

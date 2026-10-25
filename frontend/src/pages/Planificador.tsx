@@ -3,9 +3,9 @@ import { addAgendaEvent, deleteAgendaEvent, type AgendaEvent } from "../api/agen
 import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
 import ScheduleCalendar from "../components/planificador/ScheduleCalendar"
-import { drawerStyles, ENABLED_SUBJECT_CODES } from "../components/planificador/constants"
-import { dayCodeFor, dayToCol, minutesToTime, nextScheduleDate, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow, translateScheduleDays } from "../components/planificador/utils"
-import type { Chair, PlanMetric, ScheduleBlock, SubjectGroup, TimeRestriction } from "../components/planificador/types"
+import { ENABLED_SUBJECT_CODES } from "../components/planificador/constants"
+import { dayCodeFor, dayToCol, getSubjectColor, minutesToTime, nextScheduleDate, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow } from "../components/planificador/utils"
+import type { CampusPreference, Chair, PlanMetric, ScheduleBlock, SubjectGroup, TimeRestriction } from "../components/planificador/types"
 import {
   fetchSchedulerSections,
   generateSchedulePlans,
@@ -13,6 +13,15 @@ import {
   type SchedulerSection,
 } from "../api/scheduler"
 import "../styles/planificador.css"
+
+interface AppliedRestrictions {
+  targetSubjectsCount: number
+  preferredCommissions: Record<string, string>
+  modality: string
+  preferredCampus: CampusPreference
+  blockedDays: string[]
+  timeRestrictions: TimeRestriction[]
+}
 
 export default function Planificador() {
   const [option, setOption] = useState(0)
@@ -24,35 +33,39 @@ export default function Planificador() {
   const [offerError, setOfferError] = useState<string | null>(null)
   const [savingPlan, setSavingPlan] = useState(false)
 
-  // Notificaciones Toast
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
-  // Filtros y Preferencias generales
   const [favorites, setFavorites] = useState<string[]>([])
-  const [modality, setModality] = useState("Híbrida")
   const [selectedPlanType, setSelectedPlanType] = useState<GeneratedSchedulePlan["planType"]>("EQUILIBRADO")
-  const [blockedDays, setBlockedDays] = useState<string[]>(["Sábado"])
+  const [appliedRestrictions, setAppliedRestrictions] = useState<AppliedRestrictions>({
+    targetSubjectsCount: 4,
+    preferredCommissions: {},
+    modality: "Híbrida",
+    preferredCampus: null,
+    blockedDays: ["Sábado"],
+    timeRestrictions: [{ id: "1", day: "Martes", from: "15:00", to: "21:00" }],
+  })
 
-  // Preferencias de Materias y Comisiones
-  const [targetSubjectsCount, setTargetSubjectsCount] = useState<number>(4)
-  const [preferredCommissions, setPreferredCommissions] = useState<Record<string, string>>({})
-  const [selectedSubjectConfig, setSelectedSubjectConfig] = useState<string | null>(null)
-
-  // Restricciones por franja horaria
-  const [timeRestrictions, setTimeRestrictions] = useState<TimeRestriction[]>([
+  const [draftTargetSubjectsCount, setDraftTargetSubjectsCount] = useState<number>(4)
+  const [draftPreferredCommissions, setDraftPreferredCommissions] = useState<Record<string, string>>({})
+  const [draftModality, setDraftModality] = useState("Híbrida")
+  const [draftPreferredCampus, setDraftPreferredCampus] = useState<CampusPreference>(null)
+  const [draftBlockedDays, setDraftBlockedDays] = useState<string[]>(["Sábado"])
+  const [draftTimeRestrictions, setDraftTimeRestrictions] = useState<TimeRestriction[]>([
     { id: "1", day: "Martes", from: "15:00", to: "21:00" },
   ])
 
+  const [selectedSubjectConfig, setSelectedSubjectConfig] = useState<string | null>(null)
   const [selectedDayConfig, setSelectedDayConfig] = useState<string | null>(null)
   const [newFrom, setNewFrom] = useState("07:00")
   const [newTo, setNewTo] = useState("12:00")
   const [restrictionError, setRestrictionError] = useState<string | null>(null)
 
-  // Datos
   const [availableSections, setAvailableSections] = useState<SchedulerSection[]>([])
   const [chairs, setChairs] = useState<Chair[]>([])
   const [subjectGroups, setSubjectGroups] = useState<SubjectGroup[]>([])
   const [plans, setPlans] = useState<PlanMetric[]>([])
+  const [totalOptionsFound, setTotalOptionsFound] = useState<number>(0)
   const [scheduleSets, setScheduleSets] = useState<ScheduleBlock[][]>([])
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
@@ -62,26 +75,46 @@ export default function Planificador() {
 
   const processSections = (sections: SchedulerSection[]) => {
     const enabledSections = sections.filter((section) => ENABLED_SUBJECT_CODES.has(section.subjectCode))
-    setAvailableSections(enabledSections)
-    setChairs(enabledSections.map((section) => ({
-      subject: section.subjectName,
-      subjectCode: section.subjectCode,
-      chair: section.professor || `Curso ${section.sectionCode}`,
-      sectionCode: section.sectionCode,
-      schedule: translateScheduleDays(section.scheduleSummary),
-      rating: "4.8",
-      tone: section.colorCode,
-    })))
+    
+    // Mapeo unificado de colores por materia
+    const processed = enabledSections.map((section) => {
+      const colorCode = getSubjectColor(section.subjectName, section.subjectCode, section.colorCode)
+      return {
+        ...section,
+        colorCode,
+      }
+    })
+
+    setAvailableSections(processed)
+
+    setChairs(
+      processed.map((section) => ({
+        id: section.id,
+        subject: section.subjectName,
+        subjectCode: section.subjectCode,
+        chair: section.professor,
+        sectionCode: section.sectionCode,
+        schedule: section.scheduleSummary,
+        schedules: section.schedules,
+        colorCode: section.colorCode,
+        rating: "4.8",
+      }))
+    )
 
     const groupsMap = new Map<string, SubjectGroup>()
-    enabledSections.forEach((section) => {
+    processed.forEach((section) => {
       if (!groupsMap.has(section.subjectName)) {
-        groupsMap.set(section.subjectName, { subjectName: section.subjectName, commissions: [] })
+        groupsMap.set(section.subjectName, {
+          subjectCode: section.subjectCode,
+          subjectName: section.subjectName,
+          commissions: [],
+        })
       }
       groupsMap.get(section.subjectName)!.commissions.push({
+        id: section.id,
         sectionCode: section.sectionCode,
         professor: section.professor,
-        scheduleSummary: translateScheduleDays(section.scheduleSummary),
+        scheduleSummary: section.scheduleSummary,
       })
     })
     setSubjectGroups(Array.from(groupsMap.values()))
@@ -105,15 +138,24 @@ export default function Planificador() {
     }
   }, [])
 
-  // Consulta el planificador con las secciones persistidas y las restricciones actuales
   const fetchSchedules = useCallback(async () => {
     setLoading(true)
     try {
       if (availableSections.length === 0) {
         setPlans([])
+        setTotalOptionsFound(0)
         setScheduleSets([])
         return
       }
+
+      const {
+        targetSubjectsCount,
+        preferredCommissions,
+        modality,
+        preferredCampus,
+        blockedDays,
+        timeRestrictions,
+      } = appliedRestrictions
 
       const modalityByLabel = {
         Presencial: "PRESENCIAL",
@@ -153,7 +195,7 @@ export default function Planificador() {
         })),
         preferences: {
           blockedIntervals,
-          preferredCampus: null,
+          preferredCampus,
           preferredModality: modalityByLabel[modality as keyof typeof modalityByLabel],
           preferredProfessors,
           selectedPlanType,
@@ -169,23 +211,38 @@ export default function Planificador() {
       }
       const sectionsById = new Map(availableSections.map((section) => [section.id, section]))
       const mappedPlans: PlanMetric[] = data.plans.map((plan, index) => ({
-        id: `${plan.planType}-${index}`,
         name: `${planNames[plan.planType]} ${index + 1}`,
         label: index === 0 ? "RECOMENDADO" : `OPCIÓN ${index + 1}`,
         hours: `${plan.totalWeeklyHours} h`,
         days: `${plan.totalDays} días`,
-        difficulty: plan.score.toFixed(0),
+        score: plan.score.toFixed(0),
         description: `${plan.sections.length} materias · combinación sin superposiciones.`,
       }))
       const mappedScheduleSets: ScheduleBlock[][] = data.plans.map((plan) =>
         plan.sections.flatMap((section) => {
           const source = sectionsById.get(section.id)
-          return section.schedules.map((schedule) => {
+          const sortedSchedules = [...section.schedules].sort((a, b) => {
+            const colDiff = dayToCol(a.day) - dayToCol(b.day)
+            if (colDiff !== 0) return colDiff
+            return a.startTime - b.startTime
+          })
+          const mergedSchedules: typeof sortedSchedules = []
+          for (const sched of sortedSchedules) {
+            const prev = mergedSchedules[mergedSchedules.length - 1]
+            if (prev && prev.day === sched.day && prev.endTime >= sched.startTime) {
+              prev.endTime = Math.max(prev.endTime, sched.endTime)
+            } else {
+              mergedSchedules.push({ ...sched })
+            }
+          }
+          return mergedSchedules.map((schedule) => {
             const startTime = timeFromApiNumber(schedule.startTime)
             const endTime = timeFromApiNumber(schedule.endTime)
             return {
               row: timeToRow(startTime),
               col: dayToCol(schedule.day),
+              startTime,
+              endTime,
               name: source?.subjectName || section.subjectCode,
               detail: `${section.professor || source?.professor || "Docente"} · ${source?.campus || "Sede"}`,
               time: `${startTime}–${endTime}`,
@@ -196,6 +253,7 @@ export default function Planificador() {
       )
 
       setPlans(mappedPlans)
+      setTotalOptionsFound(data.totalOptionsFound)
       setScheduleSets(mappedScheduleSets)
       setOption(0)
       if (data.plans.length === 0) {
@@ -203,6 +261,7 @@ export default function Planificador() {
       }
     } catch (error) {
       setPlans([])
+      setTotalOptionsFound(0)
       setScheduleSets([])
       showToast(
         error instanceof Error ? error.message : "No se pudieron generar planes desde la oferta disponible.",
@@ -211,13 +270,12 @@ export default function Planificador() {
     } finally {
       setLoading(false)
     }
-  }, [availableSections, targetSubjectsCount, preferredCommissions, blockedDays, timeRestrictions, modality, selectedPlanType])
+  }, [availableSections, appliedRestrictions, selectedPlanType])
 
   useEffect(() => {
     fetchSchedules()
   }, [fetchSchedules])
 
-  // Guardar y Exportar Plan Elegido a la Agenda
   const handleSaveSelectedPlan = async () => {
     const currentPlan = plans[option]
     const currentScheduleBlocks = scheduleSets[option] || []
@@ -266,6 +324,14 @@ export default function Planificador() {
   }
 
   const handleOpenRestrictions = () => {
+    setDraftTargetSubjectsCount(appliedRestrictions.targetSubjectsCount)
+    setDraftPreferredCommissions({ ...appliedRestrictions.preferredCommissions })
+    setDraftModality(appliedRestrictions.modality)
+    setDraftPreferredCampus(appliedRestrictions.preferredCampus)
+    setDraftBlockedDays([...appliedRestrictions.blockedDays])
+    setDraftTimeRestrictions(appliedRestrictions.timeRestrictions.map((tr) => ({ ...tr })))
+    setSelectedSubjectConfig(null)
+    setSelectedDayConfig(null)
     setRestrictionError(null)
     setRestrictionsOpen(true)
   }
@@ -279,7 +345,7 @@ export default function Planificador() {
       return
     }
 
-    const existingForDay = timeRestrictions.filter((tr) => tr.day === day)
+    const existingForDay = draftTimeRestrictions.filter((tr) => tr.day === day)
     const overlapping = existingForDay.filter((tr) => {
       const existStart = timeToMinutes(tr.from)
       const existEnd = timeToMinutes(tr.to)
@@ -294,7 +360,7 @@ export default function Planificador() {
       const mergedTo = minutesToTime(Math.max(...allEnds))
 
       const overlappingIds = new Set(overlapping.map((tr) => tr.id))
-      const remainingRestrictions = timeRestrictions.filter((tr) => !overlappingIds.has(tr.id))
+      const remainingRestrictions = draftTimeRestrictions.filter((tr) => !overlappingIds.has(tr.id))
 
       const mergedRestriction: TimeRestriction = {
         id: Date.now().toString(),
@@ -303,8 +369,7 @@ export default function Planificador() {
         to: mergedTo,
       }
 
-      setTimeRestrictions([...remainingRestrictions, mergedRestriction])
-
+      setDraftTimeRestrictions([...remainingRestrictions, mergedRestriction])
       setRestrictionError(`La franja ya se encuentra cubierta`)
     } else {
       setRestrictionError(null)
@@ -314,51 +379,57 @@ export default function Planificador() {
         from: newFrom,
         to: newTo,
       }
-      setTimeRestrictions([...timeRestrictions, newRestriction])
+      setDraftTimeRestrictions([...draftTimeRestrictions, newRestriction])
     }
   }
 
   const handleRemoveTimeRestriction = (id: string) => {
-    setTimeRestrictions(timeRestrictions.filter((tr) => tr.id !== id))
+    setDraftTimeRestrictions(draftTimeRestrictions.filter((tr) => tr.id !== id))
     setRestrictionError(null)
   }
 
   const handleApplyRestrictions = () => {
     setRestrictionError(null)
     setRestrictionsOpen(false)
-    fetchSchedules()
+    setAppliedRestrictions({
+      targetSubjectsCount: draftTargetSubjectsCount,
+      preferredCommissions: draftPreferredCommissions,
+      modality: draftModality,
+      preferredCampus: draftPreferredCampus,
+      blockedDays: draftBlockedDays,
+      timeRestrictions: draftTimeRestrictions,
+    })
     showToast("Restricciones aplicadas. Recalculando alternativas...")
   }
 
-  // Al agregar a favoritos, la cátedra seleccionada se registra automáticamente como preferencia de comisión
-  const toggleFavorite = (chairName: string) => {
+  const toggleFavorite = (chair: Chair) => {
     setFavorites((prev) => {
-      const isFav = prev.includes(chairName)
-      const newFavs = isFav ? prev.filter((item) => item !== chairName) : [...prev, chairName]
+      const isFav = prev.includes(chair.id)
+      const sameSubjectIds = new Set(
+        chairs.filter((item) => item.subject === chair.subject).map((item) => item.id)
+      )
+      const filteredPrev = prev.filter((id) => !sameSubjectIds.has(id))
+      const newFavs = isFav ? filteredPrev : [...filteredPrev, chair.id]
 
-      const matchedChair = chairs.find((c) => c.chair === chairName)
-      if (matchedChair) {
-        setPreferredCommissions((prevPrefs) => {
-          const updated = { ...prevPrefs }
-          if (!isFav) {
-            updated[matchedChair.subject] = matchedChair.chair
-          } else {
-            if (updated[matchedChair.subject] === matchedChair.chair) {
-              delete updated[matchedChair.subject]
-            }
-          }
-          return updated
-        })
-      }
+      setAppliedRestrictions((prevRestrictions) => {
+        const updatedCommissions = { ...prevRestrictions.preferredCommissions }
+        if (!isFav) {
+          updatedCommissions[chair.subject] = chair.chair
+        } else if (updatedCommissions[chair.subject] === chair.chair) {
+          delete updatedCommissions[chair.subject]
+        }
+        return {
+          ...prevRestrictions,
+          preferredCommissions: updatedCommissions,
+        }
+      })
+
       return newFavs
     })
   }
 
   return (
     <>
-      <style>{drawerStyles}</style>
-
-      {/* Header Superior */}
       <section className="page-title compact">
         <div>
           <p className="eyebrow">1ER CUATRIMESTRE 2026</p>
@@ -366,26 +437,8 @@ export default function Planificador() {
           <p>Alternativas compatibles con tus horarios y preferencias.</p>
         </div>
 
-        <div className="action-group" style={{ display: "flex", gap: "10px", alignItems: "center" }}>
-          {/* Botón Compartir (Deshabilitado) */}
-          <button
-            type="button"
-            disabled
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              height: "40px",
-              padding: "0 14px",
-              borderRadius: "8px",
-              border: "1px solid #e5e7eb",
-              background: "#f9fafb",
-              color: "#9ca3af",
-              fontSize: "13px",
-              fontWeight: 500,
-              cursor: "not-allowed",
-            }}
-          >
+        <div className="action-group">
+          <button type="button" className="action-btn-disabled" disabled>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <circle cx="18" cy="5" r="3" />
               <circle cx="6" cy="12" r="3" />
@@ -394,63 +447,24 @@ export default function Planificador() {
               <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
             </svg>
             <span>Compartir</span>
-            <span style={{ fontSize: "10px", color: "#6b7280", background: "#f3f4f6", padding: "2px 6px", borderRadius: "4px", fontWeight: 600 }}>
-              Próximamente
-            </span>
+            <span className="soon-badge">Próximamente</span>
           </button>
 
-          {/* Botón Exportar (Deshabilitado) */}
-          <button
-            type="button"
-            disabled
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "6px",
-              height: "40px",
-              padding: "0 14px",
-              borderRadius: "8px",
-              border: "1px solid #e5e7eb",
-              background: "#f9fafb",
-              color: "#9ca3af",
-              fontSize: "13px",
-              fontWeight: 500,
-              cursor: "not-allowed",
-            }}
-          >
+          <button type="button" className="action-btn-disabled" disabled>
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
               <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
               <polyline points="7 10 12 15 17 10" />
               <line x1="12" y1="15" x2="12" y2="3" />
             </svg>
             <span>Exportar</span>
-            <span style={{ fontSize: "10px", color: "#6b7280", background: "#f3f4f6", padding: "2px 6px", borderRadius: "4px", fontWeight: 600 }}>
-              Próximamente
-            </span>
+            <span className="soon-badge">Próximamente</span>
           </button>
 
-          {/* Botón Guardar Plan */}
           <button
             type="button"
+            className="button save-plan-btn"
             onClick={handleSaveSelectedPlan}
             disabled={savingPlan}
-            style={{
-              display: "inline-flex",
-              alignItems: "center",
-              gap: "8px",
-              height: "40px",
-              padding: "0 20px",
-              borderRadius: "8px",
-              border: "1px solid #1c3a27",
-              background: "#1c3a27",
-              color: "#ffffff",
-              fontSize: "13px",
-              fontWeight: 600,
-              cursor: "pointer",
-              boxShadow: "0 2px 4px rgba(0,0,0,0.08)",
-              minWidth: "145px",
-              justifyContent: "center",
-            }}
           >
             {saved ? (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -475,7 +489,7 @@ export default function Planificador() {
           {toastMessage.text}
         </p>
       )}
-      
+
       <AcademicOffer
         chairs={chairs}
         subjectCount={subjectGroups.length}
@@ -489,6 +503,7 @@ export default function Planificador() {
 
       <ScheduleCalendar
         plans={plans}
+        totalOptionsFound={totalOptionsFound}
         scheduleSets={scheduleSets}
         option={option}
         loading={loading}
@@ -496,27 +511,29 @@ export default function Planificador() {
         onSelectOption={setOption}
         onSelectPlanType={setSelectedPlanType}
         onOpenRestrictions={handleOpenRestrictions}
-        targetSubjectsCount={targetSubjectsCount}
-        blockedDayCount={blockedDays.length}
-        timeRestrictionCount={timeRestrictions.length}
-        modality={modality}
+        targetSubjectsCount={appliedRestrictions.targetSubjectsCount}
+        blockedDayCount={appliedRestrictions.blockedDays.length}
+        timeRestrictionCount={appliedRestrictions.timeRestrictions.length}
+        modality={appliedRestrictions.modality}
       />
 
       <RestrictionsDrawer
         open={restrictionsOpen}
-        targetSubjectsCount={targetSubjectsCount}
-        setTargetSubjectsCount={setTargetSubjectsCount}
-        preferredCommissions={preferredCommissions}
-        setPreferredCommissions={setPreferredCommissions}
+        targetSubjectsCount={draftTargetSubjectsCount}
+        setTargetSubjectsCount={setDraftTargetSubjectsCount}
+        preferredCommissions={draftPreferredCommissions}
+        setPreferredCommissions={setDraftPreferredCommissions}
         selectedSubjectConfig={selectedSubjectConfig}
         setSelectedSubjectConfig={setSelectedSubjectConfig}
         subjectGroups={subjectGroups}
-        modality={modality}
-        setModality={setModality}
-        blockedDays={blockedDays}
-        setBlockedDays={setBlockedDays}
-        timeRestrictions={timeRestrictions}
-        setTimeRestrictions={setTimeRestrictions}
+        modality={draftModality}
+        setModality={setDraftModality}
+        preferredCampus={draftPreferredCampus}
+        setPreferredCampus={setDraftPreferredCampus}
+        blockedDays={draftBlockedDays}
+        setBlockedDays={setDraftBlockedDays}
+        timeRestrictions={draftTimeRestrictions}
+        setTimeRestrictions={setDraftTimeRestrictions}
         selectedDayConfig={selectedDayConfig}
         setSelectedDayConfig={setSelectedDayConfig}
         newFrom={newFrom}

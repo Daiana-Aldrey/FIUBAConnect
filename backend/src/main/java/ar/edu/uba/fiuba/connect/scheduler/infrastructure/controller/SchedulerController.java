@@ -1,6 +1,6 @@
 package ar.edu.uba.fiuba.connect.scheduler.infrastructure.controller;
 
-import ar.edu.uba.fiuba.connect.scheduler.application.SchedulePlannerService;
+import ar.edu.uba.fiuba.connect.scheduler.application.service.SchedulePlannerService;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.SectionOfferService;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SectionOfferResponse;
@@ -19,11 +19,15 @@ import java.util.List;
 @RequestMapping("/v1/scheduler")
 public class SchedulerController {
 
+    private static final int MAX_RETURNED_PLANS = 3;
+
     private final SchedulePlannerService schedulePlannerService;
     private final SectionOfferService sectionOfferService;
 
-    public SchedulerController(SectionOfferService sectionOfferService) {
-        this.schedulePlannerService = new SchedulePlannerService();
+    public SchedulerController(
+            SchedulePlannerService schedulePlannerService,
+            SectionOfferService sectionOfferService) {
+        this.schedulePlannerService = schedulePlannerService;
         this.sectionOfferService = sectionOfferService;
     }
 
@@ -39,6 +43,6 @@ public class SchedulerController {
                 request.preferences()
         );
 
-        return ResponseEntity.ok(SchedulerResponse.from(plans.stream().limit(3).toList()));
+        return ResponseEntity.ok(SchedulerResponse.from(plans, MAX_RETURNED_PLANS));
     }
 }

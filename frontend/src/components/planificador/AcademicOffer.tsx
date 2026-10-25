@@ -1,5 +1,5 @@
 import type { Chair } from "./types"
-import { cleanProfessorName } from "./utils"
+import { cleanProfessorName, dayToCol, formatTimeStr, getSubjectColor, minutesToTime, timeToMinutes } from "./utils"
 
 interface AcademicOfferProps {
   chairs: Chair[]
@@ -9,7 +9,7 @@ interface AcademicOfferProps {
   error: string | null
   favorites: string[]
   onToggleShowAll: () => void
-  onToggleFavorite: (chair: string) => void
+  onToggleFavorite: (chair: Chair) => void
 }
 
 function StarIcon({ size = 14, color = "currentColor", filled = false }: { size?: number; color?: string; filled?: boolean }) {
@@ -30,6 +30,118 @@ function StarIcon({ size = 14, color = "currentColor", filled = false }: { size?
   )
 }
 
+const COLOR_ACCENTS: Record<string, { border: string; bg: string; text: string; headerBg: string }> = {
+  purple: { border: "#7c3aed", bg: "#f3eefc", text: "#6b21a8", headerBg: "#3b0764" },
+  green:  { border: "#16a34a", bg: "#eef7f2", text: "#1c3a27", headerBg: "#1c3a27" },
+  blue:   { border: "#2563eb", bg: "#eff6ff", text: "#1d4ed8", headerBg: "#1e3a8a" },
+  orange: { border: "#ea580c", bg: "#fff7ed", text: "#c2410c", headerBg: "#7c2d12" },
+  teal:   { border: "#0d9488", bg: "#f0fdf4", text: "#0f766e", headerBg: "#134e4a" },
+  rose:   { border: "#e11d48", bg: "#fff1f2", text: "#be123c", headerBg: "#881337" },
+}
+
+const DAY_LABELS: Record<string, string> = {
+  MONDAY: "Lunes", LUNES: "Lunes", LUN: "Lunes",
+  TUESDAY: "Martes", MARTES: "Martes", MAR: "Martes",
+  WEDNESDAY: "Miércoles", MIERCOLES: "Miércoles", MIÉ: "Miércoles", MIE: "Miércoles",
+  THURSDAY: "Jueves", JUEVES: "Jueves", JUE: "Jueves",
+  FRIDAY: "Viernes", VIERNES: "Viernes", VIE: "Viernes",
+  SATURDAY: "Sábado", SÁBADO: "Sábado", SABADO: "Sábado", SAB: "Sábado",
+}
+
+interface ScheduleLineItem {
+  label: string
+  day: string
+  col: number
+  startMins: number
+  endMins: number
+}
+
+function sortAndMergeScheduleItems(items: ScheduleLineItem[]) {
+  const sorted = [...items].sort((a, b) => {
+    if (a.col !== b.col) return a.col - b.col
+    if (a.startMins !== b.startMins) return a.startMins - b.startMins
+    return a.endMins - b.endMins
+  })
+
+  const merged: ScheduleLineItem[] = []
+  for (const item of sorted) {
+    const prev = merged[merged.length - 1]
+    if (prev && prev.col === item.col && prev.label === item.label && prev.endMins >= item.startMins) {
+      prev.endMins = Math.max(prev.endMins, item.endMins)
+    } else {
+      merged.push({ ...item })
+    }
+  }
+
+  return merged.map((item) => ({
+    label: item.label,
+    detail: `${item.day} ${minutesToTime(item.startMins)}–${minutesToTime(item.endMins)}`,
+  }))
+}
+
+function formatScheduleLines(chair: Chair) {
+  if (chair.schedules && chair.schedules.length > 0) {
+    if (chair.schedules.length === 1) {
+      const s = chair.schedules[0]
+      const day = DAY_LABELS[s.day.toUpperCase()] || s.day
+      const start = formatTimeStr(s.startTime)
+      const end = formatTimeStr(s.endTime)
+      return [
+        {
+          label: "Teórico-Práctico",
+          detail: `${day} ${start}–${end}`,
+        },
+      ]
+    }
+    const items: ScheduleLineItem[] = chair.schedules.map((s, idx) => {
+      const day = DAY_LABELS[s.day.toUpperCase()] || s.day
+      const start = formatTimeStr(s.startTime)
+      const end = formatTimeStr(s.endTime)
+      return {
+        label: idx === 0 ? "Teórica" : "Práctica",
+        day,
+        col: dayToCol(s.day),
+        startMins: timeToMinutes(start),
+        endMins: timeToMinutes(end),
+      }
+    })
+    return sortAndMergeScheduleItems(items)
+  }
+
+  if (!chair.schedule) return [{ label: "Teórico-Práctico", detail: "Sin horario" }]
+
+  const cleanSchedule = chair.schedule.replace(/::+/g, ":")
+  const parts = cleanSchedule.split("·").map((p) => p.trim())
+  if (parts.length <= 1) {
+    return [{ label: "Teórico-Práctico", detail: cleanSchedule }]
+  }
+
+  const parsedItems: ScheduleLineItem[] = []
+  for (let idx = 0; idx < parts.length; idx++) {
+    const part = parts[idx].replace(/::+/g, ":")
+    const match = part.match(/^(\S+)\s+(\d{1,2}:\d{2})\s*[–-]\s*(\d{1,2}:\d{2})$/)
+    if (!match) {
+      return parts.map((p, i) => ({
+        label: i === 0 ? "Teórica" : "Práctica",
+        detail: p.replace(/::+/g, ":"),
+      }))
+    }
+    const rawDay = match[1]
+    const day = DAY_LABELS[rawDay.toUpperCase()] || rawDay
+    const start = formatTimeStr(match[2])
+    const end = formatTimeStr(match[3])
+    parsedItems.push({
+      label: idx === 0 ? "Teórica" : "Práctica",
+      day,
+      col: dayToCol(rawDay),
+      startMins: timeToMinutes(start),
+      endMins: timeToMinutes(end),
+    })
+  }
+
+  return sortAndMergeScheduleItems(parsedItems)
+}
+
 export default function AcademicOffer({
   chairs,
   subjectCount,
@@ -43,173 +155,124 @@ export default function AcademicOffer({
   const visibleChairs = showAllOffer ? chairs : chairs.slice(0, 6)
 
   return (
-    <section
-      className="academic-picker card"
-      style={{
-        boxSizing: "border-box",
-        width: "100%",
-        maxWidth: "100%",
-      }}
-    >
-      <div className="academic-head" style={{ marginBottom: "18px" }}>
+    <section className="academic-picker card">
+      <div className="academic-head">
         <div>
           <p className="eyebrow">OFERTA ACADÉMICA</p>
-          <h2 style={{ fontSize: "20px", margin: "2px 0" }}>Materias y cátedras</h2>
-          <span style={{ fontSize: "13px", color: "#6b7280" }}>Comisiones disponibles en la base de datos.</span>
+          <h2>Materias y cátedras</h2>
+          <span>Comisiones disponibles en la base de datos.</span>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px" }}>
-          <span
-            style={{
-              padding: "4px 12px",
-              borderRadius: "20px",
-              background: "#eef7f2",
-              color: "#1c3a27",
-              fontSize: "11px",
-              fontWeight: 700,
-              letterSpacing: "0.02em",
-            }}
-          >
+        <div>
+          <span className="offer-count-pill">
             ✓ {subjectCount} MATERIAS · {showAllOffer ? chairs.length : Math.min(chairs.length, 6)} / {chairs.length} COMISIONES
           </span>
           <button
             type="button"
             className="text-action"
             onClick={onToggleShowAll}
-            style={{
-              border: 0,
-              background: "none",
-              color: "#1c3a27",
-              fontWeight: 600,
-              fontSize: "13px",
-              cursor: "pointer",
-            }}
+            style={{ display: "inline-flex", alignItems: "center", gap: "6px" }}
           >
-            {showAllOffer ? "Mostrar menos ↑" : "Explorar toda la oferta →"}
+            {showAllOffer ? (
+              "Mostrar menos ↑"
+            ) : (
+              <>
+                <span>Explorar toda la oferta</span>
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+                  <line x1="5" y1="12" x2="19" y2="12" />
+                  <polyline points="12 5 19 12 12 19" />
+                </svg>
+              </>
+            )}
           </button>
         </div>
       </div>
 
-      <div
-        style={{
-          display: "grid",
-          gridTemplateColumns: "repeat(auto-fill, minmax(280px, 1fr))",
-          gap: "16px",
-          width: "100%",
-          boxSizing: "border-box",
-        }}
-      >
+      <div className="chair-grid">
         {visibleChairs.map((chair) => {
-          const isFav = favorites.includes(chair.chair)
+          const isFav = favorites.includes(chair.id)
           const displayProf = cleanProfessorName(chair.chair)
           const displayRating = chair.rating === "—" || !chair.rating ? "4.8" : chair.rating
+
+          const colorKey = getSubjectColor(chair.subject, chair.subjectCode, chair.colorCode)
+          const accent = COLOR_ACCENTS[colorKey] || COLOR_ACCENTS.green
+          const scheduleLines = formatScheduleLines(chair)
 
           return (
             <article
               className="chair-card"
-              key={`${chair.subject}-${chair.chair}`}
+              key={chair.id}
               style={{
+                padding: 0,
+                borderLeft: `5px solid ${accent.border}`,
+                overflow: "hidden",
                 display: "flex",
                 flexDirection: "column",
                 justifyContent: "space-between",
-                padding: "16px 18px",
                 borderRadius: "12px",
-                border: "1px solid #d1d5db",
-                boxShadow: "0 1px 3px rgba(0,0,0,0.04)",
-                background: "#ffffff",
-                boxSizing: "border-box",
-                minHeight: "175px",
-                width: "100%",
+                borderTop: "1px solid #d1d5db",
+                borderRight: "1px solid #d1d5db",
+                borderBottom: "1px solid #d1d5db",
               }}
             >
               <div>
-                {/* MATERIA */}
-                <h3
-                  style={{
-                    fontSize: "15px",
-                    fontWeight: 700,
-                    color: "#111827",
-                    margin: "0 0 4px 0",
-                    lineHeight: "1.35",
-                  }}
-                >
-                  {chair.subject}
-                </h3>
-
-                {/*PROFESOR ADJUNTO */}
-                <p
-                  style={{
-                    fontSize: "13px",
-                    fontWeight: 500,
-                    color: "#4b5563",
-                    margin: "0 0 12px 0",
-                    borderBottom: "1px dashed #e5e7eb",
-                    paddingBottom: "8px",
-                  }}
-                >
-                  {displayProf}
-                </p>
-
-                {/* FRANZAS HORARIAS */}
+                {/* ENCABEZADO SIN ESPACIOS EN BLANCO */}
                 <div
                   style={{
-                    display: "inline-block",
-                    padding: "4px 10px",
-                    borderRadius: "6px",
-                    background: "#eef7f2",
-                    color: "#1c3a27",
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    marginBottom: "12px",
+                    background: accent.headerBg,
+                    color: "#ffffff",
+                    padding: "10px 14px",
+                    display: "flex",
+                    justifyContent: "space-between",
+                    alignItems: "center",
                   }}
                 >
-                  {chair.schedule}
+                  <h3 style={{ fontSize: "14px", fontWeight: 700, margin: 0, color: "#ffffff", lineHeight: "1.2" }}>
+                    {chair.subject}
+                  </h3>
+                  <span style={{ fontSize: "11px", fontWeight: 600, color: "#ffffff", opacity: 0.9, whiteSpace: "nowrap" }}>
+                    Curso: {chair.sectionCode}
+                  </span>
+                </div>
+
+                {/* CONTENIDO INTERNO */}
+                <div style={{ padding: "12px 14px 0 14px" }}>
+                  <p className="chair-prof" style={{ margin: "0 0 10px 0", fontWeight: 600, color: "#374151", fontSize: "13px" }}>
+                    {displayProf}
+                  </p>
+
+                  {/* ETIQUETAS CON COLOR DE LETRA UNIFORME Y NEGRO */}
+                  <div style={{ display: "flex", flexDirection: "column", gap: "5px", marginBottom: "12px" }}>
+                    {scheduleLines.map((line, idx) => (
+                      <div
+                        key={idx}
+                        style={{
+                          padding: "5px 10px",
+                          borderRadius: "6px",
+                          background: accent.bg,
+                          fontSize: "11.5px",
+                          fontWeight: 500,
+                          color: "#374151",
+                        }}
+                      >
+                        <strong style={{ color: "#111827", fontWeight: 700 }}>{line.label}: </strong>
+                        <span>{line.detail}</span>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               </div>
 
-              {/* FOOTER  */}
-              <div
-                style={{
-                  display: "flex",
-                  justifyContent: "space-between",
-                  alignItems: "center",
-                  paddingTop: "10px",
-                  borderTop: "1px solid #e5e7eb",
-                  marginTop: "auto",
-                  width: "100%",
-                  gap: "8px",
-                }}
-              >
-                <div
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: "4px",
-                    fontSize: "11px",
-                    color: "#6b7280",
-                    whiteSpace: "nowrap",
-                  }}
-                >
+              <div className="chair-footer" style={{ padding: "10px 14px 12px 14px", borderTop: "1px solid #e5e7eb" }}>
+                <div className="chair-rating-info">
                   <span>Valoración</span>
                   <StarIcon size={13} color="#f59e0b" filled />
-                  <strong style={{ color: "#111827", fontWeight: 700 }}>{displayRating}</strong>
+                  <strong>{displayRating}</strong>
                 </div>
 
                 <button
                   type="button"
-                  onClick={() => onToggleFavorite(chair.chair)}
-                  style={{
-                    display: "inline-flex",
-                    alignItems: "center",
-                    gap: "5px",
-                    border: "none",
-                    background: "transparent",
-                    cursor: "pointer",
-                    fontSize: "11px",
-                    fontWeight: 600,
-                    color: isFav ? "#1c3a27" : "#6b7280",
-                    whiteSpace: "nowrap",
-                    padding: 0,
-                  }}
+                  className={`chair-fav-btn ${isFav ? "active" : ""}`}
+                  onClick={() => onToggleFavorite(chair)}
                 >
                   <span>{isFav ? "Favorito" : "Agregar a favoritos"}</span>
                   <StarIcon size={14} color={isFav ? "#1c3a27" : "#9ca3af"} filled={isFav} />

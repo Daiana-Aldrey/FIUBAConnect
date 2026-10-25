@@ -16,10 +16,10 @@ public class FlexibleScoring implements ScoringStrategy {
                 .mapToDouble(sec -> AffinityCalculator.calculateSectionAffinity(sec, preferences))
                 .sum();
 
-        int totalWeeklyHours = sections.stream()
+        int totalWeeklyHours = (int) Math.round(sections.stream()
                 .flatMap(sec -> sec.schedules().stream())
-                .mapToInt(TimeInterval::getDurationInHours)
-                .sum();
+                .mapToInt(TimeInterval::getDurationInMinutes)
+                .sum() / 60.0);
 
         int activeDays = (int) sections.stream()
                 .flatMap(sec -> sec.schedules().stream())

@@ -8,7 +8,10 @@ public record SchedulerResponse(
         List<SchedulePlan> plans,
         int totalOptionsFound
 ) {
-    public static SchedulerResponse from(List<SchedulePlan> plans) {
-        return new SchedulerResponse(plans, plans.size());
+    public static SchedulerResponse from(List<SchedulePlan> allPlans, int limit) {
+        return new SchedulerResponse(
+                allPlans.stream().limit(limit).toList(),
+                allPlans.size()
+        );
     }
 }

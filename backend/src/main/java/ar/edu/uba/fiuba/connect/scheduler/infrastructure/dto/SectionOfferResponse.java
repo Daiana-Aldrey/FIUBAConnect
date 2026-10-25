@@ -43,7 +43,7 @@ public record SectionOfferResponse(
                 section.getSubject().getCode(),
                 section.getSubject().getName(),
                 section.getCourseCode(),
-                visibleProfessors(section.getProfessors()),
+                visibleProfessors(section.getProfessors(), section.getCourseCode()),
                 section.getCampus(),
                 Modality.valueOf(section.getModality()),
                 summary,
@@ -57,11 +57,11 @@ public record SectionOfferResponse(
         return colors[Math.floorMod(subjectCode.hashCode(), colors.length)];
     }
 
-        private static String visibleProfessors(List<String> professors) {
+        private static String visibleProfessors(List<String> professors, String courseCode) {
                 String visible = professors.stream()
                                 .filter(SectionOfferResponse::hasVisibleRank)
                                 .collect(Collectors.joining(", "));
-                return visible.isEmpty() ? "Sin docentes de los cargos seleccionados" : visible;
+                return visible.isEmpty() ? "Curso " + courseCode : visible;
         }
 
         private static boolean hasVisibleRank(String professor) {

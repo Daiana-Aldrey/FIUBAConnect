@@ -4,10 +4,16 @@ import ar.edu.uba.fiuba.connect.department.domain.Department;
 import ar.edu.uba.fiuba.connect.department.infrastructure.DepartmentRepository;
 import ar.edu.uba.fiuba.connect.career.domain.Career;
 import ar.edu.uba.fiuba.connect.career.infrastructure.CareerRepository;
-import ar.edu.uba.fiuba.connect.scheduler.application.SchedulePlannerService;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.OfferParserService;
+import ar.edu.uba.fiuba.connect.scheduler.application.service.SchedulePlannerService;
+import ar.edu.uba.fiuba.connect.scheduler.application.service.SectionOfferService;
 import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
+import ar.edu.uba.fiuba.connect.scheduler.domain.PlanType;
+import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
+import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulerPreferences;
+import ar.edu.uba.fiuba.connect.scheduler.domain.Section;
 import ar.edu.uba.fiuba.connect.scheduler.domain.StudyPlan;
+import ar.edu.uba.fiuba.connect.scheduler.domain.TimeInterval;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.AcademicPeriodRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.StudyPlanRepository;
@@ -19,6 +25,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
 import java.util.List;
+import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -32,7 +39,10 @@ class SchedulePlannerE2ETest {
     @Autowired
     private OfferParserService offerParserService;
 
-    @Autowired(required = false)
+    @Autowired
+    private SectionOfferService sectionOfferService;
+
+    @Autowired
     private SchedulePlannerService schedulePlannerService;
 
     @Autowired
@@ -86,5 +96,37 @@ class SchedulePlannerE2ETest {
         int ingestedSections = offerParserService.parseAndIngestText(rawPdfText, period, plan, department);
         assertThat(ingestedSections).isGreaterThan(0);
         assertThat(sectionRepository.findAll()).isNotEmpty();
+
+        List<Section> sections = sectionOfferService.findAll().stream()
+            .filter(offer -> (offer.subjectCode().equals("TA045") && offer.professor().equals("Curso 01"))
+                || (offer.subjectCode().equals("TA046") && offer.professor().equals("Curso 02")))
+            .map(offer -> new Section(
+                offer.id(),
+                offer.subjectCode(),
+                offer.professor(),
+                offer.campus(),
+                offer.modality(),
+                offer.schedules().stream()
+                    .map(s -> new TimeInterval(
+                        s.day(),
+                        Integer.parseInt(s.startTime().replace(":", "")),
+                        Integer.parseInt(s.endTime().replace(":", ""))
+                    ))
+                    .toList()
+            ))
+            .toList();
+
+        // Como TA045 (Curso 01) y TA046 (Curso 02) se pisan los miércoles 19:00-22:00,
+        // al pedir 2 materias no debe haber planes válidos, y al pedir 1 materia debe haber 2 planes.
+        SchedulerPreferences twoSubjectsPrefs = new SchedulerPreferences(
+            List.of(), null, null, Map.of(), PlanType.EQUILIBRADO, 2, null
+        );
+        assertThat(schedulePlannerService.generatePlans(sections, twoSubjectsPrefs)).isEmpty();
+
+        SchedulerPreferences oneSubjectPrefs = new SchedulerPreferences(
+            List.of(), null, null, Map.of(), PlanType.EQUILIBRADO, 1, null
+        );
+        List<SchedulePlan> generatedPlans = schedulePlannerService.generatePlans(sections, oneSubjectPrefs);
+        assertThat(generatedPlans).hasSize(2);
     }
 }

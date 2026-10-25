@@ -1,46 +1,43 @@
 import type { Dispatch, SetStateAction } from "react"
-import type { GeneratedSchedulePlan, SchedulerSectionSchedule } from "../../api/scheduler"
+import type { GeneratedSchedulePlan, SchedulerSection, SchedulerSectionSchedule } from "../../api/scheduler"
 
 export interface Chair {
+  id: string
   subject: string
   subjectCode: string
   chair: string
   sectionCode: string
   schedule: string
+  schedules?: SchedulerSectionSchedule[]
+  colorCode?: string
   rating: string
-  tone: string
 }
 
 export interface SubjectGroup {
+  subjectCode: string
   subjectName: string
   commissions: {
+    id: string
     sectionCode: string
     professor: string
     scheduleSummary: string
   }[]
 }
 
-export interface PlanSectionDetail {
-  subjectName: string
-  professor: string
-  scheduleSummary: string
-  classroom: string
-}
-
 export interface PlanMetric {
-  id?: string
   name: string
   label: string
   hours: string
   days: string
-  difficulty: string
+  score: string
   description: string
-  sectionsDetail?: PlanSectionDetail[]
 }
 
 export interface ScheduleBlock {
   row: number
   col: number
+  startTime?: string
+  endTime?: string
   name: string
   detail: string
   time: string
@@ -54,6 +51,8 @@ export interface TimeRestriction {
   to: string
 }
 
+export type CampusPreference = SchedulerSection["campus"] | null
+
 export interface RestrictionsDrawerProps {
   open: boolean
   targetSubjectsCount: number
@@ -65,6 +64,8 @@ export interface RestrictionsDrawerProps {
   subjectGroups: SubjectGroup[]
   modality: string
   setModality: Dispatch<SetStateAction<string>>
+  preferredCampus: CampusPreference
+  setPreferredCampus: Dispatch<SetStateAction<CampusPreference>>
   blockedDays: string[]
   setBlockedDays: Dispatch<SetStateAction<string[]>>
   timeRestrictions: TimeRestriction[]

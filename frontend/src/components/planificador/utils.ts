@@ -1,3 +1,4 @@
+import { CALENDAR_START_HOUR, CALENDAR_TIME_SLOTS } from "./constants"
 import type { ScheduleDay } from "./types"
 
 export const dayToCol = (day: string): number => {
@@ -10,20 +11,6 @@ export const dayToCol = (day: string): number => {
     SATURDAY: 5, SÁBADO: 5, SABADO: 5, SAB: 5,
   }
   return map[day.toUpperCase()] ?? 0
-}
-
-export const translateScheduleDays = (summary: string): string => {
-  const translatedDays: Record<string, string> = {
-    MONDAY: "Lunes",
-    TUESDAY: "Martes",
-    WEDNESDAY: "Miércoles",
-    THURSDAY: "Jueves",
-    FRIDAY: "Viernes",
-    SATURDAY: "Sábado",
-    SUNDAY: "Domingo",
-  }
-  return summary.replace(/\b(MONDAY|TUESDAY|WEDNESDAY|THURSDAY|FRIDAY|SATURDAY|SUNDAY)\b/gi,
-    (day) => translatedDays[day.toUpperCase()] ?? day)
 }
 
 export const dayCodeFor = (day: string): ScheduleDay => {
@@ -40,18 +27,29 @@ export const dayCodeFor = (day: string): ScheduleDay => {
 
 export const timeToApiNumber = (time: string): number => Number(time.replace(":", ""))
 
-export const timeFromApiNumber = (time: number): string => {
+export const timeFromApiNumber = (time: number | string): string => {
+  if (typeof time === "string" && time.includes(":")) {
+    return time.replace(/::+/g, ":")
+  }
   const value = time.toString().padStart(4, "0")
-  return `${value.slice(0, 2)}:${value.slice(2)}`
+  return `${value.slice(0, 2)}:${value.slice(2, 4)}`
+}
+
+export function formatTimeStr(t: string | number | undefined): string {
+  if (!t) return ""
+  const str = String(t).trim().replace(/::+/g, ":")
+  if (str.includes(":")) {
+    const parts = str.split(":")
+    return `${parts[0].padStart(2, "0")}:${parts[1].padStart(2, "0")}`
+  }
+  const num = str.padStart(4, "0")
+  return `${num.slice(0, 2)}:${num.slice(2, 4)}`
 }
 
 export const timeToRow = (startTime: string): number => {
   const hour = Number.parseInt(startTime.split(":")[0], 10)
-  if (hour <= 14) return 0
-  if (hour <= 16) return 1
-  if (hour <= 18) return 2
-  if (hour <= 20) return 3
-  return 4
+  if (Number.isNaN(hour)) return 0
+  return Math.max(0, Math.min(CALENDAR_TIME_SLOTS.length - 1, hour - CALENDAR_START_HOUR))
 }
 
 export const timeToMinutes = (time: string): number => {
@@ -93,4 +91,53 @@ export function cleanProfessorName(raw: string): string {
   }
 
   return parts[0].replace(/\s*\([^)]*\)/g, "").trim() || raw
+}
+
+export function formatBlockDetail(rawDetail: string): string {
+  if (!rawDetail) return ""
+
+  const parts = rawDetail.split("·").map((part) => part.trim())
+  const profPart = parts[0] || ""
+  const campusPart = parts[1] || ""
+
+  const cleanProf = profPart.replace(/\s*\([^)]*\)/g, "").trim()
+
+  let cleanCampus = campusPart
+    .replace(/PASEO_COLON/gi, "Paseo Colón")
+    .replace(/LAS_HERAS/gi, "Las Heras")
+    .replace(/CIUDAD_UNIVERSITARIA/gi, "Ciudad Universitaria")
+    .replace(/_/g, " ")
+
+  return cleanCampus ? `${cleanProf} · ${cleanCampus}` : cleanProf
+}
+
+/**
+ * Mapeo de color con prioridad absoluta por materia para match total con el calendario.
+ */
+export function getSubjectColor(subjectName: string, subjectCode?: string, sectionColor?: string): string {
+  const upper = (subjectName || "").toUpperCase()
+
+  // Reglas por nombre de materia
+  if (upper.includes("PROBA") || upper.includes("ESTADÍSTICA") || upper.includes("ESTADISTICA")) return "purple"
+  if (upper.includes("ANÁLISIS") || upper.includes("ANALISIS")) return "green"
+  if (upper.includes("ALGORITMO")) return "blue"
+  if (upper.includes("MODELACIÓN") || upper.includes("MODELACION") || upper.includes("NUMÉRICA") || upper.includes("NUMERICA")) return "orange"
+  if (upper.includes("ÁLGEBRA") || upper.includes("ALGEBRA")) return "orange"
+  if (upper.includes("FÍSICA") || upper.includes("FISICA")) return "rose"
+  if (upper.includes("QUÍMICA") || upper.includes("QUIMICA")) return "teal"
+
+  if (sectionColor) {
+    const norm = sectionColor.toLowerCase()
+    if (norm !== "green" && norm !== "default" && norm !== "primary") {
+      return norm
+    }
+  }
+
+  const str = subjectCode || subjectName || ""
+  let hash = 0
+  for (let i = 0; i < str.length; i++) {
+    hash = str.charCodeAt(i) + ((hash << 5) - hash)
+  }
+  const palette = ["purple", "green", "blue", "orange", "teal", "rose"]
+  return palette[Math.abs(hash) % palette.length]
 }

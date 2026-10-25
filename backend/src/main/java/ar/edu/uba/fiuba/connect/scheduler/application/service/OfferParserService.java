@@ -1,9 +1,13 @@
 package ar.edu.uba.fiuba.connect.scheduler.application.service;
 
-import ar.edu.uba.fiuba.connect.scheduler.domain.*;
+import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
+import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
+import ar.edu.uba.fiuba.connect.scheduler.domain.SectionEntity;
+import ar.edu.uba.fiuba.connect.scheduler.domain.SectionScheduleEntity;
+import ar.edu.uba.fiuba.connect.scheduler.domain.StudyPlan;
+import ar.edu.uba.fiuba.connect.scheduler.domain.Subject;
 import ar.edu.uba.fiuba.connect.department.domain.Department;
 import ar.edu.uba.fiuba.connect.user.domain.Campus;
-import ar.edu.uba.fiuba.connect.scheduler.infrastructure.AcademicPeriodRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionScheduleRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SubjectRepository;
@@ -14,7 +18,6 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
-import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
 
 @Service
 public class OfferParserService {

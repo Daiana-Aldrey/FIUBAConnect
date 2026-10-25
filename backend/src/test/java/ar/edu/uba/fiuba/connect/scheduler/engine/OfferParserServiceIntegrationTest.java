@@ -1,10 +1,9 @@
-package ar.edu.uba.fiuba.connect.scheduler.application;
+package ar.edu.uba.fiuba.connect.scheduler.engine;
 
 import ar.edu.uba.fiuba.connect.department.domain.Department;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.OfferParserService;
 import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
 import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
-import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionEntity;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionScheduleEntity;
 import ar.edu.uba.fiuba.connect.scheduler.domain.StudyPlan;
@@ -18,7 +17,6 @@ import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
 import java.time.DayOfWeek;
-import java.util.List;
 import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;

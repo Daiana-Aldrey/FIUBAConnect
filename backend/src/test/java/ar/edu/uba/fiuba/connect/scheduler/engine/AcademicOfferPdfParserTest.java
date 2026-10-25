@@ -6,11 +6,11 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.List;
+import org.springframework.core.io.ClassPathResource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -71,7 +71,9 @@ class AcademicOfferPdfParserTest {
     @Test
     @DisplayName("Debe extraer comisiones del archivo HTML oferta.txt")
     void shouldParseActualOfertaText() throws Exception {
-        String offerHtml = Files.readString(Path.of("../src/main/resources/oferta.txt"));
+        String offerHtml = new String(
+                new ClassPathResource("oferta.txt").getInputStream().readAllBytes(),
+                StandardCharsets.UTF_8);
 
         List<ParsedSectionDto> sections = parser.parseText(
                 offerHtml, Campus.PASEO_COLON, Modality.PRESENCIAL);

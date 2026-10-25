@@ -106,7 +106,7 @@ export default function RestrictionsDrawer({
                   key={count}
                   type="button"
                   className={`choice-chip-btn ${targetSubjectsCount === count ? "active" : ""}`}
-                  onClick={() => setTargetSubjectsCount(count)}
+                  onClick={() => setTargetSubjectsCount(targetSubjectsCount === count ? 0 : count)}
                 >
                   {count} {count === 1 ? "materia" : "materias"}
                 </button>
@@ -205,7 +205,7 @@ export default function RestrictionsDrawer({
                   key={value}
                   type="button"
                   className={`choice-chip-btn ${modality === value ? "active" : ""}`}
-                  onClick={() => setModality(value)}
+                  onClick={() => setModality(modality === value ? "" : value)}
                 >
                   {value}
                 </button>

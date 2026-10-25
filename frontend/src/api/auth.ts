@@ -24,6 +24,44 @@ const GOOGLE_LOGIN_URL = `${BACKEND_URL}/api/oauth2/authorization/google`;
 const SELECT_ACCOUNT_KEY = 'fiuba-connect-select-account';
 
 /**
+ * Limpia el estado persistido del planificador y la agenda en localStorage.
+ */
+export function clearSchedulerLocalStorage(): void {
+  try {
+    localStorage.removeItem('fiuba_scheduler_last_user');
+    localStorage.removeItem('fiuba_scheduler_state');
+    localStorage.removeItem('official_plan_agenda_ids');
+    localStorage.removeItem('agenda_events');
+    localStorage.removeItem('official_plan_name');
+
+    const keysToRemove: string[] = [];
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith('fiuba_scheduler_state_')) {
+        keysToRemove.push(key);
+      }
+    }
+    keysToRemove.forEach((key) => localStorage.removeItem(key));
+  } catch {
+    // Ignorar errores si localStorage no está disponible
+  }
+}
+
+/**
+ * Limpia todos los datos locales asociados a la cuenta/sesión previa en localStorage
+ * (avatar, estado del planificador y eventos cacheados de la agenda).
+ */
+export function clearUserLocalStorage(): void {
+  try {
+    localStorage.removeItem('user_avatar');
+    localStorage.removeItem('user_avatar_type');
+  } catch {
+    // Ignorar errores si localStorage no está disponible
+  }
+  clearSchedulerLocalStorage();
+}
+
+/**
  * URL del botón de login. Normalmente Google entra directo con la cuenta ya abierta;
  * después de cerrar sesión se pide elegir la cuenta, para que pueda entrar otra persona.
  */
@@ -49,6 +87,7 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUse
   });
 
   if (response.status === 401) {
+    clearUserLocalStorage();
     return null;
   }
   if (!response.ok) {
@@ -56,7 +95,11 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUse
   }
   // Ya entró alguien: el próximo login vuelve a ser directo
   localStorage.removeItem(SELECT_ACCOUNT_KEY);
-  return response.json();
+  const user: CurrentUser = await response.json();
+  if (!user.onboardingCompleted) {
+    clearSchedulerLocalStorage();
+  }
+  return user;
 }
 
 /** Mensajes para los códigos de error que manda el backend en ?error=... */
@@ -90,8 +133,7 @@ export async function logout(): Promise<void> {
     throw new Error(`Error ${response.status} al cerrar la sesión`);
   }
 
-  localStorage.removeItem('user_avatar');
-  localStorage.removeItem('user_avatar_type');
+  clearUserLocalStorage();
   sessionStorage.removeItem('fiuba-connect-return-to');
   localStorage.setItem(SELECT_ACCOUNT_KEY, '1');
 }

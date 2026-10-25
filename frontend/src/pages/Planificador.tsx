@@ -1,4 +1,5 @@
 import { useState, useEffect, useCallback } from "react"
+import { fetchCurrentUser } from "../api/auth"
 import { addAgendaEvent, deleteAgendaEvent, type AgendaEvent } from "../api/agenda"
 import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
@@ -23,8 +24,76 @@ interface AppliedRestrictions {
   timeRestrictions: TimeRestriction[]
 }
 
+const DEFAULT_RESTRICTIONS: AppliedRestrictions = {
+  targetSubjectsCount: 0,
+  preferredCommissions: {},
+  modality: "",
+  preferredCampus: null,
+  blockedDays: [],
+  timeRestrictions: [],
+}
+
+interface PersistedSchedulerState {
+  appliedRestrictions: AppliedRestrictions
+  favorites: string[]
+  selectedPlanType: GeneratedSchedulePlan["planType"]
+  option: number
+}
+
+const SCHEDULER_STORAGE_PREFIX = "fiuba_scheduler_state_"
+
+function parsePersistedState(raw: string | null): PersistedSchedulerState | null {
+  if (!raw) return null
+  try {
+    const parsed = JSON.parse(raw)
+    if (!parsed || typeof parsed !== "object") return null
+    const ar = parsed.appliedRestrictions
+    return {
+      appliedRestrictions: {
+        targetSubjectsCount: typeof ar?.targetSubjectsCount === "number" ? ar.targetSubjectsCount : DEFAULT_RESTRICTIONS.targetSubjectsCount,
+        preferredCommissions: ar?.preferredCommissions && typeof ar.preferredCommissions === "object" ? ar.preferredCommissions : {},
+        modality: typeof ar?.modality === "string" ? ar.modality : DEFAULT_RESTRICTIONS.modality,
+        preferredCampus: ar?.preferredCampus ?? null,
+        blockedDays: Array.isArray(ar?.blockedDays) ? ar.blockedDays : [],
+        timeRestrictions: Array.isArray(ar?.timeRestrictions) ? ar.timeRestrictions : [],
+      },
+      favorites: Array.isArray(parsed.favorites) ? parsed.favorites : [],
+      selectedPlanType:
+        parsed.selectedPlanType === "EQUILIBRADO" ||
+        parsed.selectedPlanType === "COMPACTO" ||
+        parsed.selectedPlanType === "FLEXIBLE"
+          ? parsed.selectedPlanType
+          : "EQUILIBRADO",
+      option: typeof parsed.option === "number" && parsed.option >= 0 ? parsed.option : 0,
+    }
+  } catch {
+    return null
+  }
+}
+
 export default function Planificador() {
-  const [option, setOption] = useState(0)
+  const [initialState] = useState<PersistedSchedulerState | null>(() => {
+    try {
+      const lastUser = localStorage.getItem("fiuba_scheduler_last_user")
+      if (lastUser) {
+        return parsePersistedState(localStorage.getItem(`${SCHEDULER_STORAGE_PREFIX}${lastUser}`))
+      }
+      return null
+    } catch {
+      return null
+    }
+  })
+
+  const [storageKey, setStorageKey] = useState<string | null>(() => {
+    try {
+      const lastUser = localStorage.getItem("fiuba_scheduler_last_user")
+      return lastUser ? `${SCHEDULER_STORAGE_PREFIX}${lastUser}` : null
+    } catch {
+      return null
+    }
+  })
+
+  const [option, setOption] = useState<number>(initialState?.option ?? 0)
   const [saved, setSaved] = useState(false)
   const [restrictionsOpen, setRestrictionsOpen] = useState(false)
   const [showAllOffer, setShowAllOffer] = useState(false)
@@ -35,25 +104,32 @@ export default function Planificador() {
 
   const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
 
-  const [favorites, setFavorites] = useState<string[]>([])
-  const [selectedPlanType, setSelectedPlanType] = useState<GeneratedSchedulePlan["planType"]>("EQUILIBRADO")
-  const [appliedRestrictions, setAppliedRestrictions] = useState<AppliedRestrictions>({
-    targetSubjectsCount: 4,
-    preferredCommissions: {},
-    modality: "Híbrida",
-    preferredCampus: null,
-    blockedDays: ["Sábado"],
-    timeRestrictions: [{ id: "1", day: "Martes", from: "15:00", to: "21:00" }],
-  })
+  const [favorites, setFavorites] = useState<string[]>(initialState?.favorites ?? [])
+  const [selectedPlanType, setSelectedPlanType] = useState<GeneratedSchedulePlan["planType"]>(
+    initialState?.selectedPlanType ?? "EQUILIBRADO",
+  )
+  const [appliedRestrictions, setAppliedRestrictions] = useState<AppliedRestrictions>(
+    initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS,
+  )
 
-  const [draftTargetSubjectsCount, setDraftTargetSubjectsCount] = useState<number>(4)
-  const [draftPreferredCommissions, setDraftPreferredCommissions] = useState<Record<string, string>>({})
-  const [draftModality, setDraftModality] = useState("Híbrida")
-  const [draftPreferredCampus, setDraftPreferredCampus] = useState<CampusPreference>(null)
-  const [draftBlockedDays, setDraftBlockedDays] = useState<string[]>(["Sábado"])
-  const [draftTimeRestrictions, setDraftTimeRestrictions] = useState<TimeRestriction[]>([
-    { id: "1", day: "Martes", from: "15:00", to: "21:00" },
-  ])
+  const [draftTargetSubjectsCount, setDraftTargetSubjectsCount] = useState<number>(
+    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).targetSubjectsCount,
+  )
+  const [draftPreferredCommissions, setDraftPreferredCommissions] = useState<Record<string, string>>(
+    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).preferredCommissions,
+  )
+  const [draftModality, setDraftModality] = useState(
+    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).modality,
+  )
+  const [draftPreferredCampus, setDraftPreferredCampus] = useState<CampusPreference>(
+    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).preferredCampus,
+  )
+  const [draftBlockedDays, setDraftBlockedDays] = useState<string[]>(
+    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).blockedDays,
+  )
+  const [draftTimeRestrictions, setDraftTimeRestrictions] = useState<TimeRestriction[]>(
+    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).timeRestrictions,
+  )
 
   const [selectedSubjectConfig, setSelectedSubjectConfig] = useState<string | null>(null)
   const [selectedDayConfig, setSelectedDayConfig] = useState<string | null>(null)
@@ -122,6 +198,69 @@ export default function Planificador() {
 
   useEffect(() => {
     let cancelled = false
+    fetchCurrentUser()
+      .then((user) => {
+        if (cancelled || !user) return
+        const userKey = user.email || user.googleId
+        if (!userKey) return
+        const nextStorageKey = `${SCHEDULER_STORAGE_PREFIX}${userKey}`
+        try {
+          localStorage.setItem("fiuba_scheduler_last_user", userKey)
+          if (nextStorageKey !== storageKey) {
+            const savedState = parsePersistedState(localStorage.getItem(nextStorageKey))
+            setStorageKey(nextStorageKey)
+            if (savedState) {
+              setAppliedRestrictions(savedState.appliedRestrictions)
+              setDraftTargetSubjectsCount(savedState.appliedRestrictions.targetSubjectsCount)
+              setDraftPreferredCommissions(savedState.appliedRestrictions.preferredCommissions)
+              setDraftModality(savedState.appliedRestrictions.modality)
+              setDraftPreferredCampus(savedState.appliedRestrictions.preferredCampus)
+              setDraftBlockedDays(savedState.appliedRestrictions.blockedDays)
+              setDraftTimeRestrictions(savedState.appliedRestrictions.timeRestrictions)
+              setFavorites(savedState.favorites)
+              setSelectedPlanType(savedState.selectedPlanType)
+              setOption(savedState.option)
+            } else {
+              setAppliedRestrictions(DEFAULT_RESTRICTIONS)
+              setDraftTargetSubjectsCount(DEFAULT_RESTRICTIONS.targetSubjectsCount)
+              setDraftPreferredCommissions(DEFAULT_RESTRICTIONS.preferredCommissions)
+              setDraftModality(DEFAULT_RESTRICTIONS.modality)
+              setDraftPreferredCampus(DEFAULT_RESTRICTIONS.preferredCampus)
+              setDraftBlockedDays(DEFAULT_RESTRICTIONS.blockedDays)
+              setDraftTimeRestrictions(DEFAULT_RESTRICTIONS.timeRestrictions)
+              setFavorites([])
+              setSelectedPlanType("EQUILIBRADO")
+              setOption(0)
+            }
+          }
+        } catch {
+          // Ignorar errores de acceso a localStorage
+        }
+      })
+      .catch(() => undefined)
+
+    return () => {
+      cancelled = true
+    }
+  }, [storageKey])
+
+  useEffect(() => {
+    if (!storageKey) return
+    try {
+      const payload = JSON.stringify({
+        appliedRestrictions,
+        favorites,
+        selectedPlanType,
+        option,
+      })
+      localStorage.setItem(storageKey, payload)
+    } catch {
+      // Ignorar errores de acceso a localStorage
+    }
+  }, [storageKey, appliedRestrictions, favorites, selectedPlanType, option])
+
+  useEffect(() => {
+    let cancelled = false
     fetchSchedulerSections()
       .then((sections) => {
         if (!cancelled) processSections(sections)
@@ -157,11 +296,20 @@ export default function Planificador() {
         timeRestrictions,
       } = appliedRestrictions
 
+      if (targetSubjectsCount <= 0) {
+        setPlans([])
+        setTotalOptionsFound(0)
+        setScheduleSets([])
+        return
+      }
+
       const modalityByLabel = {
         Presencial: "PRESENCIAL",
         Híbrida: "HIBRIDO",
         Virtual: "VIRTUAL",
       } as const
+      const preferredModality =
+        modalityByLabel[modality as keyof typeof modalityByLabel] ?? null
       const preferredProfessors = Object.fromEntries(
         Object.entries(preferredCommissions).flatMap(([subjectName, professor]) => {
           const section = availableSections.find((item) => item.subjectName === subjectName)
@@ -196,7 +344,7 @@ export default function Planificador() {
         preferences: {
           blockedIntervals,
           preferredCampus,
-          preferredModality: modalityByLabel[modality as keyof typeof modalityByLabel],
+          preferredModality,
           preferredProfessors,
           selectedPlanType,
           targetSubjectCount: targetSubjectsCount,
@@ -255,7 +403,7 @@ export default function Planificador() {
       setPlans(mappedPlans)
       setTotalOptionsFound(data.totalOptionsFound)
       setScheduleSets(mappedScheduleSets)
-      setOption(0)
+      setOption((prev) => (prev < mappedPlans.length ? prev : 0))
       if (data.plans.length === 0) {
         showToast("No se encontraron combinaciones con estas restricciones.", "error")
       }
@@ -368,6 +516,18 @@ export default function Planificador() {
     })
 
     if (overlapping.length > 0) {
+      const isAlreadyCovered = overlapping.some((tr) => {
+        const existStart = timeToMinutes(tr.from)
+        const existEnd = timeToMinutes(tr.to)
+        return existStart <= startMins && existEnd >= endMins
+      })
+
+      if (isAlreadyCovered) {
+        setRestrictionError("La franja ya se encuentra cubierta")
+        return
+      }
+
+      setRestrictionError(null)
       const allStarts = [startMins, ...overlapping.map((tr) => timeToMinutes(tr.from))]
       const allEnds = [endMins, ...overlapping.map((tr) => timeToMinutes(tr.to))]
 
@@ -385,7 +545,6 @@ export default function Planificador() {
       }
 
       setDraftTimeRestrictions([...remainingRestrictions, mergedRestriction])
-      setRestrictionError(`La franja ya se encuentra cubierta`)
     } else {
       setRestrictionError(null)
       const newRestriction: TimeRestriction = {
@@ -414,6 +573,11 @@ export default function Planificador() {
       blockedDays: draftBlockedDays,
       timeRestrictions: draftTimeRestrictions,
     })
+    setFavorites(
+      chairs
+        .filter((chair) => draftPreferredCommissions[chair.subject] === chair.chair)
+        .map((chair) => chair.id),
+    )
     showToast("Restricciones aplicadas. Recalculando alternativas...")
   }
 

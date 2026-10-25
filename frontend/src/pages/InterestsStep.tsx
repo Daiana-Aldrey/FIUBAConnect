@@ -137,7 +137,7 @@ export default function InterestsStep() {
           {/* Campo Sede */}
           <label className="prefs__field">
             <span className="field-label">
-              Sede {!campus && <span className="required-tag">obligatorio</span>}
+              Sede {!campus && <span className="required-tag">Obligatorio</span>}
             </span>
             <span className="select">
               <select value={campus} onChange={(e) => {
@@ -160,7 +160,7 @@ export default function InterestsStep() {
           {/* Campo Turno */}
           <label className="prefs__field">
             <span className="field-label">
-              Turno {!shift && <span className="required-tag">obligatorio</span>}
+              Turno {!shift && <span className="required-tag">Obligatorio</span>}
             </span>
             <span className="select">
               <select value={shift} onChange={(e) => {

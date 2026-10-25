@@ -99,7 +99,7 @@ export default function ScheduleCalendar({
               Mis restricciones
             </strong>
             <span style={{ fontSize: "12px", color: "#374151", fontWeight: 600 }}>
-              {targetSubjectsCount} materias · {blockedDayCount} días · {timeRestrictionCount} franjas · {modality}
+              {targetSubjectsCount} materias · {blockedDayCount} días · {timeRestrictionCount} franjas{modality ? ` · ${modality}` : ""}
             </span>
           </div>
         </button>
@@ -148,7 +148,11 @@ export default function ScheduleCalendar({
         ))}
         {plans.length === 0 && (
           <p role="status">
-            {loading ? "Calculando opciones…" : "No hay planes disponibles para la oferta y restricciones actuales."}
+            {loading
+              ? "Calculando opciones…"
+              : targetSubjectsCount === 0
+              ? "Configurá la cantidad de materias en «Mis restricciones» para generar alternativas."
+              : "No hay planes disponibles para la oferta y restricciones actuales."}
           </p>
         )}
       </div>

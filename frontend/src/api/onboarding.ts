@@ -1,4 +1,5 @@
 import type { OnboardingPreferences } from '../data/onboardingOptions';
+import { clearSchedulerLocalStorage } from './auth';
 
 /** Lee el token CSRF que el backend deja en la cookie XSRF-TOKEN. */
 function readCsrfToken(): string | null {
@@ -22,4 +23,6 @@ export async function completeOnboarding(preferences: OnboardingPreferences): Pr
   if (!response.ok) {
     throw new Error(`Error ${response.status} al completar el onboarding`);
   }
+
+  clearSchedulerLocalStorage();
 }

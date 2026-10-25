@@ -1,7 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import SocialNetworksFields from './SocialNetworksFields';
-import '../styles/personal-form-tags.css';
 import type { Career, PersonalProfile, SocialNetwork } from '../api/profile';
 
 const BIO_MAX_LENGTH = 300;

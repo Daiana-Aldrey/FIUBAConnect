@@ -1,6 +1,8 @@
 package ar.edu.uba.fiuba.connect.scheduler.infrastructure;
 
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionEntity;
+import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
+import ar.edu.uba.fiuba.connect.scheduler.domain.Subject;
 import org.springframework.data.jpa.repository.JpaRepository;
 
 import java.util.List;
@@ -12,4 +14,9 @@ public interface SectionRepository extends JpaRepository<SectionEntity, Long> {
 
     Optional<SectionEntity> findBySubject_IdAndAcademicPeriod_IdAndCourseCode(
             Long subjectId, Long academicPeriodId, String courseCode);
+}
+	boolean existsByAcademicPeriodAndSubjectAndCourseCode(
+			AcademicPeriod academicPeriod,
+			Subject subject,
+			String courseCode);
 }

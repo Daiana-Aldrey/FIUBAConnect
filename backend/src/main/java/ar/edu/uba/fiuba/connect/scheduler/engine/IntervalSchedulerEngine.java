@@ -28,6 +28,9 @@ public class IntervalSchedulerEngine {
 
         // Target de materias configurado por el usuario
         int targetCount = Math.min(preferences.targetSubjectCount(), subjectCodes.size());
+        if (targetCount <= 0) {
+            return List.of();
+        }
 
         backtrack(
                 0,

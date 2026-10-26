@@ -1,12 +1,16 @@
 package ar.edu.uba.fiuba.connect.scheduler.infrastructure.parser;
 
+import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
+import ar.edu.uba.fiuba.connect.user.domain.Campus;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.nio.charset.StandardCharsets;
 import java.time.DayOfWeek;
 import java.time.LocalTime;
 import java.util.List;
+import org.springframework.core.io.ClassPathResource;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -62,5 +66,28 @@ class AcademicOfferPdfParserTest {
         assertThat(section2.capacity()).isEqualTo(60);
         assertThat(section2.schedules()).hasSize(1);
         assertThat(section2.schedules().get(0).day()).isEqualTo(DayOfWeek.MONDAY);
+    }
+
+    @Test
+    @DisplayName("Debe extraer comisiones del archivo HTML oferta.txt")
+    void shouldParseActualOfertaText() throws Exception {
+        String offerHtml = new String(
+                new ClassPathResource("oferta.txt").getInputStream().readAllBytes(),
+                StandardCharsets.UTF_8);
+
+        List<ParsedSectionDto> sections = parser.parseText(
+                offerHtml, Campus.PASEO_COLON, Modality.PRESENCIAL);
+
+        assertThat(sections).isNotEmpty();
+        assertThat(sections.get(0).subjectCode()).isEqualTo("CB002");
+        assertThat(sections.get(0).courseCode()).isEqualTo("01A");
+        assertThat(sections.get(0).capacity()).isEqualTo(63);
+        assertThat(sections.get(0).schedules()).isNotEmpty();
+
+        ParsedSectionDto sectionWithoutCapacity = sections.stream()
+            .filter(section -> section.subjectCode().equals("TA023"))
+            .findFirst()
+            .orElseThrow();
+        assertThat(sectionWithoutCapacity.capacity()).isNull();
     }
 }

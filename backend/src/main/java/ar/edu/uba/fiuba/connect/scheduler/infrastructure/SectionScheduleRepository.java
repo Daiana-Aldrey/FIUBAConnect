@@ -9,3 +9,5 @@ public interface SectionScheduleRepository extends JpaRepository<SectionSchedule
 
     List<SectionScheduleEntity> findBySection_AcademicPeriod_Id(Long academicPeriodId);
 }
+	List<SectionScheduleEntity> findAllBySection_IdIn(List<Long> sectionIds);
+}

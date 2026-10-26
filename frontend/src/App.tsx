@@ -12,6 +12,7 @@ import AgendaPage from './pages/AgendaPage';
 import ConnectionsPage from './pages/ConnectionsPage';
 import ExchangePage from './pages/ExchangePage';
 import { exchangeGateway } from './features/exchange/gateway';
+import Planificador from './pages/Planificador';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -45,6 +46,7 @@ export default function App() {
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/conexiones" element={<ConnectionsPage />} />
           <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
+          <Route path="/planificador" element={<Planificador />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
           <Route path="/perfil/avatar" element={<AvatarStep onboarding={false} />} />
         </Route>

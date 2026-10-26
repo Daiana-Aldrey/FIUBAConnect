@@ -41,6 +41,7 @@ dependencies {
     // --- Utilidades ---
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
+    implementation(libs.jsoup)
     implementation(libs.mapstruct)
     annotationProcessor(libs.mapstruct.processor)
     annotationProcessor(libs.spring.boot.configuration.processor)

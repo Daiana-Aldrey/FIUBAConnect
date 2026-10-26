@@ -3,6 +3,7 @@ springBoot = "4.1.1"
 springDependencyManagement = "1.1.7"
 mapstruct = "1.6.3"
 lombok = "1.18.48"
+jsoup = "1.21.1"
 springdoc = "3.1.1"
 testcontainers = "1.21.4"
 
@@ -26,6 +27,7 @@ spring-boot-starter-oauth2-resource-server = { module = "org.springframework.boo
 
 # --- Utilidades ---
 lombok = { module = "org.projectlombok:lombok" }
+jsoup = { module = "org.jsoup:jsoup", version.ref = "jsoup" }
 mapstruct = { module = "org.mapstruct:mapstruct", version.ref = "mapstruct" }
 mapstruct-processor = { module = "org.mapstruct:mapstruct-processor", version.ref = "mapstruct" }
 spring-boot-configuration-processor = { module = "org.springframework.boot:spring-boot-configuration-processor" }

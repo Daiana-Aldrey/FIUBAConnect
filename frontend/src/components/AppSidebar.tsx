@@ -22,12 +22,16 @@ export default function AppSidebar() {
 
   const loadProfile = useCallback(() => {
     const localAvatar = localStorage.getItem('user_avatar');
+    const avatarType = localStorage.getItem('user_avatar_type');
 
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((profileData: ProfileData | null) => {
         // Al cerrar sesión se borra localStorage, así que no queda el avatar de otra cuenta
-        const finalAvatar = resolveAvatarUrl(profileData?.avatarUrl) || localAvatar;
+        const finalAvatar =
+          avatarType === 'INITIALS'
+            ? null
+            : resolveAvatarUrl(profileData?.avatarUrl) || localAvatar;
         setAvatarUrl(finalAvatar || null);
 
         if (profileData?.firstName) {
@@ -48,8 +52,8 @@ export default function AppSidebar() {
       })
       .catch((err) => {
         console.error('Error al cargar perfil en sidebar:', err);
-        if (localAvatar) {
-          setAvatarUrl(localAvatar);
+        if (avatarType !== 'INITIALS' && localAvatar) {
+          setAvatarUrl(resolveAvatarUrl(localAvatar));
         }
       });
   }, []);

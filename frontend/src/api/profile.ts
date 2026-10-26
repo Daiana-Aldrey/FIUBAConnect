@@ -170,6 +170,6 @@ export async function uploadAvatar(file: File): Promise<{ message: string; avata
  * Esto las convierte en una URL que el navegador puede cargar.
  */
 export function resolveAvatarUrl(avatarUrl: string | null | undefined): string | null {
-  if (!avatarUrl) return null;
+  if (!avatarUrl || avatarUrl.includes('seed=placeholder')) return null;
   return avatarUrl.startsWith('/uploads/') ? `/api${avatarUrl}` : avatarUrl;
 }

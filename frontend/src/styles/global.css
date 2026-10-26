@@ -65,6 +65,7 @@ body {
 
 .toast-notification.personal-feedback {
   margin: 0;
+  font-size: 14px;
 }
 
 @keyframes toastSlideIn {
@@ -78,13 +79,15 @@ body {
   }
 }
 
-.toast-notification--error {
+.toast-notification--error,
+.toast-notification.toast-notification--error {
   color: #991b1b;
   background: #fef2f2;
   border-color: #fecaca;
 }
 
-.toast-notification--success {
+.toast-notification--success,
+.toast-notification.toast-notification--success {
   color: #166534;
   background: #f0fdf4;
   border-color: #bbf7d0;

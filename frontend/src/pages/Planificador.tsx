@@ -1,6 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { fetchCurrentUser } from "../api/auth"
 import { addAgendaEvent, deleteAgendaEvent, type AgendaEvent } from "../api/agenda"
+import { useAutoDismiss } from "../hooks/useAutoDismiss"
 import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
 import ScheduleCalendar from "../components/planificador/ScheduleCalendar"
@@ -102,7 +103,7 @@ export default function Planificador() {
   const [offerError, setOfferError] = useState<string | null>(null)
   const [savingPlan, setSavingPlan] = useState(false)
 
-  const [toastMessage, setToastMessage] = useState<{ type: "success" | "error"; text: string } | null>(null)
+  const [toastMessage, setToastMessage] = useAutoDismiss<{ type: "success" | "error"; text: string } | null>(null)
 
   const [favorites, setFavorites] = useState<string[]>(initialState?.favorites ?? [])
   const [selectedPlanType, setSelectedPlanType] = useState<GeneratedSchedulePlan["planType"]>(
@@ -135,7 +136,7 @@ export default function Planificador() {
   const [selectedDayConfig, setSelectedDayConfig] = useState<string | null>(null)
   const [newFrom, setNewFrom] = useState("07:00")
   const [newTo, setNewTo] = useState("12:00")
-  const [restrictionError, setRestrictionError] = useState<string | null>(null)
+  const [restrictionError, setRestrictionError] = useAutoDismiss<string | null>(null)
 
   const [availableSections, setAvailableSections] = useState<SchedulerSection[]>([])
   const [chairs, setChairs] = useState<Chair[]>([])
@@ -146,7 +147,6 @@ export default function Planificador() {
 
   const showToast = (text: string, type: "success" | "error" = "success") => {
     setToastMessage({ text, type })
-    setTimeout(() => setToastMessage(null), 4000)
   }
 
   const processSections = (sections: SchedulerSection[]) => {

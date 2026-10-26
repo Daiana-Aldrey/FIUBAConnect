@@ -2,6 +2,7 @@ import { useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { completeOnboarding } from '../api/onboarding';
+import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import {
   ArrowRightIcon,
   BookIcon,
@@ -44,7 +45,7 @@ export default function InterestsStep() {
   const [campus, setCampus] = useState<CampusId | ''>('');
   const [shift, setShift] = useState<ShiftId | ''>('');
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState('');
+  const [saveError, setSaveError] = useAutoDismiss('');
 
   const toggleInterest = (id: InterestId) => {
     setSaveError('');

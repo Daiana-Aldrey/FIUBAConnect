@@ -1,6 +1,7 @@
 import { FormEvent, useEffect, useMemo, useState } from 'react';
 import { addAgendaEvent, deleteAgendaEvent, fetchAcademicEvents, fetchAgenda, updateAgendaEvent, type AgendaEvent } from '../api/agenda';
 import HomeIcon from '../components/HomeIcon';
+import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/agenda.css';
 
 type View = 'year' | 'month' | 'mine';
@@ -23,7 +24,7 @@ export default function AgendaPage() {
   const [modal, setModal] = useState<AgendaEvent | 'personal' | null>(null);
   const [editingEvent, setEditingEvent] = useState<AgendaEvent | null>(null);
   const [eventToDelete, setEventToDelete] = useState<AgendaEvent | null>(null);
-  const [message, setMessage] = useState<{ text: string; error?: boolean } | null>(null);
+  const [message, setMessage] = useAutoDismiss<{ text: string; error?: boolean } | null>(null);
   const [loading, setLoading] = useState(true);
 
   const load = async () => {
@@ -84,7 +85,7 @@ export default function AgendaPage() {
   };
   const closeModal = () => { setModal(null); setEditingEvent(null); };
   const showMessage = (text: string, error = false) => {
-    setMessage({ text, error }); window.setTimeout(() => setMessage(null), 4000);
+    setMessage({ text, error });
   };
   const deleteEvent = (event: AgendaEvent) => {
     void deleteAgendaEvent(event.id).then(() => { showMessage('Evento eliminado.'); return load(); }).catch(error => showMessage(error.message, true));

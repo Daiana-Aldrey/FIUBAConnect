@@ -1,4 +1,4 @@
-import { useEffect, type CSSProperties, type ReactNode } from "react"
+import type { CSSProperties, ReactNode } from "react"
 import { DAYS_LIST, HOURS_OPTIONS } from "./constants"
 import type { RestrictionsDrawerProps } from "./types"
 
@@ -55,16 +55,6 @@ export default function RestrictionsDrawer({
   onApply,
   onClose,
 }: RestrictionsDrawerProps) {
-  useEffect(() => {
-    if (restrictionError) {
-      const timer = setTimeout(() => {
-        setRestrictionError(null)
-      }, 1400)
-
-      return () => clearTimeout(timer)
-    }
-  }, [restrictionError, setRestrictionError])
-
   if (!open) return null
 
   return (

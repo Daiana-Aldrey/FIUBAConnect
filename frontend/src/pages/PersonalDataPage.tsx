@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom';
 import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
 import OnboardingLayout from '../components/OnboardingLayout';
+import { DEFAULT_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import { fetchCurrentUser } from '../api/auth';
 import {
   fetchPersonalProfile,
@@ -23,8 +24,8 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
   const [careers, setCareers] = useState<Career[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [saveError, setSaveError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [saveError, setSaveError] = useAutoDismiss('');
+  const [success, setSuccess] = useAutoDismiss('');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [savedNetworks, setSavedNetworks] = useState<SocialNetwork[]>([]);
@@ -159,7 +160,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       if (onboarding) {
         setTimeout(() => {
           navigate('/onboarding/avatar');
-        }, 1200);
+        }, DEFAULT_TOAST_DURATION);
       } else {
         setEditing(false);
       }

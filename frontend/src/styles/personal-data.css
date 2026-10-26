@@ -34,7 +34,7 @@
   color: #0f172a;
 }
 
-.personal-form > p {
+.personal-form > p:not(.toast-notification) {
   margin: 10px 0 30px;
   color: #475569;
   font-size: 13px;
@@ -147,25 +147,6 @@
 .personal-actions button:disabled {
   opacity: 0.5;
   cursor: not-allowed;
-}
-
-.personal-feedback {
-  padding: 12px 16px;
-  margin-top: 20px;
-  border: 1px solid;
-  border-radius: 9px;
-}
-
-.personal-feedback-success {
-  color: #065f46;
-  background: #ecfdf5;
-  border-color: #a7f3d0;
-}
-
-.personal-feedback-error {
-  color: #991b1b;
-  background: #fef2f2;
-  border-color: #fecaca;
 }
 
 /* Onboarding (Alto Contraste) */

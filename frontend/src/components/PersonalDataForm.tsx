@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import SocialNetworksFields from './SocialNetworksFields';
 import type { Career, PersonalProfile, SocialNetwork } from '../api/profile';
+import { Icon, type IconName } from '../components/Icons';
 
 const BIO_MAX_LENGTH = 300;
 
@@ -192,25 +192,15 @@ export default function PersonalDataForm({
           </button>
         )}
 
-        <button type="submit" disabled={saving}>
+        <button
+          type="submit"
+          className="btn btn--primary"
+          disabled={saving}
+        >
           {saving ? 'Guardando...' : 'Guardar cambios'}
+          {!saving && <Icon name="arrow" size={18} />}
         </button>
 
-        {onboarding && success && (
-          <Link to="/onboarding/avatar" className="personal-back">
-            Continuar al avatar
-          </Link>
-        )}
-
-        {!onboarding && (
-          <Link
-            to="/perfil/avatar"
-            className="personal-back"
-            style={{ textDecoration: 'none', textAlign: 'center' }}
-          >
-            Cambiar avatar
-          </Link>
-        )}
       </div>
     </form>
   );

@@ -1,6 +1,7 @@
 import { useState, useEffect, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
+import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { Icon, type IconName } from '../components/Icons';
 import { resolveAvatarUrl, saveAvatar, uploadAvatar } from '../api/profile';
 
@@ -128,13 +129,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   // Foto subida
   const [customImageUrl, setCustomImageUrl] = useState<string | null>(null);
   const [customImageFile, setCustomImageFile] = useState<File | null>(null);
-  const [uploadError, setUploadError] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (!uploadError) return;
-    const timer = setTimeout(() => setUploadError(null), 3500);
-    return () => clearTimeout(timer);
-  }, [uploadError]);
+  const [uploadError, setUploadError] = useAutoDismiss<string | null>(null);
 
   // Colores (Hex sin '#')
   const [bgColor, setBgColor] = useState('10b981');
@@ -285,14 +280,17 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
     // Primero el avatar guardado en el backend; si no hay, el último elegido en este navegador
     // (al cerrar sesión se borra, así no pasa a la cuenta de otra persona).
     const restoreLocal = () => {
-      const localAvatar = localStorage.getItem('user_avatar');
+      if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
+      const localAvatar = resolveAvatarUrl(localStorage.getItem('user_avatar'));
       if (isMounted && localAvatar) restoreFromUrl(localAvatar);
     };
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((data) => {
         if (!isMounted) return;
-        if (data?.avatarUrl) restoreFromUrl(data.avatarUrl);
+        if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
+        const savedAvatar = resolveAvatarUrl(data?.avatarUrl);
+        if (savedAvatar) restoreFromUrl(savedAvatar);
         else restoreLocal();
       })
       .catch(restoreLocal);
@@ -413,6 +411,19 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   const currentAvatarUrl = buildCustomAvatarUrl();
 
   const handleSaveAndContinue = async () => {
+    if (avatarStyle === 'custom' && !customImageFile && !customImageUrl) {
+      localStorage.setItem('user_avatar_type', 'INITIALS');
+      localStorage.removeItem('user_avatar');
+      window.dispatchEvent(new Event('avatarUpdated'));
+
+      if (onboarding) {
+        navigate('/onboarding/interests');
+      } else {
+        navigate('/perfil/datos-personales');
+      }
+      return;
+    }
+
     setSaving(true);
     let savedUrl = currentAvatarUrl;
     try {
@@ -442,6 +453,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
     if (onboarding) {
       localStorage.setItem('user_avatar_type', 'INITIALS');
       localStorage.removeItem('user_avatar');
+      window.dispatchEvent(new Event('avatarUpdated'));
       navigate('/onboarding/interests');
     } else {
       navigate('/perfil/datos-personales');

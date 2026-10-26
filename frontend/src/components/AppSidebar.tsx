@@ -3,9 +3,11 @@ import { Link, NavLink } from 'react-router-dom';
 import HomeIcon, { type HomeIconName } from './HomeIcon';
 import { resolveAvatarUrl } from '../api/profile';
 
+const sections: { label: string; icon: HomeIconName; to?: string }[] = [
+  { label: 'Planificador', icon: 'grid' },
 const sections: { label: string; icon: HomeIconName }[] = [
   { label: 'Foros', icon: 'message' },
-  { label: 'Conexiones', icon: 'people' },
+  { label: 'Conexiones', icon: 'people', to: '/conexiones' },
   { label: 'Vida universitaria', icon: 'campus' },
 ];
 
@@ -94,6 +96,11 @@ export default function AppSidebar() {
         <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/agenda">
           <HomeIcon name="calendar" />Agenda
         </NavLink>
+        {sections.map(({ label, icon, to }) => to ? (
+          <NavLink key={label} to={to} className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`}>
+            <HomeIcon name={icon} />{label}
+          </NavLink>
+        ) : (
         <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/planificador">
           <HomeIcon name="grid" />Planificador
         </NavLink>

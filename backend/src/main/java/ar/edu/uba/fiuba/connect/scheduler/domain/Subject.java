@@ -23,8 +23,8 @@ public class Subject {
     @JoinColumn(name = "study_plan_id", nullable = false)
     private StudyPlan studyPlan;
 
-    @Column(nullable = false, length = 20)
-    private String code;
+    @Column(name = "code", nullable = false, length = 20)
+    private String number;
 
     @Column(nullable = false, length = 150)
     private String name;
@@ -36,16 +36,19 @@ public class Subject {
     protected Subject() {
     }
 
-    public Subject(StudyPlan studyPlan, String code, String name, Department department) {
+    public Subject(StudyPlan studyPlan, String number, String name, Department department) {
         this.studyPlan = studyPlan;
-        this.code = code;
+        this.number = number;
         this.name = name;
         this.department = department;
     }
 
     public Long getId() { return id; }
     public StudyPlan getStudyPlan() { return studyPlan; }
-    public String getCode() { return code; }
+    public String getNumber() { return number; }
     public String getName() { return name; }
     public Department getDepartment() { return department; }
+
+    /** Código completo: "75" + "01" -> "75.01". */
+    public String getCode() { return department.getCode() + "." + number; }
 }

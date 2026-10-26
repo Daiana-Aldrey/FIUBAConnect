@@ -19,7 +19,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 @Entity
-@Table(name = "sections")
+@Table(name = "course_sections")
 public class SectionEntity {
 
     @Id

@@ -24,7 +24,7 @@ public class Subject {
     private StudyPlan studyPlan;
 
     @Column(name = "code", nullable = false, length = 20)
-    private String number;
+    private String code;
 
     @Column(nullable = false, length = 150)
     private String name;
@@ -36,19 +36,24 @@ public class Subject {
     protected Subject() {
     }
 
-    public Subject(StudyPlan studyPlan, String number, String name, Department department) {
+    public Subject(StudyPlan studyPlan, String code, String name, Department department) {
         this.studyPlan = studyPlan;
-        this.number = number;
+        this.code = code;
         this.name = name;
         this.department = department;
     }
 
     public Long getId() { return id; }
     public StudyPlan getStudyPlan() { return studyPlan; }
-    public String getNumber() { return number; }
+    public String getNumber() { return code; }
     public String getName() { return name; }
     public Department getDepartment() { return department; }
 
-    /** Código completo: "75" + "01" -> "75.01". */
-    public String getCode() { return department.getCode() + "." + number; }
+    /** Código completo: "75" + "01" -> "75.01", o el código alfanumérico directo (ej. "TA045"). */
+    public String getCode() {
+        if (code != null && code.matches("\\d+") && department != null) {
+            return department.getCode() + "." + code;
+        }
+        return code;
+    }
 }

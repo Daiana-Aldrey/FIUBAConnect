@@ -8,6 +8,6 @@ import java.util.Optional;
 public interface AcademicPeriodRepository extends JpaRepository<AcademicPeriod, Long> {
 
     Optional<AcademicPeriod> findFirstByOrderByYearDescSemesterDesc();
-}
-	Optional<AcademicPeriod> findByYearAndSemester(Integer year, Integer semester);
+
+    Optional<AcademicPeriod> findByYearAndSemester(Integer year, Integer semester);
 }

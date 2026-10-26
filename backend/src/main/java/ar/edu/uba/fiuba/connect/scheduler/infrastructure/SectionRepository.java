@@ -14,9 +14,9 @@ public interface SectionRepository extends JpaRepository<SectionEntity, Long> {
 
     Optional<SectionEntity> findBySubject_IdAndAcademicPeriod_IdAndCourseCode(
             Long subjectId, Long academicPeriodId, String courseCode);
-}
-	boolean existsByAcademicPeriodAndSubjectAndCourseCode(
-			AcademicPeriod academicPeriod,
-			Subject subject,
-			String courseCode);
+
+    boolean existsByAcademicPeriodAndSubjectAndCourseCode(
+            AcademicPeriod academicPeriod,
+            Subject subject,
+            String courseCode);
 }

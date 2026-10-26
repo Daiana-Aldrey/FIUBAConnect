@@ -8,7 +8,9 @@ import '../styles/app-layout.css';
 export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
   const { pathname } = useLocation();
   const pageTitle = pathname === '/conexiones/cambio-comision' ? 'Cambio de comisión'
-    : pathname === '/conexiones' ? 'Conexiones' : pathname === '/agenda' ? 'Agenda' : title;
+    : pathname === '/conexiones' ? 'Conexiones'
+    : pathname === '/planificador' ? 'Planificador'
+    : pathname === '/agenda' ? 'Agenda' : title;
 
   return (
     <div className="app-shell">

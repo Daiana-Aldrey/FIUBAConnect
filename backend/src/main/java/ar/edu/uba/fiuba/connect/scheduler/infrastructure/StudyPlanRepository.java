@@ -14,6 +14,6 @@ public interface StudyPlanRepository extends JpaRepository<StudyPlan, Long> {
 
     @Query("select plan from StudyPlan plan where plan.career.code = :careerCode and plan.isActive = true")
     List<StudyPlan> findActiveByCareerCode(@Param("careerCode") String careerCode);
-}
-	Optional<StudyPlan> findByCareerAndCode(Career career, String code);
+
+    Optional<StudyPlan> findByCareerAndCode(Career career, String code);
 }

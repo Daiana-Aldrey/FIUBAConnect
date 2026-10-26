@@ -4,8 +4,7 @@ import HomeIcon, { type HomeIconName } from './HomeIcon';
 import { resolveAvatarUrl } from '../api/profile';
 
 const sections: { label: string; icon: HomeIconName; to?: string }[] = [
-  { label: 'Planificador', icon: 'grid' },
-const sections: { label: string; icon: HomeIconName }[] = [
+  { label: 'Planificador', icon: 'grid', to: '/planificador' },
   { label: 'Foros', icon: 'message' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
   { label: 'Vida universitaria', icon: 'campus' },
@@ -101,10 +100,6 @@ export default function AppSidebar() {
             <HomeIcon name={icon} />{label}
           </NavLink>
         ) : (
-        <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/planificador">
-          <HomeIcon name="grid" />Planificador
-        </NavLink>
-        {sections.map(({ label, icon }) => (
           <button className="app-nav__item" type="button" key={label} disabled
             title="Próximamente" aria-label={`${label} (próximamente)`}>
             <HomeIcon name={icon} />{label}

@@ -5,8 +5,7 @@ import { fetchAgenda, type AgendaEvent } from '../api/agenda';
 import '../styles/home.css';
 
 const academicActions: { title: string; description: string; icon: HomeIconName; tone: string }[] = [
-  { title: 'Actualizar progreso', description: 'Importá el SIU o cargá materias manualmente.', icon: 'download', tone: 'green' },
-  { title: 'Plan y correlatividades', description: 'Revisá requisitos y materias de tu plan.', icon: 'grid', tone: 'purple' },
+  { title: 'Situación académica', description: 'Consultá tus materias, cursadas, notas y correlatividades.', icon: 'grid', tone: 'purple' },
   { title: 'Agendar evento', description: 'Sumá un parcial, entrega o evento personal.', icon: 'plus', tone: 'blue' },
 ];
 
@@ -52,16 +51,26 @@ export default function HomePage() {
           <p className="home-section-hint">Tu progreso, tus materias y tus próximos pasos.</p>
         </div>
         <div className="home-academic__actions">
-          {academicActions.map(action => action.title === 'Agendar evento' ? <Link className="home-academic-card" to="/agenda" key={action.title}>
-              <span className={`home-icon-tile home-icon-tile--${action.tone}`}><HomeIcon name={action.icon} /></span>
-              <span className="home-academic-card__text"><strong>{action.title}</strong><span>{action.description}</span></span>
+          {academicActions.map(action => (
+            <Link
+              className="home-academic-card"
+              to={action.title === 'Agendar evento'
+                ? '/agenda'
+                : '/situacion-academica'}
+              key={action.title}
+            >
+              <span className={`home-icon-tile home-icon-tile--${action.tone}`}>
+                <HomeIcon name={action.icon} />
+              </span>
+
+              <span className="home-academic-card__text">
+                <strong>{action.title}</strong>
+                <span>{action.description}</span>
+              </span>
+
               <HomeIcon name="chevron" size={14} />
-            </Link> : <button className="home-academic-card" type="button" disabled key={action.title}>
-              <span className={`home-icon-tile home-icon-tile--${action.tone}`}><HomeIcon name={action.icon} /></span>
-              <span className="home-academic-card__text"><strong>{action.title}</strong><span>{action.description}</span></span>
-              <span className="home-soon">Próximamente</span>
-              <HomeIcon name="chevron" size={14} />
-            </button>)}
+            </Link>
+          ))}
         </div>
       </section>
 

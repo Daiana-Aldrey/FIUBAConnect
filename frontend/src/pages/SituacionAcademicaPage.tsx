@@ -126,6 +126,13 @@ export default function SituacionAcademicaPage() {
   const editChanged = signature(draft) !== signature(saved);
   const dirty = planChanged || editChanged;
 
+  // Guardado automático: espera a que el usuario deje de escribir antes de guardar
+  useEffect(() => {
+    if (!dirty) return;
+    const timer = setTimeout(() => void save(), 700);
+    return () => clearTimeout(timer);
+  }, [draft, plan]);
+
   const grades = Object.values(draft)
     .filter(item =>
       item.state === 'APPROVED' &&
@@ -457,7 +464,7 @@ export default function SituacionAcademicaPage() {
 
           {planChanged && plan && (
             <p className="academic-notice">
-              Guardá el plan para ver sus materias.
+              Guardando el plan...
             </p>
           )}
 
@@ -465,24 +472,6 @@ export default function SituacionAcademicaPage() {
             <p className="academic-notice">
               Las materias de este plan no están disponibles.
             </p>
-          )}
-
-          {status.careerCode && (
-            <div className="academic-save-bar">
-              <span role="status">
-                {dirty
-                  ? 'Tenés cambios sin guardar.'
-                  : 'No hay cambios pendientes.'}
-              </span>
-
-              <button
-                type="button"
-                disabled={!dirty || !plan || saving}
-                onClick={() => void save()}
-              >
-                {saving ? 'Guardando...' : 'Guardar cambios'}
-              </button>
-            </div>
           )}
         </>
       )}

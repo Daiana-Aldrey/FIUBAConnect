@@ -210,7 +210,7 @@ public class AcademicStatusService {
                 categoryProgress("CBC", 38, earnedByCategory),
                 categoryProgress("Materias Obligatorias", 152, earnedByCategory),
                 categoryProgress("Materias Electivas", 24, earnedByCategory),
-                categoryProgress("Fin de Carrera", 12, earnedByCategory));
+                categoryProgress("Trabajo Integrador Final", 12, earnedByCategory));
 
         int required = groups.stream()
                 .mapToInt(CategoryCreditProgress::requiredCredits).sum();

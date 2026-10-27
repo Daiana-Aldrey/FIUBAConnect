@@ -32,8 +32,12 @@ const categoryOrder = [
   'CBC',
   'Materias Obligatorias',
   'Materias Electivas',
-  'Fin de Carrera',
+  'Trabajo Integrador Final',
 ];
+
+// Para buscar sin importar mayúsculas ni acentos
+const plain = (text: string) =>
+  text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-AR');
 
 const names: Record<PersonalStatus, string> = {
   NOT_TAKEN: 'Pendiente',
@@ -118,9 +122,8 @@ export default function AcademicSubjectCatalog({
           ? 'ELIGIBLE'
           : 'BLOCKED';
 
-    const matchesSearch = subject.name
-      .toLocaleLowerCase('es-AR')
-      .includes(search.trim().toLocaleLowerCase('es-AR'));
+    const matchesSearch = plain(subject.name)
+      .includes(plain(search.trim()));
 
     return (
       matchesSearch &&
@@ -129,13 +132,17 @@ export default function AcademicSubjectCatalog({
     );
   });
 
+  const noneEligible =
+    subjects.some(subject => !draft[subject.code] && requirements(subject).length > 0) &&
+    !subjects.some(subject => !draft[subject.code] && requirements(subject).length === 0);
+
   return (
     <section className="home-panel personal-form academic-panel academic-catalog">
       <h2>Materias del plan</h2>
 
       <p>
-        Elegí el estado de cada materia. Los créditos y las
-        correlatividades se actualizan al guardar.
+        Elegí el estado de cada materia. Los cambios se guardan
+        automáticamente.
       </p>
 
       <div className="academic-filters">
@@ -181,6 +188,13 @@ export default function AcademicSubjectCatalog({
           </select>
         </label>
       </div>
+
+      {noneEligible && (
+        <p className="academic-empty-eligible">
+          No posees materias habilitadas para cursar porque no tenés sus
+          correlativas aprobadas.
+        </p>
+      )}
 
       <p role="status">
         Mostrando {shown.length} de {subjects.length} materias.
@@ -267,7 +281,7 @@ export default function AcademicSubjectCatalog({
 
                       <select
                         value={state}
-                        disabled={disabled}
+                        disabled={disabled || blocked}
                         onChange={event =>
                           onChange(
                             subject.code,
@@ -301,8 +315,8 @@ export default function AcademicSubjectCatalog({
                     </label>
 
                     {blockers.length > 0 && state !== 'APPROVED' && (
-                      <p className="academic-notice">
-                        Aprobación bloqueada: {blockers.join(' · ')}.
+                      <p className="academic-notice academic-notice--blocked">
+                        Bloqueada: {blockers.join(' · ')}.
                       </p>
                     )}
 

@@ -503,7 +503,7 @@ class AcademicStatusIntegrationTest {
                         WHERE category = 'Materias Electivas'
                     ) AS electivas,
                     COUNT(*) FILTER (
-                        WHERE category = 'Fin de Carrera'
+                        WHERE category = 'Trabajo Integrador Final'
                     ) AS fin_carrera,
                     COUNT(*) FILTER (
                         WHERE category = 'Sin clasificar'
@@ -515,7 +515,7 @@ class AcademicStatusIntegrationTest {
                         WHERE category = 'Materias Obligatorias'
                     ), 0) AS creditos_obligatorios,
                     COALESCE(SUM(credits) FILTER (
-                        WHERE category = 'Fin de Carrera'
+                        WHERE category = 'Trabajo Integrador Final'
                     ), 0) AS creditos_finales
                 FROM academic_subjects
                 WHERE career_code = '036'
@@ -874,7 +874,7 @@ class AcademicStatusIntegrationTest {
                   AND category IN (
                       'CBC',
                       'Materias Obligatorias',
-                      'Fin de Carrera'
+                      'Trabajo Integrador Final'
                   )
                   AND code <> 'P23-ORG'
                 """, student.getId()));

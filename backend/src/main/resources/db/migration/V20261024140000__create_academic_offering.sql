@@ -1,17 +1,6 @@
-ALTER TABLE personal_data
-    DROP CONSTRAINT personal_data_career_code_fkey;
-
-ALTER TABLE careers
-    DROP CONSTRAINT careers_pkey;
-
 ALTER TABLE careers
     ADD COLUMN id BIGSERIAL,
-    ADD CONSTRAINT careers_pkey PRIMARY KEY (id),
-    ADD CONSTRAINT careers_code_key UNIQUE (code);
-
-ALTER TABLE personal_data
-    ADD CONSTRAINT personal_data_career_code_fkey
-        FOREIGN KEY (career_code) REFERENCES careers(code);
+    ADD CONSTRAINT careers_id_key UNIQUE (id);
 
 CREATE TABLE study_plans (
     id         BIGSERIAL PRIMARY KEY,

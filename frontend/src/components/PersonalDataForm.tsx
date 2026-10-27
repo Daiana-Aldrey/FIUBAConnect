@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import SocialNetworksFields from './SocialNetworksFields';
 import type { Career, PersonalProfile, SocialNetwork } from '../api/profile';
-import { Icon, type IconName } from '../components/Icons';
+import { Icon } from '../components/Icons';
 
 const BIO_MAX_LENGTH = 300;
 

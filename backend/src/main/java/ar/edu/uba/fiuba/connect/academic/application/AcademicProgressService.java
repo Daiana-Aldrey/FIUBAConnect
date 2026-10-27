@@ -299,6 +299,7 @@ public class AcademicProgressService {
                     VALUES (?, ?, ?, ?)
                     """, student.id(), student.career(), plan, code);
         }
+        autoApproveCbc(student, plan);
     }
 
     @Transactional
@@ -332,6 +333,7 @@ public class AcademicProgressService {
                 student.id(), student.career(), plan));
 
         saveProfile(student, plan, hasHistory);
+        autoApproveCbc(student, plan);
     }
 
     @Transactional(readOnly = true)
@@ -370,4 +372,18 @@ public class AcademicProgressService {
 
         return new Progress(plan, current.historyLoaded(), approved, courses, retakes);
     }
+
+    // Si el usuario tiene cuenta fiuba es por que ya esta en la carrera -> El cbc esta aprobado
+    private void autoApproveCbc(Student student, String plan) {
+    db.update("""
+        INSERT INTO academic_approved_subjects (user_id, career_code, plan_code, subject_code)
+        SELECT ?, ?, ?, code
+        FROM academic_subjects
+        WHERE career_code = ? AND plan_code = ? AND is_cbc = true
+        ON CONFLICT (user_id, career_code, plan_code, subject_code) DO NOTHING
+        """, student.id(), student.career(), plan, student.career(), plan);
+}
+
+
+
 }

@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react';
 import HomeIcon, { type HomeIconName } from '../components/HomeIcon';
 import { Link } from 'react-router-dom';
 import { fetchAgenda, type AgendaEvent } from '../api/agenda';
+import { fetchAcademicStatus, type AcademicStatus } from '../api/academic';
 import '../styles/home.css';
 
 const academicActions: { title: string; description: string; icon: HomeIconName; tone: string }[] = [
@@ -13,11 +14,55 @@ function localDate(value: Date) {
   return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
 }
 
+// Componente para la circunferencia interactiva de porcentaje
+function ProgressRing({ percentage }: { percentage: number }) {
+  const radius = 22;
+  const stroke = 3.5;
+  const normalizedRadius = radius - stroke / 2;
+  const circumference = normalizedRadius * 2 * Math.PI;
+  const strokeDashoffset = circumference - (Math.min(100, Math.max(0, percentage)) / 100) * circumference;
+
+  return (
+    <div className="home-progress__ring-container">
+      <svg height={radius * 2} width={radius * 2} className="home-progress__svg">
+        {/* Anillo de fondo */}
+        <circle
+          stroke="var(--app-border)"
+          fill="transparent"
+          strokeWidth={stroke}
+          r={normalizedRadius}
+          cx={radius}
+          cy={radius}
+        />
+        {/* Anillo verde de progreso */}
+        <circle
+          stroke="var(--color-accent)"
+          fill="transparent"
+          strokeWidth={stroke}
+          strokeDasharray={`${circumference} ${circumference}`}
+          style={{ strokeDashoffset, transition: 'stroke-dashoffset 0.6s ease-in-out' }}
+          strokeLinecap="round"
+          r={normalizedRadius}
+          cx={radius}
+          cy={radius}
+          transform={`rotate(-90 ${radius} ${radius})`}
+        />
+      </svg>
+      <span className="home-progress__ring-text">
+        {percentage > 0 ? `${Math.round(percentage)}%` : '—'}
+      </span>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const today = new Date();
   const dayLabel = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
+
   const [agenda, setAgenda] = useState<AgendaEvent[]>([]);
   const [agendaError, setAgendaError] = useState(false);
+  const [academicStatus, setAcademicStatus] = useState<AcademicStatus | null>(null);
+
   const upcomingEvents = useMemo(() => {
     const todayValue = localDate(today);
     const limitValue = localDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7));
@@ -30,7 +75,15 @@ export default function HomePage() {
     void fetchAgenda()
       .then(setAgenda)
       .catch(() => setAgendaError(true));
+
+    void fetchAcademicStatus()
+      .then(setAcademicStatus)
+      .catch(() => setAcademicStatus(null));
   }, []);
+
+  const percentage = academicStatus?.creditProgress?.percentage ?? 0;
+  const countedCredits = academicStatus?.creditProgress?.countedCredits ?? academicStatus?.approvedCredits ?? 0;
+  const requiredCredits = academicStatus?.creditProgress?.requiredCredits ?? 0;
 
   return (
     <div className="home-page">
@@ -50,13 +103,12 @@ export default function HomePage() {
           <div><p className="home-eyebrow">Personalizá tu espacio</p><h2 id="academic-title">Tu recorrido académico</h2></div>
           <p className="home-section-hint">Tu progreso, tus materias y tus próximos pasos.</p>
         </div>
+
         <div className="home-academic__actions">
           {academicActions.map(action => (
             <Link
               className="home-academic-card"
-              to={action.title === 'Agendar evento'
-                ? '/agenda'
-                : '/situacion-academica'}
+              to={action.title === 'Agendar evento' ? '/agenda' : '/situacion-academica'}
               key={action.title}
             >
               <span className={`home-icon-tile home-icon-tile--${action.tone}`}>
@@ -71,6 +123,22 @@ export default function HomePage() {
               <HomeIcon name="chevron" size={14} />
             </Link>
           ))}
+
+          <div className="home-academic-card home-academic-card--static">
+            <ProgressRing percentage={percentage} />
+
+            <span className="home-academic-card__text">
+              <span className="home-eyebrow home-eyebrow--compact">PROGRESO DE CARRERA</span>
+              <strong>
+                {percentage > 0 ? `${percentage.toLocaleString('es-AR')}% completado` : 'Tu progreso, en un solo lugar'}
+              </strong>
+              <span>
+                {requiredCredits > 0
+                  ? `${countedCredits} de ${requiredCredits} créditos aprobados`
+                  : 'Agregá tus materias para conocer tu avance.'}
+              </span>
+            </span>
+          </div>
         </div>
       </section>
 
@@ -117,11 +185,6 @@ export default function HomePage() {
               <p>Tus apuntes y publicaciones guardadas aparecerán acá.</p>
             </div>
             <footer className="home-library__footer"><button className="home-text-button" type="button" disabled title="Próximamente">Abrir Mi Biblioteca <HomeIcon name="arrow" size={16} /></button></footer>
-          </section>
-
-          <section className="home-progress" aria-labelledby="progress-title">
-            <span className="home-progress__ring" aria-hidden="true">—</span>
-            <div><h2 id="progress-title">Progreso de carrera</h2><strong>Tu progreso, en un solo lugar</strong><p>Agregá tus materias para conocer tu avance.</p></div>
           </section>
         </div>
       </div>

@@ -4,6 +4,7 @@ import LoginStep from './pages/LoginStep';
 import AvatarStep from './pages/AvatarStep';
 import InterestsStep from './pages/InterestsStep';
 import HomePage from './pages/HomePage';
+import SituacionAcademicaPage from './pages/SituacionAcademicaPage';
 import PersonalDataPage from './pages/PersonalDataPage';
 import RequirePersonalData from './components/RequirePersonalData';
 import RequireSession from './components/RequireSession';
@@ -39,6 +40,7 @@ export default function App() {
       <Route element={<RequireSession key="app" onboarding="completed" />}>
         <Route element={<AppLayout />}>
           <Route path="/home" element={<HomePage />} />
+          <Route path="/situacion-academica" element={<SituacionAcademicaPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
           <Route path="/perfil/avatar" element={<AvatarStep onboarding={false} />} />

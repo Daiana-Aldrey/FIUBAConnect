@@ -31,6 +31,20 @@ public class AcademicStatusController {
         return progressService.getProgress(user.getSubject());
     }
 
+
+    public record SelectPlanRequest(String planCode) {}
+
+    @PutMapping("/plan")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void selectPlan(
+            @AuthenticationPrincipal OidcUser user,
+            @RequestBody SelectPlanRequest request) {
+        progressService.selectPlan(
+                user.getSubject(),
+                request == null ? null : request.planCode()
+        );
+    }
+
     @PutMapping("/progress")
     @ResponseStatus(HttpStatus.NO_CONTENT)
     public void updateProgress(@AuthenticationPrincipal OidcUser user,

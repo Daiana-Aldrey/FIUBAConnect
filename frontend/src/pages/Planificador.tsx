@@ -1,11 +1,12 @@
 import { useState, useEffect, useCallback } from "react"
+import { Link } from "react-router-dom"
 import { fetchCurrentUser } from "../api/auth"
 import { addAgendaEvent, deleteAgendaEvent, type AgendaEvent } from "../api/agenda"
 import { useAutoDismiss } from "../hooks/useAutoDismiss"
 import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
 import ScheduleCalendar from "../components/planificador/ScheduleCalendar"
-import { ENABLED_SUBJECT_CODES } from "../components/planificador/constants"
+import { fetchAcademicStatus } from "../api/academic"
 import { dayCodeFor, dayToCol, getSubjectColor, minutesToTime, semesterScheduleDates, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow } from "../components/planificador/utils"
 import type { CampusPreference, Chair, PlanMetric, ScheduleBlock, SubjectGroup, TimeRestriction } from "../components/planificador/types"
 import {
@@ -100,6 +101,7 @@ export default function Planificador() {
   const [showAllOffer, setShowAllOffer] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadingOffer, setLoadingOffer] = useState(true)
+  const [hasPlanSelected, setHasPlanSelected] = useState(false)
   const [offerError, setOfferError] = useState<string | null>(null)
   const [savingPlan, setSavingPlan] = useState(false)
 
@@ -150,10 +152,8 @@ export default function Planificador() {
   }
 
   const processSections = (sections: SchedulerSection[]) => {
-    const enabledSections = sections.filter((section) => ENABLED_SUBJECT_CODES.has(section.subjectCode))
-    
-    // Mapeo unificado de colores por materia
-    const processed = enabledSections.map((section) => {
+    // Mapeo unificado de colores por materia sobre toda la oferta recibida
+    const processed = sections.map((section) => {
       const colorCode = getSubjectColor(section.subjectName, section.subjectCode, section.colorCode)
       return {
         ...section,
@@ -195,6 +195,40 @@ export default function Planificador() {
     })
     setSubjectGroups(Array.from(groupsMap.values()))
   }
+
+  useEffect(() => {
+    if (loadingOffer || !hasPlanSelected) return
+    const validSubjects = new Set(subjectGroups.map((g) => g.subjectName))
+    const validSectionIds = new Set(availableSections.map((s) => s.id))
+    const maxCount = Math.min(6, subjectGroups.length)
+
+    setFavorites((prev) => {
+      const filtered = prev.filter((id) => validSectionIds.has(id))
+      return filtered.length === prev.length ? prev : filtered
+    })
+    setAppliedRestrictions((prev) => {
+      const nextCount = prev.targetSubjectsCount > maxCount ? maxCount : prev.targetSubjectsCount
+      const nextCommissions = Object.fromEntries(
+        Object.entries(prev.preferredCommissions).filter(([subject]) => validSubjects.has(subject)),
+      )
+      if (
+        nextCount === prev.targetSubjectsCount &&
+        Object.keys(nextCommissions).length === Object.keys(prev.preferredCommissions).length
+      ) {
+        return prev
+      }
+      return {
+        ...prev,
+        targetSubjectsCount: nextCount,
+        preferredCommissions: nextCommissions,
+      }
+    })
+    setDraftTargetSubjectsCount((prev) => (prev > maxCount ? maxCount : prev))
+    setDraftPreferredCommissions((prev) => {
+      const next = Object.fromEntries(Object.entries(prev).filter(([subject]) => validSubjects.has(subject)))
+      return Object.keys(next).length === Object.keys(prev).length ? prev : next
+    })
+  }, [loadingOffer, hasPlanSelected, subjectGroups, availableSections, storageKey])
 
   useEffect(() => {
     let cancelled = false
@@ -245,6 +279,63 @@ export default function Planificador() {
   }, [storageKey])
 
   useEffect(() => {
+    let cancelled = false
+
+    // Helpers para normalizar texto y código
+    const cleanCode = (code: string) => (code || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase()
+    const plain = (text: string) =>
+      (text || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim()
+
+    Promise.all([fetchSchedulerSections(), fetchAcademicStatus()])
+      .then(([sections, status]) => {
+        if (cancelled) return
+
+        if (!status.planCode || !status.catalogAvailable) {
+          setHasPlanSelected(false)
+          processSections([])
+          return
+        }
+
+        setHasPlanSelected(true)
+
+        // Obtener materias habilitadas (eligible === true) desde Situación Académica
+        const eligibleSubjects = (status.subjects || []).filter((s) => s.eligible)
+
+        // Conjunto de códigos habilitados (ej: '75.43', '7543' y '43')
+        const eligibleCodes = new Set(
+          eligibleSubjects.flatMap((s) => [
+            cleanCode(s.code),
+            cleanCode(s.code.split(".").pop() || s.code),
+          ]),
+        )
+
+        // Conjunto de nombres de materias habilitadas
+        const eligibleNames = new Set(eligibleSubjects.map((s) => plain(s.name)))
+
+        // Filtrar comisiones por coincidencia de código O nombre
+        const userSections = sections.filter((section) => {
+          const secCode = cleanCode(section.subjectCode)
+          const secName = plain(section.subjectName)
+
+          return eligibleCodes.has(secCode) || eligibleNames.has(secName)
+        })
+
+        // Procesar únicamente las comisiones de las materias habilitadas del alumno
+        processSections(userSections)
+      })
+      .catch(() => {
+        if (!cancelled) setOfferError("No se pudo cargar la oferta académica desde el servidor.")
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingOffer(false)
+      })
+
+    return () => {
+      cancelled = true
+    }
+  }, [])
+
+  useEffect(() => {
     if (!storageKey) return
     try {
       const payload = JSON.stringify({
@@ -258,24 +349,6 @@ export default function Planificador() {
       // Ignorar errores de acceso a localStorage
     }
   }, [storageKey, appliedRestrictions, favorites, selectedPlanType, option])
-
-  useEffect(() => {
-    let cancelled = false
-    fetchSchedulerSections()
-      .then((sections) => {
-        if (!cancelled) processSections(sections)
-      })
-      .catch(() => {
-        if (!cancelled) setOfferError("No se pudo cargar la oferta académica desde el servidor.")
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingOffer(false)
-      })
-
-    return () => {
-      cancelled = true
-    }
-  }, [])
 
   const fetchSchedules = useCallback(async () => {
     setLoading(true)
@@ -643,7 +716,7 @@ export default function Planificador() {
             type="button"
             className="button save-plan-btn"
             onClick={handleSaveSelectedPlan}
-            disabled={savingPlan}
+            disabled={savingPlan || !hasPlanSelected || plans.length === 0}
           >
             {saved ? (
               <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
@@ -669,66 +742,87 @@ export default function Planificador() {
         </p>
       )}
 
-      <AcademicOffer
-        chairs={chairs}
-        subjectCount={subjectGroups.length}
-        showAllOffer={showAllOffer}
-        loading={loadingOffer}
-        error={offerError}
-        favorites={favorites}
-        onToggleShowAll={() => setShowAllOffer((current) => !current)}
-        onToggleFavorite={toggleFavorite}
-      />
+      {!loadingOffer && !offerError && !hasPlanSelected ? (
+        <section className="academic-picker card" role="status">
+          <div className="academic-head" style={{ marginBottom: 0, alignItems: "center" }}>
+            <div>
+              <p className="eyebrow">SITUACIÓN ACADÉMICA</p>
+              <h2>Seleccioná un plan de estudios</h2>
+              <span>
+                Para ver tus materias habilitadas para cursar y generar alternativas de horarios, primero seleccioná tu plan de estudios en Situación académica.
+              </span>
+            </div>
+            <div>
+              <Link to="/situacion-academica" className="button" style={{ textDecoration: "none" }}>
+                Ir a Situación académica
+              </Link>
+            </div>
+          </div>
+        </section>
+      ) : (
+        <>
+          <AcademicOffer
+            chairs={chairs}
+            subjectCount={subjectGroups.length}
+            showAllOffer={showAllOffer}
+            loading={loadingOffer}
+            error={offerError}
+            favorites={favorites}
+            onToggleShowAll={() => setShowAllOffer((current) => !current)}
+            onToggleFavorite={toggleFavorite}
+          />
 
-      <ScheduleCalendar
-        plans={plans}
-        totalOptionsFound={totalOptionsFound}
-        scheduleSets={scheduleSets}
-        option={option}
-        loading={loading}
-        selectedPlanType={selectedPlanType}
-        onSelectOption={setOption}
-        onSelectPlanType={setSelectedPlanType}
-        onOpenRestrictions={handleOpenRestrictions}
-        targetSubjectsCount={appliedRestrictions.targetSubjectsCount}
-        blockedDayCount={appliedRestrictions.blockedDays.length}
-        timeRestrictionCount={appliedRestrictions.timeRestrictions.length}
-        modality={appliedRestrictions.modality}
-      />
+          <ScheduleCalendar
+            plans={plans}
+            totalOptionsFound={totalOptionsFound}
+            scheduleSets={scheduleSets}
+            option={option}
+            loading={loading}
+            selectedPlanType={selectedPlanType}
+            onSelectOption={setOption}
+            onSelectPlanType={setSelectedPlanType}
+            onOpenRestrictions={handleOpenRestrictions}
+            targetSubjectsCount={appliedRestrictions.targetSubjectsCount}
+            blockedDayCount={appliedRestrictions.blockedDays.length}
+            timeRestrictionCount={appliedRestrictions.timeRestrictions.length}
+            modality={appliedRestrictions.modality}
+          />
 
-      <RestrictionsDrawer
-        open={restrictionsOpen}
-        targetSubjectsCount={draftTargetSubjectsCount}
-        setTargetSubjectsCount={setDraftTargetSubjectsCount}
-        preferredCommissions={draftPreferredCommissions}
-        setPreferredCommissions={setDraftPreferredCommissions}
-        selectedSubjectConfig={selectedSubjectConfig}
-        setSelectedSubjectConfig={setSelectedSubjectConfig}
-        subjectGroups={subjectGroups}
-        modality={draftModality}
-        setModality={setDraftModality}
-        preferredCampus={draftPreferredCampus}
-        setPreferredCampus={setDraftPreferredCampus}
-        blockedDays={draftBlockedDays}
-        setBlockedDays={setDraftBlockedDays}
-        timeRestrictions={draftTimeRestrictions}
-        setTimeRestrictions={setDraftTimeRestrictions}
-        selectedDayConfig={selectedDayConfig}
-        setSelectedDayConfig={setSelectedDayConfig}
-        newFrom={newFrom}
-        setNewFrom={setNewFrom}
-        newTo={newTo}
-        setNewTo={setNewTo}
-        restrictionError={restrictionError}
-        setRestrictionError={setRestrictionError}
-        onAddTimeRestriction={handleAddTimeRestriction}
-        onRemoveTimeRestriction={handleRemoveTimeRestriction}
-        onApply={handleApplyRestrictions}
-        onClose={() => {
-          setRestrictionError(null)
-          setRestrictionsOpen(false)
-        }}
-      />
+          <RestrictionsDrawer
+            open={restrictionsOpen}
+            targetSubjectsCount={draftTargetSubjectsCount}
+            setTargetSubjectsCount={setDraftTargetSubjectsCount}
+            preferredCommissions={draftPreferredCommissions}
+            setPreferredCommissions={setDraftPreferredCommissions}
+            selectedSubjectConfig={selectedSubjectConfig}
+            setSelectedSubjectConfig={setSelectedSubjectConfig}
+            subjectGroups={subjectGroups}
+            modality={draftModality}
+            setModality={setDraftModality}
+            preferredCampus={draftPreferredCampus}
+            setPreferredCampus={setDraftPreferredCampus}
+            blockedDays={draftBlockedDays}
+            setBlockedDays={setDraftBlockedDays}
+            timeRestrictions={draftTimeRestrictions}
+            setTimeRestrictions={setDraftTimeRestrictions}
+            selectedDayConfig={selectedDayConfig}
+            setSelectedDayConfig={setSelectedDayConfig}
+            newFrom={newFrom}
+            setNewFrom={setNewFrom}
+            newTo={newTo}
+            setNewTo={setNewTo}
+            restrictionError={restrictionError}
+            setRestrictionError={setRestrictionError}
+            onAddTimeRestriction={handleAddTimeRestriction}
+            onRemoveTimeRestriction={handleRemoveTimeRestriction}
+            onApply={handleApplyRestrictions}
+            onClose={() => {
+              setRestrictionError(null)
+              setRestrictionsOpen(false)
+            }}
+          />
+        </>
+      )}
     </>
   )
 }

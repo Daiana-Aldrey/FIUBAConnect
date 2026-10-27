@@ -122,6 +122,11 @@ public class AcademicStatusService {
 
         boolean cbcComplete = !cbcCodes.isEmpty() && missingCbc == 0;
 
+        Set<String> beingTaken = new HashSet<>(db.queryForList("""
+                SELECT subject_code FROM academic_subject_courses
+                WHERE user_id = ? AND career_code = ? AND plan_code = ?
+                """, String.class, user.getId(), career, plan));
+
         List<SubjectStatus> status = AcademicProgress.calculate(subjects, approved)
                 .stream()
                 .map(item -> {
@@ -159,7 +164,8 @@ public class AcademicStatusService {
 
                     boolean eligible = item.eligible()
                             && earned >= subject.minCredits()
-                            && (!subject.requiresCbc() || cbcComplete);
+                            && (!subject.requiresCbc() || cbcComplete)
+                            && !beingTaken.contains(item.code());
 
                     return new SubjectStatus(
                             item.code(), item.name(), item.approved(), eligible,
@@ -173,18 +179,10 @@ public class AcademicStatusService {
                 ? plan2023Progress(approved, byCode)
                 : null;
 
-        Set<String> beingTaken = new HashSet<>(db.queryForList("""
-                SELECT subject_code FROM academic_subject_courses
-                WHERE user_id = ? AND career_code = ? AND plan_code = ?
-                """, String.class, user.getId(), career, plan));
-
         return new Summary(
                 career, plan, !subjects.isEmpty(), profile.historyLoaded(),
                 status.stream().filter(SubjectStatus::approved).count(),
-                status.stream()
-                        .filter(item -> item.eligible()
-                                && !beingTaken.contains(item.code()))
-                        .count(),
+                status.stream().filter(SubjectStatus::eligible).count(),
                 status, earned, creditProgress);
     }
 

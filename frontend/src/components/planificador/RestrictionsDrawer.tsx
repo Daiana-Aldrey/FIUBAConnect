@@ -91,7 +91,7 @@ export default function RestrictionsDrawer({
               Definí cuántas materias querés incluir en tu plan para este cuatrimestre.
             </p>
             <div className="drawer-count-grid">
-              {[1, 2, 3, 4, 5, 6].map((count) => (
+              {Array.from({ length: Math.min(6, Math.max(1, subjectGroups.length)) }, (_, index) => index + 1).map((count) => (
                 <button
                   key={count}
                   type="button"

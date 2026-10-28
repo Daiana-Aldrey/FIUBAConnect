@@ -2,6 +2,7 @@ package ar.edu.uba.fiuba.connect.calendar.domain;
 
 import jakarta.persistence.*;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
 
@@ -14,18 +15,24 @@ public class AcademicEvent {
     @Column(nullable = false, columnDefinition = "TEXT") private String description;
     @Column(name = "start_date", nullable = false) private LocalDate startDate;
     @Column(name = "end_date", nullable = false) private LocalDate endDate;
+    // Sin horas, el evento dura todo el día
+    @Column(name = "start_time") private LocalTime startTime;
+    @Column(name = "end_time") private LocalTime endTime;
     @Column(nullable = false, length = 50) private String category;
     @Column(name = "created_at", nullable = false, updatable = false) private OffsetDateTime createdAt;
 
     protected AcademicEvent() {}
 
     public static AcademicEvent create(String title, String description, LocalDate startDate,
-                                       LocalDate endDate, String category) {
+                                       LocalDate endDate, LocalTime startTime, LocalTime endTime,
+                                       String category) {
         AcademicEvent event = new AcademicEvent();
         event.title = title;
         event.description = description;
         event.startDate = startDate;
         event.endDate = endDate;
+        event.startTime = startTime;
+        event.endTime = endTime;
         event.category = category;
         event.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
         return event;
@@ -36,5 +43,7 @@ public class AcademicEvent {
     public String getDescription() { return description; }
     public LocalDate getStartDate() { return startDate; }
     public LocalDate getEndDate() { return endDate; }
+    public LocalTime getStartTime() { return startTime; }
+    public LocalTime getEndTime() { return endTime; }
     public String getCategory() { return category; }
 }

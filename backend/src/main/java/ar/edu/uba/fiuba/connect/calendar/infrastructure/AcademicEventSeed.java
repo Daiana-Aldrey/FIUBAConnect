@@ -7,6 +7,7 @@ import org.springframework.boot.CommandLineRunner;
 import org.springframework.core.io.ClassPathResource;
 import org.springframework.stereotype.Component;
 import java.time.LocalDate;
+import java.time.LocalTime;
 
 @Component
 public class AcademicEventSeed implements CommandLineRunner {
@@ -25,8 +26,11 @@ public class AcademicEventSeed implements CommandLineRunner {
             LocalDate start = LocalDate.parse(item.path("start_date").asText());
             LocalDate end = LocalDate.parse(item.path("end_date").asText());
             if (repository.findFirstByTitleAndStartDateAndEndDate(title, start, end).isEmpty()) {
+                // start_time y end_time son opcionales en el JSON ("HH:mm"); sin ellos dura todo el día
+                LocalTime startTime = item.hasNonNull("start_time") ? LocalTime.parse(item.get("start_time").asText()) : null;
+                LocalTime endTime = item.hasNonNull("end_time") ? LocalTime.parse(item.get("end_time").asText()) : null;
                 repository.save(AcademicEvent.create(title, item.path("description").asText(), start, end,
-                        item.path("category").asText().toUpperCase()));
+                        startTime, endTime, item.path("category").asText().toUpperCase()));
             }
         }
     }

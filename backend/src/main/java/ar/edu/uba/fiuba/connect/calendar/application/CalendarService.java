@@ -8,6 +8,7 @@ import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import java.time.LocalDate;
+import java.time.LocalTime;
 import java.util.List;
 
 @Service
@@ -41,10 +42,11 @@ public class CalendarService {
 
     @Transactional
     public CalendarDtos.EventResponse createAcademic(CalendarDtos.AcademicEventRequest request) {
-        validateDates(request.startDate(), request.endDate());
+        validateDates(request.startDate(), request.endDate(), request.startTime(), request.endTime());
         AcademicEvent event = academicEvents.save(AcademicEvent.create(
                 request.title().trim(), request.description().trim(), request.startDate(),
-                request.endDate(), request.category().trim().toUpperCase()));
+                request.endDate(), request.startTime(), request.endTime(),
+                request.category().trim().toUpperCase()));
         return academicResponse(event);
     }
 
@@ -66,17 +68,17 @@ public class CalendarService {
             }
             return eventResponse(events.save(UserEvent.create(user, academic, academic.getTitle(),
                     academic.getDescription(), academic.getStartDate(), academic.getEndDate(),
-                    academic.getCategory(), colorFor(academic.getCategory()))));
+                    academic.getStartTime(), academic.getEndTime(), academic.getCategory(), colorFor(academic.getCategory()))));
         }
         if (request.title() == null || request.title().isBlank() || request.startDate() == null
                 || request.category() == null || request.category().isBlank()) {
             throw new CalendarException("event", "Los datos del evento personal son obligatorios");
         }
         LocalDate endDate = request.endDate() == null ? request.startDate() : request.endDate();
-        validateDates(request.startDate(), endDate);
+        validateDates(request.startDate(), endDate, request.startTime(), request.endTime());
         return eventResponse(events.save(UserEvent.create(user, null, request.title().trim(),
                 request.description() == null ? "" : request.description().trim(),
-                request.startDate(), endDate,
+                request.startDate(), endDate, request.startTime(), request.endTime(),
                 request.category().trim().toUpperCase(),
                 request.color() == null || request.color().isBlank() ? DEFAULT_COLOR : request.color().trim())));
     }
@@ -102,9 +104,9 @@ public class CalendarService {
             throw new CalendarException("event", "Los datos del evento personal son obligatorios");
         }
         LocalDate endDate = request.endDate() == null ? request.startDate() : request.endDate();
-        validateDates(request.startDate(), endDate);
+        validateDates(request.startDate(), endDate, request.startTime(), request.endTime());
         event.update(request.title().trim(), request.description() == null ? "" : request.description().trim(),
-                request.startDate(), endDate, request.category().trim().toUpperCase(),
+                request.startDate(), endDate, request.startTime(), request.endTime(), request.category().trim().toUpperCase(),
                 request.color() == null || request.color().isBlank() ? DEFAULT_COLOR : request.color().trim());
         return eventResponse(event);
     }
@@ -114,18 +116,24 @@ public class CalendarService {
                 .orElseThrow(() -> new IllegalStateException("No existe el usuario autenticado"));
     }
 
-    private void validateDates(LocalDate start, LocalDate end) {
+    private void validateDates(LocalDate start, LocalDate end, LocalTime startTime, LocalTime endTime) {
         if (start.isAfter(end)) throw new CalendarException("endDate", "La fecha desde no puede ser posterior a la fecha hasta");
+        if ((startTime == null) != (endTime == null)) {
+            throw new CalendarException("endTime", "Indicá la hora de inicio y la de fin, o ninguna si dura todo el día");
+        }
+        if (startTime != null && start.equals(end) && !startTime.isBefore(endTime)) {
+            throw new CalendarException("endTime", "La hora de fin tiene que ser posterior a la de inicio");
+        }
     }
 
     private CalendarDtos.EventResponse academicResponse(AcademicEvent e) {
         return new CalendarDtos.EventResponse(e.getId(), e.getTitle(), e.getDescription(), e.getStartDate(),
-                e.getEndDate(), e.getCategory(), colorFor(e.getCategory()), e.getId());
+                e.getEndDate(), e.getStartTime(), e.getEndTime(), e.getCategory(), colorFor(e.getCategory()), e.getId());
     }
 
     private CalendarDtos.EventResponse eventResponse(UserEvent e) {
         return new CalendarDtos.EventResponse(e.getId(), e.getTitle(), e.getDescription(), e.getStartDate(),
-                e.getEndDate(), e.getCategory(), e.getColor(),
+                e.getEndDate(), e.getStartTime(), e.getEndTime(), e.getCategory(), e.getColor(),
                 e.getAcademicEvent() == null ? null : e.getAcademicEvent().getId());
     }
 

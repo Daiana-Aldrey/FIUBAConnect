@@ -4,6 +4,9 @@ export interface AgendaEvent {
   description: string;
   startDate: string;
   endDate: string;
+  // "HH:mm:ss"; null si el evento dura todo el día
+  startTime: string | null;
+  endTime: string | null;
   category: string;
   color: string;
   academicEventId: number | null;

@@ -742,7 +742,8 @@ export default function Planificador() {
         </p>
       )}
 
-      {!loadingOffer && !offerError && !hasPlanSelected ? (
+      {/* Hasta saber si el usuario tiene plan no se muestra nada, para no mostrar la estructura un instante */}
+      {loadingOffer ? null : !offerError && !hasPlanSelected ? (
         <section className="academic-picker card" role="status">
           <div className="academic-head" style={{ marginBottom: 0, alignItems: "center" }}>
             <div>

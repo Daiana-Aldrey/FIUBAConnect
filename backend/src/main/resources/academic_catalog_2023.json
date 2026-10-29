@@ -1,0 +1,863 @@
+{
+  "career_code": "036",
+  "plan_code": "2023",
+  "plan_name": "Plan 2023",
+  "source": "Resolucion CD 526/2023 - Ingenieria en Informatica. Los códigos son los de la oferta oficial cuando existe; si no, un identificador interno (P23-*) o el código CBC.",
+  "subjects": [
+    {
+      "code": "03",
+      "name": "Física",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": true,
+      "requires_cbc": false,
+      "category": "CBC"
+    },
+    {
+      "code": "24",
+      "name": "Introducción al Conocimiento de la Sociedad y el Estado",
+      "credits": 4,
+      "min_approved_credits": 0,
+      "is_cbc": true,
+      "requires_cbc": false,
+      "category": "CBC"
+    },
+    {
+      "code": "40",
+      "name": "Introducción al Pensamiento Científico",
+      "credits": 4,
+      "min_approved_credits": 0,
+      "is_cbc": true,
+      "requires_cbc": false,
+      "category": "CBC"
+    },
+    {
+      "code": "62",
+      "name": "Álgebra A",
+      "credits": 9,
+      "min_approved_credits": 0,
+      "is_cbc": true,
+      "requires_cbc": false,
+      "category": "CBC"
+    },
+    {
+      "code": "66",
+      "name": "Análisis Matemático A",
+      "credits": 9,
+      "min_approved_credits": 0,
+      "is_cbc": true,
+      "requires_cbc": false,
+      "category": "CBC"
+    },
+    {
+      "code": "90",
+      "name": "Pensamiento Computacional",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": true,
+      "requires_cbc": false,
+      "category": "CBC"
+    },
+    {
+      "code": "CB001",
+      "name": "Análisis Matemático II",
+      "credits": 8,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TB021",
+      "name": "Fundamentos de Programación",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TB022",
+      "name": "Introducción al Desarrollo de Software",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "CB002",
+      "name": "Álgebra Lineal",
+      "credits": 8,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TB023",
+      "name": "Organización del Computador",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "CB100",
+      "name": "Algoritmos y Estructuras de Datos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "CB003",
+      "name": "Probabilidad y Estadística",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TB024",
+      "name": "Teoría de Algoritmos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA043",
+      "name": "Sistemas Operativos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TB025",
+      "name": "Paradigmas de Programación",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA044",
+      "name": "Base de Datos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "CB051",
+      "name": "Modelación Numérica",
+      "credits": 4,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA045",
+      "name": "Taller de Programación",
+      "credits": 8,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA046",
+      "name": "Ingeniería de Software I",
+      "credits": 8,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA047",
+      "name": "Ciencia de Datos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TC017",
+      "name": "Gestión del Desarrollo de Sistemas Informáticos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TB026",
+      "name": "Programación Concurrente",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA048",
+      "name": "Redes",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "CB024",
+      "name": "Física para Informática",
+      "credits": 4,
+      "min_approved_credits": 120,
+      "is_cbc": false,
+      "requires_cbc": true,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TC018",
+      "name": "Empresas de Base Tecnológica I",
+      "credits": 6,
+      "min_approved_credits": 120,
+      "is_cbc": false,
+      "requires_cbc": true,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA049",
+      "name": "Ingeniería de Software II",
+      "credits": 8,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA050",
+      "name": "Sistemas Distribuidos I",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TA051",
+      "name": "Taller de Seguridad Informática",
+      "credits": 8,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "TC019",
+      "name": "Empresas de Base Tecnológica II",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Obligatorias"
+    },
+    {
+      "code": "P23-TIF",
+      "name": "Trabajo Integrador Final (Tesis o Trabajo Profesional)",
+      "credits": 12,
+      "min_approved_credits": 140,
+      "is_cbc": false,
+      "requires_cbc": true,
+      "category": "Trabajo Integrador Final"
+    },
+    {
+      "code": "TB027",
+      "name": "Lenguajes y Compiladores I",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "CB101",
+      "name": "Fundamentos Matemáticos de la Criptografía",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-CRI1",
+      "name": "Criptografía I",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-CRI2",
+      "name": "Criptografía II",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-SD2",
+      "name": "Sistemas Distribuidos II",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-INV",
+      "name": "Técnicas de Ingeniería Inversa",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-CRAN",
+      "name": "Criptoanálisis",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-INDAT",
+      "name": "Ingeniería de Datos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-OPTC",
+      "name": "Optimización Convexa",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "TA061",
+      "name": "Aprendizaje Automático",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "TA062",
+      "name": "Aprendizaje Profundo",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-RL",
+      "name": "Aprendizaje por Refuerzo",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "TB028",
+      "name": "Simulación",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-COMP",
+      "name": "Sistemas Complejos",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-NETC",
+      "name": "Redes Complejas",
+      "credits": 4,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-GAME",
+      "name": "Teoría Algorítmica de Juegos",
+      "credits": 4,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-COMPU",
+      "name": "Teoría de Computabilidad",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-INFO",
+      "name": "Teoría de la Información",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "TB032",
+      "name": "Computación Cuántica",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "P23-LC2",
+      "name": "Lenguajes y Compiladores II",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "CB005",
+      "name": "Análisis Matemático III",
+      "credits": 6,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    },
+    {
+      "code": "TB034",
+      "name": "Arquitectura de Software",
+      "credits": 4,
+      "min_approved_credits": 0,
+      "is_cbc": false,
+      "requires_cbc": false,
+      "category": "Materias Electivas"
+    }
+  ],
+  "prerequisites": [
+    {
+      "subject": "CB001",
+      "required": "03"
+    },
+    {
+      "subject": "CB001",
+      "required": "24"
+    },
+    {
+      "subject": "CB001",
+      "required": "40"
+    },
+    {
+      "subject": "CB001",
+      "required": "62"
+    },
+    {
+      "subject": "CB001",
+      "required": "66"
+    },
+    {
+      "subject": "CB001",
+      "required": "90"
+    },
+    {
+      "subject": "TB021",
+      "required": "03"
+    },
+    {
+      "subject": "TB021",
+      "required": "24"
+    },
+    {
+      "subject": "TB021",
+      "required": "40"
+    },
+    {
+      "subject": "TB021",
+      "required": "62"
+    },
+    {
+      "subject": "TB021",
+      "required": "66"
+    },
+    {
+      "subject": "TB021",
+      "required": "90"
+    },
+    {
+      "subject": "TB022",
+      "required": "03"
+    },
+    {
+      "subject": "TB022",
+      "required": "24"
+    },
+    {
+      "subject": "TB022",
+      "required": "40"
+    },
+    {
+      "subject": "TB022",
+      "required": "62"
+    },
+    {
+      "subject": "TB022",
+      "required": "66"
+    },
+    {
+      "subject": "TB022",
+      "required": "90"
+    },
+    {
+      "subject": "CB002",
+      "required": "03"
+    },
+    {
+      "subject": "CB002",
+      "required": "24"
+    },
+    {
+      "subject": "CB002",
+      "required": "40"
+    },
+    {
+      "subject": "CB002",
+      "required": "62"
+    },
+    {
+      "subject": "CB002",
+      "required": "66"
+    },
+    {
+      "subject": "CB002",
+      "required": "90"
+    },
+    {
+      "subject": "TB023",
+      "required": "TB022"
+    },
+    {
+      "subject": "TB023",
+      "required": "TB021"
+    },
+    {
+      "subject": "CB100",
+      "required": "TB021"
+    },
+    {
+      "subject": "CB003",
+      "required": "CB001"
+    },
+    {
+      "subject": "CB003",
+      "required": "CB002"
+    },
+    {
+      "subject": "TB024",
+      "required": "CB100"
+    },
+    {
+      "subject": "TB024",
+      "required": "TB022"
+    },
+    {
+      "subject": "TA043",
+      "required": "TB023"
+    },
+    {
+      "subject": "TB025",
+      "required": "CB100"
+    },
+    {
+      "subject": "TB025",
+      "required": "TB022"
+    },
+    {
+      "subject": "TA044",
+      "required": "TB023"
+    },
+    {
+      "subject": "TA044",
+      "required": "TB025"
+    },
+    {
+      "subject": "CB051",
+      "required": "CB001"
+    },
+    {
+      "subject": "CB051",
+      "required": "CB002"
+    },
+    {
+      "subject": "CB051",
+      "required": "CB100"
+    },
+    {
+      "subject": "TA045",
+      "required": "TB023"
+    },
+    {
+      "subject": "TA045",
+      "required": "TB025"
+    },
+    {
+      "subject": "TA046",
+      "required": "TB025"
+    },
+    {
+      "subject": "TA047",
+      "required": "CB003"
+    },
+    {
+      "subject": "TA047",
+      "required": "TA044"
+    },
+    {
+      "subject": "TA047",
+      "required": "CB051"
+    },
+    {
+      "subject": "TA047",
+      "required": "TB024"
+    },
+    {
+      "subject": "TC017",
+      "required": "TA046"
+    },
+    {
+      "subject": "TB026",
+      "required": "TA043"
+    },
+    {
+      "subject": "TB026",
+      "required": "TA045"
+    },
+    {
+      "subject": "TA048",
+      "required": "TA043"
+    },
+    {
+      "subject": "TA049",
+      "required": "TA044"
+    },
+    {
+      "subject": "TA049",
+      "required": "TA046"
+    },
+    {
+      "subject": "TA049",
+      "required": "TA045"
+    },
+    {
+      "subject": "TA050",
+      "required": "TB026"
+    },
+    {
+      "subject": "TA050",
+      "required": "TA048"
+    },
+    {
+      "subject": "TA051",
+      "required": "TA048"
+    },
+    {
+      "subject": "TC019",
+      "required": "TC018"
+    },
+    {
+      "subject": "TB027",
+      "required": "TB023"
+    },
+    {
+      "subject": "TB027",
+      "required": "TB025"
+    },
+    {
+      "subject": "TB027",
+      "required": "TB024"
+    },
+    {
+      "subject": "CB101",
+      "required": "CB002"
+    },
+    {
+      "subject": "P23-CRI1",
+      "required": "CB002"
+    },
+    {
+      "subject": "P23-CRI1",
+      "required": "TB024"
+    },
+    {
+      "subject": "P23-CRI2",
+      "required": "CB101"
+    },
+    {
+      "subject": "P23-CRI2",
+      "required": "P23-CRI1"
+    },
+    {
+      "subject": "P23-SD2",
+      "required": "TA050"
+    },
+    {
+      "subject": "P23-INV",
+      "required": "P23-CRI1"
+    },
+    {
+      "subject": "P23-INV",
+      "required": "TA051"
+    },
+    {
+      "subject": "P23-CRAN",
+      "required": "P23-CRI1"
+    },
+    {
+      "subject": "P23-CRAN",
+      "required": "TA051"
+    },
+    {
+      "subject": "P23-INDAT",
+      "required": "TA047"
+    },
+    {
+      "subject": "P23-INDAT",
+      "required": "TA049"
+    },
+    {
+      "subject": "P23-OPTC",
+      "required": "TA047"
+    },
+    {
+      "subject": "TA061",
+      "required": "TA047"
+    },
+    {
+      "subject": "TA062",
+      "required": "TA061"
+    },
+    {
+      "subject": "P23-RL",
+      "required": "TA061"
+    },
+    {
+      "subject": "TB028",
+      "required": "CB003"
+    },
+    {
+      "subject": "TB028",
+      "required": "CB051"
+    },
+    {
+      "subject": "P23-COMP",
+      "required": "CB003"
+    },
+    {
+      "subject": "P23-COMP",
+      "required": "CB051"
+    },
+    {
+      "subject": "P23-NETC",
+      "required": "P23-COMP"
+    },
+    {
+      "subject": "P23-NETC",
+      "required": "P23-GAME"
+    },
+    {
+      "subject": "P23-GAME",
+      "required": "CB003"
+    },
+    {
+      "subject": "P23-GAME",
+      "required": "TB024"
+    },
+    {
+      "subject": "P23-COMPU",
+      "required": "TB027"
+    },
+    {
+      "subject": "P23-COMPU",
+      "required": "TB024"
+    },
+    {
+      "subject": "P23-INFO",
+      "required": "CB003"
+    },
+    {
+      "subject": "P23-INFO",
+      "required": "TB024"
+    },
+    {
+      "subject": "TB032",
+      "required": "CB003"
+    },
+    {
+      "subject": "P23-LC2",
+      "required": "TB027"
+    },
+    {
+      "subject": "P23-LC2",
+      "required": "TA043"
+    },
+    {
+      "subject": "CB005",
+      "required": "CB001"
+    },
+    {
+      "subject": "CB005",
+      "required": "CB002"
+    },
+    {
+      "subject": "TB034",
+      "required": "TA046"
+    }
+  ]
+}

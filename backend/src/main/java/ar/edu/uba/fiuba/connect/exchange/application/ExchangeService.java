@@ -8,12 +8,10 @@ import ar.edu.uba.fiuba.connect.exchange.infrastructure.ExchangeRequestRepositor
 import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionEntity;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionScheduleEntity;
-import ar.edu.uba.fiuba.connect.scheduler.domain.StudyPlan;
 import ar.edu.uba.fiuba.connect.scheduler.domain.Subject;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.AcademicPeriodRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionScheduleRepository;
-import ar.edu.uba.fiuba.connect.scheduler.infrastructure.StudyPlanRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SubjectRepository;
 import ar.edu.uba.fiuba.connect.user.domain.PersonalData;
 import ar.edu.uba.fiuba.connect.user.domain.User;
@@ -59,7 +57,6 @@ public class ExchangeService {
 
     private final UserRepository userRepository;
     private final PersonalDataRepository personalDataRepository;
-    private final StudyPlanRepository studyPlanRepository;
     private final SubjectRepository subjectRepository;
     private final SectionRepository sectionRepository;
     private final SectionScheduleRepository scheduleRepository;
@@ -69,7 +66,6 @@ public class ExchangeService {
 
     public ExchangeService(UserRepository userRepository,
                            PersonalDataRepository personalDataRepository,
-                           StudyPlanRepository studyPlanRepository,
                            SubjectRepository subjectRepository,
                            SectionRepository sectionRepository,
                            SectionScheduleRepository scheduleRepository,
@@ -78,7 +74,6 @@ public class ExchangeService {
                            ExchangeMatchRepository matchRepository) {
         this.userRepository = userRepository;
         this.personalDataRepository = personalDataRepository;
-        this.studyPlanRepository = studyPlanRepository;
         this.subjectRepository = subjectRepository;
         this.sectionRepository = sectionRepository;
         this.scheduleRepository = scheduleRepository;
@@ -318,13 +313,7 @@ public class ExchangeService {
             return Set.of();
         }
 
-        List<StudyPlan> plans = studyPlanRepository.findActiveByCareerCode(careerCode);
-        if (plans.isEmpty()) {
-            return Set.of();
-        }
-
-        return subjectRepository.findByStudyPlanIdIn(
-                        plans.stream().map(StudyPlan::getId).toList())
+        return subjectRepository.findEnabledByCareer(careerCode)
                 .stream()
                 .map(Subject::getId)
                 .collect(Collectors.toSet());

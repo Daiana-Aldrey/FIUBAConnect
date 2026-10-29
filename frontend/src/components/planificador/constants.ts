@@ -19,12 +19,12 @@ export const PLAN_TYPE_OPTIONS: { type: PlanType; label: string; description: st
   {
     type: "EQUILIBRADO",
     label: "Equilibrado",
-    description: "Reparte la cursada y penaliza suavemente si supera cuatro días.",
+    description: "Busca el equilibrio entre la carga horaria y la cantidad de dias de cursada.",
   },
   {
     type: "COMPACTO",
     label: "Compacto",
-    description: "Prioriza concentrar las clases en hasta tres días.",
+    description: "Prioriza reducir los dias de cursada.",
   },
   {
     type: "FLEXIBLE",

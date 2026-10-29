@@ -4,6 +4,8 @@ spring:
   devtools:
     restart:
       enabled: true
+  flyway:
+    out-of-order: true
 
 logging:
   level:
@@ -11,3 +13,8 @@ logging:
     org.springframework.web: DEBUG
     org.hibernate.SQL: DEBUG
     org.hibernate.orm.jdbc.bind: TRACE
+
+app:
+  scheduler:
+    default-campus: ${SCHEDULER_DEFAULT_CAMPUS:PASEO_COLON}
+    default-modality: ${SCHEDULER_DEFAULT_MODALITY:PRESENCIAL}

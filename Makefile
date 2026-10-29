@@ -11,7 +11,7 @@ export
 endif
 
 .DEFAULT_GOAL := help
-.PHONY: help up down logs psql reset db-shell build boot run test test-all clean env
+.PHONY: help up down logs psql reset db-shell build boot run test test-all clean env check-env
 
 help: ## Muestra esta ayuda
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
@@ -43,7 +43,16 @@ build: ## Compila el backend
 	cd $(GRADLE_DIR) && $(GRADLE) clean build
 
 boot: ## Arranca el backend en modo dev
+	@$(MAKE) check-env
 	cd $(GRADLE_DIR) && $(GRADLE) bootRun --args='--spring.profiles.active=dev'
+
+check-env:
+	@if [ -z "$${GOOGLE_CLIENT_ID:-}" ] || [ -z "$${GOOGLE_CLIENT_SECRET:-}" ]; then \
+		echo "Faltan GOOGLE_CLIENT_ID y/o GOOGLE_CLIENT_SECRET."; \
+		echo "Configurá esas variables en .env o en el entorno antes de ejecutar make boot."; \
+		echo "Podés crear la plantilla con: make env"; \
+		exit 1; \
+	fi
 
 run: boot ## Alias de boot
 

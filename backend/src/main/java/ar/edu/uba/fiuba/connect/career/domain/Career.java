@@ -2,6 +2,8 @@ package ar.edu.uba.fiuba.connect.career.domain;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.GeneratedValue;
+import jakarta.persistence.GenerationType;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 
@@ -10,7 +12,10 @@ import jakarta.persistence.Table;
 public class Career {
 
     @Id
-    @Column(length = 3)
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false, unique = true, length = 3)
     private String code;
 
     @Column(nullable = false, unique = true, length = 150)
@@ -22,6 +27,7 @@ public class Career {
     protected Career() {
     }
 
+    public Long getId() { return id; }
     public String getCode() { return code; }
     public String getName() { return name; }
     public String getDepartmentCode() { return departmentCode; }

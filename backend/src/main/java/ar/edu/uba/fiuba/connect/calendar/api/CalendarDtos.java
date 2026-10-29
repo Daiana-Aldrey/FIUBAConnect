@@ -1,0 +1,34 @@
+package ar.edu.uba.fiuba.connect.calendar.api;
+
+import jakarta.validation.constraints.*;
+import java.time.LocalDate;
+import java.time.LocalTime;
+
+public final class CalendarDtos {
+    private CalendarDtos() {}
+
+    public record AcademicEventRequest(
+            @NotBlank @Size(max = 200) String title,
+            @NotBlank String description,
+            @NotNull LocalDate startDate,
+            @NotNull LocalDate endDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            @NotBlank @Size(max = 50) String category) {}
+
+    public record AgendaRequest(
+            Long academicEventId,
+            @Size(max = 200) String title,
+            String description,
+            LocalDate startDate,
+            LocalDate endDate,
+            LocalTime startTime,
+            LocalTime endTime,
+            @Size(max = 50) String category,
+            @Size(max = 20) String color) {}
+
+    public record EventResponse(Long id, String title, String description, LocalDate startDate,
+                                LocalDate endDate, LocalTime startTime, LocalTime endTime,
+                                String category, String color,
+                                Long academicEventId) {}
+}

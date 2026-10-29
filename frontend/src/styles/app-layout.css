@@ -122,3 +122,6 @@
 }
 
 .app-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--app-border); border-radius: 50%; color: var(--color-muted); background: transparent; }
+.app-logout { padding: 8px 14px; border: 1px solid var(--app-border); border-radius: 20px; background: transparent; color: var(--color-text); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.app-logout:hover:not(:disabled) { border-color: var(--color-muted); }
+.app-logout:disabled { opacity: 0.6; cursor: default; }

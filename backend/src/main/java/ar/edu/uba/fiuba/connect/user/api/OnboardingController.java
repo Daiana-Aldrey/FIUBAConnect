@@ -44,6 +44,29 @@ public class OnboardingController {
         return ResponseEntity.noContent().build();
     }
 
+    @GetMapping
+    @Operation(summary = "Ver intereses y preferencias",
+            description = "Devuelve los intereses, la sede y el turno elegidos por el usuario.")
+    public UserService.OnboardingPreferences getPreferences(@AuthenticationPrincipal OidcUser user) {
+        return userService.getPreferences(user.getSubject());
+    }
+
+    @PutMapping
+    @Operation(summary = "Editar intereses y preferencias",
+            description = "Reemplaza los intereses, la sede y el turno elegidos al registrarse.")
+    @ApiResponses({
+            @ApiResponse(responseCode = "204", description = "Preferencias actualizadas"),
+            @ApiResponse(responseCode = "400", description = "Datos inválidos", content = @Content),
+            @ApiResponse(responseCode = "401", description = "No hay una sesión autenticada", content = @Content),
+            @ApiResponse(responseCode = "403", description = "Falta o es inválido el token CSRF", content = @Content)
+    })
+    public ResponseEntity<Void> updatePreferences(
+            @AuthenticationPrincipal OidcUser user,
+            @Valid @RequestBody OnboardingDtos.CompleteOnboardingRequest request) {
+        userService.updatePreferences(user.getSubject(), request.interests(), request.campus(), request.shift());
+        return ResponseEntity.noContent().build();
+    }
+
     @ExceptionHandler(OnboardingAlreadyCompletedException.class)
     public ResponseEntity<Map<String, String>> handleAlreadyCompleted(OnboardingAlreadyCompletedException exception) {
         return ResponseEntity.status(HttpStatus.CONFLICT).body(Map.of("message", exception.getMessage()));

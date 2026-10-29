@@ -1,7 +1,8 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
-import { completeOnboarding } from '../api/onboarding';
+import { completeOnboarding, fetchPreferences, updatePreferences } from '../api/onboarding';
+import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import {
   ArrowRightIcon,
   BookIcon,
@@ -38,15 +39,40 @@ const INTEREST_ICONS: Record<InterestId, ReactNode> = {
   IDIOMAS: <ChatIcon />,
 };
 
-export default function InterestsStep() {
+interface InterestsStepProps {
+  onboarding?: boolean;
+}
+
+export default function InterestsStep({ onboarding = true }: InterestsStepProps) {
   const navigate = useNavigate();
   const [selected, setSelected] = useState<InterestId[]>([]);
   const [campus, setCampus] = useState<CampusId | ''>('');
   const [shift, setShift] = useState<ShiftId | ''>('');
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useState(false);
+  const [saveError, setSaveError] = useAutoDismiss('');
+  // En el perfil se muestra lo elegido sin poder tocarlo hasta apretar "Editar"
+  const [editing, setEditing] = useState(onboarding);
+  const [loaded, setLoaded] = useState<OnboardingPreferences | null>(null);
+
+  const restore = (current: OnboardingPreferences) => {
+    setSelected(current.interests ?? []);
+    setCampus(current.campus ?? '');
+    setShift(current.shift ?? '');
+  };
+
+  useEffect(() => {
+    if (onboarding) return;
+    fetchPreferences()
+      .then((current) => {
+        setLoaded(current);
+        restore(current);
+      })
+      .catch(() => setSaveError('No pudimos cargar tus intereses.'));
+  }, [onboarding]);
 
   const toggleInterest = (id: InterestId) => {
+    if (!editing) return;
+    setSaveError('');
     setSelected((current) =>
       current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
     );
@@ -55,15 +81,31 @@ export default function InterestsStep() {
   const canFinish = selected.length >= MIN_INTERESTS && campus !== '' && shift !== '';
 
   const handleFinish = async () => {
-    if (!canFinish || saving) return;
+    if (saving) return;
+    if (!canFinish) {
+      const missing = [];
+      if (selected.length < MIN_INTERESTS) missing.push(`al menos ${MIN_INTERESTS} intereses`);
+      if (!campus) missing.push('una sede');
+      if (!shift) missing.push('un turno');
+      setSaveError(`Para continuar, elegí ${missing.join(', ')}.`);
+      return;
+    }
+
     const preferences: OnboardingPreferences = { interests: selected, campus, shift };
     setSaving(true);
-    setSaveError(false);
+    setSaveError('');
     try {
-      await completeOnboarding(preferences);
-      navigate('/home', { replace: true });
+      if (onboarding) {
+        await completeOnboarding(preferences);
+        navigate('/home', { replace: true });
+      } else {
+        await updatePreferences(preferences);
+        setLoaded(preferences);
+        setEditing(false);
+        setSaving(false);
+      }
     } catch {
-      setSaveError(true);
+      setSaveError('No pudimos guardar tus datos. Intentá de nuevo.');
       setSaving(false);
     }
   };
@@ -71,21 +113,39 @@ export default function InterestsStep() {
   const counterText =
     selected.length === 1 ? '1 interés seleccionado' : `${selected.length} intereses seleccionados`;
 
-  const footer = (
+  const footer = onboarding ? (
     <>
       <button type="button" className="btn btn--secondary" onClick={() => navigate('/onboarding/avatar')}>
         Volver
       </button>
 
-      <button type="button" className="btn btn--primary" disabled={!canFinish || saving} onClick={handleFinish}>
+      <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
         <ArrowRightIcon />
         {saving ? 'Guardando...' : 'Entrar a FIUBA Connect'}
       </button>
     </>
-  );
+  ) : editing ? (
+    <>
+      <button
+        type="button"
+        className="btn btn--secondary"
+        onClick={() => {
+          if (loaded) restore(loaded);
+          setSaveError('');
+          setEditing(false);
+        }}
+      >
+        Cancelar
+      </button>
 
-  return (
-    <OnboardingLayout currentStep={3} completedSteps={2} footer={footer} className="onboarding--interests">
+      <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
+        {saving ? 'Guardando...' : 'Guardar cambios'}
+      </button>
+    </>
+  ) : null;
+
+  const content = (
+    <>
       <section className="interests-section">
         <p className="eyebrow">Personalizá tu experiencia</p>
         <h2 className="title">¿Qué te interesa?</h2>
@@ -103,6 +163,7 @@ export default function InterestsStep() {
                 type="button"
                 className={`interest-card${isSelected ? ' interest-card--selected' : ''}`}
                 aria-pressed={isSelected}
+                disabled={!editing}
                 onClick={() => toggleInterest(id)}
               >
                 <span className="interest-card__icon">{INTEREST_ICONS[id]}</span>
@@ -127,10 +188,13 @@ export default function InterestsStep() {
           {/* Campo Sede */}
           <label className="prefs__field">
             <span className="field-label">
-              Sede {!campus && <span className="required-tag">obligatorio</span>}
+              Sede {!campus && <span className="required-tag">Obligatorio</span>}
             </span>
             <span className="select">
-              <select value={campus} onChange={(e) => setCampus(e.target.value as CampusId | '')}>
+              <select value={campus} disabled={!editing} onChange={(e) => {
+                setCampus(e.target.value as CampusId | '');
+                setSaveError('');
+              }}>
                 <option value="" disabled>
                   Elegí una sede
                 </option>
@@ -147,10 +211,13 @@ export default function InterestsStep() {
           {/* Campo Turno */}
           <label className="prefs__field">
             <span className="field-label">
-              Turno {!shift && <span className="required-tag">obligatorio</span>}
+              Turno {!shift && <span className="required-tag">Obligatorio</span>}
             </span>
             <span className="select">
-              <select value={shift} onChange={(e) => setShift(e.target.value as ShiftId | '')}>
+              <select value={shift} disabled={!editing} onChange={(e) => {
+                setShift(e.target.value as ShiftId | '');
+                setSaveError('');
+              }}>
                 <option value="" disabled>
                   Elegí un turno
                 </option>
@@ -165,12 +232,39 @@ export default function InterestsStep() {
           </label>
         </div>
 
-        {saveError && (
-          <div className="notice notice--error" role="alert">
-            <span>No pudimos guardar tus datos. Intentá de nuevo.</span>
+        {saveError && <div className="toast-notification toast-notification--error" role="alert">{saveError}</div>}
+      </section>
+    </>
+  );
+
+  // En el perfil se muestra dentro del resumen, con el mismo formato que en el registro
+  if (!onboarding) {
+    return (
+      <section className="home-panel personal-summary onboarding--interests profile-interests">
+        <div className="personal-summary-top">
+          <div>
+            <p className="home-eyebrow">PREFERENCIAS</p>
+            <h2>Intereses y preferencias</h2>
+          </div>
+          {!editing && (
+            <button type="button" className="personal-edit-button" onClick={() => setEditing(true)}>
+              Editar
+            </button>
+          )}
+        </div>
+        {content}
+        {footer && (
+          <div className="personal-actions" style={{ marginTop: '20px' }}>
+            {footer}
           </div>
         )}
       </section>
+    );
+  }
+
+  return (
+    <OnboardingLayout currentStep={3} completedSteps={2} footer={footer} className="onboarding--interests" showLogout>
+      {content}
     </OnboardingLayout>
   );
 }

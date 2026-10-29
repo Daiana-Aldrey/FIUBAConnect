@@ -1,16 +1,89 @@
+import { useEffect, useMemo, useState } from 'react';
 import HomeIcon, { type HomeIconName } from '../components/HomeIcon';
+import { Link } from 'react-router-dom';
+import { fetchAgenda, type AgendaEvent } from '../api/agenda';
+import { fetchAcademicStatus, type AcademicStatus } from '../api/academic';
 import '../styles/home.css';
 
 const academicActions: { title: string; description: string; icon: HomeIconName; tone: string }[] = [
-  { title: 'Actualizar progreso', description: 'Importá el SIU o cargá materias manualmente.', icon: 'download', tone: 'green' },
-  { title: 'Plan y correlatividades', description: 'Revisá requisitos y materias de tu plan.', icon: 'grid', tone: 'purple' },
+  { title: 'Situación académica', description: 'Consultá tus materias, cursadas, notas y correlatividades.', icon: 'grid', tone: 'purple' },
   { title: 'Agendar evento', description: 'Sumá un parcial, entrega o evento personal.', icon: 'plus', tone: 'blue' },
 ];
 
-/** Inicio académico. Los módulos se conectarán a sus datos en próximos incrementos. */
+function localDate(value: Date) {
+  return `${value.getFullYear()}-${String(value.getMonth() + 1).padStart(2, '0')}-${String(value.getDate()).padStart(2, '0')}`;
+}
+
+// Componente para la circunferencia interactiva de porcentaje
+function ProgressRing({ percentage }: { percentage: number }) {
+  const radius = 22;
+  const stroke = 3.5;
+  const normalizedRadius = radius - stroke / 2;
+  const circumference = normalizedRadius * 2 * Math.PI;
+  const strokeDashoffset = circumference - (Math.min(100, Math.max(0, percentage)) / 100) * circumference;
+
+  return (
+    <div className="home-progress__ring-container">
+      <svg height={radius * 2} width={radius * 2} className="home-progress__svg">
+        {/* Anillo de fondo */}
+        <circle
+          stroke="var(--app-border)"
+          fill="transparent"
+          strokeWidth={stroke}
+          r={normalizedRadius}
+          cx={radius}
+          cy={radius}
+        />
+        {/* Anillo verde de progreso */}
+        <circle
+          stroke="var(--color-accent)"
+          fill="transparent"
+          strokeWidth={stroke}
+          strokeDasharray={`${circumference} ${circumference}`}
+          style={{ strokeDashoffset, transition: 'stroke-dashoffset 0.6s ease-in-out' }}
+          strokeLinecap="round"
+          r={normalizedRadius}
+          cx={radius}
+          cy={radius}
+          transform={`rotate(-90 ${radius} ${radius})`}
+        />
+      </svg>
+      <span className="home-progress__ring-text">
+        {percentage > 0 ? `${Math.round(percentage)}%` : '—'}
+      </span>
+    </div>
+  );
+}
+
 export default function HomePage() {
   const today = new Date();
   const dayLabel = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' }).format(today);
+
+  const [agenda, setAgenda] = useState<AgendaEvent[]>([]);
+  const [agendaError, setAgendaError] = useState(false);
+  const [academicStatus, setAcademicStatus] = useState<AcademicStatus | null>(null);
+
+  const upcomingEvents = useMemo(() => {
+    const todayValue = localDate(today);
+    const limitValue = localDate(new Date(today.getFullYear(), today.getMonth(), today.getDate() + 7));
+    return agenda
+      .filter(event => event.endDate >= todayValue && event.startDate <= limitValue)
+      .sort((first, second) => first.startDate.localeCompare(second.startDate));
+  }, [agenda]);
+
+  useEffect(() => {
+    void fetchAgenda()
+      .then(setAgenda)
+      .catch(() => setAgendaError(true));
+
+    void fetchAcademicStatus()
+      .then(setAcademicStatus)
+      .catch(() => setAcademicStatus(null));
+  }, []);
+
+  const percentage = academicStatus?.creditProgress?.percentage ?? 0;
+  const countedCredits = academicStatus?.creditProgress?.countedCredits ?? academicStatus?.approvedCredits ?? 0;
+  const requiredCredits = academicStatus?.creditProgress?.requiredCredits ?? 0;
 
   return (
     <div className="home-page">
@@ -30,15 +103,42 @@ export default function HomePage() {
           <div><p className="home-eyebrow">Personalizá tu espacio</p><h2 id="academic-title">Tu recorrido académico</h2></div>
           <p className="home-section-hint">Tu progreso, tus materias y tus próximos pasos.</p>
         </div>
+
         <div className="home-academic__actions">
           {academicActions.map(action => (
-            <button className="home-academic-card" type="button" disabled key={action.title}>
-              <span className={`home-icon-tile home-icon-tile--${action.tone}`}><HomeIcon name={action.icon} /></span>
-              <span className="home-academic-card__text"><strong>{action.title}</strong><span>{action.description}</span></span>
-              <span className="home-soon">Próximamente</span>
+            <Link
+              className="home-academic-card"
+              to={action.title === 'Agendar evento' ? '/agenda' : '/situacion-academica'}
+              key={action.title}
+            >
+              <span className={`home-icon-tile home-icon-tile--${action.tone}`}>
+                <HomeIcon name={action.icon} />
+              </span>
+
+              <span className="home-academic-card__text">
+                <strong>{action.title}</strong>
+                <span>{action.description}</span>
+              </span>
+
               <HomeIcon name="chevron" size={14} />
-            </button>
+            </Link>
           ))}
+
+          <div className="home-academic-card home-academic-card--static">
+            <ProgressRing percentage={percentage} />
+
+            <span className="home-academic-card__text">
+              <span className="home-eyebrow home-eyebrow--compact">PROGRESO DE CARRERA</span>
+              <strong>
+                {percentage > 0 ? `${percentage.toLocaleString('es-AR')}% completado` : 'Tu progreso, en un solo lugar'}
+              </strong>
+              <span>
+                {requiredCredits > 0
+                  ? `${countedCredits} de ${requiredCredits} créditos aprobados`
+                  : 'Agregá tus materias para conocer tu avance.'}
+              </span>
+            </span>
+          </div>
         </div>
       </section>
 
@@ -47,14 +147,17 @@ export default function HomePage() {
           <section className="home-panel home-agenda" aria-labelledby="agenda-title">
             <header className="home-panel__header">
               <div><p className="home-eyebrow">Hoy · {dayLabel}</p><h2 id="agenda-title">Tu agenda</h2></div>
-              <button className="home-text-button" type="button" disabled title="Próximamente">Ver semana <HomeIcon name="arrow" size={16} /></button>
+              <Link className="home-text-button" to="/agenda">Ver agenda <HomeIcon name="arrow" size={16} /></Link>
             </header>
-            <div className="home-empty">
+            {agendaError ? <div className="home-empty"><span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="calendar" size={24} /></span><h3>No se pudo cargar tu agenda</h3><p>Intentá nuevamente más tarde.</p></div> : upcomingEvents.length === 0 ? <Link className="home-empty home-empty--link" to="/agenda">
               <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="calendar" size={24} /></span>
               <h3>Tu semana empieza acá</h3>
-              <p>Todavía no hay eventos para mostrar. Este será el lugar para tus clases, entregas y encuentros.</p>
-            </div>
-            <footer className="home-agenda__footer"><HomeIcon name="calendar" size={16} /><span>Sin próximos exámenes para mostrar</span></footer>
+              <p>No tenés eventos agendados para los próximos 7 días.</p>
+            </Link> : <div className="home-agenda__events">{upcomingEvents.map(event => <Link className="home-agenda__event" to="/agenda" key={event.id} style={{ borderLeftColor: event.color }}>
+              <span><strong>{event.title}</strong><small>{event.startDate === event.endDate ? event.startDate : `${event.startDate} — ${event.endDate}`}</small></span>
+              <HomeIcon name="chevron" size={14} />
+            </Link>)}</div>}
+            <footer className="home-agenda__footer"><HomeIcon name="calendar" size={16} /><span>{upcomingEvents.length ? `${upcomingEvents.length} evento${upcomingEvents.length === 1 ? '' : 's'} en los próximos 7 días` : 'Sin eventos próximos para mostrar'}</span></footer>
           </section>
 
           <section className="home-panel home-activity" aria-labelledby="activity-title">
@@ -82,11 +185,6 @@ export default function HomePage() {
               <p>Tus apuntes y publicaciones guardadas aparecerán acá.</p>
             </div>
             <footer className="home-library__footer"><button className="home-text-button" type="button" disabled title="Próximamente">Abrir Mi Biblioteca <HomeIcon name="arrow" size={16} /></button></footer>
-          </section>
-
-          <section className="home-progress" aria-labelledby="progress-title">
-            <span className="home-progress__ring" aria-hidden="true">—</span>
-            <div><h2 id="progress-title">Progreso de carrera</h2><strong>Tu progreso, en un solo lugar</strong><p>Agregá tus materias para conocer tu avance.</p></div>
           </section>
         </div>
       </div>

@@ -162,16 +162,6 @@
   font-weight: 600;
 }
 
-.required-tag {
-  font-size: 12px;
-  font-weight: 500;
-  color: #991b1b;
-  background-color: #fef2f2;
-  border: 1px solid #fecaca;
-  padding: 1px 6px;
-  border-radius: 4px;
-}
-
 .select {
   position: relative;
   display: block;

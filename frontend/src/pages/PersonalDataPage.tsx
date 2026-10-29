@@ -3,6 +3,8 @@ import { useNavigate } from 'react-router-dom';
 import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
 import OnboardingLayout from '../components/OnboardingLayout';
+import { DEFAULT_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
+import { fetchCurrentUser } from '../api/auth';
 import {
   fetchPersonalProfile,
   fetchCareers,
@@ -22,8 +24,8 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
   const [careers, setCareers] = useState<Career[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
-  const [saveError, setSaveError] = useState('');
-  const [success, setSuccess] = useState('');
+  const [saveError, setSaveError] = useAutoDismiss('');
+  const [success, setSuccess] = useAutoDismiss('');
   const [saving, setSaving] = useState(false);
   const [editing, setEditing] = useState(false);
   const [savedNetworks, setSavedNetworks] = useState<SocialNetwork[]>([]);
@@ -32,10 +34,27 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
   useEffect(() => {
     let active = true;
 
-    Promise.all([fetchPersonalProfile(), fetchCareers(), fetchSocialNetworks()])
-      .then(([personalData, careersData, networksData]) => {
+    setLoading(true);
+    setError('');
+
+    Promise.all([
+      fetchPersonalProfile(),
+      fetchCareers(),
+      fetchSocialNetworks(),
+      // La precarga es opcional: si falla, se pueden completar los campos a mano.
+      onboarding ? fetchCurrentUser().catch(() => null) : Promise.resolve(null),
+    ])
+      .then(([personalData, careersData, networksData, googleUser]) => {
         if (!active) return;
-        setProfile(personalData);
+        // Inicializar antes de montar el formulario evita pisar lo que se escriba.
+        // Los datos guardados tienen prioridad sobre los valores de Google.
+        setProfile(onboarding && googleUser ? {
+          ...personalData,
+          firstName: personalData.firstName?.trim()
+            ? personalData.firstName : googleUser.givenName?.trim() || null,
+          lastName: personalData.lastName?.trim()
+            ? personalData.lastName : googleUser.familyName?.trim() || null,
+        } : personalData);
         setCareers(careersData);
         setSocialNetworks(networksData);
         setSavedNetworks(networksData);
@@ -52,7 +71,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
     return () => {
       active = false;
     };
-  }, []);
+  }, [onboarding]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -141,7 +160,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       if (onboarding) {
         setTimeout(() => {
           navigate('/onboarding/avatar');
-        }, 500);
+        }, DEFAULT_TOAST_DURATION);
       } else {
         setEditing(false);
       }
@@ -172,7 +191,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       </p>
 
       {loading && <p>Cargando tus datos personales...</p>}
-      {error && <p role="alert">{error}</p>}
+      {error && <p className="toast-notification toast-notification--error" role="alert">{error}</p>}
 
       {!loading && !error && !onboarding && !editing && (
         <PersonalDataSummary
@@ -187,7 +206,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       )}
 
       {!loading && !error && success && !editing && !onboarding && (
-        <p className="personal-feedback personal-feedback-success" role="status">
+        <p className="personal-feedback personal-feedback-success toast-notification toast-notification--success" role="status">
           {success}
         </p>
       )}
@@ -224,7 +243,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
 
   if (onboarding) {
     return (
-      <OnboardingLayout currentStep={1} completedSteps={1} hideUpcomingSteps>
+      <OnboardingLayout currentStep={1} completedSteps={1} hideUpcomingSteps showLogout>
         <section className="personal-onboarding">{content}</section>
       </OnboardingLayout>
     );

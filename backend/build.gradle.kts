@@ -12,6 +12,12 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
+
+    sourceSets {
+        main {
+            resources.srcDir("src/seeds")
+        }
+    }
 }
 
 dependencies {
@@ -35,6 +41,7 @@ dependencies {
     // --- Utilidades ---
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
+    implementation(libs.jsoup)
     implementation(libs.mapstruct)
     annotationProcessor(libs.mapstruct.processor)
     annotationProcessor(libs.spring.boot.configuration.processor)
@@ -54,6 +61,7 @@ dependencies {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.add("-parameters")
+    options.compilerArgs.add("--enable-preview")
 }
 
 tasks.withType<Test>().configureEach {

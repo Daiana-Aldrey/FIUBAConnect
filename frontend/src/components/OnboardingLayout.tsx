@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { CheckIcon } from './Icons';
+import LogoutButton from './LogoutButton';
 
 const STEPS = [
   { title: 'Cuenta institucional', subtitle: 'Validá tu identidad FIUBA' },
@@ -15,6 +16,8 @@ interface Props {
   hideUpcomingSteps?: boolean;
   /** Clase extra para que cada paso pueda acotar sus estilos. */
   className?: string;
+  /** Muestra "Cerrar sesión" (solo en pasos con sesión iniciada). */
+  showLogout?: boolean;
 }
 
 export default function OnboardingLayout({
@@ -24,13 +27,17 @@ export default function OnboardingLayout({
   footer,
   hideUpcomingSteps = false,
   className,
+  showLogout = false,
 }: Props) {
   const visibleSteps = hideUpcomingSteps ? STEPS.slice(0, currentStep) : STEPS;
 
   return (
     <div className={className ? `onboarding ${className}` : 'onboarding'}>
       <aside className="onboarding__aside">
-        <div className="logo" aria-label="FIUBA Connect">F</div>
+        <div className="aside__top">
+          <div className="logo" aria-label="FIUBA Connect">F</div>
+          {showLogout && <LogoutButton className="aside__logout" />}
+        </div>
 
         <div className="aside__intro">
           <p className="eyebrow eyebrow--light">Primeros pasos</p>

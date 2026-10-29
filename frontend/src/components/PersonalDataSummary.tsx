@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import type { PersonalProfile, SocialNetwork } from '../api/profile';
+import InterestsStep from '../pages/InterestsStep';
 
 interface Props {
   profile: PersonalProfile | null;
@@ -13,6 +14,7 @@ export default function PersonalDataSummary({
   onEdit,
 }: Props) {
   return (
+    <>
     <section className="home-panel personal-summary">
       <div className="personal-summary-top">
         <div>
@@ -46,7 +48,7 @@ export default function PersonalDataSummary({
             className="personal-edit-button"
             onClick={onEdit}
           >
-            Editar perfil
+            Editar
           </button>
         </div>
       </div>
@@ -97,9 +99,14 @@ export default function PersonalDataSummary({
         )}
       </div>
 
-      <Link to="/home" className="personal-back personal-summary-back">
-        Volver al inicio
-      </Link>
     </section>
+
+    {/* Intereses y preferencias en su propio contenedor, con su botón Editar */}
+    <InterestsStep onboarding={false} />
+
+    <Link to="/home" className="personal-back personal-summary-back">
+      Volver al inicio
+    </Link>
+    </>
   );
 }

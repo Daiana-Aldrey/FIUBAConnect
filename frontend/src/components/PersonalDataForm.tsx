@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
-import { Link } from 'react-router-dom';
 import SocialNetworksFields from './SocialNetworksFields';
 import type { Career, PersonalProfile, SocialNetwork } from '../api/profile';
+import { Icon } from '../components/Icons';
 
 const BIO_MAX_LENGTH = 300;
 
@@ -32,7 +32,13 @@ export default function PersonalDataForm({
   onNetworksChange,
   onCancel,
 }: Props) {
-  const [bioLength, setBioLength] = useState(profile?.bio?.length ?? 0);
+  // Estados para controlar los valores y ocultar los tags dinámicamente
+  const [padron, setPadron] = useState(profile?.padron ?? '');
+  const [firstName, setFirstName] = useState(profile?.firstName ?? '');
+  const [lastName, setLastName] = useState(profile?.lastName ?? '');
+  const [careerCode, setCareerCode] = useState(profile?.career?.code ?? '');
+  const [phone, setPhone] = useState(profile?.phone ?? '');
+  const [bio, setBio] = useState(profile?.bio ?? '');
 
   return (
     <form
@@ -41,7 +47,6 @@ export default function PersonalDataForm({
       onChange={onFormChange}
     >
       <h2>Información personal</h2>
-      <p>Los campos marcados con * son obligatorios.</p>
 
       <div className="personal-fields">
         <label>
@@ -53,44 +58,64 @@ export default function PersonalDataForm({
           />
         </label>
 
-        <label>
-          Padrón
+        {/* Padrón (Obligatorio) */}
+        <label className="form-field">
+          <div className="label-header">
+            <span>Padrón</span>
+            {!padron && <span className="required-tag">Obligatorio</span>}
+          </div>
           <input
             type="text"
             name="padron"
-            defaultValue={profile?.padron ?? ''}
+            value={padron}
+            onChange={(e) => setPadron(e.target.value)}
             disabled={Boolean(profile?.padron)} 
             placeholder={profile?.padron ? '' : ''}
           />
         </label>
 
-        <label>
-          Nombre *
+        {/* Nombre (Obligatorio) */}
+        <label className='form-field'>
+          <div className="label-header">
+            <span>Nombre</span>
+            {!firstName && <span className="required-tag">Obligatorio</span>}
+          </div>
           <input
             name="firstName"
-            defaultValue={profile?.firstName ?? ''}
+            value={firstName}
+            onChange={(e) => setFirstName(e.target.value)}
             minLength={3}
             maxLength={30}
             required
           />
         </label>
 
-        <label>
-          Apellido *
+        {/* Apellido (Obligatorio) */}
+        <label className='form-field'>
+          <div className="label-header">
+            <span>Apellido</span>
+            {!lastName && <span className="required-tag">Obligatorio</span>}
+          </div>
           <input
             name="lastName"
-            defaultValue={profile?.lastName ?? ''}
+            value={lastName}
+            onChange={(e) => setLastName(e.target.value)}
             minLength={3}
             maxLength={30}
             required
           />
         </label>
 
-        <label>
-          Carrera *
+        {/* Carrera (Obligatorio) */}
+        <label className='form-field'>
+          <div className="label-header">
+            <span>Carrera</span>
+            {!careerCode && <span className="required-tag">Obligatorio</span>}
+          </div>
           <select
             name="careerCode"
-            defaultValue={profile?.career?.code ?? ''}
+            value={careerCode}
+            onChange={(e) => setCareerCode(e.target.value)}
             required
           >
             <option value="" disabled>
@@ -104,28 +129,37 @@ export default function PersonalDataForm({
           </select>
         </label>
 
-        <label>
-          Teléfono
+        {/* Teléfono (Opcional) */}
+        <label className='form-field'>
+          <div className="label-header">
+            <span>Teléfono</span>
+            {!phone && <span className="opcional-tag">Opcional</span>}
+          </div>
           <input
             name="phone"
             type="tel"
-            defaultValue={profile?.phone ?? ''}
+            value={phone}
+            onChange={(e) => setPhone(e.target.value)}
             maxLength={18}
           />
         </label>
 
+        {/* Descripción personal (Opcional) */}
         <label className="personal-full-width">
-          Descripción personal
+          <div className="label-header">
+            <span>Descripción personal</span>
+            {!bio && <span className="opcional-tag">Opcional</span>}
+          </div>
           <textarea
             name="bio"
             rows={4}
             maxLength={BIO_MAX_LENGTH}
-            defaultValue={profile?.bio ?? ''}
+            value={bio}
             aria-describedby="bio-counter"
-            onChange={(event) => setBioLength(event.target.value.length)}
+            onChange={(e) => setBio(e.target.value)}
           />
           <span id="bio-counter" className="personal-char-counter" aria-live="polite">
-            {bioLength}/{BIO_MAX_LENGTH} caracteres
+            {bio.length}/{BIO_MAX_LENGTH} caracteres
           </span>
         </label>
       </div>
@@ -136,13 +170,13 @@ export default function PersonalDataForm({
       />
 
       {saveError && (
-        <p className="personal-feedback personal-feedback-error" role="alert">
+        <p className="personal-feedback personal-feedback-error toast-notification toast-notification--error" role="alert">
           {saveError}
         </p>
       )}
 
       {success && (
-        <p className="personal-feedback personal-feedback-success" role="status">
+        <p className="personal-feedback personal-feedback-success toast-notification toast-notification--success" role="status">
           {success}
         </p>
       )}
@@ -158,25 +192,15 @@ export default function PersonalDataForm({
           </button>
         )}
 
-        <button type="submit" disabled={saving}>
+        <button
+          type="submit"
+          className="btn btn--primary"
+          disabled={saving}
+        >
           {saving ? 'Guardando...' : 'Guardar cambios'}
+          {!saving && <Icon name="arrow" size={18} />}
         </button>
 
-        {onboarding && success && (
-          <Link to="/onboarding/avatar" className="personal-back">
-            Continuar al avatar
-          </Link>
-        )}
-
-        {!onboarding && (
-          <Link
-            to="/perfil/avatar"
-            className="personal-back"
-            style={{ textDecoration: 'none', textAlign: 'center' }}
-          >
-            Cambiar avatar
-          </Link>
-        )}
       </div>
     </form>
   );

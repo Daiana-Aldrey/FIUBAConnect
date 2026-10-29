@@ -1,11 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, NavLink } from 'react-router-dom';
 import HomeIcon, { type HomeIconName } from './HomeIcon';
+import { resolveAvatarUrl } from '../api/profile';
 
-const sections: { label: string; icon: HomeIconName }[] = [
-  { label: 'Planificador', icon: 'calendar' },
+const sections: { label: string; icon: HomeIconName; to?: string }[] = [
+  { label: 'Planificador', icon: 'grid', to: '/planificador' },
   { label: 'Foros', icon: 'message' },
-  { label: 'Conexiones', icon: 'people' },
+  { label: 'Conexiones', icon: 'people', to: '/conexiones' },
   { label: 'Vida universitaria', icon: 'campus' },
 ];
 
@@ -21,11 +22,16 @@ export default function AppSidebar() {
 
   const loadProfile = useCallback(() => {
     const localAvatar = localStorage.getItem('user_avatar');
+    const avatarType = localStorage.getItem('user_avatar_type');
 
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
       .then((profileData: ProfileData | null) => {
-        const finalAvatar = profileData?.avatarUrl || localAvatar;
+        // Al cerrar sesión se borra localStorage, así que no queda el avatar de otra cuenta
+        const finalAvatar =
+          avatarType === 'INITIALS'
+            ? null
+            : resolveAvatarUrl(profileData?.avatarUrl) || localAvatar;
         setAvatarUrl(finalAvatar || null);
 
         if (profileData?.firstName) {
@@ -46,8 +52,8 @@ export default function AppSidebar() {
       })
       .catch((err) => {
         console.error('Error al cargar perfil en sidebar:', err);
-        if (localAvatar) {
-          setAvatarUrl(localAvatar);
+        if (avatarType !== 'INITIALS' && localAvatar) {
+          setAvatarUrl(resolveAvatarUrl(localAvatar));
         }
       });
   }, []);
@@ -90,7 +96,14 @@ export default function AppSidebar() {
         <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/home" end>
           <HomeIcon name="home" />Inicio
         </NavLink>
-        {sections.map(({ label, icon }) => (
+        <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/agenda">
+          <HomeIcon name="calendar" />Agenda
+        </NavLink>
+        {sections.map(({ label, icon, to }) => to ? (
+          <NavLink key={label} to={to} className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`}>
+            <HomeIcon name={icon} />{label}
+          </NavLink>
+        ) : (
           <button className="app-nav__item" type="button" key={label} disabled
             title="Próximamente" aria-label={`${label} (próximamente)`}>
             <HomeIcon name={icon} />{label}

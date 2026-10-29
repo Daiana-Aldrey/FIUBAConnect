@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Navigate, Outlet } from 'react-router-dom';
+import { Navigate, Outlet, useLocation } from 'react-router-dom';
 import { fetchCurrentUser, type CurrentUser } from '../api/auth';
 
 type SessionState =
@@ -8,6 +8,7 @@ type SessionState =
 
 /** Control de navegación; la autorización de cada API sigue a cargo del backend. */
 export default function RequireSession({ onboarding }: { onboarding: 'pending' | 'completed' }) {
+  const location = useLocation();
   const [state, setState] = useState<SessionState>({ status: 'loading' });
   const [attempt, setAttempt] = useState(0);
 
@@ -27,7 +28,7 @@ export default function RequireSession({ onboarding }: { onboarding: 'pending' |
     return (
       <main className="session-status">
         {state.status === 'loading' ? <p role="status">Verificando tu sesión…</p> : (
-          <div role="alert">
+          <div className="toast-notification toast-notification--error" role="alert">
             <h1>No pudimos verificar tu sesión</h1>
             <p>Revisá tu conexión e intentá de nuevo.</p>
             <button className="btn btn--primary" type="button" onClick={() => {
@@ -40,7 +41,12 @@ export default function RequireSession({ onboarding }: { onboarding: 'pending' |
     );
   }
 
-  if (!state.user) return <Navigate to="/" replace />;
+  if (!state.user) {
+    if (location.pathname !== '/') {
+      sessionStorage.setItem('fiuba-connect-return-to', `${location.pathname}${location.search}${location.hash}`);
+    }
+    return <Navigate to="/" replace />;
+  }
   if (onboarding === 'pending' && state.user.onboardingCompleted) return <Navigate to="/home" replace />;
   if (onboarding === 'completed' && !state.user.onboardingCompleted) return <Navigate to="/onboarding/avatar" replace />;
   return <Outlet />;

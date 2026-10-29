@@ -40,6 +40,11 @@ public class Preferences {
         return preferences;
     }
 
+    public void update(Campus campus, Shift shift) {
+        this.campus = campus;
+        this.shift = shift;
+    }
+
     public Long getId() { return id; }
     public Campus getCampus() { return campus; }
     public Shift getShift() { return shift; }

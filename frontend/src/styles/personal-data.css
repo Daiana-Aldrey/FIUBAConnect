@@ -371,3 +371,17 @@
     padding: 18px;
   }
 }
+/* Intereses dentro del perfil: mismas tarjetas del registro, atenuadas mientras no se edita */
+.profile-interests {
+  margin-top: 20px;
+}
+
+.profile-interests .interest-card:disabled,
+.profile-interests select:disabled {
+  cursor: default;
+  opacity: 1;
+}
+
+.profile-interests .interest-card:disabled:not(.interest-card--selected) {
+  opacity: .55;
+}

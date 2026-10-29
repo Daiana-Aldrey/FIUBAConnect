@@ -62,9 +62,9 @@ public class OfferTextRunner implements CommandLineRunner {
         AcademicPeriod period = periodRepository.findByYearAndSemester(2026, 2)
             .orElseGet(() -> periodRepository.save(new AcademicPeriod(
                 2026, 2, LocalDate.of(2026, 8, 1), LocalDate.of(2026, 12, 31))));
-        StudyPlan plan = planRepository.findByCareerAndCode(career.get(), "DEV-2026")
+        StudyPlan plan = planRepository.findByCareerAndCode(career.get(), "2023")
             .orElseGet(() -> planRepository.save(new StudyPlan(
-                career.get(), "DEV-2026", "Plan demo 2026", true)));
+                career.get(), "2023", "Plan 2023", true)));
 
         try (InputStream inputStream = offerResource.getInputStream()) {
             String rawText = new String(inputStream.readAllBytes(), StandardCharsets.UTF_8);

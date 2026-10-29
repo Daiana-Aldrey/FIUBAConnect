@@ -73,4 +73,33 @@ public class UserService {
                 .toList());
         user.completeOnboarding();
     }
+
+    public record OnboardingPreferences(List<Interest> interests, Campus campus, Shift shift) {}
+
+    /** Intereses y preferencias actuales; vacíos si el usuario todavía no completó el onboarding. */
+    @Transactional(readOnly = true)
+    public OnboardingPreferences getPreferences(String googleId) {
+        User user = userRepository.findByGoogleId(googleId)
+                .orElseThrow(() -> new IllegalStateException("No existe el usuario autenticado"));
+        Preferences preferences = preferencesRepository.findByUserId(user.getId()).orElse(null);
+        return new OnboardingPreferences(
+                userInterestRepository.findByUserId(user.getId()).stream().map(UserInterest::getInterest).toList(),
+                preferences == null ? null : preferences.getCampus(),
+                preferences == null ? null : preferences.getShift());
+    }
+
+    /** Reemplaza los intereses y preferencias elegidos al registrarse. */
+    @Transactional
+    public void updatePreferences(String googleId, List<Interest> interests, Campus campus, Shift shift) {
+        User user = userRepository.findByGoogleId(googleId)
+                .orElseThrow(() -> new IllegalStateException("No existe el usuario autenticado"));
+
+        preferencesRepository.findByUserId(user.getId()).ifPresentOrElse(
+                preferences -> preferences.update(campus, shift),
+                () -> preferencesRepository.save(Preferences.create(user, campus, shift)));
+        userInterestRepository.deleteByUserId(user.getId());
+        userInterestRepository.saveAll(new LinkedHashSet<>(interests).stream()
+                .map(interest -> UserInterest.create(user, interest))
+                .toList());
+    }
 }

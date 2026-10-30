@@ -1,6 +1,11 @@
 # Esquema de Base de Datos - fiubaConnect
 
 > Fuente de verdad: migraciones Flyway en `backend/src/main/resources/db/migration/`
+>
+> El historial versionado está consolidado en `V1__init_schema.sql` (esquema,
+> incluyendo Foros) y `V2__init_data.sql` (datos iniciales y ajustes del
+> catálogo). Las bases existentes deben recrearse con `make reset` al migrar
+> desde el historial incremental anterior.
 
 ## Convenciones
 - **Nombres**: tablas/columnas en `snake_case`
@@ -20,12 +25,9 @@ Usuarios autenticados vía Google OAuth2 (dominio `@fi.uba.ar`).
 |---------|------|-------------|-------------|
 | `id` | `BIGSERIAL` | PK | Identificador interno |
 | `google_id` | `VARCHAR(255)` | NOT NULL, UNIQUE | Claim `sub` de Google (inmutable) |
-| `career` | `VARCHAR(100)` | | Carrera (legacy, ver `personal_data.career_code`) |
 | `onboarding_completed` | `BOOLEAN` | NOT NULL DEFAULT FALSE | Flag de onboarding |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
 | `updated_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
-
-> **Nota**: campos `email`, `first_name`, `last_name`, `phone`, `bio` migrados a `personal_data` en V20261016130000.
 
 ---
 
@@ -47,7 +49,7 @@ Carreras de la facultad.
 | `code` | `VARCHAR(3)` | PK | Código SIU de 3 dígitos (ej: `036`) |
 | `name` | `VARCHAR(150)` | NOT NULL, UNIQUE | Nombre oficial |
 | `department_code` | `VARCHAR(2)` | NOT NULL, FK → `departments(code)` | Departamento al que pertenece |
-| `id` | `BIGSERIAL` | UNIQUE | Surrogate key añadida en V20261024140000 |
+| `id` | `BIGSERIAL` | UNIQUE | Identificador numérico estable |
 
 ---
 
@@ -65,7 +67,7 @@ Datos de perfil extendidos del usuario (onboarding).
 | `career_code` | `VARCHAR(3)` | FK → `careers(code)` | |
 | `phone` | `VARCHAR(30)` | | |
 | `bio` | `VARCHAR(300)` | | |
-| `avatar_url` | `VARCHAR(500)` | | URL de avatar (añadida en V20261018120000) |
+| `avatar_url` | `VARCHAR(500)` | | URL de avatar |
 
 ---
 
@@ -120,7 +122,7 @@ Eventos oficiales del calendario FIUBA.
 | `start_date` | `DATE` | NOT NULL | |
 | `end_date` | `DATE` | NOT NULL | CHECK `end_date >= start_date` |
 | `category` | `VARCHAR(50)` | NOT NULL | `CLASES`, `EXAMENES`, `INTEGRADORAS`, `INSCRIPCIONES`, `TRAMITES`, `CURSOS_VERANO`, `CHARLAS`, `ACTIVIDADES` |
-| `start_time` | `TIME` | | NULL = todo el día (V20261028120000) |
+| `start_time` | `TIME` | | NULL = evento de todo el día |
 | `end_time` | `TIME` | | |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
 
@@ -137,15 +139,16 @@ Agenda personal del usuario (eventos guardados + eventos propios).
 | `user_id` | `BIGINT` | NOT NULL, FK → `users(id)` ON DELETE CASCADE | |
 | `academic_event_id` | `BIGINT` | FK → `academic_events(id)` ON DELETE CASCADE | NULL = evento personal |
 | `title` | `VARCHAR(200)` | NOT NULL | |
-| `description` | `TEXT` | NOT NULL DEFAULT '' | |
+| `description` | `TEXT` | NOT NULL | |
 | `start_date` | `DATE` | NOT NULL | |
 | `end_date` | `DATE` | NOT NULL | CHECK `end_date >= start_date` |
 | `category` | `VARCHAR(50)` | NOT NULL | |
 | `color` | `VARCHAR(20)` | NOT NULL | Color hex para UI |
-| `start_time` | `TIME` | | (V20261028120000) |
+| `start_time` | `TIME` | | |
 | `end_time` | `TIME` | | |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
 
+**Constraints**: UNIQUE (`user_id`, `academic_event_id`)
 **Índices**: `(user_id)`, `(user_id, start_date, end_date)`
 
 ---
@@ -160,21 +163,23 @@ Planes de estudio por carrera.
 | `career_code` | `VARCHAR(3)` | PK, FK → `careers(code)` | |
 | `code` | `VARCHAR(20)` | PK | Código del plan (ej: `1986`, `2023`) |
 | `name` | `VARCHAR(100)` | NOT NULL | Nombre legible |
-| `enabled` | `BOOLEAN` | NOT NULL DEFAULT TRUE | Plan habilitado (V20261025140000) |
+| `enabled` | `BOOLEAN` | NOT NULL DEFAULT TRUE | Plan habilitado |
 
 ---
 
 ### 11. `academic_subjects`
-Materias del catálogo (compuesto por carrera + plan + código).
+Materias del catálogo. Identidad natural + surrogate `id`.
 
 | Columna | Tipo | Constraints | Descripción |
 |---------|------|-------------|-------------|
-| `career_code` | `VARCHAR(3)` | PK, FK → `academic_plans(career_code)` | |
+| `id` | `BIGSERIAL` | UNIQUE | Fila surrogate a la que apuntan `course_sections` y `exchange_requests` |
+| `career_code` | `VARCHAR(3)` | PK, FK → `careers(code)` | |
 | `plan_code` | `VARCHAR(20)` | PK, FK → `academic_plans(career_code, code)` | |
 | `code` | `VARCHAR(20)` | PK | Código de materia (ej: `P23-AED`, `75.40`) |
-| `name` | `VARCHAR(150)` | NOT NULL | Nombre oficial |
-| `credits` | `INTEGER` | NOT NULL | Créditos de la materia |
-| `min_approved_credits` | `INTEGER` | NOT NULL DEFAULT 0 | Créditos mínimos para cursar |
+| `name` | `VARCHAR(160)` | NOT NULL | Nombre oficial |
+| `credits` | `INTEGER` | NOT NULL DEFAULT 0, CHECK >=0 | Créditos de la materia |
+| `total_hours` | `INTEGER` | NOT NULL DEFAULT 0, CHECK >=0 | Carga horaria total |
+| `min_approved_credits` | `INTEGER` | NOT NULL DEFAULT 0, CHECK >=0 | Créditos mínimos para cursar |
 | `is_cbc` | `BOOLEAN` | NOT NULL DEFAULT FALSE | Pertenece al CBC |
 | `requires_cbc` | `BOOLEAN` | NOT NULL DEFAULT FALSE | Requiere CBC completo |
 | `category` | `VARCHAR(100)` | NOT NULL DEFAULT `Sin clasificar` | `CBC`, `Materias Obligatorias`, `Materias Electivas`, `Fin de Carrera`, etc. |
@@ -196,6 +201,7 @@ Correlatividades entre materias (mismo plan).
 
 **PK compuesta**: `(career_code, plan_code, subject_code, required_code)`
 **FKs**: ambas a `academic_subjects(career_code, plan_code, code)`
+**CHECK**: `subject_code <> required_code`
 
 ---
 
@@ -236,7 +242,7 @@ Materias aprobadas por el usuario.
 | `career_code` | `VARCHAR(3)` | PK | |
 | `plan_code` | `VARCHAR(20)` | PK | |
 | `subject_code` | `VARCHAR(20)` | PK | |
-| `grade` | `SMALLINT` | CHECK BETWEEN 1 AND 10 | Nota |
+| `grade` | `SMALLINT` | CHECK BETWEEN 4 AND 10 | Nota |
 | `approved_on` | `DATE` | | Fecha de aprobación |
 
 **PK compuesta**: `(user_id, career_code, plan_code, subject_code)`
@@ -278,65 +284,37 @@ Recursadas registradas (se conservan al aprobar).
 
 ## Oferta Académica (Cursadas / Planificador)
 
-### 18. `study_plans`
-Planes de estudio para la oferta (mapeo a `academic_plans` con surrogate key).
-
-| Columna | Tipo | Constraints | Descripción |
-|---------|------|-------------|-------------|
-| `id` | `BIGSERIAL` | PK | |
-| `career_id` | `BIGINT` | NOT NULL, FK → `careers(id)` | |
-| `code` | `VARCHAR(20)` | NOT NULL | Código del plan |
-| `name` | `VARCHAR(150)` | NOT NULL | |
-| `is_active` | `BOOLEAN` | NOT NULL | |
-| | | UNIQUE (`career_id`, `code`) | |
-
----
-
-### 19. `academic_periods`
+### 18. `academic_periods`
 Períodos académicos (año + cuatrimestre).
 
 | Columna | Tipo | Constraints | Descripción |
 |---------|------|-------------|-------------|
 | `id` | `BIGSERIAL` | PK | |
 | `year` | `INTEGER` | NOT NULL | |
-| `semester` | `INTEGER` | NOT NULL | 1 o 2 |
+| `semester` | `INTEGER` | NOT NULL | |
 | `start_date` | `DATE` | NOT NULL | |
 | `end_date` | `DATE` | NOT NULL | |
 | | | UNIQUE (`year`, `semester`) | |
 
 ---
 
-### 20. `subjects`
-Materias ofertadas en un plan (oferta académica).
+### 19. `course_sections`
+Comisiones/cursos de una materia en un período (las materias apuntan directamente a `academic_subjects`).
 
 | Columna | Tipo | Constraints | Descripción |
 |---------|------|-------------|-------------|
 | `id` | `BIGSERIAL` | PK | |
-| `study_plan_id` | `BIGINT` | NOT NULL, FK → `study_plans(id)` | |
-| `code` | `VARCHAR(20)` | NOT NULL | Código materia |
-| `name` | `VARCHAR(150)` | NOT NULL | |
-| `department_code` | `VARCHAR(2)` | NOT NULL, FK → `departments(code)` | |
-| | | UNIQUE (`study_plan_id`, `code`) | |
-
----
-
-### 21. `course_sections` (antes `sections`)
-Comisiones/cursos de una materia en un período.
-
-| Columna | Tipo | Constraints | Descripción |
-|---------|------|-------------|-------------|
-| `id` | `BIGSERIAL` | PK | |
-| `subject_id` | `BIGINT` | NOT NULL, FK → `subjects(id)` | |
+| `subject_id` | `BIGINT` | NOT NULL, FK → `academic_subjects(id)` | |
 | `academic_period_id` | `BIGINT` | NOT NULL, FK → `academic_periods(id)` | |
 | `course_code` | `VARCHAR(30)` | NOT NULL | Código de comisión (ej: `K3001`) |
-| `capacity` | `INTEGER` | NOT NULL | Cupo (NULL = sin límite conocido, V20261024160000) |
-| `campus` | `VARCHAR(20)` | NOT NULL | `PASEO_COLON`, `LAS_HERAS` |
-| `modality` | `VARCHAR(30)` | NOT NULL | `PRESENCIAL`, `VIRTUAL`, `HIBRIDA` |
+| `capacity` | `INTEGER` | | Cupo (NULL = sin límite conocido) |
+| `campus` | `VARCHAR(20)` | NOT NULL | `PASEO_COLON`, `LAS_HERAS` (sin CHECK en DB) |
+| `modality` | `VARCHAR(30)` | NOT NULL | `PRESENCIAL`, `VIRTUAL`, `HIBRIDA` (sin CHECK en DB) |
 | | | UNIQUE (`subject_id`, `academic_period_id`, `course_code`) | |
 
 ---
 
-### 22. `section_professors`
+### 20. `section_professors`
 Profesores por comisión (varios por comisión).
 
 | Columna | Tipo | Constraints | Descripción |
@@ -346,7 +324,7 @@ Profesores por comisión (varios por comisión).
 
 ---
 
-### 23. `section_schedules`
+### 21. `section_schedules`
 Horarios de cada comisión.
 
 | Columna | Tipo | Constraints | Descripción |
@@ -362,25 +340,27 @@ Horarios de cada comisión.
 
 ## Intercambio de Comisiones (Exchange)
 
-### 24. `exchange_requests`
+### 22. `exchange_requests`
 Solicitud de intercambio de comisión.
 
 | Columna | Tipo | Constraints | Descripción |
 |---------|------|-------------|-------------|
 | `id` | `BIGSERIAL` | PK | |
 | `user_id` | `BIGINT` | NOT NULL, FK → `users(id)` ON DELETE CASCADE | |
-| `subject_id` | `BIGINT` | NOT NULL, FK → `subjects(id)` ON DELETE CASCADE | |
+| `subject_id` | `BIGINT` | NOT NULL, FK → `academic_subjects(id)` ON DELETE CASCADE | |
 | `academic_period_id` | `BIGINT` | NOT NULL, FK → `academic_periods(id)` ON DELETE CASCADE | |
 | `from_section_id` | `BIGINT` | NOT NULL, FK → `course_sections(id)` ON DELETE CASCADE | Comisión actual |
 | `to_section_id` | `BIGINT` | NOT NULL, FK → `course_sections(id)` ON DELETE CASCADE | Comisión deseada |
-| `status` | `VARCHAR(20)` | NOT NULL | `PENDING`, `MATCHED`, `COMPLETED`, `CANCELLED`, `EXPIRED` |
+| `status` | `VARCHAR(20)` | NOT NULL | `PENDING`, `MATCHED`, `ACCEPTED`, `REJECTED`, `CANCELLED` |
 | `accepted_at` | `TIMESTAMPTZ` | | Cuando se acepta el match |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
 
+**Constraints**: `CHECK (from_section_id <> to_section_id)`, UNIQUE parcial por (`user_id`, `subject_id`, `academic_period_id`) WHERE status IN (`PENDING`,`MATCHED`,`ACCEPTED`)
+
 ---
 
-### 25. `exchange_matches`
-Matches entre dos solicitudes compatibles (A quiere la comisión de B y viceversa).
+### 23. `exchange_matches`
+Matches entre solicitudes compatibles.
 
 | Columna | Tipo | Constraints | Descripción |
 |---------|------|-------------|-------------|
@@ -388,6 +368,155 @@ Matches entre dos solicitudes compatibles (A quiere la comisión de B y vicevers
 | `request_a_id` | `BIGINT` | NOT NULL, UNIQUE, FK → `exchange_requests(id)` ON DELETE CASCADE | |
 | `request_b_id` | `BIGINT` | NOT NULL, UNIQUE, FK → `exchange_requests(id)` ON DELETE CASCADE | |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
+
+**Constraints**: `CHECK (request_a_id < request_b_id)`
+
+---
+
+## Foros Académicos
+
+### 24. `forum_subjects`
+Materia canónica del foro.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `code` | `VARCHAR(20)` | PK | Código canónico del foro |
+| `name` | `VARCHAR(160)` | NOT NULL | Nombre de la materia |
+
+---
+
+### 25. `forum_subject_codes`
+Equivalencias de códigos del catálogo a materia canónica del foro.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `code` | `VARCHAR(20)` | PK | Código del catálogo |
+| `forum_subject_code` | `VARCHAR(20)` | NOT NULL, FK → `forum_subjects(code)` | Materia canónica |
+
+**Índices**: `idx_forum_subject_codes_forum_subject_code`
+
+---
+
+### 26. `professorships`
+Cátedra dentro de una materia canónica.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `id` | `BIGSERIAL` | PK | |
+| `subject_code` | `VARCHAR(20)` | NOT NULL, FK → `forum_subjects(code)` | |
+| `name` | `VARCHAR(120)` | NOT NULL | Nombre de la cátedra |
+| | | UNIQUE (`subject_code`,`name`) | |
+| | | UNIQUE (`id`,`subject_code`) | Habilita FK compuesta |
+
+**Índices**: `idx_professorships_subject_code`
+
+---
+
+### 27. `professorship_professors`
+Profesores asociados a una cátedra.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `professorship_id` | `BIGINT` | PK, FK → `professorships(id)` ON DELETE CASCADE | |
+| `professor_name` | `VARCHAR(150)` | PK | Nombre del docente |
+
+---
+
+### 28. `topics`
+Temas cerrados por materia canónica.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `id` | `BIGSERIAL` | PK | |
+| `subject_code` | `VARCHAR(20)` | NOT NULL, FK → `forum_subjects(code)` | |
+| `name` | `VARCHAR(120)` | NOT NULL | |
+| `position` | `INT` | NOT NULL DEFAULT 0 | Orden |
+| | | UNIQUE (`subject_code`,`name`) | |
+| | | UNIQUE (`id`,`subject_code`) | Habilita FK compuesta |
+
+**Índices**: `idx_topics_subject_code`
+
+---
+
+### 29. `posts`
+Publicaciones de consulta o material.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `id` | `BIGSERIAL` | PK | |
+| `author_id` | `BIGINT` | NOT NULL, FK → `users(id)` ON DELETE CASCADE | |
+| `type` | `VARCHAR(10)` | NOT NULL, CHECK ∈ (`QUESTION`,`MATERIAL`) | |
+| `subject_code` | `VARCHAR(20)` | NOT NULL | |
+| `professorship_id` | `BIGINT` | NULL | Cátedra, opcional para material general |
+| `topic_id` | `BIGINT` | NOT NULL | |
+| `title` | `VARCHAR(200)` | NOT NULL, CHECK btrim<>'' | |
+| `body` | `TEXT` | NOT NULL, CHECK btrim<>'' y <=4000 | |
+| `material_kind` | `VARCHAR(20)` | NULL, CHECK ∈ (`APUNTE`,`EJERCICIO_RESUELTO`,`RESUMEN`,`OTRO`) | |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
+| | | FK (`professorship_id`,`subject_code`) → `professorships(id,subject_code)` | |
+| | | FK (`topic_id`,`subject_code`) → `topics(id,subject_code)` | |
+
+**Índices**: `idx_posts_author_id`, `idx_posts_subject_prof_topic_created`, `idx_posts_subject_topic_type_created`
+
+---
+
+### 30. `post_links`
+Links adjuntos a material.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `id` | `BIGSERIAL` | PK | |
+| `post_id` | `BIGINT` | NOT NULL, FK → `posts(id)` ON DELETE CASCADE | |
+| `url` | `VARCHAR(2048)` | NOT NULL, CHECK url ~* '^https?://' | |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
+
+**Índices**: `idx_post_links_post_id`
+
+---
+
+### 31. `comments`
+Comentarios a publicaciones.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `id` | `BIGSERIAL` | PK | |
+| `post_id` | `BIGINT` | NOT NULL, FK → `posts(id)` ON DELETE CASCADE | |
+| `author_id` | `BIGINT` | NOT NULL, FK → `users(id)` ON DELETE CASCADE | |
+| `body` | `TEXT` | NOT NULL, CHECK btrim<>'' y <=2000 | |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
+
+**Índices**: `idx_comments_post_id_created`, `idx_comments_author_id`
+
+---
+
+### 32. `material_ratings`
+Valoraciones “útil” de material.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `post_id` | `BIGINT` | PK, FK → `posts(id)` ON DELETE CASCADE | |
+| `user_id` | `BIGINT` | PK, FK → `users(id)` ON DELETE CASCADE | |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
+
+**Índices**: `idx_material_ratings_user_id`
+
+---
+
+### 33. `notifications`
+Notificaciones de comentarios en posts.
+
+| Columna | Tipo | Constraints | Descripción |
+|---------|------|-------------|-------------|
+| `id` | `BIGSERIAL` | PK | |
+| `user_id` | `BIGINT` | NOT NULL, FK → `users(id)` ON DELETE CASCADE | Destinatario |
+| `type` | `VARCHAR(30)` | NOT NULL, CHECK = `POST_COMMENTED` | |
+| `actor_id` | `BIGINT` | NOT NULL, FK → `users(id)` ON DELETE CASCADE | Quien comentó |
+| `post_id` | `BIGINT` | NOT NULL, FK → `posts(id)` ON DELETE CASCADE | |
+| `comment_id` | `BIGINT` | NOT NULL, FK → `comments(id)` ON DELETE CASCADE | |
+| `read_at` | `TIMESTAMPTZ` | NULL | |
+| `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
+
+**Índices**: `idx_notifications_user_created`, `idx_notifications_user_unread` (parcial), `idx_notifications_actor_id`, `idx_notifications_post_id`, `idx_notifications_comment_id`
 
 ---
 
@@ -412,32 +541,49 @@ users (1) ─────< (N) academic_approved_subjects
 users (1) ─────< (N) academic_subject_courses
 users (1) ─────< (N) academic_subject_retakes
 
-careers (1) ─────< (N) study_plans
-study_plans (1) ─────< (N) subjects
 academic_periods (1) ─────< (N) course_sections
-subjects (1) ─────< (N) course_sections
+academic_subjects (1) ─────< (N) course_sections
 course_sections (1) ─────< (N) section_professors
 course_sections (1) ─────< (N) section_schedules
 
 users (1) ─────< (N) exchange_requests
-subjects (1) ─────< (N) exchange_requests
+academic_subjects (1) ─────< (N) exchange_requests
 academic_periods (1) ─────< (N) exchange_requests
 course_sections (1) ─────< (N) exchange_requests (from_section)
 course_sections (1) ─────< (N) exchange_requests (to_section)
 exchange_requests (1) ─────< (1) exchange_matches (request_a)
 exchange_requests (1) ─────< (1) exchange_matches (request_b)
+
+forum_subjects (1) ─────< (N) forum_subject_codes
+forum_subjects (1) ─────< (N) professorships
+professorships (1) ─────< (N) professorship_professors
+forum_subjects (1) ─────< (N) topics
+forum_subjects (1) ─────< (N) posts
+users (1) ─────< (N) posts
+professorships (1) ─────< (N) posts
+topics (1) ─────< (N) posts
+posts (1) ─────< (N) post_links
+posts (1) ─────< (N) comments
+users (1) ─────< (N) comments
+posts (1) ─────< (N) material_ratings
+users (1) ─────< (N) material_ratings
+users (1) ─────< (N) notifications
+users (1) ─────< (N) notifications (actor)
+posts (1) ─────< (N) notifications
+comments (1) ─────< (N) notifications
 ```
 
 ---
 
 ## Datos Semilla (Seeds)
 
-- **departments**: 9 registros (códigos 61, 81, 62, 82, 63, 83, 66, 86, 71, 91, 75, 95)
-- **careers**: 10 carreras FIUBA
+- **departments**: 12 registros (códigos 61, 81, 62, 82, 63, 83, 66, 86, 71, 91, 75, 95)
+- **careers**: 13 carreras FIUBA
 - **academic_plans**: Plan `unassigned` genérico + planes 1986 y 2023 para Informática (036)
-- **academic_subjects**: ~53 materias Plan 2023 Informática + ~108 materias Plan 1986 Informática
+- **academic_subjects**: Carga vía `AcademicCatalogSeed` desde `academic_catalog_2023.json`
 - **academic_prerequisites**: Correlatividades completas para ambos planes
 - **academic_events**: Eventos 2026 desde `academic_events_2026.json`
+- **academic_periods**: Período 2026/2 (2026-08-01 a 2026-12-31)
 
 ---
 
@@ -450,7 +596,16 @@ exchange_requests (1) ─────< (1) exchange_matches (request_b)
 | `course_sections` | `(subject_id, academic_period_id, course_code)` UNIQUE |
 | `academic_prerequisites` | PK compuesta cubre lookups de correlativas |
 | `academic_approved_subjects` | PK compuesta cubre consultas de historial |
-| `exchange_requests` | FKs cubren joins habituales |
+| `exchange_requests` | Índice único parcial por (`user_id`, `subject_id`, `academic_period_id`) WHERE status IN (`PENDING`,`MATCHED`,`ACCEPTED`) |
+| `exchange_requests` | `idx_exchange_user` y `idx_exchange_inverse_lookup` |
+| `forum_subject_codes` | `idx_forum_subject_codes_forum_subject_code` |
+| `professorships` | `idx_professorships_subject_code` |
+| `topics` | `idx_topics_subject_code` |
+| `posts` | `idx_posts_author_id`, `idx_posts_subject_prof_topic_created`, `idx_posts_subject_topic_type_created` |
+| `post_links` | `idx_post_links_post_id` |
+| `comments` | `idx_comments_post_id_created`, `idx_comments_author_id` |
+| `material_ratings` | `idx_material_ratings_user_id` |
+| `notifications` | `idx_notifications_user_created`, `idx_notifications_user_unread` parcial, `idx_notifications_actor_id`, `idx_notifications_post_id`, `idx_notifications_comment_id` |
 
 ---
 
@@ -463,9 +618,14 @@ exchange_requests (1) ─────< (1) exchange_matches (request_b)
 5. **V20261018120000**: `avatar_url` en `personal_data`
 6. **V20261022-23**: Calendario académico → `academic_events` + `user_events`
 7. **V20261023**: Catálogo académico → `academic_plans`, `academic_subjects`, `academic_prerequisites`, `academic_approved_subjects`, `academic_catalog_reviews`, `academic_profiles`
-8. **V20261024**: Oferta académica → `study_plans`, `academic_periods`, `subjects`, `course_sections`, `section_professors`, `section_schedules`
-9. **V20261024**: Exchange → `exchange_requests`, `exchange_matches`
+8. **V20261024**: Oferta académica → `academic_periods`, `course_sections`, `section_professors`, `section_schedules` (unificado a `academic_subjects`)
+9. **V20261024**: Exchange → `exchange_requests`, `exchange_matches` (apuntando a `academic_subjects`)
 10. **V20261025**: Planes Informática 2023/1986, categorías, CBC, flags
 11. **V20261026**: Progreso usuario → `academic_subject_courses`, `academic_subject_retakes`
 12. **V20261027**: Normalización claves carreras, renombrado categoría "Fin de Carrera"
 13. **V20261028**: Horarios en eventos, renombrado plan dev → 2023
+14. **Sprint 4 (Squash)**: Modelo unificado de materias. Se eliminaron `subjects` y `study_plans`; `course_sections` y `exchange_requests` apuntan ahora a la fila surrogate `id` de `academic_subjects`. Migraciones históricas consolidadas en `V1__init_schema.sql`.
+15. **V1__init_schema.sql**: Incluye el esquema de foros académicos
+    (`forum_subjects`, `forum_subject_codes`, `professorships`,
+    `professorship_professors`, `topics`, `posts`, `post_links`, `comments`,
+    `material_ratings`, `notifications`).

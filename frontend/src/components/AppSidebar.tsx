@@ -5,7 +5,8 @@ import { resolveAvatarUrl } from '../api/profile';
 
 const sections: { label: string; icon: HomeIconName; to?: string }[] = [
   { label: 'Planificador', icon: 'grid', to: '/planificador' },
-  { label: 'Foros', icon: 'message' },
+  { label: 'Foros', icon: 'message', to: '/foros' },
+  { label: 'Notificaciones', icon: 'bell' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
   { label: 'Vida universitaria', icon: 'campus' },
 ];
@@ -19,6 +20,21 @@ interface ProfileData {
 export default function AppSidebar() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Mi perfil');
+  const [unreadCount, setUnreadCount] = useState<number>(0);
+
+  const loadUnread = useCallback(() => {
+    fetch('/api/forums/notifications/unread-count', { credentials: 'include' })
+      .then(res => res.ok ? res.json() : 0)
+      .then((n: number) => setUnreadCount(typeof n === 'number' ? n : 0))
+      .catch(() => setUnreadCount(0));
+  }, []);
+
+  useEffect(() => {
+    loadUnread();
+    const handleUpdate = () => loadUnread();
+    window.addEventListener('focus', handleUpdate);
+    return () => window.removeEventListener('focus', handleUpdate);
+  }, [loadUnread]);
 
   const loadProfile = useCallback(() => {
     const localAvatar = localStorage.getItem('user_avatar');
@@ -101,7 +117,7 @@ export default function AppSidebar() {
         </NavLink>
         {sections.map(({ label, icon, to }) => to ? (
           <NavLink key={label} to={to} className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`}>
-            <HomeIcon name={icon} />{label}
+            <HomeIcon name={icon} />{label}{label === 'Notificaciones' && unreadCount > 0 && <span style={{ marginLeft: 8, background: 'var(--color-accent)', color: 'white', borderRadius: 999, padding: '0 6px', fontSize: 11, lineHeight: '18px' }}>{unreadCount}</span>}
           </NavLink>
         ) : (
           <button className="app-nav__item" type="button" key={label} disabled

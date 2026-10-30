@@ -11,7 +11,8 @@
       "min_approved_credits": 0,
       "is_cbc": true,
       "requires_cbc": false,
-      "category": "CBC"
+      "category": "CBC",
+      "total_hours": 96
     },
     {
       "code": "24",
@@ -20,7 +21,8 @@
       "min_approved_credits": 0,
       "is_cbc": true,
       "requires_cbc": false,
-      "category": "CBC"
+      "category": "CBC",
+      "total_hours": 64
     },
     {
       "code": "40",
@@ -29,7 +31,8 @@
       "min_approved_credits": 0,
       "is_cbc": true,
       "requires_cbc": false,
-      "category": "CBC"
+      "category": "CBC",
+      "total_hours": 64
     },
     {
       "code": "62",
@@ -38,7 +41,8 @@
       "min_approved_credits": 0,
       "is_cbc": true,
       "requires_cbc": false,
-      "category": "CBC"
+      "category": "CBC",
+      "total_hours": 144
     },
     {
       "code": "66",
@@ -47,7 +51,8 @@
       "min_approved_credits": 0,
       "is_cbc": true,
       "requires_cbc": false,
-      "category": "CBC"
+      "category": "CBC",
+      "total_hours": 144
     },
     {
       "code": "90",
@@ -56,7 +61,8 @@
       "min_approved_credits": 0,
       "is_cbc": true,
       "requires_cbc": false,
-      "category": "CBC"
+      "category": "CBC",
+      "total_hours": 96
     },
     {
       "code": "CB001",
@@ -64,8 +70,9 @@
       "credits": 8,
       "min_approved_credits": 0,
       "is_cbc": false,
-      "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "requires_cbc": true,
+      "category": "Materias Obligatorias",
+      "total_hours": 128
     },
     {
       "code": "TB021",
@@ -73,8 +80,9 @@
       "credits": 6,
       "min_approved_credits": 0,
       "is_cbc": false,
-      "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "requires_cbc": true,
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TB022",
@@ -82,8 +90,9 @@
       "credits": 6,
       "min_approved_credits": 0,
       "is_cbc": false,
-      "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "requires_cbc": true,
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "CB002",
@@ -91,8 +100,9 @@
       "credits": 8,
       "min_approved_credits": 0,
       "is_cbc": false,
-      "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "requires_cbc": true,
+      "category": "Materias Obligatorias",
+      "total_hours": 128
     },
     {
       "code": "TB023",
@@ -101,7 +111,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "CB100",
@@ -110,7 +121,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "CB003",
@@ -119,7 +131,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TB024",
@@ -128,7 +141,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TA043",
@@ -137,7 +151,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TB025",
@@ -146,7 +161,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TA044",
@@ -155,7 +171,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "CB051",
@@ -164,7 +181,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 64
     },
     {
       "code": "TA045",
@@ -173,7 +191,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 128
     },
     {
       "code": "TA046",
@@ -182,7 +201,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 128
     },
     {
       "code": "TA047",
@@ -191,7 +211,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TC017",
@@ -200,7 +221,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TB026",
@@ -209,7 +231,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TA048",
@@ -218,7 +241,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "CB024",
@@ -227,7 +251,8 @@
       "min_approved_credits": 120,
       "is_cbc": false,
       "requires_cbc": true,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 64
     },
     {
       "code": "TC018",
@@ -236,7 +261,8 @@
       "min_approved_credits": 120,
       "is_cbc": false,
       "requires_cbc": true,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TA049",
@@ -245,7 +271,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 128
     },
     {
       "code": "TA050",
@@ -254,7 +281,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "TA051",
@@ -263,7 +291,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 128
     },
     {
       "code": "TC019",
@@ -272,7 +301,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Obligatorias"
+      "category": "Materias Obligatorias",
+      "total_hours": 96
     },
     {
       "code": "P23-TIF",
@@ -281,7 +311,8 @@
       "min_approved_credits": 140,
       "is_cbc": false,
       "requires_cbc": true,
-      "category": "Trabajo Integrador Final"
+      "category": "Trabajo Integrador Final",
+      "total_hours": 192
     },
     {
       "code": "TB027",
@@ -290,7 +321,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "CB101",
@@ -299,7 +331,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-CRI1",
@@ -308,7 +341,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-CRI2",
@@ -317,7 +351,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-SD2",
@@ -326,7 +361,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-INV",
@@ -335,7 +371,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-CRAN",
@@ -344,7 +381,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-INDAT",
@@ -353,7 +391,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-OPTC",
@@ -362,7 +401,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "TA061",
@@ -371,7 +411,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "TA062",
@@ -380,7 +421,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-RL",
@@ -389,7 +431,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "TB028",
@@ -398,7 +441,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-COMP",
@@ -407,7 +451,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-NETC",
@@ -416,7 +461,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 64
     },
     {
       "code": "P23-GAME",
@@ -425,7 +471,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 64
     },
     {
       "code": "P23-COMPU",
@@ -434,7 +481,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-INFO",
@@ -443,7 +491,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "TB032",
@@ -452,7 +501,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "P23-LC2",
@@ -461,7 +511,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "CB005",
@@ -470,7 +521,8 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 96
     },
     {
       "code": "TB034",
@@ -479,106 +531,11 @@
       "min_approved_credits": 0,
       "is_cbc": false,
       "requires_cbc": false,
-      "category": "Materias Electivas"
+      "category": "Materias Electivas",
+      "total_hours": 64
     }
   ],
   "prerequisites": [
-    {
-      "subject": "CB001",
-      "required": "03"
-    },
-    {
-      "subject": "CB001",
-      "required": "24"
-    },
-    {
-      "subject": "CB001",
-      "required": "40"
-    },
-    {
-      "subject": "CB001",
-      "required": "62"
-    },
-    {
-      "subject": "CB001",
-      "required": "66"
-    },
-    {
-      "subject": "CB001",
-      "required": "90"
-    },
-    {
-      "subject": "TB021",
-      "required": "03"
-    },
-    {
-      "subject": "TB021",
-      "required": "24"
-    },
-    {
-      "subject": "TB021",
-      "required": "40"
-    },
-    {
-      "subject": "TB021",
-      "required": "62"
-    },
-    {
-      "subject": "TB021",
-      "required": "66"
-    },
-    {
-      "subject": "TB021",
-      "required": "90"
-    },
-    {
-      "subject": "TB022",
-      "required": "03"
-    },
-    {
-      "subject": "TB022",
-      "required": "24"
-    },
-    {
-      "subject": "TB022",
-      "required": "40"
-    },
-    {
-      "subject": "TB022",
-      "required": "62"
-    },
-    {
-      "subject": "TB022",
-      "required": "66"
-    },
-    {
-      "subject": "TB022",
-      "required": "90"
-    },
-    {
-      "subject": "CB002",
-      "required": "03"
-    },
-    {
-      "subject": "CB002",
-      "required": "24"
-    },
-    {
-      "subject": "CB002",
-      "required": "40"
-    },
-    {
-      "subject": "CB002",
-      "required": "62"
-    },
-    {
-      "subject": "CB002",
-      "required": "66"
-    },
-    {
-      "subject": "CB002",
-      "required": "90"
-    },
     {
       "subject": "TB023",
       "required": "TB022"

@@ -12,7 +12,7 @@ export default function ReviewOverview({ result }: { result: ReviewsResult }) {
     <section className="reviews-card reviews-official" aria-labelledby="reviews-official-title">
       <span className="reviews-source-badge">Datos de la comisión</span>
       <h2 id="reviews-official-title">Cátedra / comisión {section.code}</h2>
-      <p className="reviews-period">Período seleccionado · {periodLabel(section.period)}</p>
+      <p className="reviews-period">Última oferta registrada · {periodLabel(section.period)}</p>
       <dl className="reviews-facts">
         <div><dt>Docentes</dt><dd>{section.professors.length ? section.professors.join(' · ') : 'Sin información registrada'}</dd></div>
         <div><dt>Sede</dt><dd>{campus}</dd></div>
@@ -25,7 +25,7 @@ export default function ReviewOverview({ result }: { result: ReviewsResult }) {
       {summary.count > 0 && summary.rating != null ? <>
         <div className="reviews-score"><strong>{summary.rating.toLocaleString('es-AR', { minimumFractionDigits: 1, maximumFractionDigits: 1 })}</strong><RatingStars value={summary.rating} /><span>{summary.count} {summary.count === 1 ? 'review' : 'reviews'}</span></div>
         <dl className="reviews-dimensions">{dimensions.map(([label, value]) => <div key={label}><dt>{label}</dt><dd>{value == null ? <span className="reviews-muted">Sin datos</span> : <><meter min={1} max={5} value={value} aria-label={`${label}: ${value.toFixed(1)} de 5`} /><span>{value.toLocaleString('es-AR', { maximumFractionDigits: 1 })}</span></>}</dd></div>)}</dl>
-        <p className="reviews-muted">Promedios de las reviews de esta comisión y período. Exigencia indica el nivel percibido, no la calidad.</p>
+        <p className="reviews-muted">Promedios de las reviews de esta comisión, incluidos períodos anteriores. Exigencia indica el nivel percibido, no la calidad.</p>
       </> : <p className="reviews-empty">Todavía no hay valoraciones para esta cátedra.</p>}
     </section>
   </aside>;

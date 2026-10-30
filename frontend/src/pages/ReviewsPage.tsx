@@ -4,9 +4,22 @@ import HomeIcon from '../components/HomeIcon';
 import ReviewOverview from '../features/reviews/ReviewOverview';
 import ReviewList from '../features/reviews/ReviewList';
 import { useReviewsResource } from '../features/reviews/useReviewsResource';
-import { periodLabel, type ReviewSubject, type ReviewSection, type ReviewsResult } from '../features/reviews/types';
+import { type ReviewSubject, type ReviewSection, type ReviewsResult } from '../features/reviews/types';
 import '../styles/connections.css';
 import '../styles/reviews.css';
+
+function professorSurname(professors: string[]): string {
+  const roles = [
+    /\(\s*profesor(?:\/a|a)?\s+adjunto(?:\/a|a)?\s*\)/i,
+    /\(\s*profesor(?:\/a|a)?\s+asociado(?:\/a|a)?\s*\)/i,
+    /\(\s*profesor(?:\/a|a)?\s+titular(?:\/a)?\s*\)/i,
+  ];
+  for (const role of roles) {
+    const professor = professors.find(name => role.test(name));
+    if (professor) return professor.trim().split(/\s+/)[0];
+  }
+  return '';
+}
 
 export default function ReviewsPage() {
   const [subjectId, setSubjectId] = useState('');
@@ -38,7 +51,7 @@ export default function ReviewsPage() {
       </div>
       {sections.data && sections.data.length > 0 && <div className="reviews-section-options" role="group" aria-label="Cátedra o comisión">
         <span>Cátedra / comisión</span>
-        <div>{sections.data.map(section => <button type="button" key={section.id} aria-pressed={sectionId === String(section.id)} onClick={() => { setSectionId(String(section.id)); setPage(0); }}>Comisión {section.code} · {periodLabel(section.period)}</button>)}</div>
+        <div>{sections.data.map(section => <button type="button" key={section.id} aria-pressed={sectionId === String(section.id)} onClick={() => { setSectionId(String(section.id)); setPage(0); }}>Comisión {section.code}{professorSurname(section.professors) ? ` ${professorSurname(section.professors)}` : ''}</button>)}</div>
       </div>}
     </div>
     {error && <div className="reviews-error" role="alert"><p>{error}</p><button type="button" onClick={retry}>Reintentar</button></div>}

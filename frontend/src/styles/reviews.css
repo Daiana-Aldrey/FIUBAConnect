@@ -2,7 +2,7 @@
 .reviews-heading h1 { margin: 0 0 8px; font: 700 clamp(25px, 3vw, 32px)/1.3 var(--font-heading); letter-spacing: -.8px; }
 .reviews-heading > p:last-child { margin: 0; color: var(--color-muted); font-size: 14px; }
 .reviews-page .reviews-eyebrow { margin: 0 0 7px; color: var(--color-accent); font-size: 10px; font-weight: 700; letter-spacing: .7px; text-transform: uppercase; }
-.reviews-filters { display: flex; align-items: end; gap: 22px; margin: 28px 0 24px; flex-wrap: wrap; }
+.reviews-filters { display: flex; align-items: flex-start; gap: 22px; margin: 28px 0 24px; flex-wrap: wrap; }
 .reviews-subject { flex: 1 1 320px; max-width: 510px; min-width: 0; }
 .reviews-subject label, .reviews-section-options > span { display: block; margin-bottom: 8px; font-size: 12px; font-weight: 600; }
 .reviews-subject select { width: 100%; height: 44px; min-width: 0; padding: 0 12px; border: 1px solid var(--app-border); border-radius: 9px; background: var(--app-surface); color: var(--color-text); font: inherit; text-overflow: ellipsis; }

@@ -37,7 +37,7 @@ class ReviewsIntegrationTest {
         mvc.perform(get("/reviews/subjects")).andExpect(status().isUnauthorized());
     }
 
-    @Test void isolatesPeriodsAndSectionsAndReturnsAuthorName() throws Exception {
+    @Test void includesHistoricalPeriodsWithoutMixingSections() throws Exception {
         long subject = subject();
         long recent = section(subject, "01", 2026);
         long old = section(subject, "01", 2000);
@@ -47,26 +47,28 @@ class ReviewsIntegrationTest {
         review(recent, 5, "Actual", user);
         review(old, 3, "Anterior", null);
         review(other, 1, "Otra comisión", null);
+        db.update("UPDATE section_reviews SET created_at='2099-01-01T00:00:00Z' WHERE section_id=?", old);
         mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + recent).param("size", "1").with(oidcLogin()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.summary.count").value(1))
-            .andExpect(jsonPath("$.summary.rating").value(5.0))
+            .andExpect(jsonPath("$.summary.count").value(2))
+            .andExpect(jsonPath("$.summary.rating").value(4.0))
             .andExpect(jsonPath("$.reviews.length()").value(1))
             .andExpect(jsonPath("$.reviews[0].comment").value("Actual"))
             .andExpect(jsonPath("$.reviews[0].author").value("NombrePrivado A."))
             .andExpect(jsonPath("$.official").doesNotExist())
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private@"))));
-        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + old).param("page", "0").param("size", "1").with(oidcLogin()))
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + old).param("page", "1").param("size", "1").with(oidcLogin()))
             .andExpect(jsonPath("$.reviews[0].comment").value("Anterior"))
             .andExpect(jsonPath("$.reviews[0].old").value(true))
-            .andExpect(jsonPath("$.summary.count").value(1))
-            .andExpect(jsonPath("$.summary.rating").value(3.0));
+            .andExpect(jsonPath("$.summary.count").value(2))
+            .andExpect(jsonPath("$.summary.rating").value(4.0));
     }
 
     @Test void supportsRatingSortAndEmptyResults() throws Exception {
         long subject = subject();
         long recent = section(subject, "01", 2026);
         long old = section(subject, "01", 2000);
+        db.update("INSERT INTO section_professors (section_id,professor) VALUES (?, ?)", recent, "Acero");
         review(recent, 2, "Reciente", null);
         review(recent, 5, "Mejor valorada", null);
         review(old, 1, "Otro período", null);
@@ -77,12 +79,12 @@ class ReviewsIntegrationTest {
             .andExpect(jsonPath("$.summary.count").value(0)).andExpect(jsonPath("$.summary.rating").doesNotExist())
             .andExpect(jsonPath("$.official").doesNotExist()).andExpect(jsonPath("$.reviews").isEmpty());
         mvc.perform(get("/reviews/subjects/{id}/sections", subject).with(oidcLogin()))
-            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
             .andExpect(jsonPath("$[0].id").value(recent))
             .andExpect(jsonPath("$[0].code").value("01"))
             .andExpect(jsonPath("$[0].period.year").value(2026))
-            .andExpect(jsonPath("$[2].id").value(old))
-            .andExpect(jsonPath("$[2].period.year").value(2000));
+            .andExpect(jsonPath("$[0].professors[0]").value("Acero"))
+            .andExpect(jsonPath("$[1].professors").isEmpty());
     }
 
     @Test void validatesPaginationSortAndSubjectSectionPair() throws Exception {

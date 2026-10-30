@@ -30,8 +30,13 @@ public class ReviewsService {
     }
 
     public List<SectionOption> sections(long subjectId) {
-        return db.query("SELECT cs.id,cs.course_code,p.year,p.semester FROM course_sections cs JOIN academic_periods p ON p.id=cs.academic_period_id WHERE cs.subject_id=? ORDER BY p.year DESC,p.semester DESC,cs.course_code",
-            (rs, row) -> new SectionOption(rs.getLong(1), rs.getString(2), new Period(rs.getInt(3), rs.getInt(4))), subjectId);
+        return db.query("""
+            SELECT DISTINCT ON (cs.course_code) cs.id,cs.course_code,p.year,p.semester,
+              ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id=cs.id ORDER BY sp.professor) AS professors
+            FROM course_sections cs JOIN academic_periods p ON p.id=cs.academic_period_id
+            WHERE cs.subject_id=? ORDER BY cs.course_code,p.year DESC,p.semester DESC,cs.id DESC
+            """, (rs, row) -> new SectionOption(rs.getLong(1), rs.getString(2), new Period(rs.getInt(3), rs.getInt(4)),
+                java.util.Arrays.asList((String[]) rs.getArray("professors").getArray())), subjectId);
     }
 
     public Result load(long subjectId, long sectionId, String sort, int page, int size) {
@@ -41,9 +46,11 @@ public class ReviewsService {
         }
         var sectionIds = db.query("""
             SELECT cs.id FROM course_sections cs JOIN academic_periods p ON p.id=cs.academic_period_id
-            WHERE cs.subject_id=? AND cs.id=?
+            WHERE cs.subject_id=? AND cs.course_code=(SELECT course_code FROM course_sections WHERE id=? AND subject_id=cs.subject_id)
+            ORDER BY p.year DESC,p.semester DESC,cs.id DESC LIMIT 1
             """, (rs, row) -> rs.getLong(1), subjectId, sectionId);
         if (sectionIds.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "No existe esa cátedra para la materia");
+        sectionId = sectionIds.getFirst();
         var professors = db.query("SELECT professor FROM section_professors WHERE section_id=? ORDER BY professor", (rs, row) -> rs.getString(1), sectionId);
         var schedules = db.query("""
             SELECT day_of_week,start_time,end_time,class_type FROM section_schedules WHERE section_id=?
@@ -56,9 +63,9 @@ public class ReviewsService {
         var summary = db.queryForObject("""
             SELECT count(*) AS count,avg(r.rating)::float8 AS rating,avg(r.explanations)::float8 AS explanations,
                 avg(r.workload)::float8 AS workload,avg(r.material)::float8 AS material,avg(r.organization)::float8 AS organization
-            FROM section_reviews r JOIN course_sections cs ON cs.id=r.section_id WHERE cs.subject_id=? AND cs.id=?
+            FROM section_reviews r JOIN course_sections cs ON cs.id=r.section_id WHERE cs.subject_id=? AND cs.course_code=?
             """, (rs, row) -> new Summary(rs.getLong("count"), (Double) rs.getObject("rating"), (Double) rs.getObject("explanations"),
-                (Double) rs.getObject("workload"), (Double) rs.getObject("material"), (Double) rs.getObject("organization")), subjectId, sectionId);
+                (Double) rs.getObject("workload"), (Double) rs.getObject("material"), (Double) rs.getObject("organization")), subjectId, section.code());
         // El orden es una constante de la aplicación, nunca SQL recibido del cliente.
         String order = sort.equals("rating") ? "r.rating DESC,p.year DESC,p.semester DESC,r.created_at DESC,r.id DESC" : "p.year DESC,p.semester DESC,r.created_at DESC,r.id DESC";
         LocalDate today = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
@@ -68,11 +75,11 @@ public class ReviewsService {
                 CASE WHEN nullif(trim(pd.last_name),'') IS NULL THEN '' ELSE ' ' || left(trim(pd.last_name),1) || '.' END AS author
             FROM section_reviews r JOIN course_sections cs ON cs.id=r.section_id
             JOIN academic_periods p ON p.id=cs.academic_period_id LEFT JOIN personal_data pd ON pd.user_id=r.author_id
-            WHERE cs.subject_id=? AND cs.id=? ORDER BY
+            WHERE cs.subject_id=? AND cs.course_code=? ORDER BY
             """ + order + " LIMIT ? OFFSET ?",
             (rs, row) -> new Review(rs.getLong("id"), rs.getString("author"), new Period(rs.getInt("year"), rs.getInt("semester")),
                 rs.getInt("rating"), rs.getString("comment"), ReviewAge.isOld(rs.getInt("year"), rs.getInt("semester"), today),
-                rs.getObject("created_at", OffsetDateTime.class)), subjectId, sectionId, size, (long) page * size);
+                rs.getObject("created_at", OffsetDateTime.class)), subjectId, section.code(), size, (long) page * size);
         return new Result(section, summary, reviews, page, size, ReviewAge.OLD_AFTER_SEMESTERS);
     }
 }

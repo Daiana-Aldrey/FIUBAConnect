@@ -1,0 +1,17 @@
+import { Link } from 'react-router-dom';
+import HomeIcon from '../components/HomeIcon';
+import '../styles/connections.css';
+
+export default function UniversityLifePage() {
+  return <section className="connections-page" aria-labelledby="university-title">
+    <p className="connections-eyebrow">Comunidad FIUBA</p>
+    <h1 id="university-title">Vida universitaria</h1>
+    <p className="connections-intro">Información y experiencias para acompañar tu paso por la facultad.</p>
+    <div className="connections-options">
+      <Link className="connections-card" to="/vida-universitaria/reviews">
+        <span className="connections-icon"><HomeIcon name="message" size={24} /></span>
+        <div><h2>Reviews de cátedras</h2><p>Conocé las valoraciones y experiencias de otros estudiantes antes de elegir dónde cursar.</p><span className="connections-card-action">Consultar reviews <HomeIcon name="arrow" size={16} /></span></div>
+      </Link>
+    </div>
+  </section>;
+}

@@ -14,6 +14,8 @@ import ConnectionsPage from './pages/ConnectionsPage';
 import ExchangePage from './pages/ExchangePage';
 import { exchangeGateway } from './features/exchange/gateway';
 import Planificador from './pages/Planificador';
+import UniversityLifePage from './pages/UniversityLifePage';
+import ReviewsPage from './pages/ReviewsPage';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -44,6 +46,8 @@ export default function App() {
       <Route element={<RequireSession key="app" onboarding="completed" />}>
         <Route element={<AppLayout />}>
           <Route path="/home" element={<HomePage />} />
+          <Route path="/vida-universitaria" element={<UniversityLifePage />} />
+          <Route path="/vida-universitaria/reviews" element={<ReviewsPage />} />
           <Route path="/situacion-academica" element={<SituacionAcademicaPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/conexiones" element={<ConnectionsPage />} />

@@ -1,0 +1,106 @@
+package ar.edu.uba.fiuba.connect.reviews;
+
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@Testcontainers
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Transactional
+class ReviewsIntegrationTest {
+    @Container static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
+    @DynamicPropertySource static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+    }
+    @Autowired JdbcTemplate db;
+    @Autowired MockMvc mvc;
+
+    @Test void requiresSession() throws Exception {
+        mvc.perform(get("/reviews/subjects")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void isolatesPeriodsAndSectionsAndReturnsAuthorName() throws Exception {
+        long subject = subject();
+        long recent = section(subject, "01", 2026);
+        long old = section(subject, "01", 2000);
+        long other = section(subject, "02", 2026);
+        long user = db.queryForObject("INSERT INTO users (google_id) VALUES ('review-test') RETURNING id", Long.class);
+        db.update("INSERT INTO personal_data (user_id,institutional_email,first_name,last_name) VALUES (?,'private@fi.uba.ar','NombrePrivado','ApellidoPrivado')", user);
+        review(recent, 5, "Actual", user);
+        review(old, 3, "Anterior", null);
+        review(other, 1, "Otra comisión", null);
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + recent).param("size", "1").with(oidcLogin()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.summary.count").value(1))
+            .andExpect(jsonPath("$.summary.rating").value(5.0))
+            .andExpect(jsonPath("$.reviews.length()").value(1))
+            .andExpect(jsonPath("$.reviews[0].comment").value("Actual"))
+            .andExpect(jsonPath("$.reviews[0].author").value("NombrePrivado A."))
+            .andExpect(jsonPath("$.official").doesNotExist())
+            .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private@"))));
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + old).param("page", "0").param("size", "1").with(oidcLogin()))
+            .andExpect(jsonPath("$.reviews[0].comment").value("Anterior"))
+            .andExpect(jsonPath("$.reviews[0].old").value(true))
+            .andExpect(jsonPath("$.summary.count").value(1))
+            .andExpect(jsonPath("$.summary.rating").value(3.0));
+    }
+
+    @Test void supportsRatingSortAndEmptyResults() throws Exception {
+        long subject = subject();
+        long recent = section(subject, "01", 2026);
+        long old = section(subject, "01", 2000);
+        review(recent, 2, "Reciente", null);
+        review(recent, 5, "Mejor valorada", null);
+        review(old, 1, "Otro período", null);
+        long other = section(subject, "02", 2026);
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + recent).param("sort", "rating").with(oidcLogin()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.reviews[0].comment").value("Mejor valorada"));
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + other).with(oidcLogin()))
+            .andExpect(jsonPath("$.summary.count").value(0)).andExpect(jsonPath("$.summary.rating").doesNotExist())
+            .andExpect(jsonPath("$.official").doesNotExist()).andExpect(jsonPath("$.reviews").isEmpty());
+        mvc.perform(get("/reviews/subjects/{id}/sections", subject).with(oidcLogin()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(3))
+            .andExpect(jsonPath("$[0].id").value(recent))
+            .andExpect(jsonPath("$[0].code").value("01"))
+            .andExpect(jsonPath("$[0].period.year").value(2026))
+            .andExpect(jsonPath("$[2].id").value(old))
+            .andExpect(jsonPath("$[2].period.year").value(2000));
+    }
+
+    @Test void validatesPaginationSortAndSubjectSectionPair() throws Exception {
+        long subject = subject(); long recent = section(subject, "01", 2026);
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + recent).param("size", "1000").with(oidcLogin())).andExpect(status().isBadRequest());
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + recent).param("sort", "unknown").with(oidcLogin())).andExpect(status().isBadRequest());
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "9223372036854775807").with(oidcLogin())).andExpect(status().isNotFound());
+    }
+
+    private long subject() {
+        db.update("INSERT INTO academic_plans (career_code,code,name) VALUES ('036','review-test','Plan test')");
+        return db.queryForObject("INSERT INTO academic_subjects (career_code,plan_code,code,name) VALUES ('036','review-test','REV','Materia de prueba') RETURNING id", Long.class);
+    }
+    private long section(long subject, String code, int year) {
+        db.update("INSERT INTO academic_periods (year,semester,start_date,end_date) VALUES (?,1,make_date(?,3,1),make_date(?,7,1)) ON CONFLICT (year,semester) DO NOTHING", year,year,year);
+        return db.queryForObject("INSERT INTO course_sections (subject_id,academic_period_id,course_code,campus,modality) SELECT ?,id,?,'PASEO_COLON','PRESENCIAL' FROM academic_periods WHERE year=? AND semester=1 RETURNING id", Long.class, subject,code,year);
+    }
+    private void review(long section, int rating, String comment, Long author) {
+        db.update("INSERT INTO section_reviews (section_id,rating,explanations,comment,author_id) VALUES (?,?,?,?,?)", section,rating,rating,comment,author);
+    }
+}

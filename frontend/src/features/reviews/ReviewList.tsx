@@ -1,0 +1,35 @@
+import RatingStars from './RatingStars';
+import { periodLabel, type ReviewsResult } from './types';
+
+interface Props {
+  result: ReviewsResult;
+  sort: string;
+  onSort: (sort: 'recent' | 'rating') => void;
+  onPage: (page: number) => void;
+}
+export default function ReviewList({ result, sort, onSort, onPage }: Props) {
+  const { summary, reviews, page, size } = result;
+  const totalPages = Math.ceil(summary.count / size);
+  return <section className="reviews-card reviews-comments" aria-labelledby="reviews-comments-title">
+    <div className="reviews-list-header"><h2 id="reviews-comments-title">Opiniones de estudiantes</h2>
+      <div className="reviews-sort" role="group" aria-label="Ordenar opiniones">
+        <button type="button" aria-pressed={sort === 'recent'} onClick={() => onSort('recent')}>Más recientes</button>
+        <button type="button" aria-pressed={sort === 'rating'} onClick={() => onSort('rating')}>Mejor valoradas</button>
+      </div>
+    </div>
+    <p className="reviews-muted">Experiencias personales de la comunidad. No representan información oficial de la cátedra.</p>
+    {reviews.length ? <ul className="reviews-list">{reviews.map(review => <li key={review.id}>
+      <article className={`review-entry${review.old ? ' review-entry--old' : ''}`}>
+        <header><span className="review-avatar" aria-hidden="true">{review.author.slice(0, 1).toUpperCase()}</span><div><strong>{review.author}</strong><span className="reviews-period">Cursó en {periodLabel(review.period)}</span></div><RatingStars value={review.rating} /></header>
+        {review.old && <p className="review-old-badge">Review antigua · puede no estar vigente</p>}
+        <p className="review-comment">{review.comment}</p>
+      </article>
+    </li>)}</ul> : <p className="reviews-empty">{summary.count ? 'No hay opiniones en esta página.' : 'Todavía no hay experiencias publicadas. Cuando estén disponibles, podrás consultarlas acá.'}</p>}
+    {totalPages > 1 && <nav className="reviews-pagination" aria-label="Páginas de opiniones">
+      <button type="button" disabled={page === 0} onClick={() => onPage(page - 1)}>Anterior</button>
+      <span>Página {page + 1} de {totalPages}</span>
+      <button type="button" disabled={page + 1 >= totalPages} onClick={() => onPage(page + 1)}>Siguiente</button>
+    </nav>}
+    <p className="reviews-age-note">Las experiencias de {result.oldAfterSemesters} cuatrimestres o más se marcan como antiguas. Los docentes y la modalidad pueden haber cambiado.</p>
+  </section>;
+}

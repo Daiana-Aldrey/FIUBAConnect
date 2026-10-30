@@ -63,6 +63,11 @@ body {
   animation: toastSlideIn 0.3s ease-out;
 }
 
+.toast-notification--bottom {
+  top: auto;
+  bottom: 24px;
+}
+
 .toast-notification.personal-feedback {
   margin: 0;
   font-size: 14px;

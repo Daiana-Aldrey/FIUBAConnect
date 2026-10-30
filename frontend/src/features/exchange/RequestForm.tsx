@@ -38,7 +38,9 @@ export default function RequestForm({ subjects, requests, onPublish, available, 
         setSubjectId(event.target.value); setCurrentId(''); setDesiredId('');
       }}>
         <option value="">{subjects.length ? 'Seleccioná una materia' : 'Sin materias disponibles'}</option>
-        {subjects.map(subject => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
+        {[...subjects]
+          .sort((a, b) => a.name.localeCompare(b.name, 'es'))
+          .map(subject => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
       </select>
       {subjectId && <div className="exchange-fields">
         <div><label htmlFor="exchange-current">Comisión actual</label>

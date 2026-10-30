@@ -50,7 +50,6 @@ export default function App() {
           <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
           <Route path="/planificador" element={<Planificador />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
-          <Route path="/perfil/avatar" element={<AvatarStep onboarding={false} />} />
         </Route>
       </Route>
 

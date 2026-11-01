@@ -10,7 +10,7 @@ import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipProfessorRepos
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.TopicRepository;
 import ar.edu.uba.fiuba.connect.user.domain.User;
-import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
+import ar.edu.uba.fiuba.connect.forum.application.ForumAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -54,7 +54,7 @@ public class ForumController {
     private final ProfessorshipRepository professorshipRepository;
     private final ProfessorshipProfessorRepository professorshipProfessorRepository;
     private final TopicRepository topicRepository;
-    private final UserRepository userRepository;
+    private final ForumAccessService access;
     private final JdbcTemplate jdbcTemplate;
 
     public ForumController(ForumSubjectRepository forumSubjectRepository,
@@ -62,23 +62,19 @@ public class ForumController {
                            ProfessorshipRepository professorshipRepository,
                            ProfessorshipProfessorRepository professorshipProfessorRepository,
                            TopicRepository topicRepository,
-                           UserRepository userRepository,
+                           ForumAccessService access,
                            JdbcTemplate jdbcTemplate) {
         this.forumSubjectRepository = forumSubjectRepository;
         this.forumSubjectCodeRepository = forumSubjectCodeRepository;
         this.professorshipRepository = professorshipRepository;
         this.professorshipProfessorRepository = professorshipProfessorRepository;
         this.topicRepository = topicRepository;
-        this.userRepository = userRepository;
+        this.access = access;
         this.jdbcTemplate = jdbcTemplate;
     }
 
     private void requireOnboarding(OidcUser user) {
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
-        if (!appUser.isOnboardingCompleted()) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Onboarding incompleto");
-        }
+        access.requireCompleted(user.getSubject());
     }
 
     @GetMapping("/subjects")
@@ -127,9 +123,7 @@ public class ForumController {
     @GetMapping("/professorships")
     @Operation(summary = "Listado de foros con separación mine/others")
     public ProfessorshipsResponse getProfessorships(@AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
 
         List<String> inProgressCodes = jdbcTemplate.queryForList(
@@ -192,9 +186,7 @@ public class ForumController {
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         if (subject_code == null || subject_code.isBlank()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "subject_code es obligatorio");
@@ -251,34 +243,7 @@ public class ForumController {
         dataParams.addAll(params);
         dataParams.add(size);
         dataParams.add(page * size);
-        List<PostSummaryDto> items = jdbcTemplate.query(dataSql, (rs, rowNum) -> {
-            Long id = rs.getLong("id");
-            String typeVal = rs.getString("type");
-            String title = rs.getString("title");
-            String excerpt = rs.getString("excerpt");
-            OffsetDateTime createdAt = rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC);
-            String subjCode = rs.getString("subject_code");
-            String subjName = rs.getString("subject_name");
-            Long profId = rs.getObject("professorship_id") != null ? rs.getLong("professorship_id") : null;
-            String profName = rs.getString("professorship_name");
-            Long topicId = rs.getObject("topic_id") != null ? rs.getLong("topic_id") : null;
-            String topicName = rs.getString("topic_name");
-            String materialKind = rs.getString("material_kind");
-            Long authorId = rs.getLong("author_id");
-            String first = rs.getString("first_name");
-            String last = rs.getString("last_name");
-            String avatar = rs.getString("avatar_url");
-            String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
-            AuthorDto author = new AuthorDto(authorId, authorName, avatar);
-            SubjectDto sub = new SubjectDto(subjCode, subjName);
-            ProfessorshipDto profDto = profId != null ? new ProfessorshipDto(profId, profName, sub, List.of(), 0) : null;
-            TopicDto topicDto = topicId != null ? new TopicDto(topicId, topicName) : null;
-            int commentsCount = rs.getInt("comments_count");
-            int likesCount = rs.getInt("likes_count");
-            int dislikesCount = rs.getInt("dislikes_count");
-            String voteByMe = rs.getString("vote_by_me");
-            return new PostSummaryDto(id, typeVal, title, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe);
-        }, dataParams.toArray());
+        List<PostSummaryDto> items = jdbcTemplate.query(dataSql, ForumPostMapper::summary, dataParams.toArray());
         int totalPages = (int) Math.ceil((double) totalElements / size);
         return new PageResponse<>(items, page, size, totalElements, totalPages);
     }
@@ -286,9 +251,7 @@ public class ForumController {
     @GetMapping("/posts/{id}")
     @Operation(summary = "Obtener publicación por id")
     public PostDetailDto getPostById(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         String sql = "SELECT p.id, p.type, p.title, p.body, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, userId, id);
@@ -312,7 +275,7 @@ public class ForumController {
         String first = (String) r.get("first_name");
         String last = (String) r.get("last_name");
         String avatar = (String) r.get("avatar_url");
-        String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
+        String authorName = ForumPostMapper.authorName(first, last);
         AuthorDto author = new AuthorDto(authorId, authorName, avatar);
         SubjectDto sub = new SubjectDto(subjCode, subjName);
         ProfessorshipDto profDto = profId != null ? new ProfessorshipDto(profId, profName, sub, List.of(), 0) : null;
@@ -329,9 +292,7 @@ public class ForumController {
     @GetMapping("/posts/{id}/comments")
     @Operation(summary = "Listar comentarios de una publicación")
     public List<CommentDto> getPostComments(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         boolean exists = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM posts WHERE id = ?", Integer.class, id) > 0;
         if (!exists) {
@@ -346,7 +307,7 @@ public class ForumController {
             String first = rs.getString("first_name");
             String last = rs.getString("last_name");
             String avatar = rs.getString("avatar_url");
-            String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
+            String authorName = ForumPostMapper.authorName(first, last);
             AuthorDto author = new AuthorDto(authorId, authorName, avatar);
             boolean canDelete = authorId.equals(userId);
             return new CommentDto(commentId, author, body, createdAt, canDelete, rs.getInt("likes_count"), rs.getInt("dislikes_count"), rs.getString("vote_by_me"));
@@ -357,9 +318,7 @@ public class ForumController {
     @Transactional
     @Operation(summary = "Crear comentario")
     public ResponseEntity<?> createComment(@PathVariable Long id, @AuthenticationPrincipal OidcUser user, @RequestBody CreateCommentRequest req) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
 
         boolean postExists = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM posts WHERE id = ?", Integer.class, id) > 0;
@@ -404,7 +363,7 @@ public class ForumController {
         String first = (String) authorRow.get("first_name");
         String last = (String) authorRow.get("last_name");
         String avatar = (String) authorRow.get("avatar_url");
-        String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
+        String authorName = ForumPostMapper.authorName(first, last);
         AuthorDto author = new AuthorDto(authorId, authorName, avatar);
         CommentDto dto = new CommentDto(commentId, author, body, createdAt, true, 0, 0, null);
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
@@ -414,9 +373,7 @@ public class ForumController {
     @Transactional
     @Operation(summary = "Votar una respuesta")
     public RatingResponse rateComment(@PathVariable Long commentId, @AuthenticationPrincipal OidcUser user, @RequestBody VoteRequest req) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         String vote = req.vote();
         if (!"LIKE".equals(vote) && !"DISLIKE".equals(vote)) {
@@ -431,9 +388,7 @@ public class ForumController {
     @DeleteMapping("/comments/{commentId}/rating")
     @Transactional
     public RatingResponse removeCommentRating(@PathVariable Long commentId, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         if (jdbcTemplate.queryForObject("SELECT COUNT(*) FROM comments WHERE id = ?", Integer.class, commentId) == 0) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Respuesta no encontrada");
@@ -452,9 +407,7 @@ public class ForumController {
     @DeleteMapping("/posts/{id}/comments/{commentId}")
     @Operation(summary = "Eliminar comentario")
     public ResponseEntity<Void> deleteComment(@PathVariable Long id, @PathVariable Long commentId, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
 
         Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM comments WHERE id = ? AND post_id = ?", Integer.class, commentId, id);
@@ -474,8 +427,7 @@ public class ForumController {
     @PostMapping("/posts/questions")
     @Operation(summary = "Crear consulta")
     public ResponseEntity<?> createQuestion(@AuthenticationPrincipal OidcUser user, @RequestBody CreateQuestionRequest req) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         List<ProfileDtos.ValidationError> errors = new ArrayList<>();
         String subjectCode = req.subject_code();
@@ -527,7 +479,7 @@ public class ForumController {
         String first = (String) r.get("first_name");
         String last = (String) r.get("last_name");
         String avatar = (String) r.get("avatar_url");
-        String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
+        String authorName = ForumPostMapper.authorName(first, last);
         AuthorDto author = new AuthorDto(authorId, authorName, avatar);
         SubjectDto sub = new SubjectDto(subjCode, subjName);
         ProfessorshipDto profDto = profId != null ? new ProfessorshipDto(profId, profName, sub, List.of(), 0) : null;
@@ -546,8 +498,7 @@ public class ForumController {
     @Transactional
     @Operation(summary = "Crear material")
     public ResponseEntity<?> createMaterial(@AuthenticationPrincipal OidcUser user, @RequestBody CreateMaterialRequest req) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         List<ProfileDtos.ValidationError> errors = new ArrayList<>();
         String subjectCode = req.subject_code();
@@ -632,7 +583,7 @@ public class ForumController {
         String first = (String) r.get("first_name");
         String last = (String) r.get("last_name");
         String avatar = (String) r.get("avatar_url");
-        String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
+        String authorName = ForumPostMapper.authorName(first, last);
         AuthorDto author = new AuthorDto(authorId, authorName, avatar);
         SubjectDto sub = new SubjectDto(subjCode, subjName);
         ProfessorshipDto profDto = profId != null ? new ProfessorshipDto(profId, profName, sub, List.of(), 0) : null;
@@ -649,9 +600,7 @@ public class ForumController {
 
     @GetMapping("/notifications")
     public PageResponse<NotificationDto> getNotifications(@AuthenticationPrincipal OidcUser user, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         if (size <= 0 || size > 50) size = 20;
         if (page < 0) page = 0;
@@ -667,7 +616,7 @@ public class ForumController {
             String first = rs.getString("first_name");
             String last = rs.getString("last_name");
             String avatar = rs.getString("avatar_url");
-            String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
+            String authorName = ForumPostMapper.authorName(first, last);
             AuthorDto actor = new AuthorDto(actorId, authorName, avatar);
             Long postId = rs.getLong("post_id");
             String postTitle = rs.getString("title");
@@ -680,9 +629,7 @@ public class ForumController {
 
     @GetMapping("/notifications/unread-count")
     public UnreadCountDto getUnreadCount(@AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         int count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL", Integer.class, userId);
         return new UnreadCountDto(count);
@@ -690,9 +637,7 @@ public class ForumController {
 
     @PatchMapping("/notifications/{id}")
     public ResponseEntity<Void> markNotificationRead(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject())
-                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         List<Long> owners = jdbcTemplate.queryForList("SELECT user_id FROM notifications WHERE id = ?", Long.class, id);
         if (owners.isEmpty()) {
@@ -708,8 +653,7 @@ public class ForumController {
 
     @PutMapping("/posts/{id}/rating")
     public RatingResponse ratePost(@PathVariable Long id, @RequestBody VoteRequest request, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         List<Map<String,Object>> rows = jdbcTemplate.queryForList("SELECT type, author_id FROM posts WHERE id = ?", id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
@@ -724,8 +668,7 @@ public class ForumController {
 
     @DeleteMapping("/posts/{id}/rating")
     public RatingResponse unratePost(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         Integer exists = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM posts WHERE id = ?", Integer.class, id);
         if (exists == null || exists == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
@@ -740,8 +683,7 @@ public class ForumController {
 
     @GetMapping("/posts/{id}/related")
     public List<PostSummaryDto> getRelatedPosts(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
-        requireOnboarding(user);
-        User appUser = userRepository.findByGoogleId(user.getSubject()).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
+        User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         List<Map<String,Object>> rows = jdbcTemplate.queryForList("SELECT subject_code, topic_id, professorship_id FROM posts WHERE id = ?", id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
@@ -751,34 +693,7 @@ public class ForumController {
         Long professorshipId = r.get("professorship_id") != null ? ((Number) r.get("professorship_id")).longValue() : null;
         String baseFrom = "FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id";
         String sql = "SELECT p.id, p.type, p.title, SUBSTRING(p.body FROM 1 FOR 200) AS excerpt, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me " + baseFrom + " WHERE p.subject_code = ? AND p.topic_id = ? AND p.type = 'MATERIAL' AND p.id <> ? ORDER BY CASE WHEN p.professorship_id IS NOT DISTINCT FROM ? THEN 1 WHEN p.professorship_id IS NULL THEN 2 ELSE 3 END, likes_count DESC, p.created_at DESC LIMIT 3";
-        List<PostSummaryDto> items = jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Long postId = rs.getLong("id");
-            String typeVal = rs.getString("type");
-            String title = rs.getString("title");
-            String excerpt = rs.getString("excerpt");
-            OffsetDateTime createdAt = rs.getTimestamp("created_at").toInstant().atOffset(ZoneOffset.UTC);
-            String subjCode = rs.getString("subject_code");
-            String subjName = rs.getString("subject_name");
-            Long profId = rs.getObject("professorship_id") != null ? rs.getLong("professorship_id") : null;
-            String profName = rs.getString("professorship_name");
-            Long topId = rs.getObject("topic_id") != null ? rs.getLong("topic_id") : null;
-            String topName = rs.getString("topic_name");
-            String materialKind = rs.getString("material_kind");
-            Long authorId = rs.getLong("author_id");
-            String first = rs.getString("first_name");
-            String last = rs.getString("last_name");
-            String avatar = rs.getString("avatar_url");
-            String authorName = (first != null && last != null && !first.isBlank() && !last.isBlank()) ? first + " " + last : "Estudiante";
-            AuthorDto author = new AuthorDto(authorId, authorName, avatar);
-            SubjectDto sub = new SubjectDto(subjCode, subjName);
-            ProfessorshipDto profDto = profId != null ? new ProfessorshipDto(profId, profName, sub, List.of(), 0) : null;
-            TopicDto topicDto = topId != null ? new TopicDto(topId, topName) : null;
-            int commentsCount = rs.getInt("comments_count");
-            int likesCount = rs.getInt("likes_count");
-            int dislikesCount = rs.getInt("dislikes_count");
-            String voteByMe = rs.getString("vote_by_me");
-            return new PostSummaryDto(postId, typeVal, title, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe);
-        }, userId, subjectCode, topicId, id, professorshipId);
+        List<PostSummaryDto> items = jdbcTemplate.query(sql, ForumPostMapper::summary, userId, subjectCode, topicId, id, professorshipId);
         return items;
     }
 

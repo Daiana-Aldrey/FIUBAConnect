@@ -1,6 +1,16 @@
 import RatingStars from './RatingStars';
 import { periodLabel, type ReviewsResult } from './types';
 
+const dayLabels: Record<string, string> = {
+  MONDAY: 'Lunes',
+  TUESDAY: 'Martes',
+  WEDNESDAY: 'Miércoles',
+  THURSDAY: 'Jueves',
+  FRIDAY: 'Viernes',
+  SATURDAY: 'Sábado',
+  SUNDAY: 'Domingo',
+};
+
 export default function ReviewOverview({ result }: { result: ReviewsResult }) {
   const { section, summary } = result;
   const campus = section.campus === 'PASEO_COLON' ? 'Paseo Colón' : section.campus === 'LAS_HERAS' ? 'Las Heras' : section.campus;
@@ -16,7 +26,7 @@ export default function ReviewOverview({ result }: { result: ReviewsResult }) {
       <dl className="reviews-facts">
         <div><dt>Docentes</dt><dd>{section.professors.length ? section.professors.join(' · ') : 'Sin información registrada'}</dd></div>
         <div><dt>Sede</dt><dd>{campus}</dd></div>
-        <div><dt>Horarios</dt><dd>{section.schedules.length ? section.schedules.map((item, index) => <span className="reviews-schedule" key={index}>{item.day} · {item.start}–{item.end}{item.type ? ` · ${item.type}` : ''}</span>) : 'Sin horarios registrados'}</dd></div>
+        <div><dt>Horarios</dt><dd>{section.schedules.length ? section.schedules.map((item, index) => <span className="reviews-schedule" key={index}>{dayLabels[item.day] ?? item.day} · {item.start}–{item.end}{item.type ? ` · ${item.type}` : ''}</span>) : 'Sin horarios registrados'}</dd></div>
       </dl>
     </section>
     <section className="reviews-card" aria-labelledby="reviews-summary-title">

@@ -1,3 +1,4 @@
+import SubjectSelect from '../../components/SubjectSelect';
 import { professorSurname } from './professorSurname';
 import RatingInput from './RatingInput';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
@@ -78,13 +79,14 @@ export default function ReviewForm({ onCancel, onPublished }: {
         <legend className="review-sr-only">Datos de tu experiencia</legend>
         <section className="review-form-section" aria-labelledby="review-course-title">
           <h3 id="review-course-title">¿Dónde cursaste?</h3>
-          <label>Materia <span className="review-required">Obligatorio</span>
-            <select autoFocus required value={subjectId} disabled={subjects.loading || !subjects.data?.length} onChange={event => {
-              setSubjectId(event.target.value); setSectionId(''); setPeriodId(''); setError('');
-            }}><option value="">{subjects.loading ? 'Cargando materias…' : 'Seleccioná una materia'}</option>
-              {subjects.data?.map(item => <option key={item.id} value={item.id}>{item.name} · {item.code} · {item.career} · {item.plan}</option>)}
-            </select>
-          </label>
+          <div>
+            <label htmlFor="review-form-subject">Materia <span className="review-required">Obligatorio</span></label>
+            <SubjectSelect id="review-form-subject" required value={subjectId} subjects={(subjects.data ?? []).map(subject => ({ id: String(subject.id), name: subject.name, detail: `${subject.code} · ${subject.career} · ${subject.plan}` }))}
+              placeholder={subjects.loading ? 'Cargando materias…' : 'Seleccioná una materia'}
+              disabled={saving || subjects.loading || !subjects.data?.length} onChange={value => {
+                setSubjectId(value); setSectionId(''); setPeriodId(''); setError('');
+              }} />
+          </div>
           <div className="review-compose-grid">
             <label>Comisión <span className="review-required">Obligatorio</span>
               <select required value={sectionId} disabled={!subjectId || sections.loading || !sections.data?.length} onChange={event => {

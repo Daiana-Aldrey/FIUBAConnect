@@ -1,3 +1,4 @@
+import SubjectSelect from '../components/SubjectSelect';
 import { professorSurname } from '../features/reviews/professorSurname';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
@@ -41,12 +42,10 @@ export default function ReviewsPage() {
     </header>
     <div className="reviews-filters">
       <div className="reviews-subject"><label htmlFor="reviews-subject">Materia</label>
-        <select id="reviews-subject" value={subjectId} disabled={composing || subjects.loading || !subjects.data?.length} onChange={event => {
-          setPublished(false); setDeleted(false); setEditSaved(false); setSubjectId(event.target.value); setSectionId(''); setPage(0); setSort('recent');
-        }}>
-          <option value="">Seleccioná una materia</option>
-          {subjects.data?.map(subject => <option key={subject.id} value={subject.id}>{subject.name} · {subject.code} · {subject.career} · {subject.plan}</option>)}
-        </select>
+        <SubjectSelect id="reviews-subject" value={subjectId} subjects={(subjects.data ?? []).map(subject => ({ id: String(subject.id), name: subject.name, detail: `${subject.code} · ${subject.career} · ${subject.plan}` }))}
+          disabled={composing || subjects.loading || !subjects.data?.length} onChange={value => {
+            setPublished(false); setDeleted(false); setEditSaved(false); setSubjectId(value); setSectionId(''); setPage(0); setSort('recent');
+          }} />
       </div>
       {sections.data && sections.data.length > 0 && <div className="reviews-section-options" role="group" aria-label="Cátedra o comisión">
         <span>Cátedra / comisión</span>

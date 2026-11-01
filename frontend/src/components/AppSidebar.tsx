@@ -8,7 +8,7 @@ const sections: { label: string; icon: HomeIconName; to?: string }[] = [
   { label: 'Foros', icon: 'message', to: '/foros' },
   { label: 'Notificaciones', icon: 'bell' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
-  { label: 'Vida universitaria', icon: 'campus' },
+  { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria' },
 ];
 
 interface ProfileData {

@@ -18,6 +18,7 @@ import static org.springframework.security.test.web.servlet.request.SecurityMock
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -210,6 +211,39 @@ class ReviewsIntegrationTest {
         }
         org.junit.jupiter.api.Assertions.assertEquals("Original", db.queryForObject("SELECT comment FROM section_reviews WHERE id=?", String.class, id));
         org.junit.jupiter.api.Assertions.assertEquals(4, db.queryForObject("SELECT rating FROM section_reviews WHERE id=?", Integer.class, id));
+    }
+
+    @Test void ownerCanDeleteAndPublishAgainAndSummaryIsRecalculated() throws Exception {
+        long subject = subject(); long section = section(subject, "01", 2000);
+        long owner = db.queryForObject("INSERT INTO users (google_id) VALUES ('owner') RETURNING id", Long.class);
+        review(section, 5, "Mía", owner); review(section, 1, "Otra", null);
+        long id = db.queryForObject("SELECT id FROM section_reviews WHERE section_id=? AND author_id=?", Long.class, section, owner);
+        mvc.perform(delete("/reviews/{id}", id).with(oidcLogin().idToken(token -> token.subject("owner"))).with(csrf()))
+            .andExpect(status().isNoContent());
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + section).with(oidcLogin()))
+            .andExpect(jsonPath("$.summary.count").value(1)).andExpect(jsonPath("$.summary.rating").value(1.0))
+            .andExpect(jsonPath("$.reviews[0].comment").value("Otra"));
+        mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("owner"))).with(csrf())
+            .contentType("application/json").content("{\"subjectId\":" + subject + ",\"sectionId\":" + section + ",\"rating\":4}"))
+            .andExpect(status().isCreated());
+        long replacement = db.queryForObject("SELECT id FROM section_reviews WHERE section_id=? AND author_id=?", Long.class, section, owner);
+        org.junit.jupiter.api.Assertions.assertNotEquals(id, replacement);
+    }
+
+    @Test void deletionRequiresOwnerSessionAndCsrf() throws Exception {
+        long subject = subject(); long section = section(subject, "01", 2000);
+        long owner = db.queryForObject("INSERT INTO users (google_id) VALUES ('owner') RETURNING id", Long.class);
+        db.update("INSERT INTO users (google_id) VALUES ('stranger')");
+        review(section, 4, "Conservar", owner);
+        long id = db.queryForObject("SELECT id FROM section_reviews WHERE section_id=?", Long.class, section);
+        mvc.perform(delete("/reviews/{id}", id).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(delete("/reviews/{id}", id).with(oidcLogin().idToken(token -> token.subject("owner"))))
+            .andExpect(status().isForbidden());
+        mvc.perform(delete("/reviews/{id}", id).with(oidcLogin().idToken(token -> token.subject("stranger"))).with(csrf()))
+            .andExpect(status().isNotFound());
+        mvc.perform(delete("/reviews/{id}", Long.MAX_VALUE).with(oidcLogin().idToken(token -> token.subject("owner"))).with(csrf()))
+            .andExpect(status().isNotFound());
+        org.junit.jupiter.api.Assertions.assertEquals("Conservar", db.queryForObject("SELECT comment FROM section_reviews WHERE id=?", String.class, id));
     }
 
     private long subject() {

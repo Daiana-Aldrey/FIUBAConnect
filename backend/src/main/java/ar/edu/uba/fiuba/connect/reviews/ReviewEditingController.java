@@ -35,4 +35,15 @@ public class ReviewEditingController {
             changes.organization(), changes.comment() == null ? "" : changes.comment().strip(), reviewId, principal.getSubject());
         if (updated == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Review no disponible para editar");
     }
+    @DeleteMapping("/{reviewId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Transactional
+    public void delete(@PathVariable long reviewId, @AuthenticationPrincipal OidcUser principal) {
+        if (principal == null) throw new ResponseStatusException(HttpStatus.UNAUTHORIZED);
+        int deleted = db.update("""
+            DELETE FROM section_reviews
+            WHERE id=? AND author_id=(SELECT id FROM users WHERE google_id=?)
+            """, reviewId, principal.getSubject());
+        if (deleted == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Review no disponible para eliminar");
+    }
 }

@@ -1,3 +1,4 @@
+import { csrfHeaders } from '../../api/csrf';
 import type { ExchangeData, NewExchangeRequest } from './model';
 
 export interface ExchangeGateway {
@@ -5,12 +6,6 @@ export interface ExchangeGateway {
   respond(id: string, decision: 'accept' | 'reject'): Promise<ExchangeData>;
   load(): Promise<ExchangeData>;
   publish(request: NewExchangeRequest): Promise<ExchangeData>;
-}
-
-/** Spring Security expone el token CSRF en la cookie XSRF-TOKEN. */
-function csrfHeaders(): Record<string, string> {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
 }
 
 async function send(url: string, method = 'GET', body?: unknown): Promise<ExchangeData> {

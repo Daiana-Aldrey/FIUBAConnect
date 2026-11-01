@@ -1,3 +1,4 @@
+import { csrfHeaders } from './csrf';
 export interface AgendaEvent {
   id: number;
   title: string;
@@ -10,11 +11,6 @@ export interface AgendaEvent {
   category: string;
   color: string;
   academicEventId: number | null;
-}
-
-function csrfHeaders(): HeadersInit {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {};
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {

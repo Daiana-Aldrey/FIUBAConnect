@@ -1,3 +1,4 @@
+import { readCsrfToken } from '../../api/csrf';
 import { useState, type MouseEvent } from 'react';
 import { ThumbsDownIcon, ThumbsUpIcon } from '../Icons';
 
@@ -9,11 +10,6 @@ interface VoteButtonsProps {
   dislikesCount: number;
   voteByMe: Vote;
   onChange: (result: { likes_count: number; dislikes_count: number; vote_by_me: Vote }) => void;
-}
-
-function readCsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
 }
 
 export default function VoteButtons({

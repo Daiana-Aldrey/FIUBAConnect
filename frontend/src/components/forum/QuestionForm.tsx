@@ -1,3 +1,4 @@
+import { readCsrfToken } from '../../api/csrf';
 // src/components/forum/QuestionForm.tsx
 import { useEffect, useState, type FormEvent } from 'react';
 import { useAutoDismiss } from '../../hooks/useAutoDismiss';
@@ -29,11 +30,6 @@ const MATERIAL_KINDS = [
   { value: 'EJERCICIO_RESUELTO', label: 'Examen resuelto' },
   { value: 'OTRO', label: 'Otro' },
 ];
-
-function readCsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
 
 export default function QuestionForm({
   preselectedSubjectCode,

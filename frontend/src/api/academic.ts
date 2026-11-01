@@ -1,3 +1,4 @@
+import { readCsrfToken } from './csrf';
 export interface AcademicPrerequisite {
   code: string;
   name: string;
@@ -85,11 +86,6 @@ async function checkResponse(response: Response): Promise<void> {
   );
 }
 
-function getCsrfToken(): string | null {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
-
 async function getAcademic<T>(resource: string): Promise<T> {
   const response = await fetch(`/api/academic/${resource}`, {
     credentials: 'include',
@@ -100,7 +96,7 @@ async function getAcademic<T>(resource: string): Promise<T> {
 }
 
 async function putAcademic(resource: string, data: unknown): Promise<void> {
-  const csrfToken = getCsrfToken();
+  const csrfToken = readCsrfToken();
   const response = await fetch(`/api/academic/${resource}`, {
     method: 'PUT',
     credentials: 'include',

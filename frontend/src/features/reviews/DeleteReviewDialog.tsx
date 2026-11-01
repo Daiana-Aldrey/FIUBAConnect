@@ -1,3 +1,4 @@
+import { readCsrfToken } from '../../api/csrf';
 import { useEffect, useRef, useState } from 'react';
 import { periodLabel, type Review } from './types';
 import './review-form.css';
@@ -21,10 +22,10 @@ export default function DeleteReviewDialog({ review, subjectName, sectionCode, o
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError('');
     try {
-      const token = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+      const csrfToken = readCsrfToken();
       const response = await fetch(`/api/reviews/${review.id}`, {
         method: 'DELETE', credentials: 'include',
-        headers: token ? { 'X-XSRF-TOKEN': decodeURIComponent(token[1]) } : {},
+        headers: csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {},
       });
       if (!response.ok) {
         const messages: Record<number, string> = {

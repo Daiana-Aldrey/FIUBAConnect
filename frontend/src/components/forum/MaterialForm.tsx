@@ -1,3 +1,4 @@
+import { readCsrfToken } from '../../api/csrf';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -15,11 +16,6 @@ type ForumsResponse = {
 };
 
 type Topic = { id: number; name: string };
-
-function readCsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
 
 export default function MaterialForm({
   preselectedSubjectCode,

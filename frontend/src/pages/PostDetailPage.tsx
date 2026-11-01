@@ -1,3 +1,4 @@
+import { readCsrfToken } from '../api/csrf';
 // src/pages/PostDetailPage.tsx
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
@@ -62,11 +63,6 @@ function getInitials(name: string) {
     .slice(0, 2)
     .map(part => part[0]?.toUpperCase())
     .join('');
-}
-
-function readCsrfToken() {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
 }
 
 function externalHref(url: string) {

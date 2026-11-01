@@ -1,3 +1,4 @@
+import { readCsrfToken } from '../../api/csrf';
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import RatingInput from './RatingInput';
 import { periodLabel, type Review } from './types';
@@ -27,10 +28,10 @@ export default function EditReviewForm({ review, subjectName, sectionCode, onCan
     const form = new FormData(event.currentTarget);
     inFlight.current = true; setSaving(true); setError('');
     try {
-      const token = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+      const csrfToken = readCsrfToken();
       const response = await fetch(`/api/reviews/${review.id}`, {
         method: 'PUT', credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(token ? { 'X-XSRF-TOKEN': decodeURIComponent(token[1]) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}) },
         body: JSON.stringify({ rating: Number(form.get('rating')), comment: comment.trim(),
           ...Object.fromEntries(dimensions.map(([key]) => [key, form.get(key) ? Number(form.get(key)) : null])),
         }),

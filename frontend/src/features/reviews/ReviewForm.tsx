@@ -1,3 +1,4 @@
+import { readCsrfToken } from '../../api/csrf';
 import SubjectSelect from '../../components/SubjectSelect';
 import { professorSurname } from './professorSurname';
 import RatingInput from './RatingInput';
@@ -40,10 +41,10 @@ export default function ReviewForm({ onCancel, onPublished }: {
     }
     inFlight.current = true; setSaving(true); setError('');
     try {
-      const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]*)/);
+      const csrfToken = readCsrfToken();
       const response = await fetch('/api/reviews', {
         method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : {}) },
+        headers: { 'Content-Type': 'application/json', ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}) },
         body: JSON.stringify({ subjectId: Number(subjectId), sectionId: selected,
           rating: Number(data.get('rating')), comment,
           ...Object.fromEntries(dimensions.map(([key]) => [key, data.get(key) ? Number(data.get(key)) : null])),

@@ -1,3 +1,4 @@
+import { csrfHeaders } from '../api/csrf';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
@@ -8,11 +9,6 @@ type NotificationDto = {
   createdAt: string;
   read: boolean;
 };
-
-function csrfHeaders(): HeadersInit {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? { 'X-XSRF-TOKEN': decodeURIComponent(match[1]) } : new Headers();
-}
 
 function formatDate(iso: string) {
   const d = new Date(iso);

@@ -431,6 +431,12 @@ body {
   border: 1px solid #fecaca;
 }
 
+.required-mark {
+  color: #dc2626;
+  font-weight: 700;
+  margin-left: 2px;
+}
+
 .opcional-tag {
   color: #1e40af;
   background-color: #eff6ff;

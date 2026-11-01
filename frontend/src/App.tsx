@@ -16,6 +16,11 @@ import { exchangeGateway } from './features/exchange/gateway';
 import Planificador from './pages/Planificador';
 import UniversityLifePage from './pages/UniversityLifePage';
 import ReviewsPage from './pages/ReviewsPage';
+import ForosPage from './pages/ForosPage';
+import ForumThreadPage from './pages/ForumThreadPage';
+import SubjectForumPage from './pages/SubjectForumPage';
+import PostDetailPage from './pages/PostDetailPage';
+import NotificationsPage from './pages/NotificationsPage';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -53,6 +58,11 @@ export default function App() {
           <Route path="/conexiones" element={<ConnectionsPage />} />
           <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
           <Route path="/planificador" element={<Planificador />} />
+          <Route path="/foros" element={<ForosPage />} />
+          <Route path="/foros/c/:professorshipId" element={<ForumThreadPage />} />
+          <Route path="/foros/m/:subjectCode" element={<SubjectForumPage />} />
+          <Route path="/foros/p/:postId" element={<PostDetailPage />} />
+          <Route path="/foros/notificaciones" element={<NotificationsPage />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
         </Route>
       </Route>

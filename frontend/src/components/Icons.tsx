@@ -122,6 +122,20 @@ export const ChevronDownIcon = ({ size = 20 }: IconProps) => (
   </svg>
 );
 
+export const ThumbsUpIcon = ({ size = 20 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M7 10v10H4a2 2 0 0 1-2-2v-6a2 2 0 0 1 2-2h3Z" />
+    <path d="M7 20h8.5a2 2 0 0 0 1.9-1.4l2-6A2 2 0 0 0 17.5 10H14l.8-4.1A2.4 2.4 0 0 0 12.5 3L7 10v10Z" />
+  </svg>
+);
+
+export const ThumbsDownIcon = ({ size = 20 }: IconProps) => (
+  <svg {...base(size)}>
+    <path d="M7 14V4H4a2 2 0 0 0-2 2v6a2 2 0 0 0 2 2h3Z" />
+    <path d="M7 4h8.5a2 2 0 0 1 1.9 1.4l2 6A2 2 0 0 1 17.5 14H14l.8 4.1A2.4 2.4 0 0 1 12.5 21L7 14V4Z" />
+  </svg>
+);
+
 // --- Adaptador Dinámico para usar por Nombre ---
 
 export type IconName =

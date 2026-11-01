@@ -12,7 +12,9 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
     : pathname === '/conexiones/cambio-comision' ? 'Cambio de comisión'
     : pathname === '/conexiones' ? 'Conexiones'
     : pathname === '/planificador' ? 'Planificador'
-    : pathname === '/agenda' ? 'Agenda' : title;
+    : pathname === '/agenda' ? 'Agenda'
+    : pathname === '/foros' ? 'Foros'
+    : title;
 
   return (
     <div className="app-shell">

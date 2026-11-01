@@ -1,5 +1,6 @@
-import { readCsrfToken } from '../../api/csrf';
-import { useEffect, useRef, useState } from 'react';
+import { deleteReview } from '../../api/reviews';
+import { useModalDialog } from '../../hooks/useModalDialog';
+import { useRef, useState } from 'react';
 import { periodLabel, type Review } from './types';
 import './review-form.css';
 import './delete-review.css';
@@ -7,26 +8,16 @@ import './delete-review.css';
 export default function DeleteReviewDialog({ review, subjectName, sectionCode, onCancel, onDeleted }: {
   review: Review; subjectName: string; sectionCode: string; onCancel: () => void; onDeleted: () => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
   const cancel = useRef<HTMLButtonElement>(null);
+  const dialog = useModalDialog(cancel);
   const inFlight = useRef(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  useEffect(() => {
-    const modal = dialog.current;
-    const previousOverflow = document.body.style.overflow;
-    modal?.showModal(); cancel.current?.focus(); document.body.style.overflow = 'hidden';
-    return () => { modal?.close(); document.body.style.overflow = previousOverflow; };
-  }, []);
   async function remove() {
     if (inFlight.current) return;
     inFlight.current = true; setBusy(true); setError('');
     try {
-      const csrfToken = readCsrfToken();
-      const response = await fetch(`/api/reviews/${review.id}`, {
-        method: 'DELETE', credentials: 'include',
-        headers: csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {},
-      });
+      const response = await deleteReview(review.id);
       if (!response.ok) {
         const messages: Record<number, string> = {
           401: 'Tu sesión venció. Volvé a iniciar sesión.',

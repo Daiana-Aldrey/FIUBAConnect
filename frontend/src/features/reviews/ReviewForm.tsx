@@ -1,31 +1,26 @@
-import { readCsrfToken } from '../../api/csrf';
+import { publishReview } from '../../api/reviews';
+import { ReviewRatingFields, ReviewCommentField } from './ReviewFields';
+import { readReviewValues } from './reviewFormValues';
+import { useModalDialog } from '../../hooks/useModalDialog';
 import SubjectSelect from '../../components/SubjectSelect';
 import { professorSurname } from './professorSurname';
-import RatingInput from './RatingInput';
-import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useRef, useState, type FormEvent } from 'react';
 import { periodLabel, type Period, type ReviewSubject, type ReviewSection } from './types';
 import { useReviewsResource } from './useReviewsResource';
 import './review-form.css';
 
 type SectionPeriod = { sectionId: number; period: Period };
-const dimensions = [ ['explanations', 'Explicaciones'], ['workload', 'Exigencia'], ['material', 'Material'], ['organization', 'Organización'] ] as const;
 
 export default function ReviewForm({ onCancel, onPublished }: {
   onCancel: () => void; onPublished: (subjectId: string, sectionId: string) => void;
 }) {
-  const dialog = useRef<HTMLDialogElement>(null);
+  const dialog = useModalDialog();
   const [subjectId, setSubjectId] = useState('');
   const [sectionId, setSectionId] = useState('');
   const [periodId, setPeriodId] = useState('');
   const subjects = useReviewsResource<ReviewSubject[]>('/api/reviews/subjects');
   const sections = useReviewsResource<ReviewSection[]>(subjectId ? `/api/reviews/subjects/${subjectId}/sections` : null);
   const periods = useReviewsResource<SectionPeriod[]>(sectionId ? `/api/reviews/subjects/${subjectId}/sections/${sectionId}/periods` : null);
-  useEffect(() => {
-    const modal = dialog.current;
-    const previousOverflow = document.body.style.overflow;
-    modal?.showModal(); document.body.style.overflow = 'hidden';
-    return () => { modal?.close(); document.body.style.overflow = previousOverflow; };
-  }, []);
   const [saving, setSaving] = useState(false);
   const inFlight = useRef(false);
   const [error, setError] = useState('');
@@ -41,15 +36,7 @@ export default function ReviewForm({ onCancel, onPublished }: {
     }
     inFlight.current = true; setSaving(true); setError('');
     try {
-      const csrfToken = readCsrfToken();
-      const response = await fetch('/api/reviews', {
-        method: 'POST', credentials: 'include',
-        headers: { 'Content-Type': 'application/json', ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}) },
-        body: JSON.stringify({ subjectId: Number(subjectId), sectionId: selected,
-          rating: Number(data.get('rating')), comment,
-          ...Object.fromEntries(dimensions.map(([key]) => [key, data.get(key) ? Number(data.get(key)) : null])),
-        }),
-      });
+      const response = await publishReview({ subjectId: Number(subjectId), sectionId: selected, ...readReviewValues(data, comment) });
       if (!response.ok) {
         const messages: Record<number, string> = {
           400: 'Revisá el período, el comentario y las valoraciones (de 1 a 5).',
@@ -107,22 +94,9 @@ export default function ReviewForm({ onCancel, onPublished }: {
           {subjectId && !sections.loading && !sections.error && sections.data?.length === 0 && <p>No hay comisiones registradas para esta materia.</p>}
           {sectionId && !periods.loading && !periods.error && periods.data?.length === 0 && <p>No hay períodos de cursada disponibles para esta comisión.</p>}
         </section>
-        <section className="review-form-section" aria-labelledby="review-rating-title">
-          <h3 id="review-rating-title">¿Cómo fue tu experiencia?</h3>
-          <div className="review-general-rating"><RatingInput name="rating" label="Valoración general" required /></div>
-          <div className="review-compose-grid review-dimension-grid">
-            {dimensions.map(([key,label]) => <RatingInput key={key} name={key} label={label} />)}
-          </div>
-        </section>
-        <section className="review-form-section">
-          <label>Tu experiencia en palabras <span className="review-optional">Opcional</span>
-            <textarea name="comment" value={commentText} onChange={event => setCommentText(event.target.value)} maxLength={3000} rows={4} placeholder="¿Qué te habría gustado saber antes de cursar?" aria-describedby="review-comment-help review-comment-count" />
-          </label>
-          <div className="review-comment-meta">
-            <span id="review-comment-count" className="review-comment-count" aria-live="polite" aria-atomic="true">{commentText.length}/3000 caracteres</span>
-          </div>
-          <p className="review-publishing-note">Se publicará con tu nombre e inicial del apellido. Las reviews son opiniones de estudiantes, no información oficial.</p>
-        </section>
+        <ReviewRatingFields id="review-rating-title" title="¿Cómo fue tu experiencia?" />
+        <ReviewCommentField countId="review-comment-count" value={commentText} onChange={setCommentText}
+          placeholder="¿Qué te habría gustado saber antes de cursar?" publishingNote />
       </fieldset>
       {catalogError && <div role="alert" className="review-form-error"><p>{catalogError}</p><button type="button" onClick={retryCatalog} disabled={saving}>Reintentar</button></div>}
       {error && <p role="alert" className="review-form-error">{error}</p>}

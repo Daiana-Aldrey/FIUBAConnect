@@ -23,10 +23,6 @@ spring:
       ddl-auto: validate
     properties:
       hibernate:
-        # NO fijar jdbc.time_zone: las columnas TIME (section_schedules, eventos de
-        # calendario) guardan hora de pared de Argentina. Con time_zone=UTC Hibernate
-        # desplazaba los LocalTime según la zona de la JVM (19:00 -> 22:00).
-        # Los instantes (TIMESTAMPTZ / OffsetDateTime) son absolutos y no dependen de esto.
         format_sql: false
         jdbc.batch_size: 30
         order_inserts: true

@@ -102,3 +102,68 @@ INSERT INTO academic_catalog_reviews (career_code, plan_code, verified) VALUES
 INSERT INTO academic_periods (year, semester, start_date, end_date)
 VALUES (2026, 2, DATE '2026-08-01', DATE '2026-12-31')
 ON CONFLICT (year, semester) DO NOTHING;
+
+-- Ajustes finales del catálogo del Plan 2023.
+UPDATE academic_subjects
+SET total_hours = credits * 16
+WHERE career_code = '036'
+  AND plan_code = '2023'
+  AND total_hours = 0;
+
+UPDATE academic_subjects
+SET requires_cbc = TRUE
+WHERE career_code = '036'
+  AND plan_code = '2023'
+  AND code IN ('CB001', 'TB021', 'TB022', 'CB002');
+
+DELETE FROM academic_prerequisites
+WHERE career_code = '036'
+  AND plan_code = '2023'
+  AND subject_code IN ('CB001', 'TB021', 'TB022', 'CB002')
+  AND required_code IN ('03', '24', '40', '62', '66', '90');
+
+-- ---------------------------------------------------------------------------
+-- Foros de prueba
+--
+-- Se mantienen como "Otros foros de FIUBA" porque no se vinculan a una
+-- cursada del usuario. Sirven para probar navegación, filtros, publicaciones
+-- y valoración desde una instalación local.
+-- ---------------------------------------------------------------------------
+
+INSERT INTO forum_subjects (code, name) VALUES
+    ('TEST-ALGO', 'Algoritmos y Estructuras de Datos I'),
+    ('TEST-BDD', 'Bases de Datos'),
+    ('TEST-ARQ', 'Arquitectura de Computadoras'),
+    ('TEST-GEST', 'Gestión del Desarrollo de Sistemas');
+
+INSERT INTO professorships (subject_code, name) VALUES
+    ('TEST-ALGO', 'Cátedra de prueba Algoritmos'),
+    ('TEST-BDD', 'Cátedra de prueba Bases de Datos'),
+    ('TEST-ARQ', 'Cátedra de prueba Arquitectura'),
+    ('TEST-GEST', 'Cátedra de prueba Gestión');
+
+INSERT INTO professorship_professors (professorship_id, professor_name)
+SELECT id, professor_name
+FROM (
+    SELECT id, 'Docente de prueba Algoritmos' AS professor_name
+    FROM professorships WHERE subject_code = 'TEST-ALGO'
+    UNION ALL
+    SELECT id, 'Docente de prueba Bases de Datos'
+    FROM professorships WHERE subject_code = 'TEST-BDD'
+    UNION ALL
+    SELECT id, 'Docente de prueba Arquitectura'
+    FROM professorships WHERE subject_code = 'TEST-ARQ'
+    UNION ALL
+    SELECT id, 'Docente de prueba Gestión'
+    FROM professorships WHERE subject_code = 'TEST-GEST'
+) AS test_professors;
+
+INSERT INTO topics (subject_code, name, position) VALUES
+    ('TEST-ALGO', 'Recursión', 1),
+    ('TEST-ALGO', 'Estructuras lineales', 2),
+    ('TEST-BDD', 'Modelo relacional', 1),
+    ('TEST-BDD', 'SQL', 2),
+    ('TEST-ARQ', 'Procesadores', 1),
+    ('TEST-ARQ', 'Memoria', 2),
+    ('TEST-GEST', 'Requerimientos', 1),
+    ('TEST-GEST', 'Metodologías ágiles', 2);

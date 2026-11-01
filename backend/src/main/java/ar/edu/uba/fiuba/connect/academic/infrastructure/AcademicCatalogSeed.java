@@ -55,6 +55,7 @@ public class AcademicCatalogSeed implements CommandLineRunner {
                     item.path("code").asText(),
                     item.path("name").asText(),
                     item.path("credits").asInt(),
+                    item.path("total_hours").asInt(),
                     item.path("min_approved_credits").asInt(),
                     item.path("is_cbc").asBoolean(),
                     item.path("requires_cbc").asBoolean(),
@@ -64,9 +65,9 @@ public class AcademicCatalogSeed implements CommandLineRunner {
 
         db.batchUpdate("""
                 INSERT INTO academic_subjects
-                    (career_code, plan_code, code, name, credits, min_approved_credits,
+                    (career_code, plan_code, code, name, credits, total_hours, min_approved_credits,
                      is_cbc, requires_cbc, category)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, subjects);
 
         List<Object[]> prerequisites = new ArrayList<>();

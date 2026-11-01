@@ -3,7 +3,7 @@
 -- ============================================================================
 -- Reemplaza el historial completo de migraciones (V20261016120000 …
 -- V20261028130000), que pasan a vivir solo en git. Contiene el estado FINAL de
--- las 23 tablas, sin ALTER intermedios, sin renombres y sin datos sembrados
+-- las 33 tablas, sin ALTER intermedios, sin renombres y sin datos sembrados
 -- (los datos de estructura están en V2__init_data.sql; el catálogo del Plan
 -- 2023 lo carga AcademicCatalogSeed desde academic_catalog_2023.json).
 --
@@ -20,6 +20,7 @@
 --   * Índices que faltaban en columnas FK (Postgres no los crea solo).
 --
 -- REQUIERE BASE VACÍA: make reset && make boot
+-- El esquema de foros también está consolidado en esta migración.
 -- ============================================================================
 
 
@@ -163,6 +164,7 @@ CREATE TABLE academic_subjects (
     min_approved_credits INTEGER      NOT NULL DEFAULT 0 CHECK (min_approved_credits >= 0),
     is_cbc               BOOLEAN      NOT NULL DEFAULT FALSE,
     requires_cbc         BOOLEAN      NOT NULL DEFAULT FALSE,
+    total_hours          INTEGER      NOT NULL DEFAULT 0 CHECK (total_hours >= 0),
     category             VARCHAR(100) NOT NULL DEFAULT 'Sin clasificar',
     PRIMARY KEY (career_code, plan_code, code),
     UNIQUE (id),
@@ -326,3 +328,124 @@ CREATE TABLE exchange_matches (
     created_at   TIMESTAMPTZ  NOT NULL DEFAULT now(),
     CONSTRAINT exchange_matches_order CHECK (request_a_id < request_b_id)
 );
+-- Forum academic subjects canonical
+CREATE TABLE forum_subjects (
+    code VARCHAR(20) PRIMARY KEY,
+    name VARCHAR(160) NOT NULL
+);
+
+-- Mapping from catalog subject code to forum subject
+CREATE TABLE forum_subject_codes (
+    code VARCHAR(20) PRIMARY KEY,
+    forum_subject_code VARCHAR(20) NOT NULL REFERENCES forum_subjects(code) ON DELETE CASCADE
+);
+
+CREATE INDEX idx_forum_subject_codes_forum_subject_code ON forum_subject_codes (forum_subject_code);
+
+-- Professorships per forum subject
+CREATE TABLE professorships (
+    id BIGSERIAL PRIMARY KEY,
+    subject_code VARCHAR(20) NOT NULL REFERENCES forum_subjects(code) ON DELETE CASCADE,
+    name VARCHAR(120) NOT NULL,
+    UNIQUE (subject_code, name),
+    UNIQUE (id, subject_code)
+);
+
+CREATE INDEX idx_professorships_subject_code ON professorships (subject_code);
+
+-- Professors per professorship (name only)
+CREATE TABLE professorship_professors (
+    professorship_id BIGINT NOT NULL REFERENCES professorships(id) ON DELETE CASCADE,
+    professor_name VARCHAR(150) NOT NULL,
+    PRIMARY KEY (professorship_id, professor_name)
+);
+
+-- Topics per forum subject
+CREATE TABLE topics (
+    id BIGSERIAL PRIMARY KEY,
+    subject_code VARCHAR(20) NOT NULL REFERENCES forum_subjects(code) ON DELETE CASCADE,
+    name VARCHAR(120) NOT NULL,
+    position INT NOT NULL DEFAULT 0,
+    UNIQUE (subject_code, name),
+    UNIQUE (id, subject_code)
+);
+
+CREATE INDEX idx_topics_subject_code ON topics (subject_code);
+
+-- Posts
+CREATE TABLE posts (
+    id BIGSERIAL PRIMARY KEY,
+    author_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(10) NOT NULL,
+    subject_code VARCHAR(20) NOT NULL,
+    professorship_id BIGINT NULL,
+    topic_id BIGINT NOT NULL,
+    title VARCHAR(200) NOT NULL,
+    body TEXT NOT NULL,
+    material_kind VARCHAR(20) NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    FOREIGN KEY (professorship_id, subject_code) REFERENCES professorships(id, subject_code),
+    FOREIGN KEY (topic_id, subject_code) REFERENCES topics(id, subject_code),
+    CHECK (type IN ('QUESTION','MATERIAL')),
+    CHECK (type <> 'QUESTION' OR (professorship_id IS NOT NULL AND material_kind IS NULL)),
+    CHECK (type <> 'MATERIAL' OR material_kind IN ('APUNTE','EJERCICIO_RESUELTO','RESUMEN','EXAMEN_RESUELTO','OTRO')),
+    CHECK (btrim(title) <> ''),
+    CHECK (btrim(body) <> '' AND char_length(body) <= 4000)
+);
+
+CREATE INDEX idx_posts_author_id ON posts (author_id);
+CREATE INDEX idx_posts_subject_prof_topic_created ON posts (subject_code, professorship_id, topic_id, created_at DESC);
+CREATE INDEX idx_posts_subject_topic_type_created ON posts (subject_code, topic_id, type, created_at DESC);
+
+-- Links for material posts
+CREATE TABLE post_links (
+    id BIGSERIAL PRIMARY KEY,
+    post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    url VARCHAR(2048) NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (url ~* '^https?://')
+);
+
+CREATE INDEX idx_post_links_post_id ON post_links (post_id);
+
+-- Comments
+CREATE TABLE comments (
+    id BIGSERIAL PRIMARY KEY,
+    post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    author_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    body TEXT NOT NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (btrim(body) <> '' AND char_length(body) <= 2000)
+);
+
+CREATE INDEX idx_comments_post_id_created ON comments (post_id, created_at);
+CREATE INDEX idx_comments_author_id ON comments (author_id);
+
+-- Material ratings (useful votes)
+CREATE TABLE material_ratings (
+    post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    PRIMARY KEY (post_id, user_id)
+);
+
+CREATE INDEX idx_material_ratings_user_id ON material_ratings (user_id);
+
+-- Notifications for post comments
+CREATE TABLE notifications (
+    id BIGSERIAL PRIMARY KEY,
+    user_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    type VARCHAR(30) NOT NULL,
+    actor_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+    post_id BIGINT NOT NULL REFERENCES posts(id) ON DELETE CASCADE,
+    comment_id BIGINT NOT NULL REFERENCES comments(id) ON DELETE CASCADE,
+    read_at TIMESTAMPTZ NULL,
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CHECK (type IN ('POST_COMMENTED'))
+);
+
+CREATE INDEX idx_notifications_user_created ON notifications (user_id, created_at DESC);
+CREATE INDEX idx_notifications_user_unread ON notifications (user_id) WHERE read_at IS NULL;
+CREATE INDEX idx_notifications_actor_id ON notifications (actor_id);
+CREATE INDEX idx_notifications_post_id ON notifications (post_id);
+CREATE INDEX idx_notifications_comment_id ON notifications (comment_id);

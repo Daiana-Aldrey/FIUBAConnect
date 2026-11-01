@@ -16,6 +16,8 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @Testcontainers
@@ -92,6 +94,48 @@ class ReviewsIntegrationTest {
         mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + recent).param("size", "1000").with(oidcLogin())).andExpect(status().isBadRequest());
         mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + recent).param("sort", "unknown").with(oidcLogin())).andExpect(status().isBadRequest());
         mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "9223372036854775807").with(oidcLogin())).andExpect(status().isNotFound());
+    }
+
+    @Test void publishesWithSessionAuthorAndRejectsDuplicates() throws Exception {
+        long subject = subject();
+        long section = section(subject, "01", 2000);
+        long author = db.queryForObject("INSERT INTO users (google_id) VALUES ('writer') RETURNING id", Long.class);
+        String body = "{\"subjectId\":" + subject + ",\"sectionId\":" + section + ",\"rating\":4,\"comment\":\" Buena cursada \"}";
+        mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
+            .contentType("application/json").content(body)).andExpect(status().isCreated());
+        org.junit.jupiter.api.Assertions.assertEquals(author, db.queryForObject("SELECT author_id FROM section_reviews WHERE section_id=?", Long.class, section));
+        org.junit.jupiter.api.Assertions.assertEquals("Buena cursada", db.queryForObject("SELECT comment FROM section_reviews WHERE section_id=?", String.class, section));
+        mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
+            .contentType("application/json").content(body)).andExpect(status().isConflict());
+        org.junit.jupiter.api.Assertions.assertEquals(1, db.queryForObject("SELECT count(*) FROM section_reviews WHERE section_id=?", Integer.class, section));
+    }
+
+    @Test void publishingRequiresSessionCsrfAndValidInput() throws Exception {
+        long subject = subject(); long section = section(subject, "01", 2000);
+        db.update("INSERT INTO users (google_id) VALUES ('writer')");
+        String body = "{\"subjectId\":" + subject + ",\"sectionId\":" + section + ",\"rating\":4,\"comment\":\"Buena cursada\"}";
+        mvc.perform(post("/reviews").with(csrf()).contentType("application/json").content(body)).andExpect(status().isUnauthorized());
+        mvc.perform(post("/reviews").with(oidcLogin()).contentType("application/json").content(body)).andExpect(status().isForbidden());
+        for (String invalid : new String[] { body.replace("\"rating\":4", "\"rating\":6"),
+                body.replace("Buena cursada", "   "), body.replace("\"subjectId\":" + subject, "\"subjectId\":9223372036854775807") }) {
+            mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
+                .contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+        }
+        org.junit.jupiter.api.Assertions.assertEquals(0, db.queryForObject("SELECT count(*) FROM section_reviews WHERE section_id=?", Integer.class, section));
+    }
+
+    @Test void listsActualHistoricalPeriodsAndExcludesFutureCourses() throws Exception {
+        long subject = subject(); long old = section(subject, "01", 2000);
+        section(subject, "01", 1999); long future = section(subject, "01", 2099);
+        section(subject, "02", 2000);
+        mvc.perform(get("/reviews/subjects/{subject}/sections/{section}/periods", subject, future).with(oidcLogin()))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(2))
+            .andExpect(jsonPath("$[0].sectionId").value(old))
+            .andExpect(jsonPath("$[0].period.year").value(2000));
+        db.update("INSERT INTO users (google_id) VALUES ('writer')");
+        mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
+            .contentType("application/json").content("{\"subjectId\":" + subject + ",\"sectionId\":" + future + ",\"rating\":4,\"comment\":\"Experiencia\"}"))
+            .andExpect(status().isBadRequest());
     }
 
     private long subject() {

@@ -43,6 +43,28 @@ class CommunityGuideIntegrationTest {
   mvc.perform(get("/reviews").param("subjectId",""+subject).param("sectionId",""+latest).with(oidcLogin()))
    .andExpect(status().isOk()).andExpect(jsonPath("$.summary.count").value(0));
  }
+ @Test void subjectOverviewListsAllDocumentChairsWithoutRequiringOfferings() throws Exception {
+  long subject=subject("2023");
+  var document=new GuideParser().parse("<h2>Prueba (ZZ901)</h2><p>General</p><h4>Schmidt</h4><p>A</p><h4>Buchwald</h4><p>B</p><h4>Juarez</h4><p>C</p><h4>Mendez</h4><p>D</p><h2>Otra (ZZ902)</h2><h4>No incluir</h4><p>E</p>");
+  when(source.read()).thenReturn(new GuideModel.Snapshot("available",Instant.now(),document));
+  mvc.perform(get("/reviews/community").param("subjectId",""+subject).with(oidcLogin()))
+   .andExpect(status().isOk()).andExpect(jsonPath("$.matchStatus").value("subject_overview"))
+   .andExpect(jsonPath("$.general.blocks[0].text").value("General"))
+   .andExpect(jsonPath("$.chairs.length()").value(4)).andExpect(jsonPath("$.chairs[0].title").value("Schmidt"))
+   .andExpect(jsonPath("$.chair").doesNotExist());
+ }
+ @Test void subjectOverviewValidatesScopeMissingSubjectAndSourceFailure() throws Exception {
+  mvc.perform(get("/reviews/community").param("subjectId","9223372036854775807").with(oidcLogin())).andExpect(status().isNotFound());
+  long other=subject("guide-test");
+  mvc.perform(get("/reviews/community").param("subjectId",""+other).with(oidcLogin())).andExpect(jsonPath("$.matchStatus").value("unsupported_plan"));
+  verifyNoInteractions(source);
+  long subject=subject("2023");
+  when(source.read()).thenReturn(new GuideModel.Snapshot("unavailable",null,null));
+  mvc.perform(get("/reviews/community").param("subjectId",""+subject).with(oidcLogin())).andExpect(status().isOk()).andExpect(jsonPath("$.status").value("unavailable"));
+  var document=new GuideParser().parse("<h2>Otra (ZZ902)</h2><p>Texto</p>");
+  when(source.read()).thenReturn(new GuideModel.Snapshot("available",Instant.now(),document));
+  mvc.perform(get("/reviews/community").param("subjectId",""+subject).with(oidcLogin())).andExpect(jsonPath("$.matchStatus").value("subject_not_found"));
+ }
  @Test void doesNotAssociateAnotherPlan() throws Exception {
   long subject=subject("guide-test");long section=section(subject,2000);
   mvc.perform(get("/reviews/community").param("subjectId",""+subject).param("sectionId",""+section).with(oidcLogin()))

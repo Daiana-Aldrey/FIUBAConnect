@@ -15,8 +15,7 @@ public final class GuideMatcher {
     }
     static String chairName(String title) { return title.replaceAll("\\[[^]]*]", "").replaceAll("\\([^)]*\\)", "").trim(); }
     public static Match match(Document document, String code, String courseCode, List<String> professors, CommunityGuideProperties properties) {
-        String sourceCode = properties.getSubjectAliases().getOrDefault(code, code).toUpperCase(Locale.ROOT);
-        var subjects = document.subjects().stream().filter(subject -> subject.code().equals(sourceCode)).toList();
+        var subjects = subjects(document, code, properties);
         if (subjects.isEmpty()) return new Match("subject_not_found", null, null);
         if (subjects.size() != 1) return new Match("ambiguous_subject", null, null);
         Subject subject = subjects.getFirst();
@@ -27,6 +26,10 @@ public final class GuideMatcher {
         if (candidates.size() > 1) return new Match("ambiguous_chair", subject.general(), null);
         if (candidates.isEmpty()) return new Match(subject.chairs().isEmpty() ? "general_only" : "chair_not_found", subject.general(), null);
         return new Match("matched", subject.general(), candidates.getFirst());
+    }
+    static List<Subject> subjects(Document document, String code, CommunityGuideProperties properties) {
+        String sourceCode = properties.getSubjectAliases().getOrDefault(code, code).toUpperCase(Locale.ROOT);
+        return document.subjects().stream().filter(subject -> subject.code().equals(sourceCode)).toList();
     }
     private static boolean matchesTeachers(String heading, List<String> professors) {
         var names = Arrays.stream(chairName(heading).split("[-â€“â€”/&]|(?i)\\s+y\\s+"))

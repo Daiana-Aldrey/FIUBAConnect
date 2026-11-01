@@ -1,3 +1,4 @@
+import CommunityGuideCard from '../features/reviews/CommunityGuideCard';
 import SubjectSelect from '../components/SubjectSelect';
 import { professorSurname } from '../features/reviews/professorSurname';
 import { useState } from 'react';
@@ -70,11 +71,13 @@ export default function ReviewsPage() {
       }} />}
     {error && <div className="reviews-error" role="alert"><p>{error}</p><button type="button" onClick={retry}>Reintentar</button></div>}
     {loading && <p className="reviews-loading" role="status">Cargando {subjects.loading ? 'materias' : sections.loading ? 'cátedras' : 'reviews'}…</p>}
-    {!loading && !error && !result.data && <div className="reviews-card reviews-welcome">
+    {subjectId && <CommunityGuideCard key={`${subjectId}:${sectionId}`} subjectId={subjectId} sectionId={sectionId || undefined} />}
+    {!loading && !error && !result.data && !subjectId && <div className="reviews-card reviews-welcome">
       <span className="reviews-welcome-icon"><HomeIcon name="message" size={26} /></span>
       <h2>{!subjects.data?.length ? 'Todavía no hay oferta académica disponible' : subjectId && !sections.data?.length ? 'Esta materia no tiene comisiones registradas' : sectionId ? 'Sin información disponible' : 'Elegí la cursada que querés conocer'}</h2>
       <p>{!subjects.data?.length ? 'Las materias aparecerán cuando se cargue su oferta en el sistema.' : 'Seleccioná una materia y una cátedra para consultar sus valoraciones y comentarios.'}</p>
     </div>}
+    {subjectId && !sectionId && !loading && !error && <p className="reviews-muted">Seleccioná una comisión para consultar las valoraciones y reviews de FIUBA Connect.</p>}
     {result.data && !error && <div className="reviews-layout">
       <ReviewOverview result={result.data} />
       <ReviewList result={result.data} sort={sort} onSort={value => { setSort(value); setPage(0); }} onPage={setPage} onEdit={review => { setPublished(false); setDeleted(false); setEditSaved(false); setEditing(review); }} onDelete={review => { setPublished(false); setEditSaved(false); setDeleted(false); setDeleting(review); }} />

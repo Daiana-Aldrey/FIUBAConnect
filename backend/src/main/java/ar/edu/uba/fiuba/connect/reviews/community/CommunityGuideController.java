@@ -19,9 +19,12 @@ public class CommunityGuideController {
     }
     private record Offering(String subjectCode, String careerCode, String planCode, String courseCode, List<String> professors) {}
     @GetMapping
-    public View get(@RequestParam long subjectId, @RequestParam long sectionId) {
-        if (subjectId <= 0 || sectionId <= 0) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
-        var offerings = db.query("""
+    public View get(@RequestParam long subjectId, @RequestParam(required = false) Long sectionId) {
+        if (subjectId <= 0 || (sectionId != null && sectionId <= 0)) throw new ResponseStatusException(HttpStatus.BAD_REQUEST);
+        var offerings = sectionId == null
+            ? db.query("SELECT code,career_code,plan_code FROM academic_subjects WHERE id=?",
+                (rs,row) -> new Offering(rs.getString(1),rs.getString(2),rs.getString(3),null,List.of()), subjectId)
+            : db.query("""
             SELECT s.code,s.career_code,s.plan_code,cs.course_code,
                 ARRAY(SELECT professor FROM section_professors WHERE section_id=cs.id ORDER BY professor) AS professors
             FROM course_sections chosen JOIN academic_subjects s ON s.id=chosen.subject_id
@@ -36,6 +39,15 @@ public class CommunityGuideController {
             return new View("available", null, properties.sourceUrl(), "unsupported_plan", null, null);
         Snapshot snapshot = source.read();
         if (snapshot.document() == null) return new View("unavailable", snapshot.fetchedAt(), properties.sourceUrl(), "unavailable", null, null);
+        if (sectionId == null) {
+            var subjects = GuideMatcher.subjects(snapshot.document(), offering.subjectCode(), properties);
+            if (subjects.size() != 1)
+                return new View(snapshot.status(), snapshot.fetchedAt(), properties.sourceUrl(),
+                    subjects.isEmpty() ? "subject_not_found" : "ambiguous_subject", null, null);
+            Subject subject = subjects.getFirst();
+            return new View(snapshot.status(), snapshot.fetchedAt(), properties.sourceUrl(),
+                "subject_overview", subject.general(), null, subject.chairs());
+        }
         var match = GuideMatcher.match(snapshot.document(), offering.subjectCode(), offering.courseCode(), offering.professors(), properties);
         return new View(snapshot.status(), snapshot.fetchedAt(), properties.sourceUrl(), match.status(), match.general(), match.chair());
     }

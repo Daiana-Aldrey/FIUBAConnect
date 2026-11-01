@@ -13,5 +13,9 @@ public final class GuideModel {
     public record Document(List<Subject> subjects) {}
     public record Snapshot(String status, Instant fetchedAt, Document document) {}
     public record View(String status, Instant fetchedAt, String sourceUrl, String matchStatus,
-                       Content general, Content chair) {}
+                       Content general, Content chair, List<Content> chairs) {
+        public View(String status, Instant fetchedAt, String sourceUrl, String matchStatus, Content general, Content chair) {
+            this(status, fetchedAt, sourceUrl, matchStatus, general, chair, List.of());
+        }
+    }
 }

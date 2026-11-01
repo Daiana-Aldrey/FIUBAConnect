@@ -17,6 +17,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -148,6 +149,67 @@ class ReviewsIntegrationTest {
         mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("blank-comment"))).with(csrf())
             .contentType("application/json").content(body.replace("}", ",\"comment\":\"   \"}"))).andExpect(status().isCreated());
         org.junit.jupiter.api.Assertions.assertEquals(2, db.queryForObject("SELECT count(*) FROM section_reviews WHERE section_id=? AND comment=''", Integer.class, section));
+    }
+
+    @Test void marksOnlyOwnReviewsAndReturnsIndividualRatings() throws Exception {
+        long subject = subject(); long section = section(subject, "01", 2000);
+        long owner = db.queryForObject("INSERT INTO users (google_id) VALUES ('owner') RETURNING id", Long.class);
+        review(section, 4, "Mía", owner);
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + section)
+            .with(oidcLogin().idToken(token -> token.subject("owner"))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$.reviews[0].mine").value(true))
+            .andExpect(jsonPath("$.reviews[0].explanations").value(4))
+            .andExpect(jsonPath("$.reviews[0].material").doesNotExist());
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + section)
+            .with(oidcLogin().idToken(token -> token.subject("stranger"))))
+            .andExpect(jsonPath("$.reviews[0].mine").value(false));
+        db.update("UPDATE section_reviews SET author_id=NULL WHERE section_id=?", section);
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + section)
+            .with(oidcLogin().idToken(token -> token.subject("owner"))))
+            .andExpect(jsonPath("$.reviews[0].mine").value(false));
+    }
+
+    @Test void ownerCanEditRatingsAndClearCommentWithoutChangingCourseOrDate() throws Exception {
+        long subject = subject(); long section = section(subject, "01", 2000);
+        long owner = db.queryForObject("INSERT INTO users (google_id) VALUES ('owner') RETURNING id", Long.class);
+        review(section, 4, "Original", owner);
+        long id = db.queryForObject("SELECT id FROM section_reviews WHERE section_id=?", Long.class, section);
+        var createdAt = db.queryForObject("SELECT created_at FROM section_reviews WHERE id=?", java.time.OffsetDateTime.class, id);
+        mvc.perform(put("/reviews/{id}", id).with(oidcLogin().idToken(token -> token.subject("owner"))).with(csrf())
+            .contentType("application/json").content("{\"rating\":5,\"material\":3,\"comment\":\"   \"}"))
+            .andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertEquals(section, db.queryForObject("SELECT section_id FROM section_reviews WHERE id=?", Long.class, id));
+        org.junit.jupiter.api.Assertions.assertEquals(owner, db.queryForObject("SELECT author_id FROM section_reviews WHERE id=?", Long.class, id));
+        org.junit.jupiter.api.Assertions.assertEquals(createdAt, db.queryForObject("SELECT created_at FROM section_reviews WHERE id=?", java.time.OffsetDateTime.class, id));
+        org.junit.jupiter.api.Assertions.assertEquals(1, db.queryForObject("SELECT count(*) FROM section_reviews WHERE section_id=?", Integer.class, section));
+        mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + section)
+            .with(oidcLogin().idToken(token -> token.subject("owner"))))
+            .andExpect(jsonPath("$.summary.rating").value(5.0))
+            .andExpect(jsonPath("$.summary.material").value(3.0))
+            .andExpect(jsonPath("$.summary.explanations").doesNotExist())
+            .andExpect(jsonPath("$.reviews[0].comment").value(""));
+    }
+
+    @Test void editingRequiresOwnerSessionCsrfAndValidValues() throws Exception {
+        long subject = subject(); long section = section(subject, "01", 2000);
+        long owner = db.queryForObject("INSERT INTO users (google_id) VALUES ('owner') RETURNING id", Long.class);
+        db.update("INSERT INTO users (google_id) VALUES ('stranger')");
+        review(section, 4, "Original", owner);
+        long id = db.queryForObject("SELECT id FROM section_reviews WHERE section_id=?", Long.class, section);
+        String valid = "{\"rating\":5,\"comment\":\"Cambio\"}";
+        mvc.perform(put("/reviews/{id}", id).with(csrf()).contentType("application/json").content(valid)).andExpect(status().isUnauthorized());
+        mvc.perform(put("/reviews/{id}", id).with(oidcLogin().idToken(token -> token.subject("owner")))
+            .contentType("application/json").content(valid)).andExpect(status().isForbidden());
+        mvc.perform(put("/reviews/{id}", id).with(oidcLogin().idToken(token -> token.subject("stranger"))).with(csrf())
+            .contentType("application/json").content(valid)).andExpect(status().isNotFound());
+        mvc.perform(put("/reviews/{id}", Long.MAX_VALUE).with(oidcLogin().idToken(token -> token.subject("owner"))).with(csrf())
+            .contentType("application/json").content(valid)).andExpect(status().isNotFound());
+        for (String invalid : new String[] { "{}", valid.replace("5", "0"), valid.replace("Cambio", "a".repeat(3001)), "{\"rating\":4,\"material\":6}" }) {
+            mvc.perform(put("/reviews/{id}", id).with(oidcLogin().idToken(token -> token.subject("owner"))).with(csrf())
+                .contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
+        }
+        org.junit.jupiter.api.Assertions.assertEquals("Original", db.queryForObject("SELECT comment FROM section_reviews WHERE id=?", String.class, id));
+        org.junit.jupiter.api.Assertions.assertEquals(4, db.queryForObject("SELECT rating FROM section_reviews WHERE id=?", Integer.class, id));
     }
 
     private long subject() {

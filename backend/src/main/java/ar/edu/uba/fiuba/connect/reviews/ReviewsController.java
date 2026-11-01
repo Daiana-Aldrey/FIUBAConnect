@@ -3,6 +3,8 @@ package ar.edu.uba.fiuba.connect.reviews;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.web.bind.annotation.*;
 import java.util.List;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import static ar.edu.uba.fiuba.connect.reviews.ReviewsData.*;
 
 @RestController
@@ -19,7 +21,7 @@ public class ReviewsController {
     }
     @GetMapping public Result load(@RequestParam long subjectId, @RequestParam long sectionId,
             @RequestParam(defaultValue="recent") String sort, @RequestParam(defaultValue="0") int page,
-            @RequestParam(defaultValue="10") int size) {
-        return service.load(subjectId, sectionId, sort, page, size);
+            @RequestParam(defaultValue="10") int size, @AuthenticationPrincipal OidcUser principal) {
+        return service.load(subjectId, sectionId, sort, page, size, principal == null ? null : principal.getSubject());
     }
 }

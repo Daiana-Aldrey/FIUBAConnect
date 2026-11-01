@@ -53,7 +53,7 @@ public class ReviewsService {
             subjectId, sectionId, LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires")));
     }
 
-    public Result load(long subjectId, long sectionId, String sort, int page, int size) {
+    public Result load(long subjectId, long sectionId, String sort, int page, int size, String googleId) {
         if (subjectId <= 0 || sectionId <= 0 || page < 0 || size < 1 || size > 50
                 || !(sort.equals("recent") || sort.equals("rating"))) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Filtros de reviews inválidos");
@@ -85,6 +85,8 @@ public class ReviewsService {
         LocalDate today = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
         var reviews = db.query("""
             SELECT r.id,r.rating,r.comment,r.created_at,p.year,p.semester,
+              r.explanations,r.workload,r.material,r.organization,
+              EXISTS (SELECT 1 FROM users u WHERE u.id=r.author_id AND u.google_id=?) AS mine,
               coalesce(nullif(trim(pd.first_name),''),'Estudiante') ||
                 CASE WHEN nullif(trim(pd.last_name),'') IS NULL THEN '' ELSE ' ' || left(trim(pd.last_name),1) || '.' END AS author
             FROM section_reviews r JOIN course_sections cs ON cs.id=r.section_id
@@ -93,7 +95,9 @@ public class ReviewsService {
             """ + order + " LIMIT ? OFFSET ?",
             (rs, row) -> new Review(rs.getLong("id"), rs.getString("author"), new Period(rs.getInt("year"), rs.getInt("semester")),
                 rs.getInt("rating"), rs.getString("comment"), ReviewAge.isOld(rs.getInt("year"), rs.getInt("semester"), today),
-                rs.getObject("created_at", OffsetDateTime.class)), subjectId, section.code(), size, (long) page * size);
+                rs.getObject("created_at", OffsetDateTime.class), rs.getBoolean("mine"),
+                rs.getObject("explanations", Integer.class), rs.getObject("workload", Integer.class),
+                rs.getObject("material", Integer.class), rs.getObject("organization", Integer.class)), googleId, subjectId, section.code(), size, (long) page * size);
         return new Result(section, summary, reviews, page, size, ReviewAge.OLD_AFTER_SEMESTERS);
     }
 }

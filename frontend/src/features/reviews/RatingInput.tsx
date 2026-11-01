@@ -1,7 +1,7 @@
 import { useState } from 'react';
 
-export default function RatingInput({ name, label, required = false }: { name: string; label: string; required?: boolean }) {
-  const [value, setValue] = useState(0);
+export default function RatingInput({ name, label, required = false, initialValue = 0 }: { name: string; label: string; required?: boolean; initialValue?: number }) {
+  const [value, setValue] = useState(initialValue);
   return <fieldset className="review-rating-input">
     <legend>{label} <span className={required ? 'review-required' : 'review-optional'}>{required ? 'Obligatorio' : 'Opcional'}</span></legend>
     <div className="review-rating-controls">

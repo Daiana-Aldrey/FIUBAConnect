@@ -3,14 +3,20 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
 import ReviewOverview from '../features/reviews/ReviewOverview';
+import DeleteReviewDialog from '../features/reviews/DeleteReviewDialog';
+import EditReviewForm from '../features/reviews/EditReviewForm';
 import ReviewForm from '../features/reviews/ReviewForm';
 import ReviewList from '../features/reviews/ReviewList';
 import { useReviewsResource } from '../features/reviews/useReviewsResource';
-import { type ReviewSubject, type ReviewSection, type ReviewsResult } from '../features/reviews/types';
+import { type Review, type ReviewSubject, type ReviewSection, type ReviewsResult } from '../features/reviews/types';
 import '../styles/connections.css';
 import '../styles/reviews.css';
 
 export default function ReviewsPage() {
+  const [deleting, setDeleting] = useState<Review | null>(null);
+  const [deleted, setDeleted] = useState(false);
+  const [editing, setEditing] = useState<Review | null>(null);
+  const [editSaved, setEditSaved] = useState(false);
   const [composing, setComposing] = useState(false);
   const [published, setPublished] = useState(false);
   const [subjectId, setSubjectId] = useState('');
@@ -31,12 +37,12 @@ export default function ReviewsPage() {
   return <div className="reviews-page">
     <Link className="connections-back" to="/vida-universitaria"><HomeIcon name="chevron-left" size={16} />Vida universitaria</Link>
     <header className="reviews-heading reviews-heading--actions"><div><p className="reviews-eyebrow">Comunidad FIUBA</p><h1>Reviews de cátedras</h1><p>Experiencias de estudiantes para elegir tu próxima cursada.</p></div>
-      <button type="button" className="review-primary review-add" onClick={() => { setPublished(false); setComposing(true); }}><span aria-hidden="true">＋</span> Agregar una review</button>
+      <button type="button" className="review-primary review-add" onClick={() => { setPublished(false); setDeleted(false); setEditSaved(false); setComposing(true); }}><span aria-hidden="true">＋</span> Agregar una review</button>
     </header>
     <div className="reviews-filters">
       <div className="reviews-subject"><label htmlFor="reviews-subject">Materia</label>
         <select id="reviews-subject" value={subjectId} disabled={composing || subjects.loading || !subjects.data?.length} onChange={event => {
-          setPublished(false); setSubjectId(event.target.value); setSectionId(''); setPage(0); setSort('recent');
+          setPublished(false); setDeleted(false); setEditSaved(false); setSubjectId(event.target.value); setSectionId(''); setPage(0); setSort('recent');
         }}>
           <option value="">Seleccioná una materia</option>
           {subjects.data?.map(subject => <option key={subject.id} value={subject.id}>{subject.name} · {subject.code} · {subject.career} · {subject.plan}</option>)}
@@ -44,13 +50,25 @@ export default function ReviewsPage() {
       </div>
       {sections.data && sections.data.length > 0 && <div className="reviews-section-options" role="group" aria-label="Cátedra o comisión">
         <span>Cátedra / comisión</span>
-        <div>{sections.data.map(section => <button type="button" key={section.id} disabled={composing} aria-pressed={sectionId === String(section.id)} onClick={() => { setPublished(false); setSectionId(String(section.id)); setPage(0); }}>Comisión {section.code}{professorSurname(section.professors) ? ` ${professorSurname(section.professors)}` : ''}</button>)}</div>
+        <div>{sections.data.map(section => <button type="button" key={section.id} disabled={composing} aria-pressed={sectionId === String(section.id)} onClick={() => { setPublished(false); setDeleted(false); setEditSaved(false); setSectionId(String(section.id)); setPage(0); }}>Comisión {section.code}{professorSurname(section.professors) ? ` ${professorSurname(section.professors)}` : ''}</button>)}</div>
       </div>}
     </div>
+    {deleted && <p role="status">Tu review se eliminó. Podés volver a publicar una experiencia para esa cursada.</p>}
+    {editSaved && <p role="status">Los cambios de tu review se guardaron.</p>}
     {published && <p role="status">Tu review se publicó. Ya forma parte de las valoraciones de la comisión.</p>}
     {composing && <ReviewForm onCancel={() => setComposing(false)} onPublished={(subject, section) => {
       setSubjectId(subject); setSectionId(section); setComposing(false); setPublished(true); setPage(0); setSort('recent'); result.retry();
     }} />}
+    {editing && <EditReviewForm key={editing.id} review={editing}
+      subjectName={subjects.data?.find(subject => String(subject.id) === subjectId)?.name ?? 'Materia seleccionada'}
+      sectionCode={sections.data?.find(section => String(section.id) === sectionId)?.code ?? result.data?.section.code ?? ''}
+      onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); setEditSaved(true); result.retry(); }} />}
+    {deleting && <DeleteReviewDialog review={deleting}
+      subjectName={subjects.data?.find(subject => String(subject.id) === subjectId)?.name ?? 'Materia seleccionada'}
+      sectionCode={sections.data?.find(section => String(section.id) === sectionId)?.code ?? result.data?.section.code ?? ''}
+      onCancel={() => setDeleting(null)} onDeleted={() => {
+        setDeleting(null); setDeleted(true); setPage(0); result.retry();
+      }} />}
     {error && <div className="reviews-error" role="alert"><p>{error}</p><button type="button" onClick={retry}>Reintentar</button></div>}
     {loading && <p className="reviews-loading" role="status">Cargando {subjects.loading ? 'materias' : sections.loading ? 'cátedras' : 'reviews'}…</p>}
     {!loading && !error && !result.data && <div className="reviews-card reviews-welcome">
@@ -60,7 +78,7 @@ export default function ReviewsPage() {
     </div>}
     {result.data && !error && <div className="reviews-layout">
       <ReviewOverview result={result.data} />
-      <ReviewList result={result.data} sort={sort} onSort={value => { setSort(value); setPage(0); }} onPage={setPage} />
+      <ReviewList result={result.data} sort={sort} onSort={value => { setSort(value); setPage(0); }} onPage={setPage} onEdit={review => { setPublished(false); setDeleted(false); setEditSaved(false); setEditing(review); }} onDelete={review => { setPublished(false); setEditSaved(false); setDeleted(false); setDeleting(review); }} />
     </div>}
   </div>;
 }

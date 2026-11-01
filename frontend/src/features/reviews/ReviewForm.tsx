@@ -53,7 +53,7 @@ export default function ReviewForm({ onCancel, onPublished }: {
           400: 'Revisá el período, el comentario y las valoraciones (de 1 a 5).',
           401: 'Tu sesión venció. Volvé a iniciar sesión.',
           403: 'No pudimos autorizar la publicación. Recargá la página e iniciá sesión nuevamente si es necesario.',
-          409: 'Ya publicaste una review para esta comisión y período.',
+          409: 'Ya publicaste una review para esta comisión y período, podes editarla',
         };
         throw new Error(messages[response.status] ?? 'No pudimos publicar la review. Intentá nuevamente.');
       }

@@ -1,13 +1,15 @@
 import RatingStars from './RatingStars';
-import { periodLabel, type ReviewsResult } from './types';
+import { periodLabel, type Review, type ReviewsResult } from './types';
 
 interface Props {
   result: ReviewsResult;
+  onDelete: (review: Review) => void;
+  onEdit: (review: Review) => void;
   sort: string;
   onSort: (sort: 'recent' | 'rating') => void;
   onPage: (page: number) => void;
 }
-export default function ReviewList({ result, sort, onSort, onPage }: Props) {
+export default function ReviewList({ result, sort, onSort, onPage, onEdit, onDelete }: Props) {
   const { summary, reviews, page, size } = result;
   const totalPages = Math.ceil(summary.count / size);
   return <section className="reviews-card reviews-comments" aria-labelledby="reviews-comments-title">
@@ -23,6 +25,7 @@ export default function ReviewList({ result, sort, onSort, onPage }: Props) {
         <header><span className="review-avatar" aria-hidden="true">{review.author.slice(0, 1).toUpperCase()}</span><div><strong>{review.author}</strong><span className="reviews-period">Cursó en {periodLabel(review.period)}</span></div><RatingStars value={review.rating} /></header>
         {review.old && <p className="review-old-badge">Review antigua · puede no estar vigente</p>}
         {review.comment?.trim() && <p className="review-comment">{review.comment}</p>}
+        {review.mine && <div className="review-own-actions"><span>Tu review</span><button type="button" onClick={() => onEdit(review)} aria-label={`Editar tu review de ${periodLabel(review.period)}`}>Editar</button><button type="button" className="review-delete-button" onClick={() => onDelete(review)} aria-label={`Eliminar tu review de ${periodLabel(review.period)}`}>Eliminar</button></div>}
       </article>
     </li>)}</ul> : <p className="reviews-empty">{summary.count ? 'No hay opiniones en esta página.' : 'Todavía no hay experiencias publicadas. Cuando estén disponibles, podrás consultarlas acá.'}</p>}
     {totalPages > 1 && <nav className="reviews-pagination" aria-label="Páginas de opiniones">

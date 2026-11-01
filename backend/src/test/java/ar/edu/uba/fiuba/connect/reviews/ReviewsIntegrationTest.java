@@ -117,7 +117,7 @@ class ReviewsIntegrationTest {
         mvc.perform(post("/reviews").with(csrf()).contentType("application/json").content(body)).andExpect(status().isUnauthorized());
         mvc.perform(post("/reviews").with(oidcLogin()).contentType("application/json").content(body)).andExpect(status().isForbidden());
         for (String invalid : new String[] { body.replace("\"rating\":4", "\"rating\":6"),
-                body.replace("Buena cursada", "   "), body.replace("\"subjectId\":" + subject, "\"subjectId\":9223372036854775807") }) {
+                body.replace("Buena cursada", "a".repeat(3001)), body.replace("\"subjectId\":" + subject, "\"subjectId\":9223372036854775807") }) {
             mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
                 .contentType("application/json").content(invalid)).andExpect(status().isBadRequest());
         }
@@ -136,6 +136,18 @@ class ReviewsIntegrationTest {
         mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
             .contentType("application/json").content("{\"subjectId\":" + subject + ",\"sectionId\":" + future + ",\"rating\":4,\"comment\":\"Experiencia\"}"))
             .andExpect(status().isBadRequest());
+    }
+
+    @Test void publishesWithoutCommentAndWithBlankComment() throws Exception {
+        long subject = subject();
+        long section = section(subject, "01", 2000);
+        db.update("INSERT INTO users (google_id) VALUES ('no-comment'),('blank-comment')");
+        String body = "{\"subjectId\":" + subject + ",\"sectionId\":" + section + ",\"rating\":4}";
+        mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("no-comment"))).with(csrf())
+            .contentType("application/json").content(body)).andExpect(status().isCreated());
+        mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("blank-comment"))).with(csrf())
+            .contentType("application/json").content(body.replace("}", ",\"comment\":\"   \"}"))).andExpect(status().isCreated());
+        org.junit.jupiter.api.Assertions.assertEquals(2, db.queryForObject("SELECT count(*) FROM section_reviews WHERE section_id=? AND comment=''", Integer.class, section));
     }
 
     private long subject() {

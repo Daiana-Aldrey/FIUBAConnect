@@ -22,7 +22,7 @@ public class ReviewPublishingController {
         @NotNull @Min(1) @Max(5) Integer rating,
         @Min(1) @Max(5) Integer explanations, @Min(1) @Max(5) Integer workload,
         @Min(1) @Max(5) Integer material, @Min(1) @Max(5) Integer organization,
-        @NotBlank @Size(max=3000) String comment) {}
+        @Size(max=3000) String comment) {}
     public record Published(long id) {}
 
     @PostMapping
@@ -42,7 +42,7 @@ public class ReviewPublishingController {
             INSERT INTO section_reviews (section_id,author_id,rating,explanations,workload,material,organization,comment)
             VALUES (?,?,?,?,?,?,?,?) ON CONFLICT (section_id,author_id) DO NOTHING RETURNING id
             """, (rs,row) -> rs.getLong(1), draft.sectionId(), users.getFirst(), draft.rating(),
-            draft.explanations(), draft.workload(), draft.material(), draft.organization(), draft.comment().strip());
+            draft.explanations(), draft.workload(), draft.material(), draft.organization(), draft.comment() == null ? "" : draft.comment().strip());
         if (inserted.isEmpty()) throw new ResponseStatusException(HttpStatus.CONFLICT, "Ya publicaste una review para esta comisión y período");
         return new Published(inserted.getFirst());
     }

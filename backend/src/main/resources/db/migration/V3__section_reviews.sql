@@ -7,7 +7,7 @@ CREATE TABLE section_reviews (
     workload SMALLINT CHECK (workload BETWEEN 1 AND 5),
     material SMALLINT CHECK (material BETWEEN 1 AND 5),
     organization SMALLINT CHECK (organization BETWEEN 1 AND 5),
-    comment TEXT NOT NULL CHECK (length(trim(comment)) BETWEEN 1 AND 3000),
+    comment TEXT CHECK (length(comment) <= 3000),
     created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
     UNIQUE (section_id, author_id)
 );

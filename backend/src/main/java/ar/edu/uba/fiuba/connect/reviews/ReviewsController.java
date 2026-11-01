@@ -13,6 +13,10 @@ public class ReviewsController {
     public ReviewsController(ReviewsService service) { this.service = service; }
     @GetMapping("/subjects") public List<SubjectOption> subjects() { return service.subjects(); }
     @GetMapping("/subjects/{subjectId}/sections") public List<SectionOption> sections(@PathVariable long subjectId) { return service.sections(subjectId); }
+    @GetMapping("/subjects/{subjectId}/sections/{sectionId}/periods")
+    public List<ReviewsService.SectionPeriod> periods(@PathVariable long subjectId, @PathVariable long sectionId) {
+        return service.periods(subjectId, sectionId);
+    }
     @GetMapping public Result load(@RequestParam long subjectId, @RequestParam long sectionId,
             @RequestParam(defaultValue="recent") String sort, @RequestParam(defaultValue="0") int page,
             @RequestParam(defaultValue="10") int size) {

@@ -39,6 +39,20 @@ public class ReviewsService {
                 java.util.Arrays.asList((String[]) rs.getArray("professors").getArray())), subjectId);
     }
 
+    public record SectionPeriod(long sectionId, Period period) {}
+
+    public List<SectionPeriod> periods(long subjectId, long sectionId) {
+        return db.query("""
+            SELECT cs.id,p.year,p.semester FROM course_sections cs
+            JOIN academic_periods p ON p.id=cs.academic_period_id
+            WHERE cs.subject_id=? AND cs.course_code=(
+                SELECT course_code FROM course_sections WHERE id=? AND subject_id=cs.subject_id)
+              AND p.start_date <= ?
+            ORDER BY p.year DESC,p.semester DESC,cs.id DESC
+            """, (rs,row) -> new SectionPeriod(rs.getLong(1), new Period(rs.getInt(2),rs.getInt(3))),
+            subjectId, sectionId, LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires")));
+    }
+
     public Result load(long subjectId, long sectionId, String sort, int page, int size) {
         if (subjectId <= 0 || sectionId <= 0 || page < 0 || size < 1 || size > 50
                 || !(sort.equals("recent") || sort.equals("rating"))) {

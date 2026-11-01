@@ -57,5 +57,8 @@ public class MaterialRating {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
+    @Column(name = "vote_type", nullable = false)
+    private String voteType = "LIKE";
+
     protected MaterialRating() {}
 }

@@ -121,10 +121,6 @@ export default function MaterialForm({
     else {
       const seen = new Set<string>();
       for (const url of filtered) {
-        if (!/^https?:\/\//.test(url)) {
-          e.links = 'Los links deben comenzar con http:// o https://';
-          break;
-        }
         if (seen.has(url)) {
           e.links = 'No se permiten links repetidos';
           break;

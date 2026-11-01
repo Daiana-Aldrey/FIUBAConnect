@@ -355,3 +355,55 @@
   color: var(--color-accent, #7c3aed) !important;
   background: rgba(124, 58, 237, 0.08) !important;
 }
+
+.foros-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.foros-vote-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.foros-vote-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted, #6b7280);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.foros-vote-button:hover,
+.foros-vote-button--active {
+  color: var(--color-accent, #7c3aed);
+  background: rgba(124, 58, 237, 0.08);
+}
+
+.foros-vote-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.foros-vote-error {
+  font-size: 0.7rem;
+  color: var(--color-error, #dc2626);
+}
+
+.foros-post-vote {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-border);
+}

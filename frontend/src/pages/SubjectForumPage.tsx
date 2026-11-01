@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import QuestionForm from '../components/forum/QuestionForm';
+import VoteButtons from '../components/forum/VoteButtons';
 import HomeIcon from '../components/HomeIcon';
 import { ChevronDownIcon } from '../components/Icons';
 import '../styles/home.css';
@@ -24,8 +25,9 @@ type PostSummary = {
   topic: Topic;
   material_kind: string | null;
   comments_count: number;
-  ratings_count: number | null;
-  rated_by_me: boolean | null;
+  likes_count: number;
+  dislikes_count: number;
+  vote_by_me: 'LIKE' | 'DISLIKE' | null;
 };
 type PostsPage = {
   items: PostSummary[];
@@ -55,6 +57,7 @@ export default function SubjectForumPage() {
   const [materialKind, setMaterialKind] = useState<string>('');
   const [page, setPage] = useState(0);
   const [showForm, setShowForm] = useState(false);
+  const [postsRefresh, setPostsRefresh] = useState(0);
   const size = 20;
 
   useEffect(() => {
@@ -87,7 +90,7 @@ export default function SubjectForumPage() {
     return () => {
       cancelled = true;
     };
-  }, [subjectCode, topicId, type, materialKind, page]);
+  }, [subjectCode, topicId, type, materialKind, page, postsRefresh]);
 
   const topics = useMemo(() => {
     if (!postsPage) return [];
@@ -144,7 +147,14 @@ export default function SubjectForumPage() {
               <h2>Publicar en {subjectName}</h2>
             </div>
           </header>
-          <QuestionForm preselectedSubjectCode={subjectCode} />
+          <QuestionForm
+            preselectedSubjectCode={subjectCode}
+            onSuccess={() => {
+              setShowForm(false);
+              setPage(0);
+              setPostsRefresh(refresh => refresh + 1);
+            }}
+          />
         </section>
       )}
 
@@ -307,16 +317,24 @@ export default function SubjectForumPage() {
                           {p.comments_count}{' '}
                           {p.comments_count === 1 ? 'comentario' : 'comentarios'}
                         </span>
-                        {p.ratings_count != null && (
-                          <>
-                            <span>·</span>
-                            <span>{p.ratings_count} útiles</span>
-                          </>
-                        )}
                       </span>
                     </span>
 
-                    <HomeIcon name="chevron" size={14} />
+                    <span className="foros-card-actions">
+                      <VoteButtons
+                        endpoint={`/api/forums/posts/${p.id}/rating`}
+                        likesCount={p.likes_count}
+                        dislikesCount={p.dislikes_count}
+                        voteByMe={p.vote_by_me}
+                        onChange={result => {
+                          setPostsPage(current => current ? {
+                            ...current,
+                            items: current.items.map(item => item.id === p.id ? { ...item, ...result } : item),
+                          } : current);
+                        }}
+                      />
+                      <HomeIcon name="chevron" size={14} />
+                    </span>
                   </Link>
                 );
               })}

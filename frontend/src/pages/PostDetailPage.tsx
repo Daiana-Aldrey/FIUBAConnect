@@ -2,6 +2,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
+import VoteButtons from '../components/forum/VoteButtons';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
 import '../styles/planificador.css';
@@ -11,12 +12,16 @@ type Author = { id: number; name: string; avatar_url?: string | null };
 type Topic = { id: number; name: string };
 type Subject = { code: string; name: string };
 type Professorship = { id: number; name: string };
+type PostLink = { id: number; url: string };
 
 interface CommentItem {
   id: number;
   author: Author;
   body: string;
   created_at: string;
+  likes_count: number;
+  dislikes_count: number;
+  vote_by_me: 'LIKE' | 'DISLIKE' | null;
 }
 
 interface PostDetail {
@@ -32,8 +37,10 @@ interface PostDetail {
   topic: Topic;
   material_kind: string | null;
   comments_count: number;
-  ratings_count: number | null;
-  rated_by_me: boolean | null;
+  likes_count: number;
+  dislikes_count: number;
+  vote_by_me: 'LIKE' | 'DISLIKE' | null;
+  links: PostLink[];
   comments?: CommentItem[];
 }
 
@@ -62,6 +69,10 @@ function readCsrfToken() {
   return match ? decodeURIComponent(match[1]) : null;
 }
 
+function externalHref(url: string) {
+  return /^https?:\/\//i.test(url) ? url : `https://${url}`;
+}
+
 export default function PostDetailPage() {
   const { postId } = useParams();
   const [post, setPost] = useState<PostDetail | null>(null);
@@ -71,7 +82,6 @@ export default function PostDetailPage() {
 
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [togglingRate, setTogglingRate] = useState(false);
   const [toast, setToast] = useAutoDismiss<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
@@ -112,33 +122,6 @@ export default function PostDetailPage() {
       cancelled = true;
     };
   }, [postId]);
-
-  const handleToggleUseful = async () => {
-    if (!post || togglingRate) return;
-    setTogglingRate(true);
-    const nextRated = !post.rated_by_me;
-    const currentCount = post.ratings_count ?? 0;
-
-    try {
-      const token = readCsrfToken();
-      const res = await fetch(`/api/forums/posts/${post.id}/rating`, {
-        method: nextRated ? 'PUT' : 'DELETE',
-        credentials: 'include',
-        headers: token ? { 'X-XSRF-TOKEN': token } : {},
-      });
-      if (!res.ok) throw new Error('No se pudo registrar tu valoración');
-
-      setPost({
-        ...post,
-        rated_by_me: nextRated,
-        ratings_count: Math.max(0, currentCount + (nextRated ? 1 : -1)),
-      });
-    } catch {
-      setToast({ type: 'error', text: 'No pudimos actualizar tu valoración en este momento.' });
-    } finally {
-      setTogglingRate(false);
-    }
-  };
 
   const handleCommentSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -251,17 +234,6 @@ export default function PostDetailPage() {
             <span className="soon-badge">Próximamente</span>
           </button>
 
-          {!isQuestion && (
-            <button
-              type="button"
-              className={`btn btn--secondary ${post.rated_by_me ? 'foros-like-btn--active' : ''}`}
-              onClick={handleToggleUseful}
-              disabled={togglingRate}
-            >
-              <span>{post.rated_by_me ? '✓ Marcado como útil' : 'Es útil'}</span>
-              {post.ratings_count != null && <strong>({post.ratings_count})</strong>}
-            </button>
-          )}
         </div>
       </section>
 
@@ -304,7 +276,34 @@ export default function PostDetailPage() {
           </div>
         </div>
 
-        <div className="foros-post-body">{post.body || post.excerpt}</div>
+        <div className="foros-post-body">
+          <p>{post.body || post.excerpt}</p>
+          {post.links.length > 0 && (
+            <div>
+              <p>
+                <strong>Material:</strong>
+              </p>
+              <ul>
+                {post.links.map(link => (
+                  <li key={link.id}>
+                    <a href={externalHref(link.url)} target="_blank" rel="noopener noreferrer">
+                      {link.url}
+                    </a>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          <div className="foros-post-vote">
+            <VoteButtons
+              endpoint={`/api/forums/posts/${post.id}/rating`}
+              likesCount={post.likes_count}
+              dislikesCount={post.dislikes_count}
+              voteByMe={post.vote_by_me}
+              onChange={result => setPost(current => current ? { ...current, ...result } : current)}
+            />
+          </div>
+        </div>
       </article>
 
       {/* Panel de Comentarios y Respuestas */}
@@ -348,6 +347,15 @@ export default function PostDetailPage() {
                   <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
                 </div>
                 <p className="foros-comment-card__body">{comment.body}</p>
+                <VoteButtons
+                  endpoint={`/api/forums/comments/${comment.id}/rating`}
+                  likesCount={comment.likes_count}
+                  dislikesCount={comment.dislikes_count}
+                  voteByMe={comment.vote_by_me}
+                  onChange={result => {
+                    setComments(current => current.map(item => item.id === comment.id ? { ...item, ...result } : item));
+                  }}
+                />
               </div>
             ))}
           </div>

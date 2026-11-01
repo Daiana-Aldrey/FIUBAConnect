@@ -92,20 +92,31 @@ export default function QuestionForm({
   }, [preselectedSubjectCode, preselectedProfessorshipId]);
 
   const canSubmit =
-    title.trim().length >= 5 &&
-    content.trim().length >= 10 &&
+    title.trim().length > 0 &&
+    content.trim().length > 0 &&
     topicId !== '' &&
     (postType === 'MATERIAL' || Boolean(preselectedProfessorshipId || professorshipId)) &&
-    (postType === 'QUESTION' || (materialKind !== '' && links.trim() !== ''));
+    (postType === 'QUESTION' ||
+      (materialKind !== '' &&
+        links.trim() !== ''));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (submitting) return;
 
     if (!canSubmit) {
+      const missing: string[] = [];
+      if (!title.trim()) missing.push('un título');
+      if (!content.trim()) missing.push('un detalle');
+      if (!topicId) missing.push('un tema');
+      if (postType === 'QUESTION' && !preselectedProfessorshipId && !professorshipId) {
+        missing.push('una cátedra');
+      }
+      if (postType === 'MATERIAL' && !materialKind) missing.push('una clasificación');
+      if (postType === 'MATERIAL' && !links.trim()) missing.push('un enlace');
       setFeedback({
         type: 'error',
-        text: 'Completá un título claro (mín. 5 caracteres), el desarrollo y la clasificación si es un material.',
+        text: `Completá ${missing.join(', ')}.`,
       });
       return;
     }
@@ -150,7 +161,12 @@ export default function QuestionForm({
       );
 
       if (!res.ok) {
-        throw new Error('No pudimos publicar tu mensaje. Intentá nuevamente.');
+        const error = await res.json().catch(() => null);
+        const details = error?.errors
+          ?.map((item: { message?: string }) => item.message)
+          .filter(Boolean)
+          .join(' ');
+        throw new Error(details || 'No pudimos publicar tu mensaje. Intentá nuevamente.');
       }
 
       setTitle('');
@@ -203,7 +219,7 @@ export default function QuestionForm({
       <div className="foros-form-row">
         {topics.length > 0 && (
           <label className="foros-field">
-            <span className="field-label">Tema de la materia</span>
+            <span className="field-label">Tema de la materia <span className="required-mark" aria-label="Obligatorio">*</span></span>
             <div className="foros-select-wrapper">
               <select
                 className="foros-select"
@@ -230,7 +246,7 @@ export default function QuestionForm({
           <label className="foros-field">
             <span className="field-label">
               Clasificación del material{' '}
-              {!materialKind && <span className="required-tag">Obligatorio</span>}
+              <span className="required-mark" aria-label="Obligatorio">*</span>
             </span>
             <div className="foros-select-wrapper">
               <select
@@ -258,7 +274,7 @@ export default function QuestionForm({
       {postType === 'QUESTION' && !preselectedProfessorshipId && (
         <label className="foros-field">
           <span className="field-label">
-            Cátedra <span className="required-tag">Obligatorio</span>
+            Cátedra <span className="required-mark" aria-label="Obligatorio">*</span>
           </span>
           <div className="foros-select-wrapper">
             <select
@@ -285,7 +301,7 @@ export default function QuestionForm({
       {/* Campo Título */}
       <label className="foros-field">
         <span className="field-label">
-          Título {!title.trim() && <span className="required-tag">Obligatorio</span>}
+          Título <span className="required-mark" aria-label="Obligatorio">*</span>
         </span>
         <input
           type="text"
@@ -305,7 +321,7 @@ export default function QuestionForm({
       <label className="foros-field">
         <span className="field-label">
           {postType === 'QUESTION' ? 'Detalle de tu consulta' : 'Descripción o enlace al material'}{' '}
-          {!content.trim() && <span className="required-tag">Obligatorio</span>}
+          <span className="required-mark" aria-label="Obligatorio">*</span>
         </span>
         <textarea
           className="foros-textarea"
@@ -322,12 +338,12 @@ export default function QuestionForm({
       {postType === 'MATERIAL' && (
         <label className="foros-field">
           <span className="field-label">
-            Enlace al material <span className="required-tag">Obligatorio</span>
+            Enlace al material <span className="required-mark" aria-label="Obligatorio">*</span>
           </span>
           <input
             type="url"
             className="foros-input"
-            placeholder="https://ejemplo.com/apunte"
+            placeholder="ejemplo.com/apunte o https://ejemplo.com/apunte"
             value={links}
             onChange={e => setLinks(e.target.value)}
           />

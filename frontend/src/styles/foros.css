@@ -407,3 +407,62 @@
   padding-top: 12px;
   border-top: 1px solid var(--app-border);
 }
+
+.foros-detail-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.foros-detail-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.foros-related {
+  position: sticky;
+  top: 24px;
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.foros-related__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.foros-related__title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.home-academic-card__text > .foros-related__quote {
+  margin-top: 0;
+  color: var(--color-text);
+  font-size: 11px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+  .foros-detail-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .foros-related {
+    position: static;
+    width: auto;
+  }
+}

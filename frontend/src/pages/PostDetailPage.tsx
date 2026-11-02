@@ -4,6 +4,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
 import VoteButtons from '../components/forum/VoteButtons';
+import RelatedSuggestions from '../components/forum/RelatedSuggestions';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
 import '../styles/planificador.css';
@@ -239,6 +240,8 @@ export default function PostDetailPage() {
         </p>
       )}
 
+      <div className="foros-detail-layout">
+      <div className="foros-detail-main">
       {/* Panel del cuerpo de la publicación */}
       <article className="home-panel" aria-label="Contenido de la publicación">
         <div className="foros-author-bar">
@@ -381,6 +384,12 @@ export default function PostDetailPage() {
           </div>
         </form>
       </section>
+      </div>
+
+      {isQuestion && (
+        <RelatedSuggestions postId={post.id} professorshipId={post.professorship?.id ?? null} />
+      )}
+      </div>
     </div>
   );
 }

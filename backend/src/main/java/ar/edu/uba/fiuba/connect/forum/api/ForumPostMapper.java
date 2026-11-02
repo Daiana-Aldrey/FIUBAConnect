@@ -8,15 +8,15 @@ import java.util.List;
 import static ar.edu.uba.fiuba.connect.forum.api.ForumController.*;
 
 /** Conversión compartida por el listado y las publicaciones relacionadas. */
-final class ForumPostMapper {
+public final class ForumPostMapper {
     private ForumPostMapper() {}
 
-    static String authorName(String first, String last) {
+    public static String authorName(String first, String last) {
         return first != null && last != null && !first.isBlank() && !last.isBlank()
             ? first + " " + last : "Estudiante";
     }
 
-    static PostSummaryDto summary(ResultSet rs, int rowNum) throws SQLException {
+    public static PostSummaryDto summary(ResultSet rs, int rowNum) throws SQLException {
             Long id = rs.getLong("id");
             String typeVal = rs.getString("type");
             String title = rs.getString("title");

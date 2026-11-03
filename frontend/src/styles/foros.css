@@ -628,3 +628,25 @@
 .foros-group__body {
   padding: 16px;
 }
+
+/* Estado académico de los foros recomendados. */
+.foros-state--in-progress {
+  --cat-strong: #4b4f9d;
+  --cat-bg: #e9eaff;
+  --cat-bg-soft: #f4f1fb;
+  --cat-border: #c3b5e8;
+}
+
+.foros-state--completed {
+  --cat-strong: #73408c;
+  --cat-bg: #f4e9f8;
+  --cat-bg-soft: #f4f1fb;
+  --cat-border: #c3b5e8;
+}
+
+.foros-state--retaken {
+  --cat-strong: #8a5a12;
+  --cat-bg: #f5e6c8;
+  --cat-bg-soft: #fbf4e6;
+  --cat-border: #e3c88f;
+}

@@ -1,7 +1,7 @@
 // src/pages/ForumThreadPage.tsx
 import { useEffect, useState } from 'react';
 import ForumSearchInput from '../components/forum/ForumSearchInput';
-import ForumSearchResults from '../components/forum/ForumSearchResults';
+import ForumSearchResults, { type Sort } from '../components/forum/ForumSearchResults';
 import ForumTopicTags from '../components/forum/ForumTopicTags';
 import { Link, useParams } from 'react-router-dom';
 import QuestionForm from '../components/forum/QuestionForm';
@@ -27,6 +27,7 @@ type PostSummary = {
   professorship: Professorship | null;
   topic: Topic;
   material_kind: string | null;
+  outdated: boolean;
   comments_count: number;
   likes_count: number;
   dislikes_count: number;
@@ -62,6 +63,7 @@ export default function ForumThreadPage() {
   const [query, setQuery] = useState('');
   const [topicId, setTopicId] = useState<string>('');
   const [type, setType] = useState<string>('');
+  const [sort, setSort] = useState<Sort>('RELEVANCE');
   const [page, setPage] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [postsRefresh, setPostsRefresh] = useState(0);
@@ -98,7 +100,7 @@ export default function ForumThreadPage() {
   const subjectCode = forum?.subject.code;
 
   useEffect(() => {
-    if (!subjectCode) return;
+    if (!subjectCode || query) return;
     let cancelled = false;
     setLoadingPosts(true);
     setErrorPosts(null);
@@ -107,6 +109,7 @@ export default function ForumThreadPage() {
     params.set('professorship_id', String(professorshipId));
     params.set('page', String(page));
     params.set('size', String(size));
+    params.set('sort', sort);
     if (topicId) params.set('topic_id', topicId);
     if (type) params.set('type', type);
 
@@ -127,7 +130,7 @@ export default function ForumThreadPage() {
     return () => {
       cancelled = true;
     };
-  }, [subjectCode, professorshipId, topicId, type, page, postsRefresh]);
+  }, [subjectCode, query, professorshipId, topicId, type, sort, page, postsRefresh]);
 
 
   if (loadingForum) {
@@ -243,7 +246,11 @@ export default function ForumThreadPage() {
         <div className="foros-forum-tools">
           <ForumSearchInput
             value={query}
-            onSearch={setQuery}
+            onSearch={value => {
+              setQuery(value);
+              setPage(0);
+              if (!value) setType(current => current === 'ANSWER' ? '' : current);
+            }}
             placeholder="Buscar consultas, respuestas y materiales en este foro…"
           />
           <ForumTopicTags
@@ -257,6 +264,25 @@ export default function ForumThreadPage() {
         </div>
 
         <div className="foros-filters" style={{ marginBottom: 20 }}>
+          <div className="foros-select-wrapper">
+            <select
+              className="foros-select"
+              aria-label="Ordenar publicaciones"
+              value={sort}
+              onChange={e => {
+                setSort(e.target.value as Sort);
+                setPage(0);
+              }}
+            >
+              <option value="RELEVANCE">Relevancia</option>
+              <option value="NEWEST">Más recientes</option>
+              <option value="RATING">Mejor valorados</option>
+            </select>
+            <span className="foros-select-icon">
+              <ChevronDownIcon />
+            </span>
+          </div>
+
 
           <div className="foros-select-wrapper">
             <select
@@ -270,6 +296,7 @@ export default function ForumThreadPage() {
             >
               <option value="">Todo</option>
               <option value="QUESTION">Consultas</option>
+              {query && <option value="ANSWER">Respuestas</option>}
               <option value="MATERIAL">Material de estudio</option>
             </select>
             <span className="foros-select-icon">
@@ -291,6 +318,7 @@ export default function ForumThreadPage() {
             professorshipId={professorshipId}
             topicId={topicId}
             type={type}
+            sort={sort}
           />
         ) : loadingPosts ? (
           <div className="home-empty home-empty--compact">
@@ -339,6 +367,9 @@ export default function ForumThreadPage() {
                             : `Material${p.material_kind ? ` · ${p.material_kind}` : ''}`}
                         </span>
                         <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        {p.outdated && (
+                          <span className="foros-badge">Contenido desactualizado</span>
+                        )}
                       </span>
 
                       <strong>{p.title}</strong>

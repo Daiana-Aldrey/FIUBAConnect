@@ -43,6 +43,8 @@ interface PostDetail {
   dislikes_count: number;
   vote_by_me: 'LIKE' | 'DISLIKE' | null;
   links: PostLink[];
+  outdated: boolean;
+  can_mark_outdated: boolean;
   comments?: CommentItem[];
 }
 
@@ -79,6 +81,7 @@ export default function PostDetailPage() {
 
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
+  const [updatingOutdated, setUpdatingOutdated] = useState(false);
   const [toast, setToast] = useAutoDismiss<{ type: 'success' | 'error'; text: string } | null>(
     null,
   );
@@ -129,6 +132,35 @@ export default function PostDetailPage() {
     target.scrollIntoView({ behavior: 'smooth', block: 'center' });
     target.classList.add('foros-comment-card--highlight');
   }, [comments]);
+
+  const handleToggleOutdated = async () => {
+    if (!post || !post.can_mark_outdated || updatingOutdated) return;
+    const id = post.id;
+    const outdated = !post.outdated;
+    setUpdatingOutdated(true);
+    try {
+      const token = readCsrfToken();
+      const res = await fetch(`/api/forums/posts/${id}/outdated`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-XSRF-TOKEN': token } : {}),
+        },
+        body: JSON.stringify({ outdated }),
+      });
+      if (!res.ok) throw new Error();
+      setPost(current => current?.id === id ? { ...current, outdated } : current);
+      setToast({
+        type: 'success',
+        text: outdated ? 'Contenido marcado como desactualizado.' : 'Marca de desactualizado retirada.',
+      });
+    } catch {
+      setToast({ type: 'error', text: 'No se pudo actualizar la marca. Intentá nuevamente.' });
+    } finally {
+      setUpdatingOutdated(false);
+    }
+  };
 
   const handleCommentSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -230,6 +262,19 @@ export default function PostDetailPage() {
         </div>
 
         <div className="action-group">
+          {post.can_mark_outdated && (
+            <button
+              type="button"
+              className="btn btn--secondary"
+              onClick={handleToggleOutdated}
+              disabled={updatingOutdated}
+              aria-pressed={post.outdated}
+            >
+              {updatingOutdated
+                ? 'Actualizando…'
+                : post.outdated ? 'Quitar marca de desactualizado' : 'Marcar como desactualizado'}
+            </button>
+          )}
           <button
             type="button"
             className="action-btn-disabled"
@@ -282,6 +327,7 @@ export default function PostDetailPage() {
                 : `Material${post.material_kind ? ` · ${post.material_kind}` : ''}`}
             </span>
             <span className="foros-badge foros-badge--topic">{post.topic.name}</span>
+            {post.outdated && <span className="foros-badge">Contenido desactualizado</span>}
           </div>
         </div>
 

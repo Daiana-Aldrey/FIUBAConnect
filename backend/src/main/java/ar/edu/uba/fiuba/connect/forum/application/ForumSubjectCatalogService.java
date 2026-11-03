@@ -25,7 +25,7 @@ public class ForumSubjectCatalogService {
 
     public record ProfessorshipSummaryDto(Long id, String name, List<String> professors) {}
     public record SubjectForumDto(String code, String name, Category category,
-                                  List<ProfessorshipSummaryDto> professorships, int posts_count) {}
+                                  List<ProfessorshipSummaryDto> professorships, int posts_count, String academic_state) {}
     public record SubjectForumsResponse(List<SubjectForumDto> mine, List<SubjectForumDto> others) {}
 
     private static final String COLUMNS = """
@@ -42,14 +42,35 @@ public class ForumSubjectCatalogService {
             """;
 
     private static final String LIST_SQL = COLUMNS + """
-            , fs.code IN (SELECT fsc.forum_subject_code FROM academic_subject_courses ac
-                          JOIN forum_subject_codes fsc ON fsc.code = ac.subject_code
-                          WHERE ac.user_id = ? AND ac.state = 'IN_PROGRESS') AS mine
+            , (
+                SELECT ac.state
+                FROM (
+                    SELECT user_id, subject_code, state
+                    FROM academic_subject_courses
+                    WHERE state IN ('IN_PROGRESS', 'COMPLETED')
+                    UNION
+                    SELECT r.user_id, r.subject_code, 'RETAKEN' AS state
+                    FROM academic_subject_retakes r
+                    LEFT JOIN academic_approved_subjects a
+                        USING (user_id, career_code, plan_code, subject_code)
+                    LEFT JOIN academic_subject_courses c
+                        USING (user_id, career_code, plan_code, subject_code)
+                    WHERE a.user_id IS NULL AND c.user_id IS NULL
+                ) ac
+                JOIN forum_subject_codes fsc ON fsc.code = ac.subject_code
+                WHERE ac.user_id = ? AND fsc.forum_subject_code = fs.code
+                ORDER BY CASE ac.state
+                    WHEN 'IN_PROGRESS' THEN 0
+                    WHEN 'COMPLETED' THEN 1
+                    ELSE 2
+                END
+                LIMIT 1
+            ) AS academic_state
             FROM forum_subjects fs
             ORDER BY fs.name, fs.code
             """;
 
-    private static final String GET_SQL = COLUMNS + " FROM forum_subjects fs WHERE fs.code = ?";
+    private static final String GET_SQL = COLUMNS + ", NULL::varchar AS academic_state FROM forum_subjects fs WHERE fs.code = ?";
 
     private static final String PROFESSORSHIPS_SQL = """
             SELECT pr.subject_code, pr.id, pr.name, pp.professor_name
@@ -66,12 +87,11 @@ public class ForumSubjectCatalogService {
 
     public SubjectForumsResponse forUser(Long userId) {
         Map<String, List<ProfessorshipSummaryDto>> professorships = professorships(null);
-        record Row(SubjectForumDto dto, boolean mine) {}
-        List<Row> rows = jdbcTemplate.query(LIST_SQL,
-                (rs, n) -> new Row(dto(rs, professorships), rs.getBoolean("mine")), userId);
+        List<SubjectForumDto> rows = jdbcTemplate.query(LIST_SQL,
+                (rs, n) -> dto(rs, professorships), userId);
         return new SubjectForumsResponse(
-                rows.stream().filter(Row::mine).map(Row::dto).toList(),
-                rows.stream().filter(r -> !r.mine()).map(Row::dto).toList());
+                rows.stream().filter(r -> r.academic_state() != null).toList(),
+                rows.stream().filter(r -> r.academic_state() == null).toList());
     }
 
     public SubjectForumDto get(String code) {
@@ -102,6 +122,6 @@ public class ForumSubjectCatalogService {
     private static SubjectForumDto dto(ResultSet rs, Map<String, List<ProfessorshipSummaryDto>> professorships) throws SQLException {
         String code = rs.getString("code");
         return new SubjectForumDto(code, rs.getString("name"), Category.valueOf(rs.getString("category")),
-                professorships.getOrDefault(code, List.of()), rs.getInt("posts_count"));
+                professorships.getOrDefault(code, List.of()), rs.getInt("posts_count"), rs.getString("academic_state"));
     }
 }

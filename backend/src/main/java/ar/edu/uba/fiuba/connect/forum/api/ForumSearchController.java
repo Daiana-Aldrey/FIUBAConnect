@@ -5,6 +5,7 @@ import ar.edu.uba.fiuba.connect.forum.application.ForumAccessService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumSearchService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumSearchService.Criteria;
 import ar.edu.uba.fiuba.connect.forum.application.ForumSearchService.Kind;
+import ar.edu.uba.fiuba.connect.forum.application.ForumSearchService.Sort;
 import ar.edu.uba.fiuba.connect.forum.application.ForumSearchService.SearchResultDto;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import io.swagger.v3.oas.annotations.Operation;
@@ -45,11 +46,12 @@ public class ForumSearchController {
             @RequestParam(required = false) Long professorship_id,
             @RequestParam(required = false) Long topic_id,
             @RequestParam(required = false) String type,
+            @RequestParam(defaultValue = "RELEVANCE") Sort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
-        Criteria criteria = new Criteria(q, blankToNull(subject_code), professorship_id, topic_id, kind(type), page, size);
+        Criteria criteria = new Criteria(q, blankToNull(subject_code), professorship_id, topic_id, kind(type), page, size, sort);
         return search.search(criteria, appUser.getId());
     }
 

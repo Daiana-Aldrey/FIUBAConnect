@@ -13,6 +13,7 @@ type SearchResult = {
   excerpt: string;
   author: { id: number; name: string };
   created_at: string;
+  outdated: boolean;
   subject: { code: string; name: string };
   professorship: Option | null;
   topic: Option;
@@ -29,6 +30,7 @@ const KIND_LABEL: Record<SearchResult['kind'], string> = {
   MATERIAL: 'Material',
 };
 const SIZE = 20;
+export type Sort = 'RELEVANCE' | 'NEWEST' | 'RATING';
 
 interface Props {
   query: string;
@@ -36,6 +38,7 @@ interface Props {
   professorshipId?: string;
   topicId?: string;
   type?: string;
+  sort?: Sort;
 }
 
 function formatDate(iso: string) {
@@ -47,17 +50,17 @@ function resultLink(r: SearchResult) {
 }
 
 /** Consultas, respuestas y materiales del foro que contienen el texto buscado. */
-export default function ForumSearchResults({ query, subjectCode, professorshipId, topicId, type }: Props) {
+export default function ForumSearchResults({ query, subjectCode, professorshipId, topicId, type, sort = 'RELEVANCE' }: Props) {
   const [results, setResults] = useState<SearchPage | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState(false);
   const [page, setPage] = useState(0);
 
-  useEffect(() => setPage(0), [query, subjectCode, professorshipId, topicId, type]);
+  useEffect(() => setPage(0), [query, subjectCode, professorshipId, topicId, type, sort]);
 
   useEffect(() => {
     let cancelled = false;
-    const params = new URLSearchParams({ q: query, subject_code: subjectCode, page: String(page), size: String(SIZE) });
+    const params = new URLSearchParams({ q: query, subject_code: subjectCode, page: String(page), size: String(SIZE), sort });
     if (professorshipId) params.set('professorship_id', professorshipId);
     if (topicId) params.set('topic_id', topicId);
     if (type) params.set('type', type);
@@ -80,7 +83,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
     return () => {
       cancelled = true;
     };
-  }, [query, subjectCode, professorshipId, topicId, type, page]);
+  }, [query, subjectCode, professorshipId, topicId, type, page, sort]);
 
   if (error) {
     return (
@@ -125,6 +128,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
                   {r.material_kind ? ` · ${r.material_kind}` : ''}
                 </span>
                 <span className="foros-badge foros-badge--topic">#{r.topic.name}</span>
+                {r.outdated && <span className="foros-badge">Contenido desactualizado</span>}
                 <span>{r.professorship ? r.professorship.name : 'General de la materia'}</span>
               </span>
 
@@ -134,7 +138,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
               <span className="foros-meta">
                 <span>Por {r.author.name}</span>
                 <span>·</span>
-                <span>{formatDate(r.created_at)}</span>
+                <time dateTime={r.created_at}>Publicado el {formatDate(r.created_at)}</time>
                 {r.kind !== 'ANSWER' && (
                   <>
                     <span>·</span>

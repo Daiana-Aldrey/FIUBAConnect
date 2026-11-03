@@ -1,5 +1,7 @@
 package ar.edu.uba.fiuba.connect.forum.api;
 
+import ar.edu.uba.fiuba.connect.forum.application.ForumSearchService.Sort;
+
 import ar.edu.uba.fiuba.connect.forum.domain.ForumSubject;
 import ar.edu.uba.fiuba.connect.forum.domain.Professorship;
 import ar.edu.uba.fiuba.connect.forum.domain.ProfessorshipProfessor;
@@ -183,6 +185,7 @@ public class ForumController {
             @RequestParam(required = false) Long topic_id,
             @RequestParam(required = false) String type,
             @RequestParam(required = false) String material_kind,
+            @RequestParam(defaultValue = "NEWEST") Sort sort,
             @RequestParam(defaultValue = "0") int page,
             @RequestParam(defaultValue = "20") int size,
             @AuthenticationPrincipal OidcUser user) {
@@ -237,7 +240,14 @@ public class ForumController {
         String baseFrom = "FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id";
         String countSql = "SELECT COUNT(*) " + baseFrom + " " + where;
         int totalElements = jdbcTemplate.queryForObject(countSql, Integer.class, params.toArray());
-        String dataSql = "SELECT p.id, p.type, p.title, SUBSTRING(p.body FROM 1 FOR 200) AS excerpt, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me " + baseFrom + " " + where + " ORDER BY p.created_at DESC LIMIT ? OFFSET ?";
+        String dataSql = "SELECT p.id, p.type, p.title, SUBSTRING(p.body FROM 1 FOR 200) AS excerpt, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me " + baseFrom + " " + where;
+        String orderBy = switch (sort) {
+            case NEWEST -> "created_at DESC, id DESC";
+            case RELEVANCE, RATING ->
+                    "likes_count - dislikes_count DESC, created_at DESC, id DESC";
+        };
+        dataSql = "SELECT * FROM (" + dataSql + ") ranked ORDER BY "
+                + orderBy + " LIMIT ? OFFSET ?";
         List<Object> dataParams = new ArrayList<>();
         dataParams.add(userId);
         dataParams.addAll(params);
@@ -248,12 +258,38 @@ public class ForumController {
         return new PageResponse<>(items, page, size, totalElements, totalPages);
     }
 
+    public record OutdatedRequest(Boolean outdated) {}
+
+    @PatchMapping("/posts/{id}/outdated")
+    @Transactional
+    @Operation(summary = "Marcar o desmarcar una publicación propia como desactualizada")
+    public ResponseEntity<Void> setOutdated(
+            @PathVariable Long id,
+            @RequestBody OutdatedRequest request,
+            @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+        if (request.outdated() == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "outdated es obligatorio");
+        }
+        List<Long> authors = jdbcTemplate.queryForList(
+                "SELECT author_id FROM posts WHERE id = ?", Long.class, id);
+        if (authors.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
+        }
+        if (!authors.get(0).equals(appUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el autor puede cambiar esta marca");
+        }
+        jdbcTemplate.update("UPDATE posts SET outdated = ? WHERE id = ? AND author_id = ?",
+                request.outdated(), id, appUser.getId());
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping("/posts/{id}")
     @Operation(summary = "Obtener publicación por id")
     public PostDetailDto getPostById(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
-        String sql = "SELECT p.id, p.type, p.title, p.body, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
+        String sql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, userId, id);
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
@@ -286,7 +322,7 @@ public class ForumController {
         String voteByMe = (String) r.get("vote_by_me");
         List<LinkDto> links = jdbcTemplate.query("SELECT id, url FROM post_links WHERE post_id = ?", (rs, rowNum) -> new LinkDto(rs.getLong("id"), rs.getString("url")), id);
         String excerpt = body != null && body.length() > 200 ? body.substring(0,200) : body;
-        return new PostDetailDto(postId, typeVal, title, body, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links);
+        return new PostDetailDto(postId, typeVal, title, body, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links, (Boolean) r.get("outdated"), authorId.equals(userId));
     }
 
     @GetMapping("/posts/{id}/comments")
@@ -460,7 +496,7 @@ public class ForumController {
         if (!topicExists) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tema no encontrado");
         String insertSql = "INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, material_kind, created_at) VALUES (?, 'QUESTION', ?, ?, ?, ?, ?, NULL, now()) RETURNING id";
         Long postId = jdbcTemplate.queryForObject(insertSql, Long.class, userId, subjectCode, professorshipId, topicId, title.trim(), body.trim());
-        String detailSql = "SELECT p.id, p.type, p.title, p.body, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
+        String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(detailSql, userId, postId);
         Map<String, Object> r = rows.get(0);
         Long id = ((Number) r.get("id")).longValue();
@@ -490,7 +526,7 @@ public class ForumController {
         String voteByMe = (String) r.get("vote_by_me");
         List<LinkDto> links = jdbcTemplate.query("SELECT id, url FROM post_links WHERE post_id = ?", (rs, rowNum) -> new LinkDto(rs.getLong("id"), rs.getString("url")), postId);
         String excerpt = tBody != null && tBody.length() > 200 ? tBody.substring(0,200) : tBody;
-        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links);
+        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links, (Boolean) r.get("outdated"), authorId.equals(userId));
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
@@ -564,7 +600,7 @@ public class ForumController {
         for (String url : links) {
             jdbcTemplate.update("INSERT INTO post_links (post_id, url, created_at) VALUES (?, ?, now())", postId, url.trim());
         }
-        String detailSql = "SELECT p.id, p.type, p.title, p.body, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
+        String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(detailSql, userId, postId);
         Map<String, Object> r = rows.get(0);
         Long id = ((Number) r.get("id")).longValue();
@@ -594,7 +630,7 @@ public class ForumController {
         String voteByMe = (String) r.get("vote_by_me");
         List<LinkDto> linkDtos = jdbcTemplate.query("SELECT id, url FROM post_links WHERE post_id = ?", (rs, rowNum) -> new LinkDto(rs.getLong("id"), rs.getString("url")), postId);
         String excerpt = tBody != null && tBody.length() > 200 ? tBody.substring(0,200) : tBody;
-        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, matKind, commentsCount, likesCount, dislikesCount, voteByMe, linkDtos);
+        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, matKind, commentsCount, likesCount, dislikesCount, voteByMe, linkDtos, (Boolean) r.get("outdated"), authorId.equals(userId));
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
@@ -692,7 +728,7 @@ public class ForumController {
         Long topicId = ((Number) r.get("topic_id")).longValue();
         Long professorshipId = r.get("professorship_id") != null ? ((Number) r.get("professorship_id")).longValue() : null;
         String baseFrom = "FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id";
-        String sql = "SELECT p.id, p.type, p.title, SUBSTRING(p.body FROM 1 FOR 200) AS excerpt, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me " + baseFrom + " WHERE p.subject_code = ? AND p.topic_id = ? AND p.type = 'MATERIAL' AND p.id <> ? ORDER BY CASE WHEN p.professorship_id IS NOT DISTINCT FROM ? THEN 1 WHEN p.professorship_id IS NULL THEN 2 ELSE 3 END, likes_count DESC, p.created_at DESC LIMIT 3";
+        String sql = "SELECT p.id, p.type, p.title, SUBSTRING(p.body FROM 1 FOR 200) AS excerpt, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me " + baseFrom + " WHERE p.subject_code = ? AND p.topic_id = ? AND p.type = 'MATERIAL' AND p.id <> ? ORDER BY CASE WHEN p.professorship_id IS NOT DISTINCT FROM ? THEN 1 WHEN p.professorship_id IS NULL THEN 2 ELSE 3 END, likes_count DESC, p.created_at DESC LIMIT 3";
         List<PostSummaryDto> items = jdbcTemplate.query(sql, ForumPostMapper::summary, userId, subjectCode, topicId, id, professorshipId);
         return items;
     }
@@ -712,8 +748,8 @@ public class ForumController {
     public record AuthorDto(Long id, String name, String avatar_url) {}
     public record LinkDto(Long id, String url) {}
     public record CommentDto(Long id, AuthorDto author, String body, java.time.OffsetDateTime created_at, boolean can_delete, int likes_count, int dislikes_count, String vote_by_me) {}
-    public record PostSummaryDto(Long id, String type, String title, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me) {}
-    public record PostDetailDto(Long id, String type, String title, String body, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me, List<LinkDto> links) {}
+    public record PostSummaryDto(Long id, String type, String title, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me, boolean outdated) {}
+    public record PostDetailDto(Long id, String type, String title, String body, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me, List<LinkDto> links, boolean outdated, boolean can_mark_outdated) {}
     public record PageResponse<T>(List<T> items, int page, int size, int total_elements, int total_pages) {}
     public record CreateQuestionRequest(String subject_code, Long professorship_id, Long topic_id, String title, String body) {}
     public record CreateMaterialRequest(String subject_code, Long professorship_id, Long topic_id, String title, String body, String material_kind, List<String> links) {}

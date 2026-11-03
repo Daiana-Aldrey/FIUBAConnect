@@ -75,6 +75,7 @@ class ForumSubjectCatalogIntegrationTest {
             .andExpect(status().isOk())
             .andExpect(jsonPath("$.mine.length()").value(1))
             .andExpect(jsonPath("$.mine[0].code").value(code))
+            .andExpect(jsonPath("$.mine[0].academic_state").value("IN_PROGRESS"))
             .andExpect(jsonPath("$.mine[0].professorships.length()").value(1))
             .andExpect(jsonPath("$.mine[0].professorships[0].name").value("Cátedra X"))
             .andExpect(jsonPath("$.mine[0].posts_count").value(1))
@@ -82,6 +83,38 @@ class ForumSubjectCatalogIntegrationTest {
         mvc.perform(get("/forums/subject-forums/{code}", code).with(login()))
             .andExpect(jsonPath("$.code").value(code))
             .andExpect(jsonPath("$.posts_count").value(1));
+
+        // Final pendiente con historial de recursada: aparece una sola vez.
+        db.update("INSERT INTO academic_subject_retakes (user_id, career_code, plan_code, subject_code) VALUES (?, ?, ?, ?)",
+                user, career, plan, code);
+        db.update("UPDATE academic_subject_courses SET state = 'COMPLETED' WHERE user_id = ?",
+                user);
+
+        mvc.perform(get("/forums/subject-forums").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mine.length()").value(1))
+            .andExpect(jsonPath("$.mine[0].code").value(code))
+            .andExpect(jsonPath("$.mine[0].academic_state").value("COMPLETED"))
+            .andExpect(jsonPath("$.others[*].code").value(not(hasItem(code))));
+
+        // Sin cursada actual, la recursada sigue destacada.
+        db.update("DELETE FROM academic_subject_courses WHERE user_id = ?", user);
+
+        mvc.perform(get("/forums/subject-forums").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mine.length()").value(1))
+            .andExpect(jsonPath("$.mine[0].code").value(code))
+            .andExpect(jsonPath("$.mine[0].academic_state").value("RETAKEN"))
+            .andExpect(jsonPath("$.others[*].code").value(not(hasItem(code))));
+
+        // Al aprobarla, el historial no debe mantenerla destacada.
+        db.update("INSERT INTO academic_approved_subjects (user_id, career_code, plan_code, subject_code) VALUES (?, ?, ?, ?)",
+                user, career, plan, code);
+
+        mvc.perform(get("/forums/subject-forums").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.mine.length()").value(0))
+            .andExpect(jsonPath("$.others[*].code").value(hasItem(code)));
     }
 
     @Test void createsProfessorshipsFromLatestOfferWithoutDuplicatingExistingOnes() {

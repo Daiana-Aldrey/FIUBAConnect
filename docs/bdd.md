@@ -453,6 +453,7 @@ Publicaciones de consulta o material.
 | `body` | `TEXT` | NOT NULL, CHECK btrim<>'' y <=4000 | |
 | `material_kind` | `VARCHAR(20)` | NULL, CHECK ∈ (`APUNTE`,`EJERCICIO_RESUELTO`,`RESUMEN`,`OTRO`) | |
 | `created_at` | `TIMESTAMPTZ` | NOT NULL DEFAULT now() | |
+| `outdated` | `BOOLEAN` | NOT NULL DEFAULT FALSE | Marca manual del autor; agregada por `V11__post_outdated.sql` |
 | | | FK (`professorship_id`,`subject_code`) → `professorships(id,subject_code)` | |
 | | | FK (`topic_id`,`subject_code`) → `topics(id,subject_code)` | |
 

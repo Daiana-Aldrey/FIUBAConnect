@@ -1,7 +1,7 @@
 // src/pages/SubjectForumPage.tsx
 import { useEffect, useState } from 'react';
 import ForumSearchInput from '../components/forum/ForumSearchInput';
-import ForumSearchResults from '../components/forum/ForumSearchResults';
+import ForumSearchResults, { type Sort } from '../components/forum/ForumSearchResults';
 import ForumTopicTags from '../components/forum/ForumTopicTags';
 import { Link, useParams } from 'react-router-dom';
 import QuestionForm from '../components/forum/QuestionForm';
@@ -28,6 +28,7 @@ type PostSummary = {
   professorship: Professorship | null;
   topic: Topic;
   material_kind: string | null;
+  outdated: boolean;
   comments_count: number;
   likes_count: number;
   dislikes_count: number;
@@ -60,6 +61,7 @@ export default function SubjectForumPage() {
   const [query, setQuery] = useState('');
   const [topicId, setTopicId] = useState<string>('');
   const [type, setType] = useState<string>('');
+  const [sort, setSort] = useState<Sort>('RELEVANCE');
   const [page, setPage] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [postsRefresh, setPostsRefresh] = useState(0);
@@ -89,7 +91,7 @@ export default function SubjectForumPage() {
   }, [subjectCode]);
 
   useEffect(() => {
-    if (!subjectCode) return;
+    if (!subjectCode || query) return;
     let cancelled = false;
     setLoading(true);
     setError(null);
@@ -97,6 +99,7 @@ export default function SubjectForumPage() {
     params.set('subject_code', subjectCode);
     params.set('page', String(page));
     params.set('size', String(size));
+    params.set('sort', sort);
     if (topicId) params.set('topic_id', topicId);
     if (type) params.set('type', type);
 
@@ -117,7 +120,7 @@ export default function SubjectForumPage() {
     return () => {
       cancelled = true;
     };
-  }, [subjectCode, topicId, type, page, postsRefresh]);
+  }, [subjectCode, query, topicId, type, sort, page, postsRefresh]);
 
 
   const subjectName = forum?.name || postsPage?.items[0]?.subject.name || `Materia ${subjectCode}`;
@@ -127,7 +130,7 @@ export default function SubjectForumPage() {
     <div className="home-page foros-page">
       <section className="page-title compact">
         <div>
-          <Link to="/foros" className="foros-breadcrumb">
+          <Link to="/foros" className="btn btn--secondary" style={{ marginBottom: 12 }}>
             ← Volver a todos los foros
           </Link>
           <p className="eyebrow">FORO GENERAL · {subjectCode}</p>
@@ -232,7 +235,11 @@ export default function SubjectForumPage() {
         <div className="foros-forum-tools">
           <ForumSearchInput
             value={query}
-            onSearch={setQuery}
+            onSearch={value => {
+              setQuery(value);
+              setPage(0);
+              if (!value) setType(current => current === 'ANSWER' ? '' : current);
+            }}
             placeholder="Buscar consultas, respuestas y materiales en este foro…"
           />
           <ForumTopicTags
@@ -246,6 +253,25 @@ export default function SubjectForumPage() {
         </div>
 
         <div className="foros-filters" style={{ marginBottom: 20 }}>
+          <div className="foros-select-wrapper">
+            <select
+              className="foros-select"
+              aria-label="Ordenar publicaciones"
+              value={sort}
+              onChange={e => {
+                setSort(e.target.value as Sort);
+                setPage(0);
+              }}
+            >
+              <option value="RELEVANCE">Relevancia</option>
+              <option value="NEWEST">Más recientes</option>
+              <option value="RATING">Mejor valorados</option>
+            </select>
+            <span className="foros-select-icon">
+              <ChevronDownIcon />
+            </span>
+          </div>
+
 
           <div className="foros-select-wrapper">
             <select
@@ -259,6 +285,7 @@ export default function SubjectForumPage() {
             >
               <option value="">Todo</option>
               <option value="QUESTION">Consultas</option>
+              {query && <option value="ANSWER">Respuestas</option>}
               <option value="MATERIAL">Material de estudio</option>
             </select>
             <span className="foros-select-icon">
@@ -279,6 +306,7 @@ export default function SubjectForumPage() {
             subjectCode={subjectCode ?? ''}
             topicId={topicId}
             type={type}
+            sort={sort}
           />
         ) : loading ? (
           <div className="home-empty home-empty--compact">
@@ -332,6 +360,9 @@ export default function SubjectForumPage() {
                           </span>
                         )}
                         <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        {p.outdated && (
+                          <span className="foros-badge">Contenido desactualizado</span>
+                        )}
                       </span>
 
                       <strong>{p.title}</strong>

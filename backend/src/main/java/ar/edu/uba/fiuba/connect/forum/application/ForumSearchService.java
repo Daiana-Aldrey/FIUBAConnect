@@ -35,12 +35,14 @@ public class ForumSearchService {
 
     public enum Kind { QUESTION, ANSWER, MATERIAL }
 
-    public record Criteria(String query, String subjectCode, Long professorshipId, Long topicId, Kind kind, int page, int size) {}
+    public enum Sort { RELEVANCE, NEWEST, RATING }
+
+    public record Criteria(String query, String subjectCode, Long professorshipId, Long topicId, Kind kind, int page, int size, Sort sort) {}
 
     public record SearchResultDto(String kind, Long id, Long post_id, String title, String excerpt, AuthorDto author,
                                   OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic,
                                   String material_kind, int comments_count, int likes_count, int dislikes_count,
-                                  boolean in_my_courses) {}
+                                  boolean in_my_courses, boolean outdated) {}
 
     /** Minúsculas y sin tildes en SQL; debe coincidir con {@link #normalize(String)}. */
     private static final String ACCENTS = "áéíóúüàèìòùâêîôûäëïöñ";
@@ -51,19 +53,35 @@ public class ForumSearchService {
     }
 
     private static final String ITEMS = "WITH items AS ("
-            + "SELECT p.type AS kind, p.id, p.id AS post_id, p.title, p.title AS searchable_title, p.body, p.author_id, p.created_at, p.subject_code, p.professorship_id, p.topic_id, p.material_kind, "
+            + "SELECT p.type AS kind, p.id, p.id AS post_id, p.title, p.title AS searchable_title, p.body, p.author_id, p.created_at, p.subject_code, p.professorship_id, p.topic_id, p.material_kind, p.outdated, "
             + "(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, "
             + "(SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, "
             + "(SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count "
             + "FROM posts p "
             + "UNION ALL "
-            + "SELECT 'ANSWER', c.id, p.id, p.title, '', c.body, c.author_id, c.created_at, p.subject_code, p.professorship_id, p.topic_id, NULL, 0, "
+            + "SELECT 'ANSWER', c.id, p.id, p.title, '', c.body, c.author_id, c.created_at, p.subject_code, p.professorship_id, p.topic_id, NULL, false, 0, "
             + "(SELECT COUNT(*) FROM comment_ratings cr WHERE cr.comment_id = c.id AND cr.vote_type = 'LIKE'), "
             + "(SELECT COUNT(*) FROM comment_ratings cr WHERE cr.comment_id = c.id AND cr.vote_type = 'DISLIKE') "
             + "FROM comments c JOIN posts p ON p.id = c.post_id WHERE p.type = 'QUESTION'"
             + "), my_subjects AS ("
-            + "SELECT DISTINCT fsc.forum_subject_code AS code FROM academic_subject_courses ac "
-            + "JOIN forum_subject_codes fsc ON fsc.code = ac.subject_code WHERE ac.user_id = ? AND ac.state = 'IN_PROGRESS'"
+            + """
+            SELECT DISTINCT fsc.forum_subject_code AS code
+            FROM (
+                SELECT user_id, subject_code
+                FROM academic_subject_courses
+                WHERE state IN ('IN_PROGRESS', 'COMPLETED')
+                UNION
+                SELECT r.user_id, r.subject_code
+                FROM academic_subject_retakes r
+                LEFT JOIN academic_approved_subjects a
+                    USING (user_id, career_code, plan_code, subject_code)
+                LEFT JOIN academic_subject_courses c
+                    USING (user_id, career_code, plan_code, subject_code)
+                WHERE a.user_id IS NULL AND c.user_id IS NULL
+            ) ac
+            JOIN forum_subject_codes fsc ON fsc.code = ac.subject_code
+            WHERE ac.user_id = ?
+            """
             + ") ";
 
     private final JdbcTemplate jdbcTemplate;
@@ -74,6 +92,11 @@ public class ForumSearchService {
 
     public PageResponse<SearchResultDto> search(Criteria criteria, Long userId) {
         validateContext(criteria);
+        String orderBy = switch (criteria.sort()) {
+            case RELEVANCE -> ORDER_BY;
+            case NEWEST -> "i.created_at DESC, i.id DESC, i.kind ASC";
+            case RATING -> "i.likes_count - i.dislikes_count DESC, i.created_at DESC, i.id DESC, i.kind ASC";
+        };
         int size = criteria.size() <= 0 || criteria.size() > MAX_SIZE ? 20 : criteria.size();
         int page = Math.max(criteria.page(), 0);
         List<String> terms = terms(criteria.query());
@@ -118,13 +141,13 @@ public class ForumSearchService {
 
         String sql = ITEMS + "SELECT i.kind, i.id, i.post_id, i.title, SUBSTRING(i.body FROM 1 FOR 200) AS excerpt, i.created_at, "
                 + "i.subject_code, fs.name AS subject_name, i.professorship_id, pr.name AS professorship_name, i.topic_id, t.name AS topic_name, "
-                + "i.material_kind, i.comments_count, i.likes_count, i.dislikes_count, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, "
+                + "i.material_kind, i.outdated, i.comments_count, i.likes_count, i.dislikes_count, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, "
                 + "(i.subject_code IN (SELECT code FROM my_subjects)) AS in_my_courses, (" + score + ") AS score "
                 + "FROM items i JOIN forum_subjects fs ON fs.code = i.subject_code "
                 + "LEFT JOIN professorships pr ON pr.id = i.professorship_id "
                 + "LEFT JOIN topics t ON t.id = i.topic_id "
                 + "JOIN users u ON u.id = i.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id"
-                + where + " ORDER BY " + ORDER_BY + " LIMIT ? OFFSET ?";
+                + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?";
         List<Object> params = new ArrayList<>();
         params.add(userId);
         params.addAll(scoreParams);
@@ -189,6 +212,7 @@ public class ForumSearchService {
                 rs.getInt("comments_count"),
                 rs.getInt("likes_count"),
                 rs.getInt("dislikes_count"),
-                rs.getBoolean("in_my_courses"));
+                rs.getBoolean("in_my_courses"),
+                rs.getBoolean("outdated"));
     }
 }

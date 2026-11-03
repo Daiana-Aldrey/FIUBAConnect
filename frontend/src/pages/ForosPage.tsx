@@ -20,6 +20,7 @@ interface SubjectForum {
   category: ForumCategory;
   professorships: ProfessorshipSummary[];
   posts_count: number;
+  academic_state: keyof typeof ACADEMIC_STATE | null;
 }
 
 interface SubjectForumsResponse {
@@ -40,11 +41,18 @@ function plural(n: number, one: string, many: string) {
   return `${n} ${n === 1 ? one : many}`;
 }
 
+const ACADEMIC_STATE = {
+  IN_PROGRESS: { label: 'Cursando', className: 'foros-state--in-progress' },
+  COMPLETED: { label: 'Final pendiente', className: 'foros-state--completed' },
+  RETAKEN: { label: 'Recursada', className: 'foros-state--retaken' },
+};
+
 function ForumCard({ forum }: { forum: SubjectForum }) {
+  const state = forum.academic_state ? ACADEMIC_STATE[forum.academic_state] : null;
   return (
     <Link
       to={`/foros/m/${encodeURIComponent(forum.code)}`}
-      className={`home-academic-card foros-forum-card ${CATEGORY_CLASS[forum.category]}`}
+      className={`home-academic-card foros-forum-card ${state?.className ?? CATEGORY_CLASS[forum.category]}`}
     >
       <span className="home-icon-tile foros-cat-tile">
         <HomeIcon name="message" />
@@ -53,6 +61,7 @@ function ForumCard({ forum }: { forum: SubjectForum }) {
         <span className="home-eyebrow home-eyebrow--compact">{forum.code}</span>
         <strong>{forum.name}</strong>
         <span className="foros-meta">
+          {state && <span className="foros-badge foros-badge--topic">{state.label}</span>}
           <span className="foros-badge foros-badge--topic">
             {plural(forum.professorships.length, 'cátedra', 'cátedras')}
           </span>
@@ -206,17 +215,17 @@ export default function ForosPage() {
             <section className="home-academic" aria-labelledby="mine-forums-title">
               <div className="home-section-heading">
                 <div>
-                  <p className="home-eyebrow">Cursada actual</p>
-                  <h2 id="mine-forums-title">Tus materias</h2>
+                  <p className="home-eyebrow">Tu contexto académico</p>
+                  <h2 id="mine-forums-title">Foros recomendados</h2>
                 </div>
-                <p className="home-section-hint">Los foros de las materias que estás cursando.</p>
+                <p className="home-section-hint">Foros de tus materias en curso, para recursar o con final pendiente.</p>
               </div>
               {mine.length === 0 ? (
                 <div className="home-panel">
                   <div className="home-empty home-empty--compact">
                     <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="grid" size={22} /></span>
-                    <h3>No estás cursando materias</h3>
-                    <p>Cargá tus materias en curso en Situación académica para verlas acá.</p>
+                    <h3>No tenés foros recomendados</h3>
+                    <p>Actualizá tus materias en Situación académica para ver recomendaciones.</p>
                   </div>
                 </div>
               ) : (

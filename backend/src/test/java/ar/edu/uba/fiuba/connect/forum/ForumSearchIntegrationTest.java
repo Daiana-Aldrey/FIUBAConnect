@@ -17,6 +17,9 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -146,6 +149,33 @@ class ForumSearchIntegrationTest {
             .andExpect(jsonPath("$.items[1].id").value(titleMatch))
             .andExpect(jsonPath("$.items[1].in_my_courses").value(false))
             .andExpect(jsonPath("$.items[2].id").value(bodyMatch));
+
+        db.update("INSERT INTO academic_subject_retakes (user_id, career_code, plan_code, subject_code) VALUES (?, '018', 'unassigned', 'SRC-CUR')", user);
+
+        // Final pendiente conserva la prioridad, sin duplicar resultados.
+        db.update("UPDATE academic_subject_courses SET state = 'COMPLETED' WHERE user_id = ? AND subject_code = 'SRC-CUR'", user);
+        mvc.perform(get("/forums/search").param("q", "zigoformes").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.total_elements").value(3))
+            .andExpect(jsonPath("$.items[0].id").value(mine))
+            .andExpect(jsonPath("$.items[0].in_my_courses").value(true));
+
+        // Recursada sin cursada actual también tiene prioridad.
+        db.update("DELETE FROM academic_subject_courses WHERE user_id = ? AND subject_code = 'SRC-CUR'", user);
+        mvc.perform(get("/forums/search").param("q", "zigoformes").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.total_elements").value(3))
+            .andExpect(jsonPath("$.items[0].id").value(mine))
+            .andExpect(jsonPath("$.items[0].in_my_courses").value(true));
+
+        // Aprobada con historial de recursada pierde esa prioridad.
+        db.update("INSERT INTO academic_approved_subjects (user_id, career_code, plan_code, subject_code) VALUES (?, '018', 'unassigned', 'SRC-CUR')", user);
+        mvc.perform(get("/forums/search").param("q", "zigoformes").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.total_elements").value(3))
+            .andExpect(jsonPath("$.items[0].id").value(titleMatch))
+            .andExpect(jsonPath("$.items[0].in_my_courses").value(false));
+
     }
 
     @Test void likeWildcardsAreLiteral() throws Exception {
@@ -160,6 +190,190 @@ class ForumSearchIntegrationTest {
             .andExpect(jsonPath("$.items.length()").value(1))
             .andExpect(jsonPath("$.total_elements").value(5))
             .andExpect(jsonPath("$.total_pages").value(3));
+    }
+
+    @Test void sortsByNewest() throws Exception {
+        long older = post("QUESTION", "SRC", acero, limites, "Epsilon", "x");
+        long recent = post("QUESTION", "SRC", acero, limites, "Otra consulta", "Sobre epsilon");
+        db.update("UPDATE posts SET created_at = ?::timestamptz WHERE id = ?",
+                "2026-10-01T12:00:00Z", older);
+        db.update("UPDATE posts SET created_at = ?::timestamptz WHERE id = ?",
+                "2026-10-20T12:00:00Z", recent);
+
+        mvc.perform(get("/forums/search").param("subject_code", "SRC")
+                        .param("q", "epsilon").param("sort", "NEWEST").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(2))
+            .andExpect(jsonPath("$.items[0].id").value(recent))
+            .andExpect(jsonPath("$.items[1].id").value(older));
+
+        // Orden del listado normal: explícito en cátedra y por defecto en materia.
+        mvc.perform(get("/forums/posts").param("subject_code", "SRC")
+                        .param("professorship_id", String.valueOf(acero))
+                        .param("sort", "NEWEST").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(recent))
+            .andExpect(jsonPath("$.items[1].id").value(older));
+        mvc.perform(get("/forums/posts").param("subject_code", "SRC")
+                        .param("size", "1").param("page", "1").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(older));
+
+    }
+
+    @Test void sortsByRating() throws Exception {
+        long titleMatch = post("MATERIAL", "SRC", null, limites, "Epsilon", "x");
+        long betterRated = post("MATERIAL", "SRC", null, limites, "Otro material", "Sobre epsilon");
+        vote(titleMatch, voter1, "LIKE");
+        vote(titleMatch, voter2, "DISLIKE");
+        vote(betterRated, voter1, "LIKE");
+        db.update("UPDATE posts SET created_at = ?::timestamptz WHERE id = ?",
+                "2026-10-01T12:00:00Z", betterRated);
+        db.update("UPDATE posts SET created_at = ?::timestamptz WHERE id = ?",
+                "2026-10-20T12:00:00Z", titleMatch);
+
+        mvc.perform(get("/forums/search").param("subject_code", "SRC")
+                        .param("q", "epsilon").param("sort", "RATING").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(2))
+            .andExpect(jsonPath("$.items[0].id").value(betterRated))
+            .andExpect(jsonPath("$.items[1].id").value(titleMatch));
+
+        for (String order : new String[] {"RATING", "RELEVANCE"}) {
+            mvc.perform(get("/forums/posts").param("subject_code", "SRC")
+                            .param("professorship_id", String.valueOf(acero))
+                            .param("sort", order).param("size", "1").with(login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_elements").value(2))
+                .andExpect(jsonPath("$.total_pages").value(2))
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(betterRated));
+            mvc.perform(get("/forums/posts").param("subject_code", "SRC")
+                            .param("professorship_id", String.valueOf(acero))
+                            .param("sort", order).param("size", "1")
+                            .param("page", "1").with(login()))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.items.length()").value(1))
+                .andExpect(jsonPath("$.items[0].id").value(titleMatch));
+        }
+
+    }
+
+    @Test void rejectsInvalidSort() throws Exception {
+        mvc.perform(get("/forums/search").param("sort", "FOO").with(login()))
+            .andExpect(status().isBadRequest());
+
+        mvc.perform(get("/forums/posts").param("subject_code", "SRC")
+                        .param("sort", "FOO").with(login()))
+            .andExpect(status().isBadRequest());
+
+    }
+
+    @Test void authorCanMarkAndUnmarkOutdated() throws Exception {
+        long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
+
+        mvc.perform(patch("/forums/posts/{id}/outdated", question)
+                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"outdated\":true}"))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(get("/forums/posts/{id}", question).with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.outdated").value(true))
+            .andExpect(jsonPath("$.can_mark_outdated").value(true));
+
+        mvc.perform(get("/forums/search").param("subject_code", "SRC").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(question))
+            .andExpect(jsonPath("$.items[0].outdated").value(true));
+
+        mvc.perform(patch("/forums/posts/{id}/outdated", question)
+                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"outdated\":false}"))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(get("/forums/posts/{id}", question).with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.outdated").value(false));
+    }
+
+    @Test void anotherUserCannotMarkOutdated() throws Exception {
+        long material = post("MATERIAL", "SRC", null, limites, "Apunte", "Contenido");
+
+        mvc.perform(patch("/forums/posts/{id}/outdated", material)
+                .with(oidcLogin().idToken(token -> token.subject("srch-voter-1")))
+                .with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"outdated\":true}"))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(get("/forums/posts/{id}", material)
+                .with(oidcLogin().idToken(token -> token.subject("srch-voter-1"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.outdated").value(false))
+            .andExpect(jsonPath("$.can_mark_outdated").value(false));
+    }
+
+    @Test void markingUnknownPostIsNotFound() throws Exception {
+        mvc.perform(patch("/forums/posts/{id}/outdated", Long.MAX_VALUE)
+                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"outdated\":true}"))
+            .andExpect(status().isNotFound());
+    }
+
+    @Test void markingOutdatedRequiresSession() throws Exception {
+        mvc.perform(patch("/forums/posts/{id}/outdated", Long.MAX_VALUE)
+                .with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"outdated\":true}"))
+            .andExpect(status().isUnauthorized());
+    }
+
+    @Test void markingOutdatedRequiresCompletedOnboarding() throws Exception {
+        long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
+        db.update("UPDATE users SET onboarding_completed = false WHERE id = ?", user);
+
+        mvc.perform(patch("/forums/posts/{id}/outdated", question)
+                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"outdated\":true}"))
+            .andExpect(status().isForbidden());
+    }
+
+    @Test void outdatedValueIsRequired() throws Exception {
+        long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
+
+        for (String body : new String[] {"{}", "{\"outdated\":null}"}) {
+            mvc.perform(patch("/forums/posts/{id}/outdated", question)
+                    .with(login()).with(csrf()).contentType(APPLICATION_JSON)
+                    .content(body))
+                .andExpect(status().isBadRequest());
+        }
+
+        mvc.perform(get("/forums/posts/{id}", question).with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.outdated").value(false));
+    }
+
+    @Test void listsAndRelatedMaterialsExposeOutdated() throws Exception {
+        long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
+        long material = post("MATERIAL", "SRC", null, limites, "Apunte", "Contenido");
+
+        mvc.perform(patch("/forums/posts/{id}/outdated", material)
+                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"outdated\":true}"))
+            .andExpect(status().isNoContent());
+
+        mvc.perform(get("/forums/posts").param("subject_code", "SRC")
+                .param("type", "MATERIAL").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(material))
+            .andExpect(jsonPath("$.items[0].outdated").value(true));
+
+        mvc.perform(get("/forums/posts/{id}/related", question).with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(material))
+            .andExpect(jsonPath("$[0].outdated").value(true));
     }
 
     private RequestPostProcessor login() {

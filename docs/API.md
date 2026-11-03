@@ -512,10 +512,17 @@ GET /api/forums/professorships
 ```
 Respuesta `200 OK`: `{mine:[], others:[]}` con `ForumDto {id, name, subject:{code,name}, professors:[...], posts_count}`. Errores: 401, 403
 
+```http
+GET /api/forums/subject-forums
+```
+Respuesta `200 OK`: `{mine:[], others:[]}`. Cada materia incluye `code`, `name`, `category`, `professorships`, `posts_count` y `academic_state`.
+`mine` contiene materias en `IN_PROGRESS` (Cursando), `COMPLETED` (Final pendiente) o `RETAKEN` (Recursada); el historial de recursada no destaca una materia ya aprobada.
+Si códigos equivalentes tienen estados distintos, la etiqueta prioriza Cursando, Final pendiente y Recursada, en ese orden. En `others`, `academic_state` es `null`.
+
 ### Publicaciones
 
 ```http
-GET /api/forums/posts?subject_code=&professorship_id?=&topic_id?=&type?=&page=&size=
+GET /api/forums/posts?subject_code=&professorship_id?=&topic_id?=&type?=&material_kind?=&sort?=&page=&size=
 ```
 Respuesta `200 OK`: página de `PostSummaryDto`. Errores: 401, 403, 404, 400
 
@@ -565,6 +572,32 @@ Respuesta `201 Created`. Errores: 401, 403, 404, 400.
 
 No existe un `POST /api/forums/posts` genérico. El frontend debe elegir
 `/posts/questions` o `/posts/materials` según el tipo de publicación.
+
+### Búsqueda, orden y vigencia del contenido (HU12)
+
+```http
+GET /api/forums/search?q=recursion&sort=RELEVANCE&page=0&size=20
+```
+Respuesta `200 OK`: página de consultas, respuestas y materiales. Filtros opcionales: `subject_code`, `professorship_id`, `topic_id` y `type` (`QUESTION`, `ANSWER`, `MATERIAL`).
+Las respuestas incluyen `post_id` para navegar a su consulta. En la interfaz, el filtro Respuestas está disponible al buscar texto.
+
+`sort` acepta `RELEVANCE`, `NEWEST` y `RATING`; un valor inválido devuelve `400`.
+En `/posts` el valor por defecto es `NEWEST`; en `/search`, `RELEVANCE`.
+`NEWEST` ordena por fecha e ID descendentes. `RATING` usa likes menos dislikes, luego fecha e ID descendentes.
+En búsquedas, Relevancia prioriza las materias recomendadas y las coincidencias de texto, con desempate por valoración neta, fecha e ID. Sin texto, en `/posts`, Relevancia equivale a Mejor valorados.
+El orden se aplica antes de paginar.
+
+```http
+PATCH /api/forums/posts/{id}/outdated
+Content-Type: application/json
+```
+Cuerpo: `{"outdated": true}` para marcar o `{"outdated": false}` para quitar la marca.
+Solo el autor, con sesión y onboarding completo, puede modificarla. Requiere `X-XSRF-TOKEN`.
+Respuesta `204 No Content`; `400` si falta el booleano, `403` para un usuario distinto del autor o con onboarding incompleto, `404` si la publicación no existe y `401` sin sesión.
+
+Los resúmenes, detalles y resultados de búsqueda de publicaciones incluyen `outdated`; el detalle agrega `can_mark_outdated`.
+Las respuestas no heredan la marca de su consulta. La marca es manual y mantiene visible el contenido.
+La fecha de creación se obtiene del campo existente `created_at`.
 
 ### Comentarios
 

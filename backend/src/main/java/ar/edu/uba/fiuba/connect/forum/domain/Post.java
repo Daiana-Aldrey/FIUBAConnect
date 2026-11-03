@@ -69,6 +69,11 @@ public class Post {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
+    @Column(name = "outdated", nullable = false)
+    private boolean outdated;
+
+    public boolean isOutdated() { return outdated; }
+
     protected Post() {}
 
     public Long getId() { return id; }

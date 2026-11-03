@@ -1,80 +1,137 @@
 // src/pages/ForosPage.tsx
-import { useEffect, useState, useMemo } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
-import { SearchIcon } from '../components/Icons';
+import { ChevronDownIcon, SearchIcon } from '../components/Icons';
+import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
 import '../styles/home.css';
 import '../styles/planificador.css';
 import '../styles/foros.css';
 
-interface ForumDto {
+interface ProfessorshipSummary {
   id: number;
   name: string;
-  subject: { code: string; name: string };
   professors: string[];
+}
+
+interface SubjectForum {
+  code: string;
+  name: string;
+  category: ForumCategory;
+  professorships: ProfessorshipSummary[];
   posts_count: number;
 }
 
-interface ForumsResponse {
-  mine: ForumDto[];
-  others: ForumDto[];
+interface SubjectForumsResponse {
+  mine: SubjectForum[];
+  others: SubjectForum[];
+}
+
+/** Solapas de la portada: una por categoría del plan. */
+const GROUPS: { category: ForumCategory; title: string }[] = [
+  { category: 'CBC', title: 'CBC' },
+  { category: 'OBLIGATORIA', title: 'Materias obligatorias' },
+  { category: 'ELECTIVA', title: 'Materias electivas' },
+];
+
+const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+
+function plural(n: number, one: string, many: string) {
+  return `${n} ${n === 1 ? one : many}`;
+}
+
+function ForumCard({ forum }: { forum: SubjectForum }) {
+  return (
+    <Link
+      to={`/foros/m/${encodeURIComponent(forum.code)}`}
+      className={`home-academic-card foros-forum-card ${CATEGORY_CLASS[forum.category]}`}
+    >
+      <span className="home-icon-tile foros-cat-tile">
+        <HomeIcon name="message" />
+      </span>
+      <span className="home-academic-card__text">
+        <span className="home-eyebrow home-eyebrow--compact">{forum.code}</span>
+        <strong>{forum.name}</strong>
+        <span className="foros-meta">
+          <span className="foros-badge foros-badge--topic">
+            {plural(forum.professorships.length, 'cátedra', 'cátedras')}
+          </span>
+          <span className="foros-badge foros-badge--topic">
+            {plural(forum.posts_count, 'publicación', 'publicaciones')}
+          </span>
+        </span>
+      </span>
+      <HomeIcon name="chevron" size={14} />
+    </Link>
+  );
 }
 
 export default function ForosPage() {
-  const [data, setData] = useState<ForumsResponse | null>(null);
+  const [data, setData] = useState<SubjectForumsResponse | null>(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
+  const [open, setOpen] = useState<Set<ForumCategory>>(new Set());
 
   useEffect(() => {
     let cancelled = false;
-    fetch('/api/forums/professorships', { credentials: 'include' })
+    fetch('/api/forums/subject-forums', { credentials: 'include' })
       .then(res => {
-        if (!res.ok) throw new Error('Error al cargar foros');
-        return res.json() as Promise<ForumsResponse>;
+        if (!res.ok) throw new Error();
+        return res.json() as Promise<SubjectForumsResponse>;
       })
       .then(json => {
-        if (!cancelled) {
-          setData(json);
-          setLoading(false);
-        }
+        if (!cancelled) setData(json);
       })
-      .catch(err => {
-        if (!cancelled) {
-          setError(err.message);
-          setLoading(false);
-        }
+      .catch(() => {
+        if (!cancelled) setError(true);
+      })
+      .finally(() => {
+        if (!cancelled) setLoading(false);
       });
     return () => {
       cancelled = true;
     };
   }, []);
 
-  const normalize = (s: string) =>
-    s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
+  const q = normalize(query.trim());
+  const all = useMemo(() => [...(data?.mine ?? []), ...(data?.others ?? [])], [data]);
 
-  const filtered = useMemo(() => {
-    if (!data) return { mine: [], others: [] };
-    const q = normalize(query.trim());
-    const filterList = (list: ForumDto[]) => {
-      if (!q) return list;
-      return list.filter(f => {
-        const hay = [f.name, f.subject.code, f.subject.name, f.professors.join(' ')].join(' ');
-        return normalize(hay).includes(q);
-      });
-    };
-    return { mine: filterList(data.mine), others: filterList(data.others) };
-  }, [data, query]);
+  /** Materias cuyo nombre o código coincide con lo buscado. */
+  const subjectMatches = (f: SubjectForum) => !q || normalize(`${f.code} ${f.name}`).includes(q);
 
-  const empty = !data || (data.mine.length === 0 && data.others.length === 0);
+  /** Cátedras cuyo nombre o docentes coinciden con lo buscado (solo mientras se busca). */
+  const professorshipMatches = useMemo(() => {
+    if (!q) return [];
+    return all.flatMap(f =>
+      f.professorships
+        .filter(p => normalize(`${p.name} ${p.professors.join(' ')}`).includes(q))
+        .map(p => ({ forum: f, professorship: p })),
+    );
+  }, [all, q]);
+
+  const toggle = (category: ForumCategory) =>
+    setOpen(current => {
+      const next = new Set(current);
+      if (next.has(category)) next.delete(category);
+      else next.add(category);
+      return next;
+    });
+
+  const mine = (data?.mine ?? []).filter(subjectMatches);
+  const groups = GROUPS.map(g => ({ ...g, forums: (data?.others ?? []).filter(f => f.category === g.category) }))
+    .filter(g => g.forums.length > 0)
+    .map(g => ({ ...g, visible: g.forums.filter(subjectMatches) }));
+  const nothingFound = Boolean(q) && mine.length === 0 && professorshipMatches.length === 0
+    && groups.every(g => g.visible.length === 0);
 
   return (
     <div className="home-page foros-page">
       <section className="page-title compact">
         <div>
           <p className="eyebrow">COMUNIDAD ACADÉMICA</p>
-          <h1>Foros de cátedra</h1>
-          <p>Resolvé dudas, compartí apuntes y conectate con estudiantes de tus materias.</p>
+          <h1>Foros</h1>
+          <p>Cada materia tiene su foro general y, dentro, los subforos de sus cátedras.</p>
         </div>
       </section>
 
@@ -84,16 +141,16 @@ export default function ForosPage() {
         </p>
       )}
 
-      {/* Buscador integrado en panel */}
-      <section className="home-panel foros-toolbar" aria-label="Buscador de foros">
+      <section className="home-panel foros-toolbar" aria-label="Buscar foro de materia o cátedra">
         <div className="foros-search">
           <span className="foros-search__icon">
             <SearchIcon />
           </span>
           <input
             className="foros-search__input"
-            aria-label="Buscar foro, materia o profesor"
-            placeholder="Buscar por cátedra, código, materia o docente…"
+            type="search"
+            aria-label="Buscar materia, código, cátedra o docente"
+            placeholder="Buscar materia, código, cátedra o docente…"
             value={query}
             onChange={e => setQuery(e.target.value)}
           />
@@ -103,136 +160,103 @@ export default function ForosPage() {
       {loading ? (
         <section className="home-panel">
           <div className="home-empty">
-            <span className="home-icon-tile home-icon-tile--purple">
-              <HomeIcon name="message" size={24} />
-            </span>
+            <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="message" size={24} /></span>
             <h3>Cargando foros…</h3>
-            <p>Estamos preparando los espacios de tus materias.</p>
           </div>
         </section>
-      ) : empty ? (
+      ) : nothingFound ? (
         <section className="home-panel">
           <div className="home-empty">
-            <span className="home-icon-tile home-icon-tile--purple">
-              <HomeIcon name="message" size={24} />
-            </span>
-            <h3>No hay foros disponibles</h3>
-            <p>Todavía no se habilitaron foros de cátedra en el sistema.</p>
+            <span className="home-icon-tile home-icon-tile--blue"><HomeIcon name="search" size={24} /></span>
+            <h3>No encontramos materias ni cátedras</h3>
+            <p>Probá con otro nombre, código o docente.</p>
           </div>
         </section>
       ) : (
         <>
-          {/* Sección: Tus cursos */}
-          <section className="home-academic" aria-labelledby="mine-forums-title">
-            <div className="home-section-heading">
-              <div>
-                <p className="home-eyebrow">Cursada actual</p>
-                <h2 id="mine-forums-title">Tus cursos</h2>
-              </div>
-              <p className="home-section-hint">
-                Acceso directo a las cátedras vinculadas con tu recorrido.
-              </p>
-            </div>
-
-            {filtered.mine.length === 0 ? (
-              <div className="home-panel">
-                <div className="home-empty home-empty--compact">
-                  <span className="home-icon-tile home-icon-tile--purple">
-                    <HomeIcon name="grid" size={22} />
-                  </span>
-                  <h3>Sin coincidencias en tus cursos</h3>
-                  <p>
-                    {query
-                      ? 'Probá con otro término de búsqueda.'
-                      : 'No tenés cátedras asignadas actualmente.'}
-                  </p>
+          {professorshipMatches.length > 0 && (
+            <section className="home-academic" aria-labelledby="professorship-matches-title">
+              <div className="home-section-heading">
+                <div>
+                  <p className="home-eyebrow">Subforos</p>
+                  <h2 id="professorship-matches-title">Cátedras</h2>
                 </div>
               </div>
-            ) : (
               <div className="foros-grid">
-                {filtered.mine.map(f => (
-                  <Link key={f.id} to={`/foros/c/${f.id}`} className="home-academic-card">
-                    <span className="home-icon-tile home-icon-tile--purple">
-                      <HomeIcon name="message" />
-                    </span>
-
+                {professorshipMatches.map(({ forum, professorship }) => (
+                  <Link
+                    key={professorship.id}
+                    to={`/foros/c/${professorship.id}`}
+                    className={`home-academic-card foros-subforum-card ${CATEGORY_CLASS[forum.category]}`}
+                  >
+                    <span className="home-icon-tile foros-cat-tile"><HomeIcon name="people" /></span>
                     <span className="home-academic-card__text">
-                      <span className="home-eyebrow home-eyebrow--compact">
-                        {f.subject.code} · {f.subject.name}
-                      </span>
-                      <strong>{f.name}</strong>
-                      <span>
-                        {f.professors.length > 0
-                          ? f.professors.join(', ')
-                          : 'Docentes a confirmar'}
-                      </span>
-                      <span className="foros-meta">
-                        <span className="foros-badge foros-badge--topic">
-                          {f.posts_count} {f.posts_count === 1 ? 'publicación' : 'publicaciones'}
-                        </span>
-                      </span>
+                      <span className="home-eyebrow home-eyebrow--compact">{forum.code} · {forum.name}</span>
+                      <strong>{professorship.name}</strong>
+                      <span>{professorship.professors.join(', ') || 'Docentes a confirmar'}</span>
                     </span>
-
                     <HomeIcon name="chevron" size={14} />
                   </Link>
                 ))}
               </div>
-            )}
-          </section>
+            </section>
+          )}
 
-          {/* Sección: Otros foros */}
-          <section className="home-academic" aria-labelledby="other-forums-title">
-            <div className="home-section-heading">
-              <div>
-                <p className="home-eyebrow">Explorar oferta</p>
-                <h2 id="other-forums-title">Otros foros de FIUBA</h2>
-              </div>
-              <p className="home-section-hint">
-                Consultá material y referencias de otras cátedras y materias.
-              </p>
-            </div>
-
-            {filtered.others.length === 0 ? (
-              <div className="home-panel">
-                <div className="home-empty home-empty--compact">
-                  <span className="home-icon-tile home-icon-tile--blue">
-                    <HomeIcon name="message" size={22} />
-                  </span>
-                  <h3>No se encontraron otros foros</h3>
-                  <p>Probá ajustando el filtro de búsqueda.</p>
+          {(mine.length > 0 || !q) && (
+            <section className="home-academic" aria-labelledby="mine-forums-title">
+              <div className="home-section-heading">
+                <div>
+                  <p className="home-eyebrow">Cursada actual</p>
+                  <h2 id="mine-forums-title">Tus materias</h2>
                 </div>
+                <p className="home-section-hint">Los foros de las materias que estás cursando.</p>
               </div>
-            ) : (
-              <div className="foros-grid">
-                {filtered.others.map(f => (
-                  <Link key={f.id} to={`/foros/c/${f.id}`} className="home-academic-card">
-                    <span className="home-icon-tile home-icon-tile--blue">
-                      <HomeIcon name="grid" />
-                    </span>
+              {mine.length === 0 ? (
+                <div className="home-panel">
+                  <div className="home-empty home-empty--compact">
+                    <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="grid" size={22} /></span>
+                    <h3>No estás cursando materias</h3>
+                    <p>Cargá tus materias en curso en Situación académica para verlas acá.</p>
+                  </div>
+                </div>
+              ) : (
+                <div className="foros-grid">
+                  {mine.map(f => <ForumCard key={f.code} forum={f} />)}
+                </div>
+              )}
+            </section>
+          )}
 
-                    <span className="home-academic-card__text">
-                      <span className="home-eyebrow home-eyebrow--compact">
-                        {f.subject.code} · {f.subject.name}
-                      </span>
-                      <strong>{f.name}</strong>
-                      <span>
-                        {f.professors.length > 0
-                          ? f.professors.join(', ')
-                          : 'Docentes a confirmar'}
-                      </span>
-                      <span className="foros-meta">
-                        <span className="foros-badge foros-badge--topic">
-                          {f.posts_count} {f.posts_count === 1 ? 'publicación' : 'publicaciones'}
-                        </span>
-                      </span>
+          {groups.map(g => {
+            if (q && g.visible.length === 0) return null;
+            const expanded = Boolean(q) || open.has(g.category);
+            const panelId = `foros-group-${g.category}`;
+            return (
+              <section key={g.category} className={`foros-group ${CATEGORY_CLASS[g.category]}`}>
+                <button
+                  type="button"
+                  className="foros-group__header"
+                  aria-expanded={expanded}
+                  aria-controls={panelId}
+                  onClick={() => toggle(g.category)}
+                  disabled={Boolean(q)}
+                >
+                  <strong>{g.title}</strong>
+                  <span className="foros-group__count">
+                    {plural(q ? g.visible.length : g.forums.length, 'foro', 'foros')}
+                    <span className={`foros-group__chevron${expanded ? ' foros-group__chevron--open' : ''}`}>
+                      <ChevronDownIcon />
                     </span>
-
-                    <HomeIcon name="chevron" size={14} />
-                  </Link>
-                ))}
-              </div>
-            )}
-          </section>
+                  </span>
+                </button>
+                {expanded && (
+                  <div id={panelId} className="foros-grid foros-group__body">
+                    {g.visible.map(f => <ForumCard key={f.code} forum={f} />)}
+                  </div>
+                )}
+              </section>
+            );
+          })}
         </>
       )}
     </div>

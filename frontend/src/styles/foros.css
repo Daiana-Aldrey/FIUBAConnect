@@ -466,3 +466,165 @@
     width: auto;
   }
 }
+
+/* Búsqueda de conocimiento académico */
+.foros-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.foros-comment-card--highlight {
+  outline: 2px solid var(--color-accent, #7c3aed);
+  outline-offset: 2px;
+}
+
+/* Buscador y tags de temas dentro de cada foro */
+.foros-forum-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.foros-forum-tools .foros-search {
+  flex: none; /* en columna, la base de 320px de .foros-search se volvería alto */
+}
+
+.foros-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.foros-tag {
+  padding: 5px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.foros-tag:hover {
+  border-color: var(--color-accent, #7c3aed);
+}
+
+.foros-tag--active {
+  background: var(--color-accent, #7c3aed);
+  border-color: var(--color-accent, #7c3aed);
+  color: #fff;
+}
+
+/* Paleta por categoría del plan: el foro de materia usa el tono de su solapa
+   y los subforos de cátedra el mismo tono, más claro. */
+.foros-cat--cbc {
+  --cat-strong: #8a5a12;
+  --cat-bg: #f5e6c8;
+  --cat-bg-soft: #fbf4e6;
+  --cat-border: #e3c88f;
+}
+
+.foros-cat--obligatoria {
+  --cat-strong: #1f5a47;
+  --cat-bg: #d3e8de;
+  --cat-bg-soft: #edf6f1;
+  --cat-border: #9fc9b5;
+}
+
+.foros-cat--electiva {
+  --cat-strong: #5b3f9e;
+  --cat-bg: #e4ddf5;
+  --cat-bg-soft: #f4f1fb;
+  --cat-border: #c3b5e8;
+}
+
+.foros-cat--otra {
+  --cat-strong: #4b5251;
+  --cat-bg: #e3e6e5;
+  --cat-bg-soft: #f3f4f4;
+  --cat-border: #c3c8c6;
+}
+
+.home-academic-card.foros-forum-card {
+  background: var(--cat-bg);
+  border-color: var(--cat-border);
+}
+
+.home-academic-card.foros-subforum-card {
+  background: var(--cat-bg-soft);
+  border-color: var(--cat-border);
+}
+
+.foros-forum-card .foros-badge--topic,
+.foros-subforum-card .foros-badge--topic {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: var(--cat-border);
+}
+
+.foros-cat-tile {
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--cat-strong);
+}
+
+/* Solapas desplegables de la portada */
+.foros-group {
+  border: 1px solid var(--cat-border);
+  border-radius: 14px;
+  background: var(--cat-bg-soft);
+  overflow: hidden;
+}
+
+.foros-group__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 0;
+  border-left: 6px solid var(--cat-strong);
+  background: var(--cat-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.foros-group__header:disabled {
+  cursor: default;
+  color: var(--color-text);
+}
+
+.foros-group__header strong {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  color: var(--cat-strong);
+}
+
+.foros-group__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--cat-strong);
+}
+
+.foros-group__chevron {
+  display: inline-flex;
+  transition: transform 0.2s ease;
+}
+
+.foros-group__chevron--open {
+  transform: rotate(180deg);
+}
+
+.foros-group__body {
+  padding: 16px;
+}

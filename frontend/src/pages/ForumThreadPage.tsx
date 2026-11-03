@@ -1,5 +1,8 @@
 // src/pages/ForumThreadPage.tsx
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
+import ForumSearchInput from '../components/forum/ForumSearchInput';
+import ForumSearchResults from '../components/forum/ForumSearchResults';
+import ForumTopicTags from '../components/forum/ForumTopicTags';
 import { Link, useParams } from 'react-router-dom';
 import QuestionForm from '../components/forum/QuestionForm';
 import VoteButtons from '../components/forum/VoteButtons';
@@ -56,9 +59,9 @@ export default function ForumThreadPage() {
   const [loadingPosts, setLoadingPosts] = useState(false);
   const [errorPosts, setErrorPosts] = useState<string | null>(null);
 
+  const [query, setQuery] = useState('');
   const [topicId, setTopicId] = useState<string>('');
   const [type, setType] = useState<string>('');
-  const [materialKind, setMaterialKind] = useState<string>('');
   const [page, setPage] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [postsRefresh, setPostsRefresh] = useState(0);
@@ -106,7 +109,6 @@ export default function ForumThreadPage() {
     params.set('size', String(size));
     if (topicId) params.set('topic_id', topicId);
     if (type) params.set('type', type);
-    if (materialKind) params.set('material_kind', materialKind);
 
     fetch(`/api/forums/posts?${params.toString()}`, { credentials: 'include' })
       .then(res => {
@@ -125,27 +127,8 @@ export default function ForumThreadPage() {
     return () => {
       cancelled = true;
     };
-  }, [subjectCode, professorshipId, topicId, type, materialKind, page, postsRefresh]);
+  }, [subjectCode, professorshipId, topicId, type, page, postsRefresh]);
 
-  const topics = useMemo(() => {
-    if (!postsPage) return [];
-    const map = new Map<number, string>();
-    postsPage.items.forEach(p => {
-      if (!map.has(p.topic.id)) map.set(p.topic.id, p.topic.name);
-    });
-    return Array.from(map.entries())
-      .map(([id, name]) => ({ id, name }))
-      .sort((a, b) => a.name.localeCompare(b.name));
-  }, [postsPage]);
-
-  const materialKinds = useMemo(() => {
-    if (!postsPage) return [];
-    const set = new Set<string>();
-    postsPage.items.forEach(p => {
-      if (p.material_kind) set.add(p.material_kind);
-    });
-    return Array.from(set).sort();
-  }, [postsPage]);
 
   if (loadingForum) {
     return (
@@ -184,30 +167,23 @@ export default function ForumThreadPage() {
     );
   }
 
-  const hasActiveFilters = Boolean(topicId || type || materialKind);
+  const hasActiveFilters = Boolean(query || topicId || type);
 
   return (
     <div className="home-page foros-page">
       <section className="page-title compact">
         <div>
-          <Link to="/foros" className="foros-breadcrumb">
-            ← Volver a todos los foros
+          <Link to={`/foros/m/${encodeURIComponent(forum.subject.code)}`} className="foros-breadcrumb">
+            ← Volver al foro de {forum.subject.name}
           </Link>
           <p className="eyebrow">
-            {forum.subject.code} · {forum.subject.name}
+            SUBFORO DE CÁTEDRA · {forum.subject.code} · {forum.subject.name}
           </p>
           <h1>{forum.name}</h1>
           <p>{forum.professors.join(', ') || 'Equipo docente'}</p>
         </div>
 
         <div className="action-group">
-          <Link
-            to={`/foros/m/${forum.subject.code}`}
-            className="btn btn--secondary"
-            style={{ textDecoration: 'none' }}
-          >
-            Ver toda la materia
-          </Link>
 
           <button
             type="button"
@@ -252,9 +228,9 @@ export default function ForumThreadPage() {
               type="button"
               className="home-text-button"
               onClick={() => {
+                setQuery('');
                 setTopicId('');
                 setType('');
-                setMaterialKind('');
                 setPage(0);
               }}
             >
@@ -264,28 +240,23 @@ export default function ForumThreadPage() {
         </header>
 
         {/* Barra de filtros con el patrón de InterestsStep */}
+        <div className="foros-forum-tools">
+          <ForumSearchInput
+            value={query}
+            onSearch={setQuery}
+            placeholder="Buscar consultas, respuestas y materiales en este foro…"
+          />
+          <ForumTopicTags
+            subjectCode={forum.subject.code}
+            value={topicId}
+            onChange={id => {
+              setTopicId(id);
+              setPage(0);
+            }}
+          />
+        </div>
+
         <div className="foros-filters" style={{ marginBottom: 20 }}>
-          <div className="foros-select-wrapper">
-            <select
-              className="foros-select"
-              aria-label="Filtrar por tema"
-              value={topicId}
-              onChange={e => {
-                setTopicId(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">Todos los temas</option>
-              {topics.map(t => (
-                <option key={t.id} value={t.id}>
-                  {t.name}
-                </option>
-              ))}
-            </select>
-            <span className="foros-select-icon">
-              <ChevronDownIcon />
-            </span>
-          </div>
 
           <div className="foros-select-wrapper">
             <select
@@ -297,31 +268,9 @@ export default function ForumThreadPage() {
                 setPage(0);
               }}
             >
-              <option value="">Todos los tipos</option>
+              <option value="">Todo</option>
               <option value="QUESTION">Consultas</option>
               <option value="MATERIAL">Material de estudio</option>
-            </select>
-            <span className="foros-select-icon">
-              <ChevronDownIcon />
-            </span>
-          </div>
-
-          <div className="foros-select-wrapper">
-            <select
-              className="foros-select"
-              aria-label="Filtrar por clasificación de material"
-              value={materialKind}
-              onChange={e => {
-                setMaterialKind(e.target.value);
-                setPage(0);
-              }}
-            >
-              <option value="">Todas las clasificaciones</option>
-              {materialKinds.map(k => (
-                <option key={k} value={k}>
-                  {k}
-                </option>
-              ))}
             </select>
             <span className="foros-select-icon">
               <ChevronDownIcon />
@@ -335,7 +284,15 @@ export default function ForumThreadPage() {
           </p>
         )}
 
-        {loadingPosts ? (
+        {query ? (
+          <ForumSearchResults
+            query={query}
+            subjectCode={forum.subject.code}
+            professorshipId={professorshipId}
+            topicId={topicId}
+            type={type}
+          />
+        ) : loadingPosts ? (
           <div className="home-empty home-empty--compact">
             <span className="home-icon-tile home-icon-tile--purple">
               <HomeIcon name="message" size={22} />

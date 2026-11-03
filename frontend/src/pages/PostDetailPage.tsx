@@ -120,6 +120,16 @@ export default function PostDetailPage() {
     };
   }, [postId]);
 
+  // Al llegar desde la búsqueda con #respuesta-{id}, se muestra la respuesta encontrada.
+  useEffect(() => {
+    const hash = window.location.hash.slice(1);
+    if (!hash.startsWith('respuesta-')) return;
+    const target = document.getElementById(hash);
+    if (!target) return;
+    target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    target.classList.add('foros-comment-card--highlight');
+  }, [comments]);
+
   const handleCommentSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!post || submittingComment) return;
@@ -327,7 +337,7 @@ export default function PostDetailPage() {
         ) : (
           <div className="foros-comments-list">
             {comments.map(comment => (
-              <div key={comment.id} className="foros-comment-card">
+              <div key={comment.id} id={`respuesta-${comment.id}`} className="foros-comment-card">
                 <div className="foros-comment-card__header">
                   <div className="foros-author">
                     <div

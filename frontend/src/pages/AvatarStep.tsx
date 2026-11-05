@@ -1,7 +1,7 @@
 import { useState, useEffect, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
-import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import { Icon, type IconName } from '../components/Icons';
 import { resolveAvatarUrl, saveAvatar, uploadAvatar } from '../api/profile';
 
@@ -99,6 +99,17 @@ const AVATAAARS_MALE_HAIR = [
 
 const AVATAAARS_ALL_HAIR = [...AVATAAARS_FEMALE_HAIR, ...AVATAAARS_MALE_HAIR];
 
+// Valores con los que arranca el constructor (también se usan para descartar una edición)
+const DEFAULTS = {
+  style: 'avataaars' as AvatarStyleId,
+  bgColor: '10b981',
+  skinColor: 'edb98a',
+  hatColor: 'ff5c5c',
+  glassesColor: '262e33',
+  facialHairColor: '2c1b18',
+  glassesStep: 1,
+};
+
 /**
  * Guarda el avatar en el backend y devuelve la URL con la que quedó guardado.
  * Una foto propia se sube como archivo (no entra como data URL en la base).
@@ -121,10 +132,14 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
 
   // --- Pestañas y Estados ---
   const [activeTab, setActiveTab] = useState<'general' | 'aspecto' | 'accesorios'>('general');
-  const [avatarStyle, setAvatarStyle] = useState<AvatarStyleId>('avataaars');
+  const [avatarStyle, setAvatarStyle] = useState<AvatarStyleId>(DEFAULTS.style);
   const [avatarIndex, setAvatarIndex] = useState(0);
   const [gender, setGender] = useState<'all' | 'female' | 'male'>('all');
   const [saving, setSaving] = useState(false);
+  // En el perfil se muestra el avatar guardado sin poder tocarlo hasta apretar "Editar"
+  const [editing, setEditing] = useState(onboarding);
+  const [savedAvatarUrl, setSavedAvatarUrl] = useState<string | null>(null);
+  const [saveSuccess, setSaveSuccess] = useAutoDismiss('', SUCCESS_TOAST_DURATION);
 
   // Foto subida
   const [customImageUrl, setCustomImageUrl] = useState<string | null>(null);
@@ -132,11 +147,11 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   const [uploadError, setUploadError] = useAutoDismiss<string | null>(null);
 
   // Colores (Hex sin '#')
-  const [bgColor, setBgColor] = useState('10b981');
-  const [skinColor, setSkinColor] = useState('edb98a');
-  const [hatColor, setHatColor] = useState('ff5c5c');
-  const [glassesColor, setGlassesColor] = useState('262e33');
-  const [facialHairColor, setFacialHairColor] = useState('2c1b18');
+  const [bgColor, setBgColor] = useState(DEFAULTS.bgColor);
+  const [skinColor, setSkinColor] = useState(DEFAULTS.skinColor);
+  const [hatColor, setHatColor] = useState(DEFAULTS.hatColor);
+  const [glassesColor, setGlassesColor] = useState(DEFAULTS.glassesColor);
+  const [facialHairColor, setFacialHairColor] = useState(DEFAULTS.facialHairColor);
 
   // Índices
   const [hairIndex, setHairIndex] = useState(0);
@@ -144,7 +159,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   const [expressionIndex, setExpressionIndex] = useState(0);
 
   // Accesorios
-  const [glassesStep, setGlassesStep] = useState(1);
+  const [glassesStep, setGlassesStep] = useState(DEFAULTS.glassesStep);
   const [hatStep, setHatStep] = useState(0);
   const [facialHairStep, setFacialHairStep] = useState(0);
 
@@ -180,109 +195,139 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
     reader.readAsDataURL(file);
   };
 
+  const restoreFromUrl = (savedUrl: string) => {
+    if (!savedUrl) return;
+
+    
+    if (!savedUrl.startsWith('https://api.dicebear.com/')) {
+      setAvatarStyle('custom');
+      setCustomImageUrl(resolveAvatarUrl(savedUrl));
+      return;
+    }
+
+    try {
+      const urlObj = new URL(savedUrl);
+      const pathParts = urlObj.pathname.split('/'); // Ej: ["", "9.x", "avataaars", "svg"]
+      const styleFromUrl = pathParts[2] as AvatarStyleId;
+
+      if (styleFromUrl && AVATAR_STYLES.some((s) => s.id === styleFromUrl)) {
+        setAvatarStyle(styleFromUrl);
+      }
+
+      const params = urlObj.searchParams;
+
+      // Restaurar índice / semilla
+      const seed = params.get('seed') || '';
+      if (seed.startsWith('user_')) {
+        const idx = parseInt(seed.replace('user_', ''), 10);
+        if (!isNaN(idx)) setAvatarIndex(idx);
+      }
+
+      // Colores
+      const bg = params.get('backgroundColor');
+      if (bg) setBgColor(bg);
+
+      const skin = params.get('skinColor');
+      if (skin) setSkinColor(skin);
+
+      const hatCol = params.get('hatColor');
+      if (hatCol) setHatColor(hatCol);
+
+      const accCol = params.get('accessoriesColor');
+      if (accCol) setGlassesColor(accCol);
+
+      const fhCol = params.get('facialHairColor');
+      if (fhCol) setFacialHairColor(fhCol);
+
+      // Expresión facial (boca y ojos)
+      const mouth = params.get('mouth');
+      const eyes = params.get('eyes');
+      if (mouth || eyes) {
+        const expIdx = EXPRESSIONS.findIndex((e) => e.mouth === mouth && e.eyes === eyes);
+        if (expIdx !== -1) setExpressionIndex(expIdx);
+      }
+
+      // Vestimenta
+      const clothing = params.get('clothing');
+      if (clothing) {
+        const cIdx = CLOTHING_LIST.indexOf(clothing);
+        if (cIdx !== -1) setClothingIndex(cIdx);
+      }
+
+      // Sombrero o Cabello
+      const top = params.get('top');
+      if (top) {
+        const hatIdx = HATS_LIST.indexOf(top);
+        if (hatIdx !== -1) {
+          setHatStep(hatIdx + 1);
+        } else {
+          setHatStep(0);
+          const hairIdx = AVATAAARS_ALL_HAIR.indexOf(top);
+          if (hairIdx !== -1) setHairIndex(hairIdx);
+        }
+      }
+
+      // Anteojos
+      const acc = params.get('accessories');
+      if (acc) {
+        const accIdx = GLASSES_LIST.indexOf(acc);
+        if (accIdx !== -1) setGlassesStep(accIdx + 1);
+      } else if (params.get('accessoriesProbability') === '0') {
+        setGlassesStep(0);
+      }
+
+      // Barba / Vello facial
+      const fh = params.get('facialHair');
+      if (fh) {
+        const fhIdx = FACIAL_HAIR_LIST.indexOf(fh);
+        if (fhIdx !== -1) setFacialHairStep(fhIdx + 1);
+      } else if (params.get('facialHairProbability') === '0') {
+        setFacialHairStep(0);
+      }
+    } catch (err) {
+      console.error('Error al parsear el avatar guardado:', err);
+    }
+  };
+
+  const resetBuilder = () => {
+    setActiveTab('general');
+    setAvatarStyle(DEFAULTS.style);
+    setAvatarIndex(0);
+    setGender('all');
+    setCustomImageUrl(null);
+    setCustomImageFile(null);
+    setUploadError(null);
+    setBgColor(DEFAULTS.bgColor);
+    setSkinColor(DEFAULTS.skinColor);
+    setHatColor(DEFAULTS.hatColor);
+    setGlassesColor(DEFAULTS.glassesColor);
+    setFacialHairColor(DEFAULTS.facialHairColor);
+    setHairIndex(0);
+    setClothingIndex(0);
+    setExpressionIndex(0);
+    setGlassesStep(DEFAULTS.glassesStep);
+    setHatStep(0);
+    setFacialHairStep(0);
+  };
+
+  // Deja el constructor tal como quedó guardado el avatar (o vacío si no hay ninguno)
+  const restore = (avatarUrl: string | null) => {
+    resetBuilder();
+    if (avatarUrl) restoreFromUrl(avatarUrl);
+  };
+
   useEffect(() => {
     let isMounted = true;
-
-    const restoreFromUrl = (savedUrl: string) => {
-      if (!savedUrl) return;
-
-      
-      if (!savedUrl.startsWith('https://api.dicebear.com/')) {
-        setAvatarStyle('custom');
-        setCustomImageUrl(resolveAvatarUrl(savedUrl));
-        return;
-      }
-
-      try {
-        const urlObj = new URL(savedUrl);
-        const pathParts = urlObj.pathname.split('/'); // Ej: ["", "9.x", "avataaars", "svg"]
-        const styleFromUrl = pathParts[2] as AvatarStyleId;
-
-        if (styleFromUrl && AVATAR_STYLES.some((s) => s.id === styleFromUrl)) {
-          setAvatarStyle(styleFromUrl);
-        }
-
-        const params = urlObj.searchParams;
-
-        // Restaurar índice / semilla
-        const seed = params.get('seed') || '';
-        if (seed.startsWith('user_')) {
-          const idx = parseInt(seed.replace('user_', ''), 10);
-          if (!isNaN(idx)) setAvatarIndex(idx);
-        }
-
-        // Colores
-        const bg = params.get('backgroundColor');
-        if (bg) setBgColor(bg);
-
-        const skin = params.get('skinColor');
-        if (skin) setSkinColor(skin);
-
-        const hatCol = params.get('hatColor');
-        if (hatCol) setHatColor(hatCol);
-
-        const accCol = params.get('accessoriesColor');
-        if (accCol) setGlassesColor(accCol);
-
-        const fhCol = params.get('facialHairColor');
-        if (fhCol) setFacialHairColor(fhCol);
-
-        // Expresión facial (boca y ojos)
-        const mouth = params.get('mouth');
-        const eyes = params.get('eyes');
-        if (mouth || eyes) {
-          const expIdx = EXPRESSIONS.findIndex((e) => e.mouth === mouth && e.eyes === eyes);
-          if (expIdx !== -1) setExpressionIndex(expIdx);
-        }
-
-        // Vestimenta
-        const clothing = params.get('clothing');
-        if (clothing) {
-          const cIdx = CLOTHING_LIST.indexOf(clothing);
-          if (cIdx !== -1) setClothingIndex(cIdx);
-        }
-
-        // Sombrero o Cabello
-        const top = params.get('top');
-        if (top) {
-          const hatIdx = HATS_LIST.indexOf(top);
-          if (hatIdx !== -1) {
-            setHatStep(hatIdx + 1);
-          } else {
-            setHatStep(0);
-            const hairIdx = AVATAAARS_ALL_HAIR.indexOf(top);
-            if (hairIdx !== -1) setHairIndex(hairIdx);
-          }
-        }
-
-        // Anteojos
-        const acc = params.get('accessories');
-        if (acc) {
-          const accIdx = GLASSES_LIST.indexOf(acc);
-          if (accIdx !== -1) setGlassesStep(accIdx + 1);
-        } else if (params.get('accessoriesProbability') === '0') {
-          setGlassesStep(0);
-        }
-
-        // Barba / Vello facial
-        const fh = params.get('facialHair');
-        if (fh) {
-          const fhIdx = FACIAL_HAIR_LIST.indexOf(fh);
-          if (fhIdx !== -1) setFacialHairStep(fhIdx + 1);
-        } else if (params.get('facialHairProbability') === '0') {
-          setFacialHairStep(0);
-        }
-      } catch (err) {
-        console.error('Error al parsear el avatar guardado:', err);
-      }
-    };
 
     // Primero el avatar guardado en el backend; si no hay, el último elegido en este navegador
     // (al cerrar sesión se borra, así no pasa a la cuenta de otra persona).
     const restoreLocal = () => {
       if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
       const localAvatar = resolveAvatarUrl(localStorage.getItem('user_avatar'));
-      if (isMounted && localAvatar) restoreFromUrl(localAvatar);
+      if (isMounted && localAvatar) {
+        setSavedAvatarUrl(localAvatar);
+        restoreFromUrl(localAvatar);
+      }
     };
     fetch('/api/users/me')
       .then((res) => (res.ok ? res.json() : null))
@@ -290,8 +335,12 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
         if (!isMounted) return;
         if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
         const savedAvatar = resolveAvatarUrl(data?.avatarUrl);
-        if (savedAvatar) restoreFromUrl(savedAvatar);
-        else restoreLocal();
+        if (savedAvatar) {
+          setSavedAvatarUrl(savedAvatar);
+          restoreFromUrl(savedAvatar);
+        } else {
+          restoreLocal();
+        }
       })
       .catch(restoreLocal);
 
@@ -410,6 +459,14 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
 
   const currentAvatarUrl = buildCustomAvatarUrl();
 
+  // En el perfil, al guardar se vuelve a la vista del avatar con un aviso
+  const finishProfileEdit = (avatarUrl: string | null) => {
+    setSavedAvatarUrl(avatarUrl);
+    restore(avatarUrl);
+    setEditing(false);
+    setSaveSuccess('Tu avatar se guardó correctamente.');
+  };
+
   const handleSaveAndContinue = async () => {
     if (avatarStyle === 'custom' && !customImageFile && !customImageUrl) {
       localStorage.setItem('user_avatar_type', 'INITIALS');
@@ -419,7 +476,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
       if (onboarding) {
         navigate('/onboarding/interests');
       } else {
-        navigate('/perfil/datos-personales');
+        finishProfileEdit(null);
       }
       return;
     }
@@ -445,7 +502,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
     if (onboarding) {
       navigate('/onboarding/interests');
     } else {
-      navigate('/perfil/datos-personales');
+      finishProfileEdit(savedUrl);
     }
   };
 
@@ -456,7 +513,8 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
       window.dispatchEvent(new Event('avatarUpdated'));
       navigate('/onboarding/interests');
     } else {
-      navigate('/perfil/datos-personales');
+      restore(savedAvatarUrl);
+      setEditing(false);
     }
   };
 
@@ -788,7 +846,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
         className="skip-action"
         onClick={handleSkipOrCancel}
       >
-        {onboarding ? 'Saltar este paso' : 'Cancelar'}
+        Saltar este paso
       </button>
 
       <button
@@ -797,36 +855,55 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
         onClick={handleSaveAndContinue}
         disabled={saving}
       >
-        {saving
-          ? 'Guardando...'
-          : onboarding
-          ? 'Continuar'
-          : 'Guardar avatar'}{' '}
+        {saving ? 'Guardando...' : 'Continuar'}{' '}
         <Icon name="arrow" size={18} />
       </button>
     </>
   );
 
   
+  // En el perfil se muestra en su propio contenedor, con el mismo constructor del registro
   if (!onboarding) {
     return (
-      <section className="personal-page">
-        <p className="home-eyebrow">MI PERFIL</p>
-        <h1 className="personal-title">Editar avatar</h1>
-        <p className="personal-description">
-          Personalizá tu avatar o subí una foto desde tu dispositivo.
-        </p>
-
-        <div className="home-panel personal-form" style={{ maxWidth: '900px' }}>
-          {avatarBuilderMarkup}
-          <div className="personal-actions" style={{ marginTop: '28px' }}>
-            {footer}
+      <section className="home-panel personal-summary profile-avatar">
+        <div className="personal-summary-top">
+          <div>
+            <p className="home-eyebrow">AVATAR</p>
+            <h2>Mi avatar</h2>
           </div>
+          {!editing && (
+            <button type="button" className="personal-edit-button" onClick={() => setEditing(true)}>
+              Editar
+            </button>
+          )}
         </div>
+
+        {editing ? (
+          <>
+            {avatarBuilderMarkup}
+            <div className="personal-actions profile-avatar-actions">
+              <button type="button" className="btn btn--secondary" onClick={handleSkipOrCancel}>
+                Cancelar
+              </button>
+              <button type="button" className="btn btn--primary" disabled={saving} onClick={handleSaveAndContinue}>
+                {saving ? 'Guardando...' : 'Guardar cambios'}
+              </button>
+            </div>
+          </>
+        ) : savedAvatarUrl ? (
+          <img src={savedAvatarUrl} alt="Tu avatar" className="profile-avatar-image" />
+        ) : (
+          <p className="profile-avatar-empty">Todavía no elegiste un avatar.</p>
+        )}
+
+        {saveSuccess && (
+          <div className="toast-notification toast-notification--success toast-notification--bottom" role="status">
+            {saveSuccess}
+          </div>
+        )}
       </section>
     );
   }
-
 
   return (
     <OnboardingLayout currentStep={2} completedSteps={1} footer={footer} showLogout>

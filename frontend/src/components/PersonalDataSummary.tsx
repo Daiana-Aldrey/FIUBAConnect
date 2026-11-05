@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import type { PersonalProfile, SocialNetwork } from '../api/profile';
 import InterestsStep from '../pages/InterestsStep';
+import AvatarStep from '../pages/AvatarStep';
 
 interface Props {
   profile: PersonalProfile | null;
@@ -27,30 +28,13 @@ export default function PersonalDataSummary({
           <p>{profile?.career?.name || 'Carrera no informada'}</p>
         </div>
 
-        {/* Botones de acción para Avatar y Perfil */}
-        <div style={{ display: 'flex', gap: '12px', alignItems: 'center' }}>
-          <Link
-            to="/perfil/avatar"
-            className="personal-edit-button"
-            style={{
-              textDecoration: 'none',
-              backgroundColor: 'transparent',
-              border: '1px solid currentColor',
-              display: 'inline-flex',
-              alignItems: 'center',
-            }}
-          >
-            Cambiar avatar
-          </Link>
-
-          <button
-            type="button"
-            className="personal-edit-button"
-            onClick={onEdit}
-          >
-            Editar
-          </button>
-        </div>
+        <button
+          type="button"
+          className="personal-edit-button"
+          onClick={onEdit}
+        >
+          Editar
+        </button>
       </div>
 
       <h3>Información personal</h3>
@@ -103,6 +87,8 @@ export default function PersonalDataSummary({
 
     {/* Intereses y preferencias en su propio contenedor, con su botón Editar */}
     <InterestsStep onboarding={false} />
+
+    <AvatarStep onboarding={false} />
 
     <Link to="/home" className="personal-back personal-summary-back">
       Volver al inicio

@@ -1,3 +1,4 @@
+import { csrfHeaders } from './csrf';
 export interface SchedulerSection {
   id: string
   subjectCode: string
@@ -62,11 +63,6 @@ export interface GeneratePlansRequest {
     targetSubjectCount: number
     weights: null
   }
-}
-
-function csrfHeaders(): HeadersInit {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/)
-  return match ? { "X-XSRF-TOKEN": decodeURIComponent(match[1]) } : {}
 }
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {

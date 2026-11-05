@@ -1,3 +1,4 @@
+import { readCsrfToken } from './csrf';
 export interface Career {
   code: string;
   name: string;
@@ -49,8 +50,7 @@ export interface UpdatePersonalProfile {
 export async function savePersonalProfile(
   data: UpdatePersonalProfile
 ): Promise<{ message: string; profile: PersonalProfile }> {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+  const csrfToken = readCsrfToken();
 
   const response = await fetch('/api/users/me', {
     method: 'PUT',
@@ -98,8 +98,7 @@ export async function fetchSocialNetworks(): Promise<SocialNetwork[]> {
 export async function saveSocialNetworks(
   networks: SocialNetwork[]
 ): Promise<SocialNetwork[]> {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+  const csrfToken = readCsrfToken();
 
   const response = await fetch('/api/users/me/s_nets', {
     method: 'PUT',
@@ -123,8 +122,7 @@ export async function saveSocialNetworks(
 }
 
 export async function saveAvatar(avatarUrl: string): Promise<{ message: string; avatarUrl: string }> {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+  const csrfToken = readCsrfToken();
 
   const response = await fetch('/api/users/me/avatar', {
     method: 'PATCH',
@@ -145,8 +143,7 @@ export async function saveAvatar(avatarUrl: string): Promise<{ message: string; 
 
 /** Sube una foto propia como avatar. El backend la guarda y devuelve su ruta. */
 export async function uploadAvatar(file: File): Promise<{ message: string; avatarUrl: string }> {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+  const csrfToken = readCsrfToken();
 
   const formData = new FormData();
   formData.append('file', file);

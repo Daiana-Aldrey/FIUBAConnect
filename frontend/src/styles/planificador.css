@@ -222,6 +222,68 @@
   box-sizing: border-box;
 }
 
+/* Oferta académica: una solapa por materia con sus cátedras */
+.subject-tabs {
+  display: grid;
+  gap: 10px;
+}
+
+.subject-tab {
+  overflow: hidden;
+  border: 1px solid #d1d5db;
+  border-left: 5px solid var(--subject-border);
+  border-radius: 12px;
+  background: #ffffff;
+}
+
+.subject-tab-header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: 100%;
+  padding: 12px 16px;
+  border: 0;
+  background: var(--subject-bg);
+  color: var(--subject-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.subject-tab-caret {
+  font-size: 10px;
+  transition: transform 0.15s ease;
+}
+
+.subject-tab-header[aria-expanded="true"] .subject-tab-caret {
+  transform: rotate(90deg);
+}
+
+.subject-tab-name {
+  flex: 1;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.subject-tab-favorites {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+.subject-tab-count {
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.subject-tab-body {
+  padding: 14px;
+}
+
 .chair-card {
   display: flex;
   flex-direction: column;

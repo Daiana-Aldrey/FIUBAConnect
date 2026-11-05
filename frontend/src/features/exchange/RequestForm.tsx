@@ -1,3 +1,4 @@
+import SubjectSelect from '../../components/SubjectSelect';
 import { useState, type FormEvent } from 'react';
 import type { ExchangeRequest, NewExchangeRequest, Subject } from './model';
 
@@ -34,12 +35,10 @@ export default function RequestForm({ subjects, requests, onPublish, available, 
     <form onSubmit={submit} className="exchange-form" onChange={() => setError('')}>
       <fieldset disabled={!available || busy}>
       <label htmlFor="exchange-subject">Materia</label>
-      <select id="exchange-subject" value={subjectId} disabled={!subjects.length} required onChange={event => {
-        setSubjectId(event.target.value); setCurrentId(''); setDesiredId('');
-      }}>
-        <option value="">{subjects.length ? 'Seleccioná una materia' : 'Sin materias disponibles'}</option>
-        {subjects.map(subject => <option key={subject.id} value={subject.id}>{subject.name}</option>)}
-      </select>
+      <SubjectSelect id="exchange-subject" value={subjectId} disabled={!available || busy || !subjects.length} required
+        placeholder={subjects.length ? 'Seleccioná una materia' : 'Sin materias disponibles'}
+        subjects={[...subjects].sort((a,b) => a.name.localeCompare(b.name, 'es')).map(subject => ({ id: subject.id, name: subject.name }))}
+        onChange={value => { setSubjectId(value); setCurrentId(''); setDesiredId(''); setError(''); }} />
       {subjectId && <div className="exchange-fields">
         <div><label htmlFor="exchange-current">Comisión actual</label>
           <select id="exchange-current" required disabled={!subjectId} value={currentId} onChange={event => {

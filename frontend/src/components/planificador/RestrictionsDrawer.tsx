@@ -1,3 +1,4 @@
+import SubjectSelect from '../SubjectSelect'
 import type { CSSProperties, ReactNode } from "react"
 import { DAYS_LIST, HOURS_OPTIONS } from "./constants"
 import type { RestrictionsDrawerProps } from "./types"
@@ -107,28 +108,15 @@ export default function RestrictionsDrawer({
           <div className="restriction-group">
             <strong>Cátedras y comisiones preferidas</strong>
             <p>
-              Hacé clic en una materia para fijar una comisión específica o dejarla en "Cualquiera".
+              Elegí una materia para fijar una comisión específica o dejarla en "Cualquiera".
             </p>
 
-            <div className="drawer-subject-grid">
-              {subjectGroups.map((group) => {
-                const selectedCommission = preferredCommissions[group.subjectName]
-                const isSelected = selectedSubjectConfig === group.subjectName
-                return (
-                  <button
-                    key={group.subjectCode}
-                    type="button"
-                    className={`drawer-subject-btn ${isSelected ? "active" : ""}`}
-                    onClick={() => setSelectedSubjectConfig(isSelected ? null : group.subjectName)}
-                  >
-                    <span className="drawer-subject-title">{group.subjectName}</span>
-                    <span className={`drawer-subject-sub ${selectedCommission ? "selected" : ""}`}>
-                      {selectedCommission ? `Comisión: ${selectedCommission}` : "Cualquier comisión"}
-                    </span>
-                  </button>
-                )
-              })}
-            </div>
+            <label htmlFor="planner-preferred-subject">Materia</label>
+            <SubjectSelect id="planner-preferred-subject" value={selectedSubjectConfig ?? ''}
+              disabled={!subjectGroups.length}
+              subjects={subjectGroups.map(group => ({ id: group.subjectName, name: group.subjectName,
+                detail: preferredCommissions[group.subjectName] ? `Comisión preferida: ${preferredCommissions[group.subjectName]}` : 'Cualquier comisión' }))}
+              onChange={value => setSelectedSubjectConfig(value || null)} />
 
             {selectedSubjectConfig && (
               <div className="drawer-subpanel">

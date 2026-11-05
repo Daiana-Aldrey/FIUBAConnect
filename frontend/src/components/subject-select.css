@@ -1,0 +1,23 @@
+.subject-select { position: relative; min-width: 0; }
+.subject-select { margin-top: 8px; }
+.subject-select > button.subject-select-trigger { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%; min-height: 44px; text-align: left; font: inherit; font-weight: 400; background: var(--app-surface, #fff); }
+.subject-select > button > span:first-child { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.subject-select > button > span:last-child { flex-shrink: 0; }
+.subject-select-popup { position: absolute; top: calc(100% + 5px); left: 0; right: 0; z-index: 5; display: flex; flex-direction: column; max-height: min(240px, 40dvh); overflow: hidden; border: 1px solid var(--app-border, #d5dfdb); border-radius: 9px; background: var(--app-surface, #fff); box-shadow: 0 8px 24px #10302c20; }
+.subject-select-options { position: relative; min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-gutter: stable; }
+.subject-select-search { flex-shrink: 0; padding: 8px; border-bottom: 1px solid var(--app-border, #d5dfdb); }
+.subject-select .subject-select-search input { width: 100%; box-sizing: border-box; margin: 0; min-height: 36px; padding: 8px 10px; border: 1px solid var(--app-border, #d5dfdb); border-radius: 6px; font: inherit; font-size: 12px; color: var(--color-text, #10302c); background: var(--app-surface, #fff); }
+.subject-select-search input:focus-visible { outline: 2px solid var(--color-accent, #28695c); outline-offset: 1px; }
+.subject-select-empty { margin: 0; padding: 12px; font-size: 12px; color: var(--color-muted); }
+.subject-select-options [role=option] { padding: 10px 12px; cursor: pointer; border-bottom: 1px solid var(--app-border, #d5dfdb); }
+.subject-select-options [role=option]:last-child { border-bottom: 0; }
+.subject-select-options strong, .subject-select-options small { display: block; overflow-wrap: anywhere; }
+.subject-select-options strong { font-size: 12px; font-weight: 600; }
+.subject-select-options small { color: var(--color-muted); font-size: 10px; margin-top: 3px; }
+.subject-select-options .is-active, .subject-select-options [role=option]:hover { background: var(--app-soft-green, #eaf2ee); }
+.subject-select-options [aria-selected=true] { box-shadow: inset 3px 0 var(--color-primary); }
+
+.subject-select > button.subject-select-trigger { box-sizing: border-box; padding: 10px 12px; border: 1px solid var(--app-border, #d5dfdb); border-radius: 9px; color: var(--color-text, #10302c); cursor: pointer; }
+.subject-select > button.subject-select-trigger:disabled { opacity: .6; cursor: default; }
+.subject-select > button.subject-select-trigger:focus-visible { outline: 2px solid var(--color-accent, #28695c); outline-offset: 2px; }
+.subject-select > select.subject-select-validation { position: absolute; width: 1px; height: 1px; padding: 0; margin: 0; border: 0; clip-path: inset(50%); overflow: hidden; opacity: 0; pointer-events: none; }

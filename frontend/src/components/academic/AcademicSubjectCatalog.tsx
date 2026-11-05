@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import type { AcademicSubject } from '../../api/academic';
 
 export type PersonalStatus =
@@ -35,6 +35,9 @@ const categoryOrder = [
   'Trabajo Integrador Final',
 ];
 
+// Cantidad de materias visibles por solapa antes de "Ver más"
+const PREVIEW_COUNT = 5;
+
 // Para buscar sin importar mayúsculas ni acentos
 const plain = (text: string) =>
   text.normalize('NFD').replace(/\p{Diacritic}/gu, '').toLocaleLowerCase('es-AR');
@@ -46,6 +49,16 @@ const names: Record<PersonalStatus, string> = {
   RETAKEN: 'Recursada',
   APPROVED: 'Aprobada',
 };
+
+function toggled(set: Set<string>, key: string) {
+  const next = new Set(set);
+  if (next.has(key)) {
+    next.delete(key);
+  } else {
+    next.add(key);
+  }
+  return next;
+}
 
 export default function AcademicSubjectCatalog({
   subjects,
@@ -66,6 +79,29 @@ export default function AcademicSubjectCatalog({
       categoryOrder.indexOf(a) -
       categoryOrder.indexOf(b)
   );
+
+  // Arranca abierta la primera solapa que todavía no está completa
+  const [openCategories, setOpenCategories] = useState<Set<string>>(() => {
+    const first = categories.find(group =>
+      subjects.some(subject =>
+        subject.category === group &&
+        draft[subject.code]?.state !== 'APPROVED'
+      )
+    );
+    return new Set(first ? [first] : []);
+  });
+  const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
+  const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(new Set());
+
+  // Si una materia tiene datos inválidos, se despliega para que se vea el error
+  useEffect(() => {
+    const subject = subjects.find(item => item.code === invalidCode);
+    if (!subject) return;
+
+    setOpenCategories(previous => new Set(previous).add(subject.category));
+    setExpandedCategories(previous => new Set(previous).add(subject.category));
+    setExpandedSubjects(previous => new Set(previous).add(subject.code));
+  }, [invalidCode, subjects]);
 
   const approvedCodes = new Set(
     Object.entries(draft)
@@ -131,6 +167,10 @@ export default function AcademicSubjectCatalog({
       (filter === 'all' || display === filter)
     );
   });
+
+  // Con algún filtro activo se muestran todas las coincidencias desplegadas
+  const filtering =
+    search.trim() !== '' || category !== 'all' || filter !== 'all';
 
   const noneEligible =
     subjects.some(subject => !draft[subject.code] && requirements(subject).length > 0) &&
@@ -209,185 +249,86 @@ export default function AcademicSubjectCatalog({
 
         if (!items.length) return null;
 
+        const groupSubjects = subjects.filter(subject => subject.category === group);
+        const countState = (state: PersonalStatus) =>
+          groupSubjects.filter(subject => draft[subject.code]?.state === state).length;
+        const approved = countState('APPROVED');
+        const inProgress = countState('IN_PROGRESS');
+        const percent = (count: number) => `${(count / groupSubjects.length) * 100}%`;
+
+        const open = filtering || openCategories.has(group);
+        const showAll = filtering || expandedCategories.has(group);
+        const visible = showAll ? items : items.slice(0, PREVIEW_COUNT);
+        const hidden = items.length - PREVIEW_COUNT;
+
         return (
           <section key={group} className="academic-category">
-            <h3>
-              {group} ({items.length})
+            <h3 className="academic-category-heading">
+              <button
+                type="button"
+                className="academic-category-header"
+                aria-expanded={open}
+                onClick={() => setOpenCategories(previous => toggled(previous, group))}
+              >
+                <span className="academic-caret" aria-hidden="true">▶</span>
+                <span className="academic-category-name">{group}</span>
+
+                <span className="academic-category-bar" aria-hidden="true">
+                  <span
+                    className="academic-category-bar--approved"
+                    style={{ width: percent(approved) }}
+                  />
+                  <span
+                    className="academic-category-bar--in-progress"
+                    style={{ width: percent(inProgress) }}
+                  />
+                </span>
+
+                <span className="academic-category-summary">
+                  {approved} de {groupSubjects.length} aprobadas
+                  {inProgress > 0 && ` · ${inProgress} cursando`}
+                </span>
+              </button>
             </h3>
 
-            <div className="academic-subject-grid">
-              {items.map(subject => {
-                const entry = draft[subject.code];
-                const state = entry?.state ?? 'NOT_TAKEN';
-
-                const blockers = requirements(subject);
-                const eligible = state === 'NOT_TAKEN' && !blockers.length;
-                const blocked = state === 'NOT_TAKEN' && blockers.length > 0;
-
-                const tag = eligible
-                  ? 'Habilitada'
-                  : blocked
-                    ? 'Bloqueada'
-                    : names[state];
-
-                const tagStyle = eligible
-                  ? 'eligible'
-                  : blocked
-                    ? 'blocked'
-                    : state.toLowerCase();
-
-                return (
-                  <article
-                    id={`academic-subject-${subject.code}`}
-                    className={`academic-subject${
-                      invalidCode === subject.code
-                        ? ' academic-subject--invalid'
-                        : ''
-                    }`}
+            {open && (
+              <div className="academic-subject-list">
+                {visible.map(subject => (
+                  <SubjectRow
                     key={subject.code}
+                    subject={subject}
+                    entry={draft[subject.code]}
+                    blockers={requirements(subject)}
+                    approvedCodes={approvedCodes}
+                    expanded={expandedSubjects.has(subject.code)}
+                    invalid={invalidCode === subject.code}
+                    disabled={disabled}
+                    today={today}
+                    onToggle={() =>
+                      setExpandedSubjects(previous => toggled(previous, subject.code))
+                    }
+                    onExpand={() =>
+                      setExpandedSubjects(previous => new Set(previous).add(subject.code))
+                    }
+                    onChange={onChange}
+                  />
+                ))}
+
+                {!filtering && hidden > 0 && (
+                  <button
+                    type="button"
+                    className="academic-show-more"
+                    onClick={() =>
+                      setExpandedCategories(previous => toggled(previous, group))
+                    }
                   >
-                    <header className="academic-subject-heading">
-                      <div>
-                        <h4>
-                          {subject.name}
-                          {!subject.code.startsWith('P23-') && (
-                            <span> ({subject.code})</span>
-                          )}
-                        </h4>
-
-                        <p>
-                          {subject.credits}{' '}
-                          {subject.credits === 1
-                            ? 'crédito'
-                            : 'créditos'}
-                        </p>
-                      </div>
-
-                      <span
-                        className={`academic-tag academic-tag--${tagStyle}`}
-                      >
-                        {tag}
-                      </span>
-
-                      {state === 'APPROVED' && entry?.retaken && (
-                        <span className="academic-retake-badge">
-                          ⚑ Recursada
-                        </span>
-                      )}
-                    </header>
-
-                    <label className="academic-field">
-                      Mi estado
-
-                      <select
-                        value={state}
-                        disabled={disabled || blocked}
-                        onChange={event =>
-                          onChange(
-                            subject.code,
-                            event.target.value as PersonalStatus
-                          )
-                        }
-                      >
-                        <option value="NOT_TAKEN">
-                          Pendiente
-                        </option>
-
-                        <option value="IN_PROGRESS">
-                          Cursando
-                        </option>
-
-                        <option value="COMPLETED">
-                          Final pendiente
-                        </option>
-
-                        <option value="RETAKEN">
-                          Recursada
-                        </option>
-
-                        <option
-                          value="APPROVED"
-                          disabled={blockers.length > 0 && state !== 'APPROVED'}
-                        >
-                          Aprobada
-                        </option>
-                      </select>
-                    </label>
-
-                    {blockers.length > 0 && state !== 'APPROVED' && (
-                      <p className="academic-notice academic-notice--blocked">
-                        Bloqueada: {blockers.join(' · ')}.
-                      </p>
-                    )}
-
-                    {(state === 'APPROVED' ||
-                      state === 'COMPLETED') && (
-                      <div className="academic-subject-fields">
-                        <label className="academic-field">
-                          Nota (opcional)
-
-                          <input
-                            type="number"
-                            min={state === 'APPROVED' ? 4 : 1}
-                            max={10}
-                            step={1}
-                            value={entry?.grade ?? ''}
-                            disabled={disabled}
-                            onChange={event =>
-                              onChange(subject.code, state, {
-                                grade: event.target.value
-                                  ? Number(event.target.value)
-                                  : null,
-                              })
-                            }
-                          />
-                        </label>
-
-                        <label className="academic-field">
-                          Fecha (opcional)
-
-                          <input
-                            type="date"
-                            value={entry?.date ?? ''}
-                            max={today}
-                            disabled={disabled}
-                            onChange={event =>
-                              onChange(subject.code, state, {
-                                date: event.target.value || null,
-                              })
-                            }
-                          />
-                        </label>
-                      </div>
-                    )}
-
-                    {(subject.prerequisites.length > 0 ||
-                      blockers.length > 0) && (
-                      <details className="academic-subject-details">
-                        <summary>Correlatividades y requisitos</summary>
-
-                        <ul>
-                          {subject.prerequisites.map(item => (
-                            <li key={item.code}>
-                              {item.name}:{' '}
-                              {approvedCodes.has(item.code) ? 'Aprobada' : 'Pendiente'}
-                            </li>
-                          ))}
-
-                          {blockers
-                            .filter(reason =>
-                              !reason.startsWith('Correlativas pendientes:')
-                            )
-                            .map(reason => (
-                              <li key={reason}>{reason}</li>
-                            ))}
-                        </ul>
-                      </details>
-                    )}
-                  </article>
-                );
-              })}
-            </div>
+                    {showAll
+                      ? 'Ver menos ▴'
+                      : `Ver ${hidden} ${hidden === 1 ? 'materia' : 'materias'} más ▾`}
+                  </button>
+                )}
+              </div>
+            )}
           </section>
         );
       })}
@@ -396,5 +337,218 @@ export default function AcademicSubjectCatalog({
         <p>No hay materias que coincidan con los filtros.</p>
       )}
     </section>
+  );
+}
+
+interface SubjectRowProps {
+  subject: AcademicSubject;
+  entry: SubjectDraft | undefined;
+  blockers: string[];
+  approvedCodes: Set<string>;
+  expanded: boolean;
+  invalid: boolean;
+  disabled: boolean;
+  today: string;
+  onToggle: () => void;
+  onExpand: () => void;
+  onChange: Props['onChange'];
+}
+
+function SubjectRow({
+  subject,
+  entry,
+  blockers,
+  approvedCodes,
+  expanded,
+  invalid,
+  disabled,
+  today,
+  onToggle,
+  onExpand,
+  onChange,
+}: SubjectRowProps) {
+  const state = entry?.state ?? 'NOT_TAKEN';
+
+  const eligible = state === 'NOT_TAKEN' && !blockers.length;
+  const blocked = state === 'NOT_TAKEN' && blockers.length > 0;
+
+  const tag = eligible
+    ? 'Habilitada'
+    : blocked
+      ? 'Bloqueada'
+      : names[state];
+
+  const tagStyle = eligible
+    ? 'eligible'
+    : blocked
+      ? 'blocked'
+      : state.toLowerCase();
+
+  const showBlockers = blockers.length > 0 && state !== 'APPROVED';
+  // Nota y fecha siempre visibles, pero solo se cargan al aprobar o terminar la cursada
+  const gradeEnabled = state === 'APPROVED' || state === 'COMPLETED';
+  const showRequirements = subject.prerequisites.length > 0 || blockers.length > 0;
+  const detailsId = `academic-subject-details-${subject.code}`;
+
+  return (
+    <article
+      id={`academic-subject-${subject.code}`}
+      className={`academic-subject${
+        invalid ? ' academic-subject--invalid' : ''
+      }${expanded ? ' academic-subject--expanded' : ''}`}
+    >
+      <div className="academic-subject-row">
+        <button
+          type="button"
+          className="academic-subject-toggle"
+          aria-expanded={expanded}
+          aria-controls={detailsId}
+          onClick={onToggle}
+        >
+          <span className="academic-caret" aria-hidden="true">▶</span>
+          <span className="academic-subject-name">
+            {subject.name}
+            {!subject.code.startsWith('P23-') && (
+              <span> ({subject.code})</span>
+            )}
+          </span>
+        </button>
+
+        <span className="academic-subject-credits">
+          {subject.credits} créd.
+        </span>
+
+        <span className="academic-subject-tags">
+          <span className={`academic-tag academic-tag--${tagStyle}`}>
+            {tag}
+          </span>
+
+          {state === 'APPROVED' && entry?.retaken && (
+            <span className="academic-retake-badge">
+              ⚑ Recursada
+            </span>
+          )}
+        </span>
+
+        <select
+          aria-label={`Mi estado en ${subject.name}`}
+          value={state}
+          disabled={disabled || blocked}
+          onChange={event => {
+            const next = event.target.value as PersonalStatus;
+            // Al aprobar o terminar la cursada se muestran los campos de nota y fecha
+            if (next === 'APPROVED' || next === 'COMPLETED') onExpand();
+            onChange(subject.code, next);
+          }}
+        >
+          <option value="NOT_TAKEN">
+            Pendiente
+          </option>
+
+          <option value="IN_PROGRESS">
+            Cursando
+          </option>
+
+          <option value="COMPLETED">
+            Final pendiente
+          </option>
+
+          <option value="RETAKEN">
+            Recursada
+          </option>
+
+          <option
+            value="APPROVED"
+            disabled={blockers.length > 0 && state !== 'APPROVED'}
+          >
+            Aprobada
+          </option>
+        </select>
+      </div>
+
+      {expanded && (
+        <div id={detailsId} className="academic-subject-details">
+          <div className="academic-subject-main">
+            {showBlockers && (
+              <p className="academic-notice academic-notice--blocked">
+                Bloqueada: {blockers.join(' · ')}.
+              </p>
+            )}
+
+            <div className="academic-subject-fields">
+              <label className="academic-field">
+                Nota (opcional)
+
+                <input
+                  type="number"
+                  min={state === 'APPROVED' ? 4 : 1}
+                  max={10}
+                  step={1}
+                  value={entry?.grade ?? ''}
+                  disabled={disabled || !gradeEnabled}
+                  onChange={event =>
+                    onChange(subject.code, state, {
+                      grade: event.target.value
+                        ? Number(event.target.value)
+                        : null,
+                    })
+                  }
+                />
+              </label>
+
+              <label className="academic-field">
+                Fecha (opcional)
+
+                <input
+                  type="date"
+                  value={entry?.date ?? ''}
+                  max={today}
+                  disabled={disabled || !gradeEnabled}
+                  onChange={event =>
+                    onChange(subject.code, state, {
+                      date: event.target.value || null,
+                    })
+                  }
+                />
+              </label>
+            </div>
+          </div>
+
+          {showRequirements && (
+            <div className="academic-requirements">
+              <h4>Correlatividades y requisitos</h4>
+
+              <ul>
+                {subject.prerequisites.map(item => {
+                  const done = approvedCodes.has(item.code);
+                  return (
+                    <li key={item.code}>
+                      <span>{item.name}</span>
+                      <span
+                        className={`academic-tag academic-tag--${
+                          done ? 'approved' : 'blocked'
+                        }`}
+                      >
+                        {done ? 'Aprobada' : 'Pendiente'}
+                      </span>
+                    </li>
+                  );
+                })}
+
+                {blockers
+                  .filter(reason =>
+                    !reason.startsWith('Correlativas pendientes:')
+                  )
+                  .map(reason => (
+                    <li key={reason}>
+                      <span>{reason}</span>
+                    </li>
+                  ))}
+              </ul>
+            </div>
+          )}
+        </div>
+      )}
+    </article>
   );
 }

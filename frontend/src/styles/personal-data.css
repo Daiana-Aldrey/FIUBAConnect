@@ -385,3 +385,25 @@
 .profile-interests .interest-card:disabled:not(.interest-card--selected) {
   opacity: .55;
 }
+
+/* Avatar dentro del perfil */
+.profile-avatar {
+  margin-top: 20px;
+}
+
+.profile-avatar-image {
+  display: block;
+  width: 140px;
+  height: 140px;
+  border-radius: 50%;
+  object-fit: cover;
+}
+
+.profile-avatar-empty {
+  margin: 0;
+  color: #475569;
+}
+
+.profile-avatar-actions {
+  margin-top: 28px;
+}

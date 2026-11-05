@@ -10,8 +10,7 @@ import java.util.List;
 
 public class CompactScoring implements ScoringStrategy {
 
-    private static final int IDEAL_MAX_DAYS = 3;
-    private static final double EXTRA_DAY_PENALTY = 50.0;
+    private static final double EXTRA_DAY_PENALTY = 140.0;
 
     @Override
     public SchedulePlan calculatePlan(List<Section> sections, SchedulerPreferences preferences) {
@@ -30,8 +29,8 @@ public class CompactScoring implements ScoringStrategy {
                 .distinct()
                 .count();
 
-        // Penalizamos solo a partir del 4to día
-        int extraDays = Math.max(0, activeDays - IDEAL_MAX_DAYS);
+        // Penaliza activamente a partir del 2do día para forzar la concentración de materias
+        int extraDays = Math.max(0, activeDays - 1);
         double finalScore = affinityScore - (extraDays * EXTRA_DAY_PENALTY);
 
         return new SchedulePlan(sections, finalScore, PlanType.COMPACTO, totalWeeklyHours, activeDays);

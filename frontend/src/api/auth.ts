@@ -1,3 +1,4 @@
+import { readCsrfToken } from './csrf';
 /** Datos que devuelve GET /api/auth/me cuando hay sesión. */
 export interface CurrentUser {
   googleId: string;
@@ -121,8 +122,7 @@ export function loginErrorMessage(code: string | null): string | null {
  * para que otra persona pueda entrar desde la misma computadora.
  */
 export async function logout(): Promise<void> {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  const csrfToken = match ? decodeURIComponent(match[1]) : null;
+  const csrfToken = readCsrfToken();
 
   const response = await fetch('/api/logout', {
     method: 'POST',

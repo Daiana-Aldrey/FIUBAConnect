@@ -3,11 +3,17 @@ package ar.edu.uba.fiuba.connect.scheduler.infrastructure.controller;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.SchedulePlannerService;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.SectionOfferService;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
+import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulerPreferences;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SectionOfferResponse;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SchedulerRequest;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SchedulerResponse;
-import org.springframework.web.bind.annotation.GetMapping;
+import ar.edu.uba.fiuba.connect.user.application.UserService;
+import ar.edu.uba.fiuba.connect.user.domain.Campus;
+import ar.edu.uba.fiuba.connect.user.domain.Shift;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
@@ -23,12 +29,15 @@ public class SchedulerController {
 
     private final SchedulePlannerService schedulePlannerService;
     private final SectionOfferService sectionOfferService;
+    private final UserService userService;
 
     public SchedulerController(
             SchedulePlannerService schedulePlannerService,
-            SectionOfferService sectionOfferService) {
+            SectionOfferService sectionOfferService,
+            UserService userService) {
         this.schedulePlannerService = schedulePlannerService;
         this.sectionOfferService = sectionOfferService;
+        this.userService = userService;
     }
 
     @GetMapping("/sections")
@@ -37,10 +46,42 @@ public class SchedulerController {
     }
 
     @PostMapping("/generate-plans")
-    public ResponseEntity<SchedulerResponse> generatePlans(@RequestBody SchedulerRequest request) {
+    public ResponseEntity<SchedulerResponse> generatePlans(
+            @AuthenticationPrincipal OidcUser user,
+            @RequestBody SchedulerRequest request) {
+
+        SchedulerPreferences preferences = request.preferences();
+
+        if (user != null && preferences != null) {
+            try {
+                UserService.OnboardingPreferences userPrefs = userService.getPreferences(user.getSubject());
+                if (userPrefs != null) {
+                    Campus effectiveCampus = preferences.preferredCampus() != null
+                            ? preferences.preferredCampus()
+                            : userPrefs.campus();
+
+                    Shift effectiveShift = preferences.preferredShift() != null
+                            ? preferences.preferredShift()
+                            : userPrefs.shift();
+
+                    preferences = new SchedulerPreferences(
+                            preferences.blockedIntervals(),
+                            effectiveCampus,
+                            effectiveShift,
+                            preferences.preferredModality(),
+                            preferences.preferredProfessors(),
+                            preferences.selectedPlanType(),
+                            preferences.targetSubjectCount(),
+                            preferences.weights()
+                    );
+                }
+            } catch (Exception ignored) {
+            }
+        }
+
         List<SchedulePlan> plans = schedulePlannerService.generatePlans(
                 request.availableSections(),
-                request.preferences()
+                preferences
         );
 
         return ResponseEntity.ok(SchedulerResponse.from(plans, MAX_RETURNED_PLANS));

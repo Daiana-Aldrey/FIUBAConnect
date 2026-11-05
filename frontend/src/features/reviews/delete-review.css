@@ -1,0 +1,8 @@
+.reviews-page .review-delete-button { color: #a13227; border-color: #d7a19a; }
+.reviews-page .review-delete-button:hover:not(:disabled) { color: #87281f; background: #fff0ed; border-color: #a13227; }
+.review-own-actions { flex-wrap: wrap; }
+.review-delete-dialog { width: min(520px, calc(100vw - 32px)); }
+.review-delete-content { padding: 22px 30px; }
+.reviews-page .review-delete-confirm { background: #a13227; border-color: #a13227; color: #fff; min-height: 44px; padding: 10px 18px; }
+.reviews-page .review-delete-confirm:hover:not(:disabled) { background: #87281f; border-color: #87281f; }
+@media (max-width: 650px) { .review-delete-content { padding: 20px; } }

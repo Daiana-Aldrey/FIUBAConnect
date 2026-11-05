@@ -1,0 +1,652 @@
+/* src/styles/foros.css */
+
+.foros-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.foros-breadcrumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-text-muted, #6b7280);
+  text-decoration: none;
+  margin-bottom: 6px;
+  transition: color 0.15s ease;
+}
+
+.foros-breadcrumb:hover {
+  color: var(--color-accent, #7c3aed);
+}
+
+/* Barra de búsqueda y filtros */
+.foros-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+}
+
+.foros-search {
+  position: relative;
+  flex: 1 1 320px;
+  display: flex;
+  align-items: center;
+}
+
+.foros-search__icon {
+  position: absolute;
+  left: 14px;
+  color: var(--color-text-muted, #9ca3af);
+  pointer-events: none;
+  display: flex;
+  align-items: center;
+}
+
+.foros-search__input {
+  width: 100%;
+  padding: 10px 14px 10px 40px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.925rem;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.foros-search__input:focus {
+  outline: none;
+  border-color: var(--color-accent, #7c3aed);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+
+.foros-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  width: 100%;
+}
+
+.foros-select-wrapper {
+  position: relative;
+  width: 100%;
+  display: flex;
+  align-items: center;
+}
+
+.foros-filters .foros-select-wrapper {
+  flex: 1 1 180px;
+  min-width: 160px;
+}
+
+.foros-select {
+  width: 100%;
+  appearance: none;
+  padding: 10px 36px 10px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.2s ease;
+}
+
+.foros-select:focus {
+  outline: none;
+  border-color: var(--color-accent, #7c3aed);
+}
+
+.foros-select-icon {
+  position: absolute;
+  right: 12px;
+  top: 50%;
+  transform: translateY(-50%);
+  pointer-events: none;
+  color: var(--color-text-muted, #6b7280);
+  display: flex;
+  align-items: center;
+}
+
+/* Grilla de tarjetas y metadatos */
+.foros-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 14px;
+}
+
+.foros-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.foros-meta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.foros-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.foros-badge--question {
+  background: rgba(37, 99, 235, 0.12);
+  color: #2563eb;
+}
+
+.foros-badge--material {
+  background: rgba(22, 163, 74, 0.12);
+  color: #16a34a;
+}
+
+.foros-badge--topic {
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  color: var(--color-text);
+  text-transform: none;
+}
+
+.foros-excerpt {
+  font-size: 0.875rem;
+  color: var(--color-text-muted, #6b7280);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  margin: 4px 0;
+}
+
+/* Paginación */
+.foros-pagination {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 16px;
+  margin-top: 8px;
+  border-top: 1px solid var(--app-border);
+}
+
+.foros-pagination__info {
+  font-size: 0.875rem;
+  color: var(--color-text-muted, #6b7280);
+  font-weight: 500;
+}
+
+.foros-pagination__actions {
+  display: flex;
+  gap: 8px;
+}
+/* --- Formulario QuestionForm --- */
+.foros-form {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.foros-type-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 12px;
+}
+
+.foros-form-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+  gap: 16px;
+}
+
+.foros-field {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.foros-input,
+.foros-textarea {
+  width: 100%;
+  padding: 10px 14px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.925rem;
+  font-family: inherit;
+  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+}
+
+.foros-textarea {
+  min-height: 120px;
+  resize: vertical;
+  line-height: 1.5;
+}
+
+.foros-input:focus,
+.foros-textarea:focus {
+  outline: none;
+  border-color: var(--color-accent, #7c3aed);
+  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+}
+
+.foros-form-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+  padding-top: 8px;
+  border-top: 1px solid var(--app-border);
+}
+
+/* --- Detalle de Publicación --- */
+.foros-author-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 12px;
+  padding-bottom: 16px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--app-border);
+}
+
+.foros-author {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.foros-avatar {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(124, 58, 237, 0.14);
+  color: var(--color-accent, #7c3aed);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: 700;
+  font-size: 0.95rem;
+  overflow: hidden;
+  flex-shrink: 0;
+}
+
+.foros-avatar img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.foros-author__info {
+  display: flex;
+  flex-direction: column;
+}
+
+.foros-author__name {
+  font-weight: 600;
+  font-size: 0.95rem;
+  color: var(--color-text);
+}
+
+.foros-author__date {
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.foros-post-body {
+  font-size: 0.975rem;
+  line-height: 1.65;
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+
+/* --- Comentarios --- */
+.foros-comments-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 24px;
+}
+
+.foros-comment-card {
+  padding: 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.foros-comment-card__header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.foros-comment-card__body {
+  font-size: 0.925rem;
+  line-height: 1.55;
+  color: var(--color-text);
+  white-space: pre-wrap;
+  margin: 0;
+}
+
+.foros-like-btn--active {
+  border-color: var(--color-accent, #7c3aed) !important;
+  color: var(--color-accent, #7c3aed) !important;
+  background: rgba(124, 58, 237, 0.08) !important;
+}
+
+.foros-card-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  flex-shrink: 0;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.foros-vote-buttons {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.foros-vote-button {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  padding: 3px 5px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--color-text-muted, #6b7280);
+  font-size: 0.75rem;
+  cursor: pointer;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+
+.foros-vote-button:hover,
+.foros-vote-button--active {
+  color: var(--color-accent, #7c3aed);
+  background: rgba(124, 58, 237, 0.08);
+}
+
+.foros-vote-button:disabled {
+  cursor: wait;
+  opacity: 0.6;
+}
+
+.foros-vote-error {
+  font-size: 0.7rem;
+  color: var(--color-error, #dc2626);
+}
+
+.foros-post-vote {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 18px;
+  padding-top: 12px;
+  border-top: 1px solid var(--app-border);
+}
+
+.foros-detail-layout {
+  display: flex;
+  align-items: flex-start;
+  gap: 24px;
+}
+
+.foros-detail-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.foros-related {
+  position: sticky;
+  top: 24px;
+  width: 320px;
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.foros-related__group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.foros-related__title {
+  margin: 0;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-muted);
+}
+
+.home-academic-card__text > .foros-related__quote {
+  margin-top: 0;
+  color: var(--color-text);
+  font-size: 11px;
+  display: -webkit-box;
+  -webkit-line-clamp: 3;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+@media (max-width: 1100px) {
+  .foros-detail-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .foros-related {
+    position: static;
+    width: auto;
+  }
+}
+
+/* Búsqueda de conocimiento académico */
+.foros-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.foros-comment-card--highlight {
+  outline: 2px solid var(--color-accent, #7c3aed);
+  outline-offset: 2px;
+}
+
+/* Buscador y tags de temas dentro de cada foro */
+.foros-forum-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.foros-forum-tools .foros-search {
+  flex: none; /* en columna, la base de 320px de .foros-search se volvería alto */
+}
+
+.foros-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.foros-tag {
+  padding: 5px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.foros-tag:hover {
+  border-color: var(--color-accent, #7c3aed);
+}
+
+.foros-tag--active {
+  background: var(--color-accent, #7c3aed);
+  border-color: var(--color-accent, #7c3aed);
+  color: #fff;
+}
+
+/* Paleta por categoría del plan: el foro de materia usa el tono de su solapa
+   y los subforos de cátedra el mismo tono, más claro. */
+.foros-cat--cbc {
+  --cat-strong: #8a5a12;
+  --cat-bg: #f5e6c8;
+  --cat-bg-soft: #fbf4e6;
+  --cat-border: #e3c88f;
+}
+
+.foros-cat--obligatoria {
+  --cat-strong: #1f5a47;
+  --cat-bg: #d3e8de;
+  --cat-bg-soft: #edf6f1;
+  --cat-border: #9fc9b5;
+}
+
+.foros-cat--electiva {
+  --cat-strong: #5b3f9e;
+  --cat-bg: #e4ddf5;
+  --cat-bg-soft: #f4f1fb;
+  --cat-border: #c3b5e8;
+}
+
+.foros-cat--otra {
+  --cat-strong: #4b5251;
+  --cat-bg: #e3e6e5;
+  --cat-bg-soft: #f3f4f4;
+  --cat-border: #c3c8c6;
+}
+
+.home-academic-card.foros-forum-card {
+  background: var(--cat-bg);
+  border-color: var(--cat-border);
+}
+
+.home-academic-card.foros-subforum-card {
+  background: var(--cat-bg-soft);
+  border-color: var(--cat-border);
+}
+
+.foros-forum-card .foros-badge--topic,
+.foros-subforum-card .foros-badge--topic {
+  background: rgba(255, 255, 255, 0.6);
+  border-color: var(--cat-border);
+}
+
+.foros-cat-tile {
+  background: rgba(255, 255, 255, 0.65);
+  color: var(--cat-strong);
+}
+
+/* Solapas desplegables de la portada */
+.foros-group {
+  border: 1px solid var(--cat-border);
+  border-radius: 14px;
+  background: var(--cat-bg-soft);
+  overflow: hidden;
+}
+
+.foros-group__header {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 20px;
+  border: 0;
+  border-left: 6px solid var(--cat-strong);
+  background: var(--cat-bg);
+  color: var(--color-text);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.foros-group__header:disabled {
+  cursor: default;
+  color: var(--color-text);
+}
+
+.foros-group__header strong {
+  display: block;
+  font-family: var(--font-heading);
+  font-size: 1.05rem;
+  color: var(--cat-strong);
+}
+
+.foros-group__count {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+  font-size: 0.85rem;
+  font-weight: 600;
+  color: var(--cat-strong);
+}
+
+.foros-group__chevron {
+  display: inline-flex;
+  transition: transform 0.2s ease;
+}
+
+.foros-group__chevron--open {
+  transform: rotate(180deg);
+}
+
+.foros-group__body {
+  padding: 16px;
+}
+
+/* Estado académico de los foros recomendados. */
+.foros-state--in-progress {
+  --cat-strong: #4b4f9d;
+  --cat-bg: #e9eaff;
+  --cat-bg-soft: #f4f1fb;
+  --cat-border: #c3b5e8;
+}
+
+.foros-state--completed {
+  --cat-strong: #73408c;
+  --cat-bg: #f4e9f8;
+  --cat-bg-soft: #f4f1fb;
+  --cat-border: #c3b5e8;
+}
+
+.foros-state--retaken {
+  --cat-strong: #8a5a12;
+  --cat-bg: #f5e6c8;
+  --cat-bg-soft: #fbf4e6;
+  --cat-border: #e3c88f;
+}

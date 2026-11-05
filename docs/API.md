@@ -47,6 +47,23 @@ health check son públicas; las rutas de negocio requieren autenticación.
 | `POST` | `/agenda` | Sí | Agregar un evento académico o crear uno personal |
 | `PATCH` | `/agenda/{id}` | Sí | Editar un evento personal propio |
 | `DELETE` | `/agenda/{id}` | Sí | Eliminar un evento propio de la agenda |
+| `GET` | `/forums/subjects` | Sí | Listar materias canónicas del foro |
+| `GET` | `/forums/subjects/{code}/professorships` | Sí | Listar cátedras de una materia |
+| `GET` | `/forums/subjects/{code}/topics` | Sí | Listar temas de una materia |
+| `GET` | `/forums/professorships` | Sí | Listar foros con separación Tus cursos / Otros |
+| `GET` | `/forums/posts` | Sí | Listar publicaciones con filtros |
+| `GET` | `/forums/posts/{id}` | Sí | Obtener detalle de publicación |
+| `GET` | `/forums/posts/{id}/comments` | Sí | Listar comentarios de una publicación |
+| `POST` | `/forums/posts/questions` | Sí | Crear consulta |
+| `POST` | `/forums/posts/materials` | Sí | Crear material |
+| `PUT` | `/forums/posts/{id}/rating` | Sí | Valorar material como útil |
+| `DELETE` | `/forums/posts/{id}/rating` | Sí | Retirar valoración |
+| `GET` | `/forums/posts/{id}/related` | Sí | Obtener materiales relacionados |
+| `POST` | `/forums/posts/{id}/comments` | Sí | Crear comentario |
+| `DELETE` | `/forums/posts/{id}/comments/{commentId}` | Sí | Eliminar propio comentario |
+| `GET` | `/forums/notifications` | Sí | Listar notificaciones |
+| `GET` | `/forums/notifications/unread-count` | Sí | Contar notificaciones no leídas |
+| `PATCH` | `/forums/notifications/{id}` | Sí | Marcar notificación como leída |
 
 Las rutas se muestran sin el prefijo `/api`; debe agregarse al utilizarlas.
 
@@ -468,6 +485,173 @@ GET /api/actuator/health
   ]
 }
 ```
+
+## Foros Académicos
+
+Los endpoints de foros requieren sesión autenticada y onboarding completo. Las mutaciones requieren `X-XSRF-TOKEN`. Errores comunes: `401 Unauthorized`, `403 Forbidden` sin onboarding, `404 Not Found` recurso inexistente, `400 Bad Request`/`422 Unprocessable Entity` por validación.
+
+### Catálogos y foros
+
+```http
+GET /api/forums/subjects
+```
+Respuesta `200 OK`: `[{code, name}]`
+
+```http
+GET /api/forums/subjects/{code}/professorships
+```
+Respuesta `200 OK`: `[{id, name, professors:[...]}]` Errores: 401, 403, 404
+
+```http
+GET /api/forums/subjects/{code}/topics
+```
+Respuesta `200 OK`: `[{id, name}]` ordenados por position. Errores: 401, 403, 404
+
+```http
+GET /api/forums/professorships
+```
+Respuesta `200 OK`: `{mine:[], others:[]}` con `ForumDto {id, name, subject:{code,name}, professors:[...], posts_count}`. Errores: 401, 403
+
+```http
+GET /api/forums/subject-forums
+```
+Respuesta `200 OK`: `{mine:[], others:[]}`. Cada materia incluye `code`, `name`, `category`, `professorships`, `posts_count` y `academic_state`.
+`mine` contiene materias en `IN_PROGRESS` (Cursando), `COMPLETED` (Final pendiente) o `RETAKEN` (Recursada); el historial de recursada no destaca una materia ya aprobada.
+Si códigos equivalentes tienen estados distintos, la etiqueta prioriza Cursando, Final pendiente y Recursada, en ese orden. En `others`, `academic_state` es `null`.
+
+### Publicaciones
+
+```http
+GET /api/forums/posts?subject_code=&professorship_id?=&topic_id?=&type?=&material_kind?=&sort?=&page=&size=
+```
+Respuesta `200 OK`: página de `PostSummaryDto`. Errores: 401, 403, 404, 400
+
+```http
+GET /api/forums/posts/{id}
+```
+Respuesta `200 OK`: `PostDetailDto`. Errores: 401, 403, 404
+
+```http
+POST /api/forums/posts/questions
+Content-Type: application/json
+```
+Cuerpo:
+```json
+{
+  "subject_code": "ALGO1",
+  "professorship_id": 1,
+  "topic_id": 3,
+  "title": "Duda sobre recursión",
+  "body": "¿Cómo se resuelve este ejercicio?"
+}
+```
+`professorship_id` y `topic_id` son obligatorios para una consulta.
+Respuesta `201 Created`. Errores: 401, 403, 404, 400.
+
+```http
+POST /api/forums/posts/materials
+Content-Type: application/json
+```
+Cuerpo:
+```json
+{
+  "subject_code": "ALGO1",
+  "professorship_id": 1,
+  "topic_id": 3,
+  "title": "Resumen de la unidad 1",
+  "body": "Material de repaso",
+  "material_kind": "RESUMEN",
+  "links": ["https://ejemplo.com/material"]
+}
+```
+`professorship_id` es opcional; `topic_id`, `material_kind` y al menos un link
+son obligatorios. Los códigos válidos de `material_kind` son:
+`APUNTE`, `RESUMEN`, `EJERCICIO_RESUELTO`, `EXAMEN_RESUELTO` y `OTRO`.
+`EXAMEN_RESUELTO` unifica parciales y finales resueltos.
+Respuesta `201 Created`. Errores: 401, 403, 404, 400.
+
+No existe un `POST /api/forums/posts` genérico. El frontend debe elegir
+`/posts/questions` o `/posts/materials` según el tipo de publicación.
+
+### Búsqueda, orden y vigencia del contenido (HU12)
+
+```http
+GET /api/forums/search?q=recursion&sort=RELEVANCE&page=0&size=20
+```
+Respuesta `200 OK`: página de consultas, respuestas y materiales. Filtros opcionales: `subject_code`, `professorship_id`, `topic_id` y `type` (`QUESTION`, `ANSWER`, `MATERIAL`).
+Las respuestas incluyen `post_id` para navegar a su consulta. En la interfaz, el filtro Respuestas está disponible al buscar texto.
+
+`sort` acepta `RELEVANCE`, `NEWEST` y `RATING`; un valor inválido devuelve `400`.
+En `/posts` el valor por defecto es `NEWEST`; en `/search`, `RELEVANCE`.
+`NEWEST` ordena por fecha e ID descendentes. `RATING` usa likes menos dislikes, luego fecha e ID descendentes.
+En búsquedas, Relevancia prioriza las materias recomendadas y las coincidencias de texto, con desempate por valoración neta, fecha e ID. Sin texto, en `/posts`, Relevancia equivale a Mejor valorados.
+El orden se aplica antes de paginar.
+
+```http
+PATCH /api/forums/posts/{id}/outdated
+Content-Type: application/json
+```
+Cuerpo: `{"outdated": true}` para marcar o `{"outdated": false}` para quitar la marca.
+Solo el autor, con sesión y onboarding completo, puede modificarla. Requiere `X-XSRF-TOKEN`.
+Respuesta `204 No Content`; `400` si falta el booleano, `403` para un usuario distinto del autor o con onboarding incompleto, `404` si la publicación no existe y `401` sin sesión.
+
+Los resúmenes, detalles y resultados de búsqueda de publicaciones incluyen `outdated`; el detalle agrega `can_mark_outdated`.
+Las respuestas no heredan la marca de su consulta. La marca es manual y mantiene visible el contenido.
+La fecha de creación se obtiene del campo existente `created_at`.
+
+### Comentarios
+
+```http
+GET /api/forums/posts/{id}/comments
+```
+Respuesta `200 OK`: `[CommentDto]`. Errores: 401, 403, 404
+
+```http
+POST /api/forums/posts/{id}/comments
+```
+Cuerpo: `{body}`. Respuesta `201 Created`. Errores: 401, 403, 404, 400
+
+```http
+DELETE /api/forums/posts/{id}/comments/{commentId}
+```
+Respuesta `204 No Content`. Errores: 401, 403, 404
+
+### Valoración y relacionados
+
+```http
+PUT /api/forums/posts/{id}/rating
+```
+Respuesta `200 OK`: `{rated_by_me:true, total}`. Errores: 401, 403, 404, 400
+
+```http
+DELETE /api/forums/posts/{id}/rating
+```
+Respuesta `200 OK`: `{rated_by_me:false, total}`. Errores: 401, 404
+
+Ambas mutaciones requieren el header `X-XSRF-TOKEN` con el valor de la cookie
+`XSRF-TOKEN`.
+
+```http
+GET /api/forums/posts/{id}/related
+```
+Respuesta `200 OK`: `[PostSummaryDto]` máx 3. Errores: 401, 403, 404
+
+### Notificaciones
+
+```http
+GET /api/forums/notifications
+```
+Respuesta `200 OK`: página de notificaciones. Errores: 401, 403
+
+```http
+GET /api/forums/notifications/unread-count
+```
+Respuesta `200 OK`: `{count}`. Errores: 401, 403
+
+```http
+PATCH /api/forums/notifications/{id}
+```
+Respuesta `200 OK`. Errores: 401, 403, 404
 
 ## Convenciones de errores
 

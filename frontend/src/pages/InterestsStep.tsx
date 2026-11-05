@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { completeOnboarding, fetchPreferences, updatePreferences } from '../api/onboarding';
-import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import {
   ArrowRightIcon,
   BookIcon,
@@ -50,6 +50,7 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
   const [shift, setShift] = useState<ShiftId | ''>('');
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useAutoDismiss('');
+  const [saveSuccess, setSaveSuccess] = useAutoDismiss('', SUCCESS_TOAST_DURATION);
   // En el perfil se muestra lo elegido sin poder tocarlo hasta apretar "Editar"
   const [editing, setEditing] = useState(onboarding);
   const [loaded, setLoaded] = useState<OnboardingPreferences | null>(null);
@@ -103,6 +104,7 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
         setLoaded(preferences);
         setEditing(false);
         setSaving(false);
+        setSaveSuccess('Tus intereses y preferencias se guardaron correctamente.');
       }
     } catch {
       setSaveError('No pudimos guardar tus datos. Intentá de nuevo.');
@@ -233,6 +235,11 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
         </div>
 
         {saveError && <div className="toast-notification toast-notification--error" role="alert">{saveError}</div>}
+        {saveSuccess && (
+          <div className="toast-notification toast-notification--success toast-notification--bottom" role="status">
+            {saveSuccess}
+          </div>
+        )}
       </section>
     </>
   );

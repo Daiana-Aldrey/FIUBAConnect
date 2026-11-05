@@ -1,11 +1,6 @@
+import { readCsrfToken } from './csrf';
 import type { OnboardingPreferences } from '../data/onboardingOptions';
 import { clearSchedulerLocalStorage } from './auth';
-
-/** Lee el token CSRF que el backend deja en la cookie XSRF-TOKEN. */
-function readCsrfToken(): string | null {
-  const match = document.cookie.match(/(?:^|;\s*)XSRF-TOKEN=([^;]+)/);
-  return match ? decodeURIComponent(match[1]) : null;
-}
 
 /** Guarda intereses y preferencias del usuario logueado y completa el onboarding. */
 export async function completeOnboarding(preferences: OnboardingPreferences): Promise<void> {

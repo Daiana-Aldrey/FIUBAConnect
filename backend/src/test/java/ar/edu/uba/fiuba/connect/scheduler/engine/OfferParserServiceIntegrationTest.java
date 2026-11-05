@@ -1,12 +1,10 @@
 package ar.edu.uba.fiuba.connect.scheduler.engine;
 
-import ar.edu.uba.fiuba.connect.department.domain.Department;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.OfferParserService;
 import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
 import ar.edu.uba.fiuba.connect.scheduler.domain.Modality;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionEntity;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionScheduleEntity;
-import ar.edu.uba.fiuba.connect.scheduler.domain.StudyPlan;
 import ar.edu.uba.fiuba.connect.scheduler.domain.Subject;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionRepository;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.SectionScheduleRepository;
@@ -23,32 +21,13 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.same;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 class OfferParserServiceIntegrationTest {
 
-    @Test
-    @DisplayName("Debe parsear e ingestar comisiones con el departamento por defecto")
-    void shouldParseAndIngestOffering() {
-    SubjectRepository subjectRepository = mock(SubjectRepository.class);
-    SectionRepository sectionRepository = mock(SectionRepository.class);
-    SectionScheduleRepository scheduleRepository = mock(SectionScheduleRepository.class);
-    StudyPlan plan = mock(StudyPlan.class);
-    AcademicPeriod period = mock(AcademicPeriod.class);
-    Department defaultDepartment = mock(Department.class);
-    OfferParserService service = new OfferParserService(
-        new ParserProvisorio(), subjectRepository, sectionRepository, scheduleRepository);
-
-    when(subjectRepository.findByCodeAndStudyPlan(eq("TA045"), same(plan)))
-        .thenReturn(Optional.empty());
-    when(subjectRepository.save(any(Subject.class)))
-        .thenAnswer(invocation -> invocation.getArgument(0));
-    when(sectionRepository.save(any(SectionEntity.class)))
-        .thenAnswer(invocation -> invocation.getArgument(0));
-
-    String rawPdfText = """
+    private static final String RAW_OFFER = """
         TA045 Taller de Programación
         Comisión Curso 01 - Azcurra
         Cupo: 40
@@ -57,24 +36,52 @@ class OfferParserServiceIntegrationTest {
         Viernes 18:00-22:00 (Práctica)
         """;
 
-    int ingestedCount = service.parseAndIngestText(rawPdfText, period, plan, defaultDepartment);
+    private final SubjectRepository subjectRepository = mock(SubjectRepository.class);
+    private final SectionRepository sectionRepository = mock(SectionRepository.class);
+    private final SectionScheduleRepository scheduleRepository = mock(SectionScheduleRepository.class);
+    private final OfferParserService service = new OfferParserService(
+            new ParserProvisorio(), subjectRepository, sectionRepository, scheduleRepository);
 
-    assertThat(ingestedCount).isEqualTo(1);
+    @Test
+    @DisplayName("Debe ingestar la comisión cuando la materia está en el catálogo")
+    void shouldParseAndIngestOffering() {
+        AcademicPeriod period = mock(AcademicPeriod.class);
+        Subject subject = new Subject("036", "2023", "TA045", "Taller de Programación");
 
-    var subjectCaptor = org.mockito.ArgumentCaptor.forClass(Subject.class);
-    verify(subjectRepository).save(subjectCaptor.capture());
-    assertThat(subjectCaptor.getValue().getCode()).isEqualTo("TA045");
-    assertThat(subjectCaptor.getValue().getDepartment()).isSameAs(defaultDepartment);
+        when(subjectRepository.findByCareerCodeAndPlanCodeAndCode("036", "2023", "TA045"))
+                .thenReturn(Optional.of(subject));
+        when(sectionRepository.save(any(SectionEntity.class)))
+                .thenAnswer(invocation -> invocation.getArgument(0));
 
-    var sectionCaptor = org.mockito.ArgumentCaptor.forClass(SectionEntity.class);
-    verify(sectionRepository).save(sectionCaptor.capture());
-    assertThat(sectionCaptor.getValue().getCourseCode()).isEqualTo("01");
-    assertThat(sectionCaptor.getValue().getCapacity()).isEqualTo(40);
-    assertThat(sectionCaptor.getValue().getCampus()).isEqualTo(Campus.PASEO_COLON);
-    assertThat(sectionCaptor.getValue().getModality()).isEqualTo(Modality.PRESENCIAL.name());
+        int ingestedCount = service.parseAndIngestText(RAW_OFFER, period, "036", "2023");
 
-    var scheduleCaptor = org.mockito.ArgumentCaptor.forClass(SectionScheduleEntity.class);
-    verify(scheduleRepository).save(scheduleCaptor.capture());
-    assertThat(scheduleCaptor.getValue().getDayOfWeek()).isEqualTo(DayOfWeek.FRIDAY);
+        assertThat(ingestedCount).isEqualTo(1);
+
+        var sectionCaptor = org.mockito.ArgumentCaptor.forClass(SectionEntity.class);
+        verify(sectionRepository).save(sectionCaptor.capture());
+        assertThat(sectionCaptor.getValue().getSubject()).isSameAs(subject);
+        assertThat(sectionCaptor.getValue().getCourseCode()).isEqualTo("01");
+        assertThat(sectionCaptor.getValue().getCapacity()).isEqualTo(40);
+        assertThat(sectionCaptor.getValue().getCampus()).isEqualTo(Campus.PASEO_COLON);
+        assertThat(sectionCaptor.getValue().getModality()).isEqualTo(Modality.PRESENCIAL.name());
+
+        var scheduleCaptor = org.mockito.ArgumentCaptor.forClass(SectionScheduleEntity.class);
+        verify(scheduleRepository).save(scheduleCaptor.capture());
+        assertThat(scheduleCaptor.getValue().getDayOfWeek()).isEqualTo(DayOfWeek.FRIDAY);
+    }
+
+    @Test
+    @DisplayName("Debe descartar la comisión cuando la materia no está en el catálogo")
+    void shouldDiscardSectionOutsideCatalog() {
+        AcademicPeriod period = mock(AcademicPeriod.class);
+
+        when(subjectRepository.findByCareerCodeAndPlanCodeAndCode(eq("036"), eq("2023"), eq("TA045")))
+                .thenReturn(Optional.empty());
+
+        int ingestedCount = service.parseAndIngestText(RAW_OFFER, period, "036", "2023");
+
+        assertThat(ingestedCount).isZero();
+        verify(sectionRepository, never()).save(any(SectionEntity.class));
+        verify(scheduleRepository, never()).save(any(SectionScheduleEntity.class));
     }
 }

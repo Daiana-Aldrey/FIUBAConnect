@@ -98,6 +98,37 @@ body {
   border-color: #bbf7d0;
 }
 
+.toast-notification__close {
+  flex: 0 0 auto;
+  border: 0;
+  padding: 0 2px;
+  background: transparent;
+  color: inherit;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.inline-error-message {
+  margin: 0;
+  padding: 8px 10px;
+  border: 1px solid #fecaca;
+  border-radius: 6px;
+  color: #991b1b;
+  background: #fef2f2;
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.forum-field-error-slot {
+  display: block;
+  min-height: 1.35em;
+  margin: 4px 0 0;
+  color: #991b1b;
+  font-size: 12px;
+  line-height: 1.35;
+}
+
 .onboarding {
   display: grid;
   grid-template-columns: 30% 1fr;

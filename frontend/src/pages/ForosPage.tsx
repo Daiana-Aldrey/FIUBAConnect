@@ -144,11 +144,9 @@ export default function ForosPage() {
         </div>
       </section>
 
-      {error && (
-        <p className="toast-notification toast-notification--error" role="alert">
-          No se pudieron cargar los foros. Intentá nuevamente más tarde.
-        </p>
-      )}
+      <div className="foros-status-slot" aria-live="polite">
+        {error && <p className="inline-error-message" role="alert">No se pudieron cargar los foros. Intentá nuevamente más tarde.</p>}
+      </div>
 
       <section className="home-panel foros-toolbar" aria-label="Buscar foro de materia o cátedra">
         <div className="foros-search">

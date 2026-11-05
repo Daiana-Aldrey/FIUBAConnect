@@ -49,13 +49,14 @@ public class SecurityConfig {
         CookieCsrfTokenRepository csrfRepository = CookieCsrfTokenRepository.withHttpOnlyFalse();
         csrfRepository.setCookieCustomizer(cookie -> cookie.path("/"));
 
-        // Si el login llega con ?select_account (el frontend lo agrega después de cerrar sesión),
-        // se le pide a Google que muestre el selector de cuentas. Si no, Google entra directo
-        // con la cuenta que ya tenga abierta.
         OAuth2AuthorizationRequestResolver authorizationRequestResolver =
                 selectAccountAfterLogoutResolver(clientRegistrationRepository);
 
         http
+                // Permite embeber archivos (PDFs/imágenes) en iframes del mismo origen
+                .headers(headers -> headers
+                        .frameOptions(frame -> frame.sameOrigin())
+                )
                 .csrf(csrf -> csrf
                         .csrfTokenRepository(csrfRepository)
                         .csrfTokenRequestHandler(new CsrfTokenRequestAttributeHandler()))
@@ -69,13 +70,13 @@ public class SecurityConfig {
                                 "/v3/api-docs/**",
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
-                                "/uploads/avatars/**" // <-- Permite ver las imágenes del avatar públicamente
+                                "/uploads/**",      // Permite acceder a recursos públicos
+                                "/api/storage/**"   // Permite la carga de archivos adjuntos en el visor
                         ).permitAll()
                         .anyRequest().authenticated()
                 )
                 .exceptionHandling(exceptions -> exceptions
                         .authenticationEntryPoint(new HttpStatusEntryPoint(HttpStatus.UNAUTHORIZED)))
-                // POST /api/logout (con CSRF): invalida la sesión y responde 204 en vez de redirigir
                 .logout(logout -> logout
                         .logoutUrl("/logout")
                         .logoutSuccessHandler(new HttpStatusReturningLogoutSuccessHandler(HttpStatus.NO_CONTENT)))
@@ -93,7 +94,7 @@ public class SecurityConfig {
 
         return http.build();
     }
-
+    
     private static OAuth2AuthorizationRequestResolver selectAccountAfterLogoutResolver(
             ClientRegistrationRepository clientRegistrationRepository) {
         DefaultOAuth2AuthorizationRequestResolver defaultResolver =

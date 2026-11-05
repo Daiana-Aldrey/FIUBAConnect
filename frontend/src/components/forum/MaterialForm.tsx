@@ -166,6 +166,8 @@ export default function MaterialForm({
       }
       const created = await res.json();
       navigate(`/foros/p/${created.id}`);
+    } catch {
+      setErrors({ submit: 'No se pudo crear el material. Revisá tu conexión e intentá nuevamente.' });
     } finally {
       setSubmitting(false);
     }
@@ -179,30 +181,30 @@ export default function MaterialForm({
       <form onSubmit={handleSubmit}>
         <div style={{ display: 'grid', gap: 12, gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))' }}>
           <label>
-            Materia
+            <span className="field-label">Materia {!subjectCode && <span className="required-tag">Obligatorio</span>}</span>
             <select value={subjectCode} onChange={e => { setSubjectCode(e.target.value); setProfessorshipId(''); setTopicId(''); setErrors({}); }}>
               <option value="">Seleccionar materia</option>
               {subjects.map(s => <option key={s.code} value={s.code}>{s.name} ({s.code})</option>)}
             </select>
-            {errors.subject_code && <p style={{ color: 'var(--color-error)' }}>{errors.subject_code}</p>}
+            <p className="forum-field-error-slot" role={errors.subject_code ? 'alert' : undefined}>{errors.subject_code}</p>
           </label>
           <label>
-            Cátedra
+            <span className="field-label">Cátedra {!professorshipId && <span className="opcional-tag">Opcional</span>}</span>
             <select value={professorshipId} onChange={e => { setProfessorshipId(e.target.value); setErrors({}); }} disabled={!subjectCode}>
               <option value="">Seleccionar cátedra (opcional)</option>
               {professorshipOptions.map(p => <option key={p.id} value={p.id}>{p.name}</option>)}
             </select>
           </label>
           <label>
-            Tema
+            <span className="field-label">Tema {!topicId && <span className="required-tag">Obligatorio</span>}</span>
             <select value={topicId} onChange={e => { setTopicId(e.target.value); setErrors({}); }} disabled={!subjectCode}>
               <option value="">Seleccionar tema</option>
               {topics.map(t => <option key={t.id} value={t.id}>{t.name}</option>)}
             </select>
-            {errors.topic_id && <p style={{ color: 'var(--color-error)' }}>{errors.topic_id}</p>}
+            <p className="forum-field-error-slot" role={errors.topic_id ? 'alert' : undefined}>{errors.topic_id}</p>
           </label>
           <label>
-            Clasificación
+            <span className="field-label">Clasificación {!materialKind && <span className="required-tag">Obligatorio</span>}</span>
             <select value={materialKind} onChange={e => { setMaterialKind(e.target.value); setErrors({}); }}>
               <option value="">Seleccionar clasificación</option>
               <option value="APUNTE">Apunte</option>
@@ -210,21 +212,21 @@ export default function MaterialForm({
               <option value="RESUMEN">Resumen</option>
               <option value="OTRO">Otro</option>
             </select>
-            {errors.material_kind && <p style={{ color: 'var(--color-error)' }}>{errors.material_kind}</p>}
+            <p className="forum-field-error-slot" role={errors.material_kind ? 'alert' : undefined}>{errors.material_kind}</p>
           </label>
         </div>
         <label style={{ display: 'block', marginTop: 12 }}>
-          Título
+          <span className="field-label">Título {!title.trim() && <span className="required-tag">Obligatorio</span>}</span>
           <input value={title} onChange={e => { setTitle(e.target.value); setErrors({}); }} maxLength={200} />
-          {errors.title && <p style={{ color: 'var(--color-error)' }}>{errors.title}</p>}
+          <p className="forum-field-error-slot" role={errors.title ? 'alert' : undefined}>{errors.title}</p>
         </label>
         <label style={{ display: 'block', marginTop: 12 }}>
-          Descripción
+          <span className="field-label">Descripción {!body.trim() && <span className="required-tag">Obligatorio</span>}</span>
           <textarea value={body} onChange={e => { setBody(e.target.value); setErrors({}); }} maxLength={4000} rows={6} />
-          {errors.body && <p style={{ color: 'var(--color-error)' }}>{errors.body}</p>}
+          <p className="forum-field-error-slot" role={errors.body ? 'alert' : undefined}>{errors.body}</p>
         </label>
         <div style={{ marginTop: 12 }}>
-          <p className="eyebrow">Links</p>
+          <p className="eyebrow">Links {!links.some(link => link.trim()) && <span className="required-tag">Obligatorio</span>}</p>
           {links.map((l, i) => (
             <div key={i} style={{ display: 'flex', gap: 8, marginBottom: 8 }}>
               <input value={l} onChange={e => updateLink(i, e.target.value)} placeholder="https://" style={{ flex: 1 }} />
@@ -232,9 +234,9 @@ export default function MaterialForm({
             </div>
           ))}
           <button type="button" onClick={addLink} disabled={links.length >= 5} style={{ padding: '4px 8px' }}>Agregar link</button>
-          {errors.links && <p style={{ color: 'var(--color-error)' }}>{errors.links}</p>}
+          <p className="forum-field-error-slot" role={errors.links ? 'alert' : undefined}>{errors.links}</p>
         </div>
-        {errors.submit && <p style={{ color: 'var(--color-error)' }}>{errors.submit}</p>}
+        <p className="forum-field-error-slot" role={errors.submit ? 'alert' : undefined}>{errors.submit}</p>
         <button type="submit" disabled={submitting} style={{ marginTop: 12, padding: '8px 16px', borderRadius: 8 }}>
           {submitting ? 'Publicando…' : 'Compartir material'}
         </button>

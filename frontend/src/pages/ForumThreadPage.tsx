@@ -305,11 +305,9 @@ export default function ForumThreadPage() {
           </div>
         </div>
 
-        {errorPosts && (
-          <p className="toast-notification toast-notification--error" role="alert">
-            Error al cargar las publicaciones de la cátedra.
-          </p>
-        )}
+        <div className="foros-status-slot" aria-live="polite">
+          {errorPosts && <p className="inline-error-message" role="alert">Error al cargar las publicaciones de la cátedra.</p>}
+        </div>
 
         {query ? (
           <ForumSearchResults
@@ -367,6 +365,9 @@ export default function ForumThreadPage() {
                             : `Material${p.material_kind ? ` · ${p.material_kind}` : ''}`}
                         </span>
                         <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        {!p.professorship && (
+                          <span className="foros-badge foros-badge--topic">Material general</span>
+                        )}
                         {p.outdated && (
                           <span className="foros-badge">Contenido desactualizado</span>
                         )}

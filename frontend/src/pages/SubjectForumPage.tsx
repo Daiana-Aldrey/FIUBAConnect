@@ -160,6 +160,7 @@ export default function SubjectForumPage() {
           </header>
           <QuestionForm
             preselectedSubjectCode={subjectCode}
+            availableProfessorships={professorships ?? undefined}
             onSuccess={() => {
               setShowForm(false);
               setPage(0);
@@ -294,11 +295,9 @@ export default function SubjectForumPage() {
           </div>
         </div>
 
-        {error && (
-          <p className="toast-notification toast-notification--error" role="alert">
-            {error}
-          </p>
-        )}
+        <div className="foros-status-slot" aria-live="polite">
+          {error && <p className="inline-error-message" role="alert">{error}</p>}
+        </div>
 
         {query ? (
           <ForumSearchResults

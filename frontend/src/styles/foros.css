@@ -22,7 +22,8 @@
   color: var(--color-accent, #7c3aed);
 }
 
-/* Barra de búsqueda y filtros */
+/* -- BARRA DE HERRAMIENTAS, BÚSQUEDA Y FILTROS -- */
+   
 .foros-toolbar {
   display: flex;
   flex-wrap: wrap;
@@ -114,7 +115,46 @@
   align-items: center;
 }
 
-/* Grilla de tarjetas y metadatos */
+.foros-forum-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.foros-forum-tools .foros-search {
+  flex: none;
+}
+
+.foros-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.foros-tag {
+  padding: 5px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.82rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: border-color 0.15s ease, background 0.15s ease;
+}
+
+.foros-tag:hover {
+  border-color: var(--color-accent, #7c3aed);
+}
+
+.foros-tag--active {
+  background: var(--color-accent, #7c3aed);
+  border-color: var(--color-accent, #7c3aed);
+  color: #fff;
+}
+
+/* -- GRILLAS, LISTAS Y ETIQUETAS  -- */
 .foros-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
@@ -170,13 +210,13 @@
   font-size: 0.875rem;
   color: var(--color-text-muted, #6b7280);
   display: -webkit-box;
+  line-clamp: 2;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
   margin: 4px 0;
 }
 
-/* Paginación */
 .foros-pagination {
   display: flex;
   align-items: center;
@@ -196,7 +236,8 @@
   display: flex;
   gap: 8px;
 }
-/* --- Formulario QuestionForm --- */
+
+/* -- FORMULARIO DE PUBLICACIÓN -- */
 .foros-form {
   display: flex;
   flex-direction: column;
@@ -219,6 +260,23 @@
   display: flex;
   flex-direction: column;
   gap: 6px;
+}
+
+.foros-form-error-slot {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+}
+
+.foros-status-slot {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+}
+
+.foros-vote-error {
+  display: inline-block;
+  min-width: 90px;
 }
 
 .foros-input,
@@ -255,7 +313,7 @@
   border-top: 1px solid var(--app-border);
 }
 
-/* --- Detalle de Publicación --- */
+/* -- AUTOR Y CUERPO DE LA PUBLICACIÓN -- */
 .foros-author-bar {
   display: flex;
   align-items: center;
@@ -314,10 +372,17 @@
   font-size: 0.975rem;
   line-height: 1.65;
   color: var(--color-text);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.foros-post-body>p {
+  margin: 0;
   white-space: pre-wrap;
 }
 
-/* --- Comentarios --- */
+/* -- COMENTARIOS Y VOTACIÓN -- */
 .foros-comments-list {
   display: flex;
   flex-direction: column;
@@ -348,6 +413,11 @@
   color: var(--color-text);
   white-space: pre-wrap;
   margin: 0;
+}
+
+.foros-comment-card--highlight {
+  outline: 2px solid var(--color-accent, #7c3aed);
+  outline-offset: 2px;
 }
 
 .foros-like-btn--active {
@@ -408,6 +478,235 @@
   border-top: 1px solid var(--app-border);
 }
 
+.foros-rating {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* -- VISOR DE DOCUMENTOS -- */
+.foros-reader-page {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Barra Superior del Documento */
+.foros-reader-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  gap: 16px;
+}
+
+.foros-reader-topbar__left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.foros-reader-title-box {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.foros-reader-icon {
+  font-size: 1.8rem;
+}
+
+.foros-reader-title-box h1 {
+  font-size: 1.25rem;
+  font-weight: 700;
+  margin: 0;
+}
+
+.foros-reader-subtitle {
+  font-size: 0.8rem;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.foros-reader-topbar-desc {
+  margin-top: 6px;
+  font-size: 0.9rem;
+  line-height: 1.5;
+  color: var(--color-text);
+  white-space: pre-wrap;
+}
+
+.foros-reader-tabs-bar {
+  display: flex;
+  gap: 8px;
+  padding: 8px 12px;
+  background: var(--app-surface);
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+}
+
+/* Contenedor Principal (Lienzo + Sidebar) */
+.foros-reader-container {
+  display: grid;
+  grid-template-columns: 1fr 380px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--app-surface);
+  min-height: 800px;
+}
+
+/* Lienzo Oscuro del Visor de Documentos */
+.foros-reader-canvas {
+  background: #323639;
+  width: 100%;
+  height: 100%;
+  min-height: 800px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.foros-reader-iframe {
+  width: 100%;
+  height: 100%;
+  min-height: 800px;
+  border: none;
+  display: block;
+}
+
+/* Visor genérico y pestañas secundarias */
+.foros-preview-container {
+  width: 100%;
+  margin-top: 18px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--app-surface);
+  display: flex;
+  flex-direction: column;
+}
+
+.foros-preview-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 12px 18px;
+  background: var(--app-surface);
+  border-bottom: 1px solid var(--app-border);
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.foros-preview-tabs {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  overflow-x: auto;
+}
+
+.foros-preview-tab {
+  padding: 8px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.875rem;
+  font-weight: 500;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: all 0.15s ease;
+}
+
+.foros-preview-tab:hover {
+  border-color: var(--color-accent, #7c3aed);
+}
+
+.foros-preview-tab--active {
+  background: var(--color-accent, #7c3aed);
+  border-color: var(--color-accent, #7c3aed);
+  color: #ffffff;
+}
+
+.foros-btn-download {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  font-size: 0.875rem;
+  font-weight: 600;
+  text-decoration: none;
+  flex-shrink: 0;
+}
+
+.foros-preview-body {
+  width: 100%;
+  height: 780px;
+  background: #323639;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+}
+
+.foros-pdf-viewer {
+  width: 100%;
+  height: 100%;
+  border: none;
+  display: block;
+}
+
+.foros-image-viewer {
+  width: 100%;
+  height: 100%;
+  padding: 24px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: auto;
+}
+
+.foros-image-viewer img {
+  max-width: 100%;
+  max-height: 100%;
+  object-fit: contain;
+  border-radius: 6px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.4);
+}
+
+.foros-fallback-viewer {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  color: #ffffff;
+  text-align: center;
+  padding: 20px;
+}
+
+.foros-fallback-icon {
+  font-size: 3rem;
+}
+
+/* Sidebar Derecho de Valoraciones y Comentarios */
+.foros-reader-sidebar {
+  border-left: 1px solid var(--app-border);
+  background: var(--app-surface);
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  overflow-y: auto;
+}
+
+.foros-sidebar-section h3 {
+  font-size: 1.1rem;
+  font-weight: 700;
+  margin: 4px 0 12px 0;
+}
+
 .foros-detail-layout {
   display: flex;
   align-items: flex-start;
@@ -417,6 +716,14 @@
 .foros-detail-main {
   flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.foros-detail-sidebar {
+  width: 380px;
+  flex-shrink: 0;
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -445,82 +752,147 @@
   color: var(--color-muted);
 }
 
-.home-academic-card__text > .foros-related__quote {
+.home-academic-card__text>.foros-related__quote {
   margin-top: 0;
   color: var(--color-text);
   font-size: 11px;
   display: -webkit-box;
+  line-clamp: 3;
   -webkit-line-clamp: 3;
   -webkit-box-orient: vertical;
   overflow: hidden;
 }
 
-@media (max-width: 1100px) {
-  .foros-detail-layout {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .foros-related {
-    position: static;
-    width: auto;
-  }
-}
-
-/* Búsqueda de conocimiento académico */
-.foros-rating {
-  display: inline-flex;
+/* -- SUBIDA DE ARCHIVOS -- */
+.foros-file-dropzone {
+  display: flex;
   align-items: center;
-  gap: 4px;
+  justify-content: center;
+  padding: 16px;
+  border: 2px dashed var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+  transition: border-color 0.2s ease;
 }
 
-.foros-comment-card--highlight {
-  outline: 2px solid var(--color-accent, #7c3aed);
-  outline-offset: 2px;
+.foros-file-dropzone:hover {
+  border-color: var(--color-accent, #7c3aed);
 }
 
-/* Buscador y tags de temas dentro de cada foro */
-.foros-forum-tools {
+.foros-btn-upload {
+  cursor: pointer;
+  font-weight: 500;
+  font-size: 0.9rem;
+  color: var(--color-accent, #7c3aed);
+}
+
+.foros-files-preview {
+  list-style: none;
+  padding: 0;
+  margin: 10px 0 0 0;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  margin-bottom: 12px;
-}
-
-.foros-forum-tools .foros-search {
-  flex: none; /* en columna, la base de 320px de .foros-search se volvería alto */
-}
-
-.foros-tags {
-  display: flex;
-  flex-wrap: wrap;
   gap: 8px;
 }
 
-.foros-tag {
-  padding: 5px 12px;
-  border: 1px solid var(--app-border);
-  border-radius: 999px;
+.foros-file-item {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 8px 12px;
   background: var(--app-surface);
-  color: var(--color-text);
-  font-size: 0.82rem;
-  font-weight: 500;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  font-size: 0.85rem;
+}
+
+.foros-btn-remove {
+  background: transparent;
+  border: none;
+  color: #dc2626;
+  font-weight: bold;
   cursor: pointer;
-  transition: border-color 0.15s ease, background 0.15s ease;
+  padding: 2px 6px;
 }
 
-.foros-tag:hover {
-  border-color: var(--color-accent, #7c3aed);
+.foros-attachments {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--app-border);
 }
 
-.foros-tag--active {
-  background: var(--color-accent, #7c3aed);
-  border-color: var(--color-accent, #7c3aed);
-  color: #fff;
+.foros-attachments h4 {
+  font-size: 0.9rem;
+  font-weight: 600;
+  margin-bottom: 10px;
+  color: var(--color-text-muted, #6b7280);
 }
 
-/* Paleta por categoría del plan: el foro de materia usa el tono de su solapa
-   y los subforos de cátedra el mismo tono, más claro. */
+.foros-files-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.foros-file-card {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 10px;
+  background: var(--app-surface);
+}
+
+.foros-file-info {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.foros-file-icon {
+  font-size: 1.2rem;
+}
+
+.foros-file-details {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.foros-file-name {
+  font-size: 0.875rem;
+  font-weight: 500;
+  color: var(--color-accent, #7c3aed);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.foros-file-name:hover {
+  text-decoration: underline;
+}
+
+.foros-file-size {
+  font-size: 0.75rem;
+  color: var(--color-text-muted, #6b7280);
+}
+
+.foros-btn-delete-file {
+  background: transparent;
+  border: none;
+  cursor: pointer;
+  opacity: 0.7;
+  transition: opacity 0.15s ease;
+}
+
+.foros-btn-delete-file:hover {
+  opacity: 1;
+}
+
+/* -- CATEGORÍAS DEL PLAN Y ESTADOS ACADÉMICOS -- */
 .foros-cat--cbc {
   --cat-strong: #8a5a12;
   --cat-bg: #f5e6c8;
@@ -570,7 +942,6 @@
   color: var(--cat-strong);
 }
 
-/* Solapas desplegables de la portada */
 .foros-group {
   border: 1px solid var(--cat-border);
   border-radius: 14px;
@@ -629,7 +1000,6 @@
   padding: 16px;
 }
 
-/* Estado académico de los foros recomendados. */
 .foros-state--in-progress {
   --cat-strong: #4b4f9d;
   --cat-bg: #e9eaff;
@@ -649,4 +1019,29 @@
   --cat-bg: #f5e6c8;
   --cat-bg-soft: #fbf4e6;
   --cat-border: #e3c88f;
+}
+
+@media (max-width: 1100px) {
+  .foros-detail-layout {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .foros-detail-sidebar {
+    width: 100%;
+  }
+
+  .foros-related {
+    position: static;
+    width: auto;
+  }
+
+  .foros-reader-container {
+    grid-template-columns: 1fr;
+  }
+
+  .foros-reader-sidebar {
+    border-left: none;
+    border-top: 1px solid var(--app-border);
+  }
 }

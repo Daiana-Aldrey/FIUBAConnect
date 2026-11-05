@@ -235,10 +235,13 @@ public class ForumController {
         String countSql = "SELECT COUNT(*) " + baseFrom + " " + where;
         int totalElements = jdbcTemplate.queryForObject(countSql, Integer.class, params.toArray());
         String dataSql = "SELECT p.id, p.type, p.title, SUBSTRING(p.body FROM 1 FOR 200) AS excerpt, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me " + baseFrom + " " + where;
+        String profPriority = professorship_id != null
+                ? "CASE WHEN professorship_id IS NOT NULL THEN 0 ELSE 1 END, "
+                : "";
         String orderBy = switch (sort) {
-            case NEWEST -> "created_at DESC, id DESC";
+            case NEWEST -> profPriority + "created_at DESC, id DESC";
             case RELEVANCE, RATING ->
-                    "likes_count - dislikes_count DESC, created_at DESC, id DESC";
+                    profPriority + "likes_count - dislikes_count DESC, created_at DESC, id DESC";
         };
         dataSql = "SELECT * FROM (" + dataSql + ") ranked ORDER BY "
                 + orderBy + " LIMIT ? OFFSET ?";
@@ -807,7 +810,10 @@ public class ForumController {
                 .filter(pp -> pp.getProfessorship().getId().equals(p.getId()))
                 .map(pp -> pp.getProfessorName())
                 .collect(Collectors.toList());
-        return new ProfessorshipDto(p.getId(), p.getName(), new SubjectDto(subject.getCode(), subject.getName()), professors, 0);
+        int postsCount = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM posts WHERE subject_code = ? AND professorship_id = ?",
+                Integer.class, subject.getCode(), p.getId());
+        return new ProfessorshipDto(p.getId(), p.getName(), new SubjectDto(subject.getCode(), subject.getName()), professors, postsCount);
     }
 
     public record SubjectDto(String code, String name) {}

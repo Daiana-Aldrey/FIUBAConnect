@@ -365,6 +365,9 @@ export default function ForumThreadPage() {
                             : `Material${p.material_kind ? ` · ${p.material_kind}` : ''}`}
                         </span>
                         <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        {!p.professorship && (
+                          <span className="foros-badge foros-badge--topic">Material general</span>
+                        )}
                         {p.outdated && (
                           <span className="foros-badge">Contenido desactualizado</span>
                         )}

@@ -47,7 +47,7 @@ export default function QuestionForm({
   const [professorshipId, setProfessorshipId] = useState<string>(
     preselectedProfessorshipId ? String(preselectedProfessorshipId) : '',
   );
-  const [links, setLinks] = useState('');
+  const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const [feedback, setFeedback] = useAutoDismiss<{
@@ -87,14 +87,23 @@ export default function QuestionForm({
       .catch(() => setProfessorships([]));
   }, [preselectedSubjectCode, preselectedProfessorshipId]);
 
+  const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    if (e.target.files) {
+      const selected = Array.from(e.target.files);
+      setFiles(prev => [...prev, ...selected]);
+    }
+  };
+
+  const removeFile = (index: number) => {
+    setFiles(prev => prev.filter((_, i) => i !== index));
+  };
+
   const canSubmit =
     title.trim().length > 0 &&
     content.trim().length > 0 &&
     topicId !== '' &&
     (postType === 'MATERIAL' || Boolean(preselectedProfessorshipId || professorshipId)) &&
-    (postType === 'QUESTION' ||
-      (materialKind !== '' &&
-        links.trim() !== ''));
+    (postType === 'QUESTION' || (materialKind !== '' && files.length > 0));
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -109,7 +118,7 @@ export default function QuestionForm({
         missing.push('una cátedra');
       }
       if (postType === 'MATERIAL' && !materialKind) missing.push('una clasificación');
-      if (postType === 'MATERIAL' && !links.trim()) missing.push('un enlace');
+      if (postType === 'MATERIAL' && files.length === 0) missing.push('al menos un archivo adjunto');
       setFeedback({
         type: 'error',
         text: `Completá ${missing.join(', ')}.`,
@@ -132,27 +141,20 @@ export default function QuestionForm({
         title: title.trim(),
         body: content.trim(),
         topic_id: Number(topicId),
-        ...(postType === 'MATERIAL'
-          ? {
-              material_kind: materialKind,
-              links: links
-                .split(/\s+/)
-                .map(link => link.trim())
-                .filter(Boolean),
-            }
-          : {}),
+        ...(postType === 'MATERIAL' ? { material_kind: materialKind } : {}),
       };
 
+      // 1. Crear el post (Question o Material)
       const res = await fetch(
         postType === 'QUESTION' ? '/api/forums/posts/questions' : '/api/forums/posts/materials',
         {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(readCsrfToken() ? { 'X-XSRF-TOKEN': readCsrfToken()! } : {}),
-        },
-        credentials: 'include',
-        body: JSON.stringify(payload),
+          method: 'POST',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(readCsrfToken() ? { 'X-XSRF-TOKEN': readCsrfToken()! } : {}),
+          },
+          credentials: 'include',
+          body: JSON.stringify(payload),
         },
       );
 
@@ -165,11 +167,34 @@ export default function QuestionForm({
         throw new Error(details || 'No pudimos publicar tu mensaje. Intentá nuevamente.');
       }
 
+      const createdPost = await res.json();
+
+      // Subir cada archivo adjunto a MinIO
+      if (postType === 'MATERIAL' && files.length > 0) {
+        for (const file of files) {
+          const formData = new FormData();
+          formData.append('file', file);
+
+          const fileRes = await fetch(`/api/forums/posts/${createdPost.id}/files`, {
+            method: 'POST',
+            headers: {
+              ...(readCsrfToken() ? { 'X-XSRF-TOKEN': readCsrfToken()! } : {}),
+            },
+            credentials: 'include',
+            body: formData,
+          });
+
+          if (!fileRes.ok) {
+            console.error('Error al subir el archivo adjunto:', file.name);
+          }
+        }
+      }
+
       setTitle('');
       setContent('');
       setTopicId('');
       setMaterialKind('');
-      setLinks('');
+      setFiles([]);
       setFeedback({
         type: 'success',
         text:
@@ -196,7 +221,21 @@ export default function QuestionForm({
         <div className="foros-type-grid" role="radiogroup" aria-label="Tipo de publicación">
           <button
             type="button"
-            className={`interest-card${postType === 'QUESTION' ? ' interest-card--selected' : ''}`} aria-pressed={postType === 'QUESTION'} onClick={() => setPostType('QUESTION')} > <span className="interest-card__icon"> <ChatIcon /> </span> <span className="interest-card__label">Hacer una consulta</span> <span className="interest-card__check"> {postType === 'QUESTION' && <CheckIcon size={16} />} </span> </button>  <button type="button" className={`interest-card${postType === 'MATERIAL' ? ' interest-card--selected' : ''}`}
+            className={`interest-card${postType === 'QUESTION' ? ' interest-card--selected' : ''}`}
+            aria-pressed={postType === 'QUESTION'}
+            onClick={() => setPostType('QUESTION')}
+          >
+            <span className="interest-card__icon">
+              <ChatIcon />
+            </span>
+            <span className="interest-card__label">Hacer una consulta</span>
+            <span className="interest-card__check">
+              {postType === 'QUESTION' && <CheckIcon size={16} />}
+            </span>
+          </button>
+          <button
+            type="button"
+            className={`interest-card${postType === 'MATERIAL' ? ' interest-card--selected' : ''}`}
             aria-pressed={postType === 'MATERIAL'}
             onClick={() => setPostType('MATERIAL')}
           >
@@ -215,7 +254,9 @@ export default function QuestionForm({
       <div className="foros-form-row">
         {topics.length > 0 && (
           <label className="foros-field">
-            <span className="field-label">Tema de la materia <span className="required-mark" aria-label="Obligatorio">*</span></span>
+            <span className="field-label">
+              Tema de la materia <span className="required-mark" aria-label="Obligatorio">*</span>
+            </span>
             <div className="foros-select-wrapper">
               <select
                 className="foros-select"
@@ -316,7 +357,7 @@ export default function QuestionForm({
       {/* Campo Contenido */}
       <label className="foros-field">
         <span className="field-label">
-          {postType === 'QUESTION' ? 'Detalle de tu consulta' : 'Descripción o enlace al material'}{' '}
+          {postType === 'QUESTION' ? 'Detalle de tu consulta' : 'Descripción del material'}{' '}
           <span className="required-mark" aria-label="Obligatorio">*</span>
         </span>
         <textarea
@@ -324,26 +365,51 @@ export default function QuestionForm({
           placeholder={
             postType === 'QUESTION'
               ? 'Explicá qué intentaste plantear, qué error tenés o en qué parte te trabaste…'
-              : 'Describí qué temas incluye el apunte, de qué cuatrimestre es y pegá los enlaces correspondientes…'
+              : 'Describí qué temas incluye el apunte, de qué cuatrimestre es o detalles relevantes…'
           }
           value={content}
           onChange={e => setContent(e.target.value)}
         />
       </label>
 
+      {/* Campo para Subir Documentos en Materiales */}
       {postType === 'MATERIAL' && (
-        <label className="foros-field">
+        <div className="foros-field">
           <span className="field-label">
-            Enlace al material <span className="required-mark" aria-label="Obligatorio">*</span>
+            Documentos adjuntos <span className="required-mark" aria-label="Obligatorio">*</span>
           </span>
-          <input
-            type="url"
-            className="foros-input"
-            placeholder="ejemplo.com/apunte o https://ejemplo.com/apunte"
-            value={links}
-            onChange={e => setLinks(e.target.value)}
-          />
-        </label>
+          <div className="foros-file-dropzone">
+            <input
+              type="file"
+              id="file-upload-question-form"
+              multiple
+              accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.zip"
+              onChange={handleFileChange}
+              style={{ display: 'none' }}
+            />
+            <label htmlFor="file-upload-question-form" className="foros-btn-upload">
+              Seleccionar archivos desde tu equipo
+            </label>
+          </div>
+
+          {files.length > 0 && (
+            <div className="foros-files-preview">
+              {files.map((file, idx) => (
+                <div key={idx} className="foros-file-item">
+                  <span> {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                  <button
+                    type="button"
+                    onClick={() => removeFile(idx)}
+                    className="foros-btn-remove"
+                    title="Quitar archivo"
+                  >
+                    ✕
+                  </button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       )}
 
       {feedback && (
@@ -371,8 +437,8 @@ export default function QuestionForm({
           {submitting
             ? 'Publicando…'
             : postType === 'QUESTION'
-            ? 'Publicar consulta'
-            : 'Compartir material'}
+              ? 'Publicar consulta'
+              : 'Compartir material'}
         </button>
       </div>
     </form>

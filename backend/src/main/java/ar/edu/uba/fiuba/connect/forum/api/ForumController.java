@@ -616,13 +616,14 @@ public class ForumController {
         User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         List<ProfileDtos.ValidationError> errors = new ArrayList<>();
+        
         String subjectCode = req.subject_code();
         Long professorshipId = req.professorship_id();
         Long topicId = req.topic_id();
         String title = req.title();
         String body = req.body();
         String materialKind = req.material_kind();
-        List<String> links = req.links();
+
         if (subjectCode == null || subjectCode.isBlank()) errors.add(new ProfileDtos.ValidationError("subject_code", "El código de materia es obligatorio"));
         if (topicId == null) errors.add(new ProfileDtos.ValidationError("topic_id", "El tema es obligatorio"));
         if (title == null || title.isBlank()) errors.add(new ProfileDtos.ValidationError("title", "El título es obligatorio"));
@@ -643,23 +644,11 @@ public class ForumController {
                 errors.add(new ProfileDtos.ValidationError("material_kind", "La clasificación es inválida"));
             }
         }
-        if (links == null || links.isEmpty()) errors.add(new ProfileDtos.ValidationError("links", "Los links son obligatorios"));
-        else {
-            if (links.size() < 1 || links.size() > 5) errors.add(new ProfileDtos.ValidationError("links", "Debe haber al menos 1 link y máximo 5"));
-            Set<String> seen = new HashSet<>();
-            for (String url : links) {
-                if (url == null || url.isBlank()) {
-                    errors.add(new ProfileDtos.ValidationError("links", "El link no puede estar vacío"));
-                    continue;
-                }
-                String u = url.trim();
-                if (u.length() > 2048) errors.add(new ProfileDtos.ValidationError("links", "El link no puede superar 2048 caracteres"));
-                if (!seen.add(u)) errors.add(new ProfileDtos.ValidationError("links", "No se permiten links repetidos"));
-            }
-        }
+
         if (!errors.isEmpty()) {
             return ResponseEntity.badRequest().body(new ProfileDtos.ValidationErrors(errors));
         }
+
         forumSubjectRepository.findById(subjectCode).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Materia no encontrada"));
         if (professorshipId != null) {
             Integer profCount = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM professorships WHERE id = ?", Integer.class, professorshipId);
@@ -671,17 +660,18 @@ public class ForumController {
         if (topicCount == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tema no encontrado");
         String topicSubject = jdbcTemplate.queryForObject("SELECT subject_code FROM topics WHERE id = ?", String.class, topicId);
         if (!topicSubject.equals(subjectCode)) errors.add(new ProfileDtos.ValidationError("topic_id", "El tema no pertenece a la materia"));
+
         if (!errors.isEmpty()) {
             return ResponseEntity.badRequest().body(new ProfileDtos.ValidationErrors(errors));
         }
+
         String insertSql = "INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, material_kind, created_at) VALUES (?, 'MATERIAL', ?, ?, ?, ?, ?, ?, now()) RETURNING id";
         Long postId = jdbcTemplate.queryForObject(insertSql, Long.class, userId, subjectCode, professorshipId, topicId, title.trim(), body.trim(), materialKind);
-        for (String url : links) {
-            jdbcTemplate.update("INSERT INTO post_links (post_id, url, created_at) VALUES (?, ?, now())", postId, url.trim());
-        }
+
         String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         var rows = jdbcTemplate.queryForList(detailSql, userId, postId);
         Map<String, Object> r = rows.get(0);
+
         Long id = ((Number) r.get("id")).longValue();
         String typeVal = (String) r.get("type");
         String tTitle = (String) r.get("title");
@@ -698,8 +688,8 @@ public class ForumController {
         String first = (String) r.get("first_name");
         String last = (String) r.get("last_name");
         String avatar = (String) r.get("avatar_url");
-        String authorName = ForumPostMapper.authorName(first, last);
-        AuthorDto author = new AuthorDto(authorId, authorName, avatar);
+
+        AuthorDto author = new AuthorDto(authorId, ForumPostMapper.authorName(first, last), avatar);
         SubjectDto sub = new SubjectDto(subjCode, subjName);
         ProfessorshipDto profDto = profId != null ? new ProfessorshipDto(profId, profName, sub, List.of(), 0) : null;
         TopicDto topicDto = topId != null ? new TopicDto(topId, topName) : null;
@@ -707,9 +697,9 @@ public class ForumController {
         int likesCount = ((Number) r.get("likes_count")).intValue();
         int dislikesCount = ((Number) r.get("dislikes_count")).intValue();
         String voteByMe = (String) r.get("vote_by_me");
-        List<LinkDto> linkDtos = jdbcTemplate.query("SELECT id, url FROM post_links WHERE post_id = ?", (rs, rowNum) -> new LinkDto(rs.getLong("id"), rs.getString("url")), postId);
         String excerpt = tBody != null && tBody.length() > 200 ? tBody.substring(0,200) : tBody;
-        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, matKind, commentsCount, likesCount, dislikesCount, voteByMe, linkDtos, List.of(), (Boolean) r.get("outdated"), authorId.equals(userId));
+
+        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, matKind, commentsCount, likesCount, dislikesCount, voteByMe, List.of(), List.of(), (Boolean) r.get("outdated"), authorId.equals(userId));
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
@@ -832,7 +822,7 @@ public class ForumController {
     public record PostDetailDto(Long id, String type, String title, String body, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me, List<LinkDto> links, List<FileDto> files, boolean outdated, boolean can_mark_outdated) {}
     public record PageResponse<T>(List<T> items, int page, int size, int total_elements, int total_pages) {}
     public record CreateQuestionRequest(String subject_code, Long professorship_id, Long topic_id, String title, String body) {}
-    public record CreateMaterialRequest(String subject_code, Long professorship_id, Long topic_id, String title, String body, String material_kind, List<String> links) {}
+    public record CreateMaterialRequest(String subject_code, Long professorship_id, Long topic_id, String title, String body, String material_kind) {}
     public record CreateCommentRequest(String body) {}
     public record PostRef(Long id, String title) {}
     public record NotificationDto(Long id, String type, AuthorDto actor, PostRef post, boolean read, java.time.OffsetDateTime created_at) {}

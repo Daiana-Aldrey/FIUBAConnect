@@ -5,13 +5,16 @@ import ar.edu.uba.fiuba.connect.user.domain.PersonalData;
 import ar.edu.uba.fiuba.connect.user.domain.SocialNetwork;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.career.application.CareerService;
-import ar.edu.uba.fiuba.connect.user.infrastructure.FileStorageService;
+import ar.edu.uba.fiuba.connect.storage.ImageOptimizerService;
+import ar.edu.uba.fiuba.connect.storage.StorageService;
 import ar.edu.uba.fiuba.connect.user.infrastructure.PersonalDataRepository;
 import ar.edu.uba.fiuba.connect.user.infrastructure.SocialNetworkRepository;
 import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
+
+import java.io.IOException;
 
 @Service
 public class PersonalDataService {
@@ -20,18 +23,21 @@ public class PersonalDataService {
     private final PersonalDataRepository personalDataRepository;
     private final CareerService careerService;
     private final SocialNetworkRepository socialNetworkRepository;
-    private final FileStorageService fileStorageService;
+    private final StorageService storageService;
+    private final ImageOptimizerService imageOptimizerService;
 
     public PersonalDataService(UserRepository userRepository,
                                PersonalDataRepository personalDataRepository,
                                CareerService careerService,
                                SocialNetworkRepository socialNetworkRepository,
-                               FileStorageService fileStorageService) {
+                               StorageService storageService,
+                               ImageOptimizerService imageOptimizerService) {
         this.userRepository = userRepository;
         this.personalDataRepository = personalDataRepository;
         this.careerService = careerService;
         this.socialNetworkRepository = socialNetworkRepository;
-        this.fileStorageService = fileStorageService;
+        this.storageService = storageService;
+        this.imageOptimizerService = imageOptimizerService;
     }
 
     @Transactional(readOnly = true)
@@ -64,7 +70,6 @@ public class PersonalDataService {
         data.update(request.firstName(), request.lastName(), careerCode, request.phone(), request.bio());
         return toResponse(data);
     }
-
 
     @Transactional
     public java.util.List<ProfileDtos.SocialNetworkResponse> updateSocialNetworks(
@@ -145,8 +150,20 @@ public class PersonalDataService {
         if (file == null || file.isEmpty()) {
             throw new IllegalArgumentException("El archivo no puede estar vacío");
         }
-        String avatarUrl = fileStorageService.storeFile(file, googleId);
-        return updateAvatarUrl(googleId, avatarUrl);
+
+        User user = userRepository.findByGoogleId(googleId)
+                .orElseThrow(() -> new IllegalStateException("No existe el usuario autenticado"));
+        getOrCreate(googleId);
+
+        try {
+            ImageOptimizerService.ProcessedFile processed = imageOptimizerService.processAvatar(file);
+            String fileKey = "avatars/user_" + user.getId() + "." + processed.extension();
+
+            storageService.uploadFile(fileKey, processed.inputStream(), processed.sizeBytes(), processed.contentType());
+            return updateAvatarUrl(googleId, fileKey);
+        } catch (IOException e) {
+            throw new IllegalStateException("Error al procesar o guardar la imagen del avatar", e);
+        }
     }
 
     private PersonalData getOrCreate(String googleId) {

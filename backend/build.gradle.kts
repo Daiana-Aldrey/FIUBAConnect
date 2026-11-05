@@ -33,6 +33,11 @@ dependencies {
     implementation(libs.spring.boot.starter.actuator)
     implementation(libs.springdoc.openapi.starter.webmvc.ui)
 
+    // --- Almacenamiento / MinIO & Optimización de Imágenes ---
+    implementation(libs.aws.s3)
+    implementation(libs.thumbnailator)
+    implementation(libs.imageio.webp)
+
     // --- Seguridad / Auth (Google OAuth2 + validación de dominio GSuite) ---
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.oauth2.client)

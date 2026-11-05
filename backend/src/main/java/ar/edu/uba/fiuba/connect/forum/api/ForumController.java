@@ -1,7 +1,6 @@
 package ar.edu.uba.fiuba.connect.forum.api;
 
 import ar.edu.uba.fiuba.connect.forum.application.ForumSearchService.Sort;
-
 import ar.edu.uba.fiuba.connect.forum.domain.ForumSubject;
 import ar.edu.uba.fiuba.connect.forum.domain.Professorship;
 import ar.edu.uba.fiuba.connect.forum.domain.ProfessorshipProfessor;
@@ -11,6 +10,8 @@ import ar.edu.uba.fiuba.connect.forum.infrastructure.ForumSubjectRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipProfessorRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.TopicRepository;
+import ar.edu.uba.fiuba.connect.storage.ImageOptimizerService;
+import ar.edu.uba.fiuba.connect.storage.StorageService;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.forum.application.ForumAccessService;
 import io.swagger.v3.oas.annotations.Operation;
@@ -21,29 +22,16 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
-import org.springframework.web.bind.annotation.DeleteMapping;
-import org.springframework.web.bind.annotation.GetMapping;
-import org.springframework.web.bind.annotation.PatchMapping;
-import org.springframework.web.bind.annotation.PathVariable;
-import org.springframework.web.bind.annotation.PostMapping;
-import org.springframework.web.bind.annotation.PutMapping;
-import org.springframework.web.bind.annotation.RequestBody;
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RequestParam;
-import org.springframework.web.bind.annotation.RestController;
+import org.springframework.web.bind.annotation.*;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 import org.springframework.web.server.ResponseStatusException;
 import ar.edu.uba.fiuba.connect.user.api.ProfileDtos;
 
+import java.io.IOException;
 import java.time.OffsetDateTime;
 import java.time.ZoneOffset;
-import java.util.ArrayList;
-import java.util.Collections;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.*;
 import java.util.stream.Collectors;
 
 @RestController
@@ -58,6 +46,8 @@ public class ForumController {
     private final TopicRepository topicRepository;
     private final ForumAccessService access;
     private final JdbcTemplate jdbcTemplate;
+    private final StorageService storageService;
+    private final ImageOptimizerService imageOptimizerService;
 
     public ForumController(ForumSubjectRepository forumSubjectRepository,
                            ForumSubjectCodeRepository forumSubjectCodeRepository,
@@ -65,7 +55,9 @@ public class ForumController {
                            ProfessorshipProfessorRepository professorshipProfessorRepository,
                            TopicRepository topicRepository,
                            ForumAccessService access,
-                           JdbcTemplate jdbcTemplate) {
+                           JdbcTemplate jdbcTemplate,
+                           StorageService storageService,
+                           ImageOptimizerService imageOptimizerService) {
         this.forumSubjectRepository = forumSubjectRepository;
         this.forumSubjectCodeRepository = forumSubjectCodeRepository;
         this.professorshipRepository = professorshipRepository;
@@ -73,6 +65,8 @@ public class ForumController {
         this.topicRepository = topicRepository;
         this.access = access;
         this.jdbcTemplate = jdbcTemplate;
+        this.storageService = storageService;
+        this.imageOptimizerService = imageOptimizerService;
     }
 
     private void requireOnboarding(OidcUser user) {
@@ -290,7 +284,7 @@ public class ForumController {
         User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
         String sql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(sql, userId, id);
+        var rows = jdbcTemplate.queryForList(sql, userId, id);
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
         }
@@ -321,8 +315,93 @@ public class ForumController {
         int dislikesCount = ((Number) r.get("dislikes_count")).intValue();
         String voteByMe = (String) r.get("vote_by_me");
         List<LinkDto> links = jdbcTemplate.query("SELECT id, url FROM post_links WHERE post_id = ?", (rs, rowNum) -> new LinkDto(rs.getLong("id"), rs.getString("url")), id);
+        List<FileDto> files = jdbcTemplate.query("SELECT id, file_name, file_path, mime_type, size_bytes FROM post_files WHERE post_id = ?", (rs, rowNum) -> new FileDto(rs.getLong("id"), rs.getString("file_name"), rs.getString("file_path"), rs.getString("mime_type"), rs.getLong("size_bytes")), id);
         String excerpt = body != null && body.length() > 200 ? body.substring(0,200) : body;
-        return new PostDetailDto(postId, typeVal, title, body, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links, (Boolean) r.get("outdated"), authorId.equals(userId));
+        return new PostDetailDto(postId, typeVal, title, body, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links, files, (Boolean) r.get("outdated"), authorId.equals(userId));
+    }
+
+    @PostMapping("/posts/{postId}/files")
+    @Transactional
+    @Operation(summary = "Subir archivo adjunto a una publicación")
+    public ResponseEntity<?> uploadPostFile(
+            @PathVariable Long postId,
+            @RequestParam("file") MultipartFile file,
+            @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+
+        List<Long> authors = jdbcTemplate.queryForList("SELECT author_id FROM posts WHERE id = ?", Long.class, postId);
+        if (authors.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
+        }
+        if (!authors.get(0).equals(appUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el autor puede adjuntar archivos a esta publicación");
+        }
+
+        if (file == null || file.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El archivo no puede estar vacío");
+        }
+
+        try {
+            var processed = imageOptimizerService.processPostFile(file);
+            String fileUuid = UUID.randomUUID().toString();
+            String fileKey = "posts/" + postId + "/" + fileUuid + "." + processed.extension();
+
+            storageService.uploadFile(fileKey, processed.inputStream(), processed.sizeBytes(), processed.contentType());
+
+            String sql = """
+                INSERT INTO post_files (post_id, file_name, file_path, mime_type, size_bytes)
+                VALUES (?, ?, ?, ?, ?)
+                RETURNING id
+            """;
+
+            Long fileId = jdbcTemplate.queryForObject(
+                    sql,
+                    Long.class,
+                    postId,
+                    file.getOriginalFilename(),
+                    fileKey,
+                    processed.contentType(),
+                    processed.sizeBytes()
+            );
+
+            FileDto dto = new FileDto(fileId, file.getOriginalFilename(), fileKey, processed.contentType(), processed.sizeBytes());
+            return ResponseEntity.status(HttpStatus.CREATED).body(dto);
+
+        } catch (IOException e) {
+            throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Error al procesar el archivo adjunto", e);
+        }
+    }
+
+    @DeleteMapping("/posts/{postId}/files/{fileId}")
+    @Transactional
+    @Operation(summary = "Eliminar archivo adjunto de una publicación")
+    public ResponseEntity<Void> deletePostFile(
+            @PathVariable Long postId,
+            @PathVariable Long fileId,
+            @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+
+        List<Long> authors = jdbcTemplate.queryForList("SELECT author_id FROM posts WHERE id = ?", Long.class, postId);
+        if (authors.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
+        }
+        if (!authors.get(0).equals(appUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el autor puede eliminar archivos de esta publicación");
+        }
+
+        List<String> paths = jdbcTemplate.queryForList(
+                "SELECT file_path FROM post_files WHERE id = ? AND post_id = ?", String.class, fileId, postId);
+
+        if (paths.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Archivo adjunto no encontrado");
+        }
+
+        String filePath = paths.get(0);
+        storageService.deleteFile(filePath);
+
+        jdbcTemplate.update("DELETE FROM post_files WHERE id = ? AND post_id = ?", fileId, postId);
+
+        return ResponseEntity.noContent().build();
     }
 
     @GetMapping("/posts/{id}/comments")
@@ -497,7 +576,7 @@ public class ForumController {
         String insertSql = "INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, material_kind, created_at) VALUES (?, 'QUESTION', ?, ?, ?, ?, ?, NULL, now()) RETURNING id";
         Long postId = jdbcTemplate.queryForObject(insertSql, Long.class, userId, subjectCode, professorshipId, topicId, title.trim(), body.trim());
         String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(detailSql, userId, postId);
+        var rows = jdbcTemplate.queryForList(detailSql, userId, postId);
         Map<String, Object> r = rows.get(0);
         Long id = ((Number) r.get("id")).longValue();
         String typeVal = (String) r.get("type");
@@ -526,7 +605,7 @@ public class ForumController {
         String voteByMe = (String) r.get("vote_by_me");
         List<LinkDto> links = jdbcTemplate.query("SELECT id, url FROM post_links WHERE post_id = ?", (rs, rowNum) -> new LinkDto(rs.getLong("id"), rs.getString("url")), postId);
         String excerpt = tBody != null && tBody.length() > 200 ? tBody.substring(0,200) : tBody;
-        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links, (Boolean) r.get("outdated"), authorId.equals(userId));
+        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, links, List.of(), (Boolean) r.get("outdated"), authorId.equals(userId));
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
@@ -601,7 +680,7 @@ public class ForumController {
             jdbcTemplate.update("INSERT INTO post_links (post_id, url, created_at) VALUES (?, ?, now())", postId, url.trim());
         }
         String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
-        List<Map<String, Object>> rows = jdbcTemplate.queryForList(detailSql, userId, postId);
+        var rows = jdbcTemplate.queryForList(detailSql, userId, postId);
         Map<String, Object> r = rows.get(0);
         Long id = ((Number) r.get("id")).longValue();
         String typeVal = (String) r.get("type");
@@ -630,7 +709,7 @@ public class ForumController {
         String voteByMe = (String) r.get("vote_by_me");
         List<LinkDto> linkDtos = jdbcTemplate.query("SELECT id, url FROM post_links WHERE post_id = ?", (rs, rowNum) -> new LinkDto(rs.getLong("id"), rs.getString("url")), postId);
         String excerpt = tBody != null && tBody.length() > 200 ? tBody.substring(0,200) : tBody;
-        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, matKind, commentsCount, likesCount, dislikesCount, voteByMe, linkDtos, (Boolean) r.get("outdated"), authorId.equals(userId));
+        PostDetailDto dto = new PostDetailDto(id, typeVal, tTitle, tBody, excerpt, author, createdAt, sub, profDto, topicDto, matKind, commentsCount, likesCount, dislikesCount, voteByMe, linkDtos, List.of(), (Boolean) r.get("outdated"), authorId.equals(userId));
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
@@ -691,7 +770,7 @@ public class ForumController {
     public RatingResponse ratePost(@PathVariable Long id, @RequestBody VoteRequest request, @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
-        List<Map<String,Object>> rows = jdbcTemplate.queryForList("SELECT type, author_id FROM posts WHERE id = ?", id);
+        var rows = jdbcTemplate.queryForList("SELECT type, author_id FROM posts WHERE id = ?", id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
         Map<String,Object> r = rows.get(0);
         Long authorId = ((Number) r.get("author_id")).longValue();
@@ -721,7 +800,7 @@ public class ForumController {
     public List<PostSummaryDto> getRelatedPosts(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
-        List<Map<String,Object>> rows = jdbcTemplate.queryForList("SELECT subject_code, topic_id, professorship_id FROM posts WHERE id = ?", id);
+        var rows = jdbcTemplate.queryForList("SELECT subject_code, topic_id, professorship_id FROM posts WHERE id = ?", id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
         Map<String,Object> r = rows.get(0);
         String subjectCode = (String) r.get("subject_code");
@@ -747,9 +826,10 @@ public class ForumController {
     public record ProfessorshipsResponse(List<ProfessorshipDto> mine, List<ProfessorshipDto> others) {}
     public record AuthorDto(Long id, String name, String avatar_url) {}
     public record LinkDto(Long id, String url) {}
+    public record FileDto(Long id, String file_name, String file_path, String mime_type, long size_bytes) {}
     public record CommentDto(Long id, AuthorDto author, String body, java.time.OffsetDateTime created_at, boolean can_delete, int likes_count, int dislikes_count, String vote_by_me) {}
     public record PostSummaryDto(Long id, String type, String title, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me, boolean outdated) {}
-    public record PostDetailDto(Long id, String type, String title, String body, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me, List<LinkDto> links, boolean outdated, boolean can_mark_outdated) {}
+    public record PostDetailDto(Long id, String type, String title, String body, String excerpt, AuthorDto author, java.time.OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me, List<LinkDto> links, List<FileDto> files, boolean outdated, boolean can_mark_outdated) {}
     public record PageResponse<T>(List<T> items, int page, int size, int total_elements, int total_pages) {}
     public record CreateQuestionRequest(String subject_code, Long professorship_id, Long topic_id, String title, String body) {}
     public record CreateMaterialRequest(String subject_code, Long professorship_id, Long topic_id, String title, String body, String material_kind, List<String> links) {}

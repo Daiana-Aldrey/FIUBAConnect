@@ -54,7 +54,7 @@ export default function VoteButtons({
 
   return (
     <span className="foros-vote-buttons" aria-label="Votar publicación">
-      {error && <span className="foros-vote-error" role="status">No se pudo registrar</span>}
+      <span className="foros-vote-error" role="status">{error ? 'No se pudo registrar' : ''}</span>
       <button
         type="button"
         className={`foros-vote-button${voteByMe === 'LIKE' ? ' foros-vote-button--active' : ''}`}

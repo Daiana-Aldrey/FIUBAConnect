@@ -81,7 +81,8 @@ export default function PostDetailPage() {
 
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [toast, setToast] = useAutoDismiss<{ type: 'success' | 'error'; text: string } | null>(null);
+  const [toast, setToast] = useAutoDismiss<string | null>(null);
+  const [commentError, setCommentError] = useState('');
 
   useEffect(() => {
     if (!postId) return;
@@ -124,6 +125,7 @@ export default function PostDetailPage() {
     if (!post || submittingComment || !newComment.trim()) return;
 
     setSubmittingComment(true);
+    setCommentError('');
     try {
       const token = readCsrfToken();
       const res = await fetch(`/api/forums/posts/${post.id}/comments`, {
@@ -142,9 +144,9 @@ export default function PostDetailPage() {
       setComments(prev => [...prev, created]);
       setPost(prev => (prev ? { ...prev, comments_count: prev.comments_count + 1 } : prev));
       setNewComment('');
-      setToast({ type: 'success', text: 'Respuesta agregada.' });
+      setToast('Respuesta agregada.');
     } catch {
-      setToast({ type: 'error', text: 'No se pudo enviar tu respuesta.' });
+      setCommentError('No se pudo enviar tu respuesta.');
     } finally {
       setSubmittingComment(false);
     }
@@ -160,6 +162,7 @@ export default function PostDetailPage() {
 
   return (
     <div className="home-page foros-page foros-reader-page">
+      {toast && <div className="toast-notification toast-notification--success" role="status">{toast}</div>}
       {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO */}
       <header className="foros-reader-topbar">
         <div className="foros-reader-topbar__left">
@@ -286,7 +289,7 @@ export default function PostDetailPage() {
             {/* Formulario para agregar comentario */}
             <form onSubmit={handleCommentSubmit} className="foros-form" style={{ marginTop: 16 }}>
               <label className="foros-field">
-                <span className="field-label">Dejá tu comentario</span>
+                <span className="field-label">Dejá tu comentario <span className="opcional-tag">Opcional</span></span>
                 <textarea
                   className="foros-textarea"
                   rows={3}
@@ -295,6 +298,9 @@ export default function PostDetailPage() {
                   onChange={e => setNewComment(e.target.value)}
                 />
               </label>
+              <div className="foros-form-error-slot" aria-live="polite">
+                {commentError && <p className="inline-error-message" role="alert">{commentError}</p>}
+              </div>
               <button
                 type="submit"
                 className="button save-plan-btn"

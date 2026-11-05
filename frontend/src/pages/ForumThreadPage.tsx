@@ -305,11 +305,9 @@ export default function ForumThreadPage() {
           </div>
         </div>
 
-        {errorPosts && (
-          <p className="toast-notification toast-notification--error" role="alert">
-            Error al cargar las publicaciones de la cátedra.
-          </p>
-        )}
+        <div className="foros-status-slot" aria-live="polite">
+          {errorPosts && <p className="inline-error-message" role="alert">Error al cargar las publicaciones de la cátedra.</p>}
+        </div>
 
         {query ? (
           <ForumSearchResults

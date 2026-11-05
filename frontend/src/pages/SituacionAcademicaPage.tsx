@@ -315,15 +315,14 @@ export default function SituacionAcademicaPage() {
 
       {(error || message) && (
         <div
-          className={`academic-toast ${
-            error ? 'academic-toast--error' : 'academic-toast--success'
-          }`}
+          className={`toast-notification toast-notification--${error ? 'error' : 'success'}`}
           role={error ? 'alert' : 'status'}
         >
           <span>{error || message}</span>
 
           <button
             type="button"
+            className="toast-notification__close"
             aria-label="Cerrar notificación"
             onClick={() => {
               setError('');

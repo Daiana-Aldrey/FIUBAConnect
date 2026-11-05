@@ -262,6 +262,23 @@
   gap: 6px;
 }
 
+.foros-form-error-slot {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+}
+
+.foros-status-slot {
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+}
+
+.foros-vote-error {
+  display: inline-block;
+  min-width: 90px;
+}
+
 .foros-input,
 .foros-textarea {
   width: 100%;

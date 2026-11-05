@@ -20,6 +20,7 @@ interface ProfessorshipOption {
 interface QuestionFormProps {
   preselectedSubjectCode: string;
   preselectedProfessorshipId?: number;
+  availableProfessorships?: ProfessorshipOption[];
   onSuccess?: () => void;
   onCancel?: () => void;
 }
@@ -34,6 +35,7 @@ const MATERIAL_KINDS = [
 export default function QuestionForm({
   preselectedSubjectCode,
   preselectedProfessorshipId,
+  availableProfessorships,
   onSuccess,
   onCancel,
 }: QuestionFormProps) {
@@ -44,16 +46,16 @@ export default function QuestionForm({
   const [materialKind, setMaterialKind] = useState<string>('');
   const [topics, setTopics] = useState<TopicOption[]>([]);
   const [professorships, setProfessorships] = useState<ProfessorshipOption[]>([]);
+  const [loadingProfessorships, setLoadingProfessorships] = useState(false);
+  const [professorshipsError, setProfessorshipsError] = useState(false);
   const [professorshipId, setProfessorshipId] = useState<string>(
     preselectedProfessorshipId ? String(preselectedProfessorshipId) : '',
   );
   const [files, setFiles] = useState<File[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
-  const [feedback, setFeedback] = useAutoDismiss<{
-    type: 'success' | 'error';
-    text: string;
-  } | null>(null);
+  const [feedback, setFeedback] = useAutoDismiss<string | null>(null);
+  const [formError, setFormError] = useState('');
 
   useEffect(() => {
     let cancelled = false;
@@ -79,15 +81,43 @@ export default function QuestionForm({
       return;
     }
 
+    if (availableProfessorships?.length) {
+      setProfessorships(availableProfessorships);
+      setLoadingProfessorships(false);
+      setProfessorshipsError(false);
+      return;
+    }
+
+    let cancelled = false;
+    setProfessorships([]);
+    setLoadingProfessorships(true);
+    setProfessorshipsError(false);
     fetch(`/api/forums/subjects/${encodeURIComponent(preselectedSubjectCode)}/professorships`, {
       credentials: 'include',
     })
-      .then(res => (res.ok ? res.json() : []))
-      .then((data: ProfessorshipOption[]) => setProfessorships(Array.isArray(data) ? data : []))
-      .catch(() => setProfessorships([]));
-  }, [preselectedSubjectCode, preselectedProfessorshipId]);
+      .then(res => {
+        if (!res.ok) throw new Error('No se pudieron cargar las cátedras');
+        return res.json() as Promise<ProfessorshipOption[]>;
+      })
+      .then(data => {
+        if (!cancelled) setProfessorships(Array.isArray(data) ? data : []);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setProfessorships([]);
+          setProfessorshipsError(true);
+        }
+      })
+      .finally(() => {
+        if (!cancelled) setLoadingProfessorships(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [preselectedSubjectCode, preselectedProfessorshipId, availableProfessorships]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormError('');
     if (e.target.files) {
       const selected = Array.from(e.target.files);
       setFiles(prev => [...prev, ...selected]);
@@ -95,6 +125,7 @@ export default function QuestionForm({
   };
 
   const removeFile = (index: number) => {
+    setFormError('');
     setFiles(prev => prev.filter((_, i) => i !== index));
   };
 
@@ -111,23 +142,21 @@ export default function QuestionForm({
 
     if (!canSubmit) {
       const missing: string[] = [];
-      if (!title.trim()) missing.push('un título');
-      if (!content.trim()) missing.push('un detalle');
-      if (!topicId) missing.push('un tema');
+      if (!title.trim()) missing.push('título');
+      if (!content.trim()) missing.push('detalle');
+      if (!topicId) missing.push('tema');
       if (postType === 'QUESTION' && !preselectedProfessorshipId && !professorshipId) {
-        missing.push('una cátedra');
+        missing.push('cátedra');
       }
-      if (postType === 'MATERIAL' && !materialKind) missing.push('una clasificación');
+      if (postType === 'MATERIAL' && !materialKind) missing.push('clasificación');
       if (postType === 'MATERIAL' && files.length === 0) missing.push('al menos un archivo adjunto');
-      setFeedback({
-        type: 'error',
-        text: `Completá ${missing.join(', ')}.`,
-      });
+      setFormError(`Falta completar: ${missing.join(', ')}.`);
       return;
     }
 
     setSubmitting(true);
     setFeedback(null);
+    setFormError('');
 
     try {
       const payload = {
@@ -195,19 +224,14 @@ export default function QuestionForm({
       setTopicId('');
       setMaterialKind('');
       setFiles([]);
-      setFeedback({
-        type: 'success',
-        text:
-          postType === 'QUESTION'
-            ? '¡Consulta publicada con éxito!'
-            : '¡Material compartido con la comunidad!',
-      });
+      setFeedback(
+        postType === 'QUESTION'
+          ? '¡Consulta publicada con éxito!'
+          : '¡Material compartido con la comunidad!',
+      );
       onSuccess?.();
     } catch (err) {
-      setFeedback({
-        type: 'error',
-        text: err instanceof Error ? err.message : 'Error al crear la publicación.',
-      });
+      setFormError(err instanceof Error ? err.message : 'Error al crear la publicación.');
     } finally {
       setSubmitting(false);
     }
@@ -223,7 +247,10 @@ export default function QuestionForm({
             type="button"
             className={`interest-card${postType === 'QUESTION' ? ' interest-card--selected' : ''}`}
             aria-pressed={postType === 'QUESTION'}
-            onClick={() => setPostType('QUESTION')}
+            onClick={() => {
+              setPostType('QUESTION');
+              setFormError('');
+            }}
           >
             <span className="interest-card__icon">
               <ChatIcon />
@@ -237,7 +264,10 @@ export default function QuestionForm({
             type="button"
             className={`interest-card${postType === 'MATERIAL' ? ' interest-card--selected' : ''}`}
             aria-pressed={postType === 'MATERIAL'}
-            onClick={() => setPostType('MATERIAL')}
+            onClick={() => {
+              setPostType('MATERIAL');
+              setFormError('');
+            }}
           >
             <span className="interest-card__icon">
               <BookIcon />
@@ -255,13 +285,16 @@ export default function QuestionForm({
         {topics.length > 0 && (
           <label className="foros-field">
             <span className="field-label">
-              Tema de la materia <span className="required-mark" aria-label="Obligatorio">*</span>
+              Tema de la materia {!topicId && <span className="required-tag">Obligatorio</span>}
             </span>
             <div className="foros-select-wrapper">
               <select
                 className="foros-select"
                 value={topicId}
-                onChange={e => setTopicId(e.target.value)}
+                onChange={e => {
+                  setTopicId(e.target.value);
+                  setFormError('');
+                }}
               >
                 <option value="" disabled>
                   Elegí un tema
@@ -283,13 +316,16 @@ export default function QuestionForm({
           <label className="foros-field">
             <span className="field-label">
               Clasificación del material{' '}
-              <span className="required-mark" aria-label="Obligatorio">*</span>
+                {!materialKind && <span className="required-tag">Obligatorio</span>}
             </span>
             <div className="foros-select-wrapper">
               <select
                 className="foros-select"
                 value={materialKind}
-                onChange={e => setMaterialKind(e.target.value)}
+                onChange={e => {
+                  setMaterialKind(e.target.value);
+                  setFormError('');
+                }}
               >
                 <option value="" disabled>
                   Elegí una clasificación
@@ -311,16 +347,25 @@ export default function QuestionForm({
       {postType === 'QUESTION' && !preselectedProfessorshipId && (
         <label className="foros-field">
           <span className="field-label">
-            Cátedra <span className="required-mark" aria-label="Obligatorio">*</span>
+            Cátedra {!professorshipId && <span className="required-tag">Obligatorio</span>}
           </span>
           <div className="foros-select-wrapper">
             <select
               className="foros-select"
               value={professorshipId}
-              onChange={e => setProfessorshipId(e.target.value)}
+              onChange={e => {
+                setProfessorshipId(e.target.value);
+                setFormError('');
+              }}
             >
               <option value="" disabled>
-                Elegí una cátedra
+                {loadingProfessorships
+                  ? 'Cargando cátedras…'
+                  : professorshipsError
+                    ? 'No se pudieron cargar las cátedras'
+                    : professorships.length === 0
+                      ? 'No hay cátedras disponibles'
+                      : 'Elegí una cátedra'}
               </option>
               {professorships.map(professorship => (
                 <option key={professorship.id} value={professorship.id}>
@@ -332,13 +377,18 @@ export default function QuestionForm({
               <ChevronDownIcon />
             </span>
           </div>
+            {professorshipsError && (
+              <p className="forum-field-error-slot" role="status">
+                No se pudieron cargar las cátedras. Recargá la página e intentá nuevamente.
+              </p>
+            )}
         </label>
       )}
 
       {/* Campo Título */}
       <label className="foros-field">
         <span className="field-label">
-          Título <span className="required-mark" aria-label="Obligatorio">*</span>
+          Título {!title.trim() && <span className="required-tag">Obligatorio</span>}
         </span>
         <input
           type="text"
@@ -349,7 +399,10 @@ export default function QuestionForm({
               : 'Ej: Resumen completo para el primer parcial + ejercicios resueltos…'
           }
           value={title}
-          onChange={e => setTitle(e.target.value)}
+          onChange={e => {
+            setTitle(e.target.value);
+            setFormError('');
+          }}
           maxLength={140}
         />
       </label>
@@ -358,7 +411,7 @@ export default function QuestionForm({
       <label className="foros-field">
         <span className="field-label">
           {postType === 'QUESTION' ? 'Detalle de tu consulta' : 'Descripción del material'}{' '}
-          <span className="required-mark" aria-label="Obligatorio">*</span>
+          {!content.trim() && <span className="required-tag">Obligatorio</span>}
         </span>
         <textarea
           className="foros-textarea"
@@ -368,7 +421,10 @@ export default function QuestionForm({
               : 'Describí qué temas incluye el apunte, de qué cuatrimestre es o detalles relevantes…'
           }
           value={content}
-          onChange={e => setContent(e.target.value)}
+          onChange={e => {
+            setContent(e.target.value);
+            setFormError('');
+          }}
         />
       </label>
 
@@ -376,7 +432,7 @@ export default function QuestionForm({
       {postType === 'MATERIAL' && (
         <div className="foros-field">
           <span className="field-label">
-            Documentos adjuntos <span className="required-mark" aria-label="Obligatorio">*</span>
+            Documentos adjuntos {files.length === 0 && <span className="required-tag">Obligatorio</span>}
           </span>
           <div className="foros-file-dropzone">
             <input
@@ -412,14 +468,10 @@ export default function QuestionForm({
         </div>
       )}
 
-      {feedback && (
-        <div
-          className={`toast-notification toast-notification--${feedback.type}`}
-          role="alert"
-        >
-          {feedback.text}
-        </div>
-      )}
+      <div className="foros-form-error-slot" aria-live="polite">
+        {formError && <p className="inline-error-message" role="alert">{formError}</p>}
+      </div>
+      {feedback && <div className="toast-notification toast-notification--success" role="status">{feedback}</div>}
 
       <div className="foros-form-actions">
         {onCancel && (

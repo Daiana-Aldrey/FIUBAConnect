@@ -87,7 +87,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
 
   if (error) {
     return (
-      <p className="toast-notification toast-notification--error" role="alert">
+      <p className="inline-error-message" role="alert">
         No se pudo realizar la búsqueda. Intentá nuevamente más tarde.
       </p>
     );

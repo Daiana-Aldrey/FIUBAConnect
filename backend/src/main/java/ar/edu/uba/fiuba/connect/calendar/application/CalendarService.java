@@ -3,6 +3,7 @@ package ar.edu.uba.fiuba.connect.calendar.application;
 import ar.edu.uba.fiuba.connect.calendar.api.CalendarDtos;
 import ar.edu.uba.fiuba.connect.calendar.domain.*;
 import ar.edu.uba.fiuba.connect.calendar.infrastructure.*;
+import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
@@ -17,12 +18,14 @@ public class CalendarService {
     private final AcademicEventRepository academicEvents;
     private final UserEventRepository events;
     private final UserRepository users;
+    private final NotificationService notificationService;
 
     public CalendarService(AcademicEventRepository academicEvents, UserEventRepository events,
-                            UserRepository users) {
+                            UserRepository users, NotificationService notificationService) {
         this.academicEvents = academicEvents;
         this.events = events;
         this.users = users;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -50,9 +53,10 @@ public class CalendarService {
         return academicResponse(event);
     }
 
-    @Transactional(readOnly = true)
+    @Transactional
     public List<CalendarDtos.EventResponse> findAgenda(String googleId) {
         User user = user(googleId);
+        notificationService.checkUpcomingAgendaReminders(user);
         return events.findAllByUserIdOrderByStartDateAscEndDateAsc(user.getId()).stream()
                 .map(this::eventResponse).toList();
     }
@@ -60,27 +64,31 @@ public class CalendarService {
     @Transactional
     public CalendarDtos.EventResponse addToAgenda(String googleId, CalendarDtos.AgendaRequest request) {
         User user = user(googleId);
+        CalendarDtos.EventResponse response;
         if (request.academicEventId() != null) {
             AcademicEvent academic = academicEvents.findById(request.academicEventId())
                     .orElseThrow(() -> new CalendarException("academicEventId", "El evento académico no existe"));
             if (events.existsByUserIdAndAcademicEventId(user.getId(), academic.getId())) {
                 throw new CalendarException("academicEventId", "El evento ya está en tu agenda");
             }
-            return eventResponse(events.save(UserEvent.create(user, academic, academic.getTitle(),
+            response = eventResponse(events.save(UserEvent.create(user, academic, academic.getTitle(),
                     academic.getDescription(), academic.getStartDate(), academic.getEndDate(),
                     academic.getStartTime(), academic.getEndTime(), academic.getCategory(), colorFor(academic.getCategory()))));
+        } else {
+            if (request.title() == null || request.title().isBlank() || request.startDate() == null
+                    || request.category() == null || request.category().isBlank()) {
+                throw new CalendarException("event", "Los datos del evento personal son obligatorios");
+            }
+            LocalDate endDate = request.endDate() == null ? request.startDate() : request.endDate();
+            validateDates(request.startDate(), endDate, request.startTime(), request.endTime());
+            response = eventResponse(events.save(UserEvent.create(user, null, request.title().trim(),
+                    request.description() == null ? "" : request.description().trim(),
+                    request.startDate(), endDate, request.startTime(), request.endTime(),
+                    request.category().trim().toUpperCase(),
+                    request.color() == null || request.color().isBlank() ? DEFAULT_COLOR : request.color().trim())));
         }
-        if (request.title() == null || request.title().isBlank() || request.startDate() == null
-                || request.category() == null || request.category().isBlank()) {
-            throw new CalendarException("event", "Los datos del evento personal son obligatorios");
-        }
-        LocalDate endDate = request.endDate() == null ? request.startDate() : request.endDate();
-        validateDates(request.startDate(), endDate, request.startTime(), request.endTime());
-        return eventResponse(events.save(UserEvent.create(user, null, request.title().trim(),
-                request.description() == null ? "" : request.description().trim(),
-                request.startDate(), endDate, request.startTime(), request.endTime(),
-                request.category().trim().toUpperCase(),
-                request.color() == null || request.color().isBlank() ? DEFAULT_COLOR : request.color().trim())));
+        notificationService.checkUpcomingAgendaReminders(user);
+        return response;
     }
 
     @Transactional

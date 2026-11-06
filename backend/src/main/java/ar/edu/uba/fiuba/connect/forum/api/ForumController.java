@@ -7,12 +7,16 @@ import ar.edu.uba.fiuba.connect.forum.domain.ProfessorshipProfessor;
 import ar.edu.uba.fiuba.connect.forum.domain.Topic;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ForumSubjectCodeRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ForumSubjectRepository;
+import ar.edu.uba.fiuba.connect.forum.infrastructure.PostRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipProfessorRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.TopicRepository;
+import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
+import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
 import ar.edu.uba.fiuba.connect.storage.ImageOptimizerService;
 import ar.edu.uba.fiuba.connect.storage.StorageService;
 import ar.edu.uba.fiuba.connect.user.domain.User;
+import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import ar.edu.uba.fiuba.connect.forum.application.ForumAccessService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.responses.ApiResponse;
@@ -48,6 +52,9 @@ public class ForumController {
     private final JdbcTemplate jdbcTemplate;
     private final StorageService storageService;
     private final ImageOptimizerService imageOptimizerService;
+    private final NotificationService notificationService;
+    private final PostRepository postRepository;
+    private final UserRepository userRepository;
 
     public ForumController(ForumSubjectRepository forumSubjectRepository,
                            ForumSubjectCodeRepository forumSubjectCodeRepository,
@@ -57,7 +64,10 @@ public class ForumController {
                            ForumAccessService access,
                            JdbcTemplate jdbcTemplate,
                            StorageService storageService,
-                           ImageOptimizerService imageOptimizerService) {
+                           ImageOptimizerService imageOptimizerService,
+                           NotificationService notificationService,
+                           PostRepository postRepository,
+                           UserRepository userRepository) {
         this.forumSubjectRepository = forumSubjectRepository;
         this.forumSubjectCodeRepository = forumSubjectCodeRepository;
         this.professorshipRepository = professorshipRepository;
@@ -67,6 +77,9 @@ public class ForumController {
         this.jdbcTemplate = jdbcTemplate;
         this.storageService = storageService;
         this.imageOptimizerService = imageOptimizerService;
+        this.notificationService = notificationService;
+        this.postRepository = postRepository;
+        this.userRepository = userRepository;
     }
 
     private void requireOnboarding(OidcUser user) {
@@ -470,11 +483,6 @@ public class ForumController {
         java.sql.Timestamp createdTs = (java.sql.Timestamp) commentRow.get("created_at");
         OffsetDateTime createdAt = createdTs.toInstant().atOffset(ZoneOffset.UTC);
 
-        if (!userId.equals(postAuthorId)) {
-            jdbcTemplate.update("INSERT INTO notifications (user_id, type, actor_id, post_id, comment_id, created_at) VALUES (?, 'POST_COMMENTED', ?, ?, ?, now())",
-                    postAuthorId, userId, id, commentId);
-        }
-
         String authorSql = "SELECT u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url FROM users u LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE u.id = ?";
         Map<String, Object> authorRow = jdbcTemplate.queryForMap(authorSql, userId);
         Long authorId = ((Number) authorRow.get("author_id")).longValue();
@@ -482,6 +490,25 @@ public class ForumController {
         String last = (String) authorRow.get("last_name");
         String avatar = (String) authorRow.get("avatar_url");
         String authorName = ForumPostMapper.authorName(first, last);
+
+        if (!userId.equals(postAuthorId)) {
+            userRepository.findById(postAuthorId).ifPresent(authorUser -> {
+                postRepository.findById(id).ifPresent(postEntity -> {
+                    notificationService.notifyUser(
+                            authorUser,
+                            NotificationType.CONTENT_COMMENTED,
+                            "Nuevo comentario en tu publicación",
+                            authorName + " comentó en \"" + postEntity.getTitle() + "\"",
+                            "/foros/p/" + id,
+                            appUser,
+                            "comment_" + commentId,
+                            postEntity,
+                            null
+                    );
+                });
+            });
+        }
+
         AuthorDto author = new AuthorDto(authorId, authorName, avatar);
         CommentDto dto = new CommentDto(commentId, author, body, createdAt, true, 0, 0, null);
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
@@ -578,6 +605,7 @@ public class ForumController {
         if (!topicExists) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Tema no encontrado");
         String insertSql = "INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, material_kind, created_at) VALUES (?, 'QUESTION', ?, ?, ?, ?, ?, NULL, now()) RETURNING id";
         Long postId = jdbcTemplate.queryForObject(insertSql, Long.class, userId, subjectCode, professorshipId, topicId, title.trim(), body.trim());
+        postRepository.findById(postId).ifPresent(notificationService::notifyFollowersOfPost);
         String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         var rows = jdbcTemplate.queryForList(detailSql, userId, postId);
         Map<String, Object> r = rows.get(0);
@@ -670,6 +698,7 @@ public class ForumController {
 
         String insertSql = "INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, material_kind, created_at) VALUES (?, 'MATERIAL', ?, ?, ?, ?, ?, ?, now()) RETURNING id";
         Long postId = jdbcTemplate.queryForObject(insertSql, Long.class, userId, subjectCode, professorshipId, topicId, title.trim(), body.trim(), materialKind);
+        postRepository.findById(postId).ifPresent(notificationService::notifyFollowersOfPost);
 
         String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT vote_type FROM material_ratings mr2 WHERE mr2.post_id = p.id AND mr2.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         var rows = jdbcTemplate.queryForList(detailSql, userId, postId);
@@ -709,53 +738,28 @@ public class ForumController {
     @GetMapping("/notifications")
     public PageResponse<NotificationDto> getNotifications(@AuthenticationPrincipal OidcUser user, @RequestParam(defaultValue = "0") int page, @RequestParam(defaultValue = "20") int size) {
         User appUser = access.requireCompleted(user.getSubject());
-        Long userId = appUser.getId();
         if (size <= 0 || size > 50) size = 20;
         if (page < 0) page = 0;
-        int totalElements = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ?", Integer.class, userId);
-        String sql = "SELECT n.id, n.type, n.created_at, n.read_at, n.actor_id, u.id AS actor_user_id, pd.first_name, pd.last_name, pd.avatar_url, p.id AS post_id, p.title FROM notifications n JOIN users u ON u.id = n.actor_id LEFT JOIN personal_data pd ON pd.user_id = u.id JOIN posts p ON p.id = n.post_id WHERE n.user_id = ? ORDER BY n.created_at DESC LIMIT ? OFFSET ?";
-        List<NotificationDto> items = jdbcTemplate.query(sql, (rs, rowNum) -> {
-            Long id = rs.getLong("id");
-            String type = rs.getString("type");
-            java.time.OffsetDateTime createdAt = rs.getTimestamp("created_at").toInstant().atOffset(java.time.ZoneOffset.UTC);
-            java.sql.Timestamp readTs = rs.getTimestamp("read_at");
-            boolean read = readTs != null;
-            Long actorId = rs.getLong("actor_user_id");
-            String first = rs.getString("first_name");
-            String last = rs.getString("last_name");
-            String avatar = rs.getString("avatar_url");
-            String authorName = ForumPostMapper.authorName(first, last);
-            AuthorDto actor = new AuthorDto(actorId, authorName, avatar);
-            Long postId = rs.getLong("post_id");
-            String postTitle = rs.getString("title");
-            PostRef post = new PostRef(postId, postTitle);
-            return new NotificationDto(id, type, actor, post, read, createdAt);
-        }, userId, size, page * size);
-        int totalPages = (int) Math.ceil((double) totalElements / size);
-        return new PageResponse<>(items, page, size, totalElements, totalPages);
+        var paged = notificationService.getNotifications(appUser, false, page, size);
+        List<NotificationDto> items = paged.items().stream().map(n -> {
+            AuthorDto actor = n.actor() != null ? new AuthorDto(n.actor().id(), n.actor().name(), n.actor().avatarUrl()) : null;
+            PostRef post = n.post() != null ? new PostRef(n.post().id(), n.post().title()) : new PostRef(0L, n.title());
+            return new NotificationDto(n.id(), n.type(), actor, post, n.read(), n.created_at());
+        }).collect(Collectors.toList());
+        return new PageResponse<>(items, paged.page(), paged.size(), (int) paged.total_elements(), paged.total_pages());
     }
 
     @GetMapping("/notifications/unread-count")
     public UnreadCountDto getUnreadCount(@AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
-        Long userId = appUser.getId();
-        int count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL", Integer.class, userId);
+        int count = notificationService.getUnreadCount(appUser);
         return new UnreadCountDto(count);
     }
 
     @PatchMapping("/notifications/{id}")
     public ResponseEntity<Void> markNotificationRead(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
-        Long userId = appUser.getId();
-        List<Long> owners = jdbcTemplate.queryForList("SELECT user_id FROM notifications WHERE id = ?", Long.class, id);
-        if (owners.isEmpty()) {
-            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Notificación no encontrada");
-        }
-        Long owner = owners.get(0);
-        if (!owner.equals(userId)) {
-            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No autorizado");
-        }
-        jdbcTemplate.update("UPDATE notifications SET read_at = COALESCE(read_at, now()) WHERE id = ?", id);
+        notificationService.markAsRead(appUser, id);
         return ResponseEntity.ok().build();
     }
 

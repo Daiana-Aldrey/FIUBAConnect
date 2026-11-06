@@ -5,6 +5,8 @@ import ar.edu.uba.fiuba.connect.exchange.domain.ExchangeRequestEntity;
 import ar.edu.uba.fiuba.connect.exchange.domain.ExchangeStatus;
 import ar.edu.uba.fiuba.connect.exchange.infrastructure.ExchangeMatchRepository;
 import ar.edu.uba.fiuba.connect.exchange.infrastructure.ExchangeRequestRepository;
+import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
+import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
 import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionEntity;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SectionScheduleEntity;
@@ -63,6 +65,7 @@ public class ExchangeService {
     private final AcademicPeriodRepository periodRepository;
     private final ExchangeRequestRepository requestRepository;
     private final ExchangeMatchRepository matchRepository;
+    private final NotificationService notificationService;
 
     public ExchangeService(UserRepository userRepository,
                            PersonalDataRepository personalDataRepository,
@@ -71,7 +74,8 @@ public class ExchangeService {
                            SectionScheduleRepository scheduleRepository,
                            AcademicPeriodRepository periodRepository,
                            ExchangeRequestRepository requestRepository,
-                           ExchangeMatchRepository matchRepository) {
+                           ExchangeMatchRepository matchRepository,
+                           NotificationService notificationService) {
         this.userRepository = userRepository;
         this.personalDataRepository = personalDataRepository;
         this.subjectRepository = subjectRepository;
@@ -80,6 +84,7 @@ public class ExchangeService {
         this.periodRepository = periodRepository;
         this.requestRepository = requestRepository;
         this.matchRepository = matchRepository;
+        this.notificationService = notificationService;
     }
 
     @Transactional(readOnly = true)
@@ -161,6 +166,30 @@ public class ExchangeService {
                     request.markMatched();
                     peer.markMatched();
                     matchRepository.save(ExchangeMatchEntity.between(request, peer));
+
+                    notificationService.notifyUser(
+                            user,
+                            NotificationType.MATCH_FOUND,
+                            "¡Nuevo match relevante en " + subject.getName() + "!",
+                            "Encontramos un intercambio compatible para pasar de " + from.getCourseCode() + " a " + to.getCourseCode() + ".",
+                            "/conexiones/cambio-comision",
+                            peer.getUser(),
+                            "match_" + request.getId(),
+                            null,
+                            null
+                    );
+
+                    notificationService.notifyUser(
+                            peer.getUser(),
+                            NotificationType.MATCH_FOUND,
+                            "¡Nuevo match relevante en " + subject.getName() + "!",
+                            "Encontramos un intercambio compatible para pasar de " + to.getCourseCode() + " a " + from.getCourseCode() + ".",
+                            "/conexiones/cambio-comision",
+                            user,
+                            "match_" + peer.getId(),
+                            null,
+                            null
+                    );
                 });
 
         return load(googleId);
@@ -180,7 +209,25 @@ public class ExchangeService {
                     HttpStatus.CONFLICT, "La solicitud ya no se puede cancelar");
         }
 
-        releaseMatch(request);
+        matchRepository.findByRequestA_IdOrRequestB_Id(request.getId(), request.getId())
+                .ifPresent(match -> {
+                    ExchangeRequestEntity peer = match.peerOf(request);
+                    peer.backToPending();
+                    matchRepository.delete(match);
+
+                    notificationService.notifyUser(
+                            peer.getUser(),
+                            NotificationType.MATCH_UPDATED,
+                            "Actualización en tu solicitud de " + request.getSubject().getName(),
+                            "Tu match anterior fue cancelado. Tu solicitud volvió a estado pendiente de un nuevo match.",
+                            "/conexiones/cambio-comision",
+                            user,
+                            "match_cancelled_" + request.getId(),
+                            null,
+                            null
+                    );
+                });
+
         request.markCancelled();
         return load(user.getGoogleId());
     }
@@ -209,11 +256,59 @@ public class ExchangeService {
             if (peer.getAcceptedAt() != null) {
                 request.markAccepted();
                 peer.markAccepted();
+
+                notificationService.notifyUser(
+                        user,
+                        NotificationType.CONNECTION_ACCEPTED,
+                        "¡Intercambio confirmado en " + request.getSubject().getName() + "!",
+                        "Ambas partes aceptaron el intercambio. Ya podés consultar los datos de contacto.",
+                        "/conexiones/cambio-comision",
+                        peer.getUser(),
+                        "match_confirmed_" + match.getId(),
+                        null,
+                        null
+                );
+
+                notificationService.notifyUser(
+                        peer.getUser(),
+                        NotificationType.CONNECTION_ACCEPTED,
+                        "¡Intercambio confirmado en " + request.getSubject().getName() + "!",
+                        "Ambas partes aceptaron el intercambio. Ya podés consultar los datos de contacto.",
+                        "/conexiones/cambio-comision",
+                        user,
+                        "match_confirmed_" + match.getId(),
+                        null,
+                        null
+                );
+            } else {
+                notificationService.notifyUser(
+                        peer.getUser(),
+                        NotificationType.MATCH_UPDATED,
+                        "Actualización: tu compañero aceptó el match en " + request.getSubject().getName(),
+                        "Tu compañero aceptó la propuesta de intercambio. Revisá los detalles para confirmar.",
+                        "/conexiones/cambio-comision",
+                        user,
+                        "peer_accepted_" + match.getId(),
+                        null,
+                        null
+                );
             }
         } else if ("reject".equalsIgnoreCase(decision)) {
             request.markRejected();
             peer.backToPending();
             matchRepository.delete(match);
+
+            notificationService.notifyUser(
+                    peer.getUser(),
+                    NotificationType.MATCH_UPDATED,
+                    "Actualización de match en " + request.getSubject().getName(),
+                    "Tu propuesta de intercambio no prosperó y tu solicitud volvió a estado pendiente.",
+                    "/conexiones/cambio-comision",
+                    user,
+                    "match_rejected_" + match.getId(),
+                    null,
+                    null
+            );
         } else {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Decisión inválida");
         }

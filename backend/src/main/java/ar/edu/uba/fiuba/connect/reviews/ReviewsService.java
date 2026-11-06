@@ -84,7 +84,7 @@ public class ReviewsService {
         String order = sort.equals("rating") ? "r.rating DESC,p.year DESC,p.semester DESC,r.created_at DESC,r.id DESC" : "p.year DESC,p.semester DESC,r.created_at DESC,r.id DESC";
         LocalDate today = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
         var reviews = db.query("""
-            SELECT r.id,r.rating,r.comment,r.created_at,p.year,p.semester,
+            SELECT r.id,r.author_id,r.rating,r.comment,r.created_at,p.year,p.semester,
               r.explanations,r.workload,r.material,r.organization,
               EXISTS (SELECT 1 FROM users u WHERE u.id=r.author_id AND u.google_id=?) AS mine,
               coalesce(nullif(trim(pd.first_name),''),'Estudiante') ||
@@ -93,7 +93,7 @@ public class ReviewsService {
             JOIN academic_periods p ON p.id=cs.academic_period_id LEFT JOIN personal_data pd ON pd.user_id=r.author_id
             WHERE cs.subject_id=? AND cs.course_code=? ORDER BY
             """ + order + " LIMIT ? OFFSET ?",
-            (rs, row) -> new Review(rs.getLong("id"), rs.getString("author"), new Period(rs.getInt("year"), rs.getInt("semester")),
+            (rs, row) -> new Review(rs.getLong("id"), rs.getLong("author_id"), rs.getString("author"), new Period(rs.getInt("year"), rs.getInt("semester")),
                 rs.getInt("rating"), rs.getString("comment"), ReviewAge.isOld(rs.getInt("year"), rs.getInt("semester"), today),
                 rs.getObject("created_at", OffsetDateTime.class), rs.getBoolean("mine"),
                 rs.getObject("explanations", Integer.class), rs.getObject("workload", Integer.class),

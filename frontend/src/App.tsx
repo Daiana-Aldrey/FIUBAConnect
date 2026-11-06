@@ -21,6 +21,7 @@ import ForumThreadPage from './pages/ForumThreadPage';
 import SubjectForumPage from './pages/SubjectForumPage';
 import PostDetailPage from './pages/PostDetailPage';
 import NotificationsPage from './pages/NotificationsPage';
+import PublicProfilePage from './pages/PublicProfilePage';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/situacion-academica" element={<SituacionAcademicaPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/conexiones" element={<ConnectionsPage />} />
+          <Route path="/perfil/:userId" element={<PublicProfilePage />} />
           <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
           <Route path="/planificador" element={<Planificador />} />
           <Route path="/foros" element={<ForosPage />} />

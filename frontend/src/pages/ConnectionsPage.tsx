@@ -1,17 +1,52 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
+import ConnectionRequestsSection from '../components/connections/ConnectionRequestsSection';
+import SuggestedMatchesSection from '../components/connections/SuggestedMatchesSection';
 import '../styles/connections.css';
 
+type Tab = 'received' | 'sent' | 'connections';
+
 export default function ConnectionsPage() {
-  return <section className="connections-page" aria-labelledby="connections-title">
-    <p className="connections-eyebrow">Tu comunidad</p>
-    <h1 id="connections-title">Conexiones</h1>
-    <p className="connections-intro">Encontrá nuevas formas de conectar con otros estudiantes.</p>
-    <div className="connections-options">
-      <Link className="connections-card" to="/conexiones/cambio-comision">
-        <span className="connections-icon"><HomeIcon name="people" size={24} /></span>
-        <div><h2>Cambio de comisión</h2><p>Buscá un intercambio 1x1 con alguien que necesite el cambio inverso al tuyo.</p><span className="connections-card-action">Explorar intercambios <HomeIcon name="arrow" size={16} /></span></div>
-      </Link>
-    </div>
-  </section>;
+  const [activeTab, setActiveTab] = useState<Tab>('received');
+  const [connectionsRefreshKey, setConnectionsRefreshKey] = useState(0);
+
+  return (
+    <section className="connections-page" aria-labelledby="connections-title">
+      <p className="connections-eyebrow">Tu comunidad</p>
+      <h1 id="connections-title">Conexiones</h1>
+      <p className="connections-intro">Gestioná tus solicitudes de conexión y descubrí nuevos matches.</p>
+
+      <ConnectionRequestsSection
+        activeTab={activeTab}
+        onTabChange={setActiveTab}
+        refreshKey={connectionsRefreshKey}
+        onRequestChanged={() => setConnectionsRefreshKey(key => key + 1)}
+      />
+
+      <div className="connections-divider">
+        <span>O explorá matches sugeridos</span>
+      </div>
+
+      <SuggestedMatchesSection
+        refreshKey={connectionsRefreshKey}
+        onRequestChanged={() => setConnectionsRefreshKey(key => key + 1)}
+      />
+
+      <div className="connections-divider">
+        <span>Otras formas de conectar</span>
+      </div>
+
+      <div className="connections-options">
+        <Link className="connections-card" to="/conexiones/cambio-comision">
+          <span className="connections-icon"><HomeIcon name="people" size={24} /></span>
+          <div>
+            <h2>Cambio de comisión</h2>
+            <p>Buscá un intercambio 1x1 con alguien que necesite el cambio inverso al tuyo.</p>
+            <span className="connections-card-action">Explorar intercambios <HomeIcon name="arrow" size={16} /></span>
+          </div>
+        </Link>
+      </div>
+    </section>
+  );
 }

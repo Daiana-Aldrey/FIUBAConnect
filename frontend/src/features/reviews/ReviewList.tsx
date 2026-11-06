@@ -1,5 +1,7 @@
 import RatingStars from './RatingStars';
 import { periodLabel, type Review, type ReviewsResult } from './types';
+import { Link } from 'react-router-dom';
+import RatingButtons from '../../components/forum/RatingButtons';
 
 interface Props {
   result: ReviewsResult;
@@ -22,9 +24,10 @@ export default function ReviewList({ result, sort, onSort, onPage, onEdit, onDel
     <p className="reviews-muted">Experiencias personales de la comunidad. No representan información oficial de la cátedra.</p>
     {reviews.length ? <ul className="reviews-list">{reviews.map(review => <li key={review.id}>
       <article className={`review-entry${review.old ? ' review-entry--old' : ''}`}>
-        <header><span className="review-avatar" aria-hidden="true">{review.author.slice(0, 1).toUpperCase()}</span><div><strong>{review.author}</strong><span className="reviews-period">Cursó en {periodLabel(review.period)}</span></div><RatingStars value={review.rating} /></header>
+        <header><span className="review-avatar" aria-hidden="true">{review.author.slice(0, 1).toUpperCase()}</span><div><Link to={`/perfil/${review.authorId}`} className="review-author-link">{review.author}</Link><span className="reviews-period">Cursó en {periodLabel(review.period)}</span></div><RatingStars value={review.rating} /></header>
         {review.old && <p className="review-old-badge">Review antigua · puede no estar vigente</p>}
         {review.comment?.trim() && <p className="review-comment">{review.comment}</p>}
+        <RatingButtons contentType="SECTION_REVIEW" contentId={review.id} />
         {review.mine && <div className="review-own-actions"><span>Tu review</span><button type="button" onClick={() => onEdit(review)} aria-label={`Editar tu review de ${periodLabel(review.period)}`}>Editar</button><button type="button" className="review-delete-button" onClick={() => onDelete(review)} aria-label={`Eliminar tu review de ${periodLabel(review.period)}`}>Eliminar</button></div>}
       </article>
     </li>)}</ul> : <p className="reviews-empty">{summary.count ? 'No hay opiniones en esta página.' : 'Todavía no hay experiencias publicadas. Cuando estén disponibles, podrás consultarlas acá.'}</p>}

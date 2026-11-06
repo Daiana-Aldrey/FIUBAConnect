@@ -29,6 +29,9 @@ public class User {
     @Column(name = "onboarding_completed", nullable = false)
     private boolean onboardingCompleted;
 
+    @Column(name = "account_status", nullable = false)
+    private String accountStatus = "ACTIVE";
+
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt;
 
@@ -62,4 +65,11 @@ public class User {
     public OffsetDateTime getCreatedAt() { return createdAt; }
     public OffsetDateTime getUpdatedAt() { return updatedAt; }
     public boolean isOnboardingCompleted() { return onboardingCompleted; }
+
+    public String getAccountStatus() { return accountStatus; }
+
+    public void setAccountStatus(String accountStatus) {
+        this.accountStatus = accountStatus;
+        this.updatedAt = now();
+    }
 }

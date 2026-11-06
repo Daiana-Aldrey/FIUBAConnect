@@ -5,7 +5,7 @@ import ForumSearchResults, { type Sort } from '../components/forum/ForumSearchRe
 import ForumTopicTags from '../components/forum/ForumTopicTags';
 import { Link, useParams } from 'react-router-dom';
 import QuestionForm from '../components/forum/QuestionForm';
-import VoteButtons from '../components/forum/VoteButtons';
+import RatingButtons from '../components/forum/RatingButtons';
 import HomeIcon from '../components/HomeIcon';
 import { ChevronDownIcon } from '../components/Icons';
 import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
@@ -368,7 +368,7 @@ export default function SubjectForumPage() {
                       {p.excerpt && <span className="foros-excerpt">{p.excerpt}</span>}
 
                       <span className="foros-meta">
-                        <span>Por {p.author.name}</span>
+                        <span>Por <Link to={`/perfil/${p.author.id}`} className="foros-author-link">{p.author.name}</Link></span>
                         <span>·</span>
                         <span>{formatDate(p.created_at)}</span>
                         <span>·</span>
@@ -380,15 +380,20 @@ export default function SubjectForumPage() {
                     </span>
 
                     <span className="foros-card-actions">
-                      <VoteButtons
-                        endpoint={`/api/forums/posts/${p.id}/rating`}
-                        likesCount={p.likes_count}
-                        dislikesCount={p.dislikes_count}
-                        voteByMe={p.vote_by_me}
-                        onChange={result => {
+                      <RatingButtons
+                        contentType={p.type === 'MATERIAL' ? 'POST_MATERIAL' : 'POST_QUESTION'}
+                        contentId={p.id}
+                        initialSummary={{
+                          likes: p.likes_count,
+                          dislikes: p.dislikes_count,
+                          total: p.likes_count + p.dislikes_count,
+                          noRatings: p.likes_count + p.dislikes_count === 0,
+                        }}
+                        initialVoteByMe={p.vote_by_me}
+                        onChange={(summary, voteByMe) => {
                           setPostsPage(current => current ? {
                             ...current,
-                            items: current.items.map(item => item.id === p.id ? { ...item, ...result } : item),
+                            items: current.items.map(item => item.id === p.id ? { ...item, likes_count: summary.likes, dislikes_count: summary.dislikes, vote_by_me: voteByMe } : item),
                           } : current);
                         }}
                       />

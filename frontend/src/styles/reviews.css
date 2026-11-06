@@ -50,6 +50,8 @@
 .review-entry header { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .review-entry header > div { flex: 1; min-width: 120px; }
 .review-entry header strong { font-size: 12px; overflow-wrap: anywhere; }
+.review-author-link { color: inherit; font-size: 12px; font-weight: 700; overflow-wrap: anywhere; text-decoration: none; }
+.review-author-link:hover { color: var(--color-accent); text-decoration: underline; }
 .review-avatar { display: grid; place-items: center; width: 32px; height: 32px; border-radius: 50%; background: var(--app-soft-green); color: var(--color-accent); font-size: 12px; font-weight: 600; }
 .review-comment { margin: 12px 0 0; font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-entry--old { border-style: dashed; background: #fbfaf6; }

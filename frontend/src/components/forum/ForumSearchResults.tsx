@@ -136,7 +136,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
               {r.excerpt && <span className="foros-excerpt">{r.excerpt}</span>}
 
               <span className="foros-meta">
-                <span>Por {r.author.name}</span>
+                <span>Por <Link to={`/perfil/${r.author.id}`} className="foros-author-link" onClick={event => event.stopPropagation()}>{r.author.name}</Link></span>
                 <span>·</span>
                 <time dateTime={r.created_at}>Publicado el {formatDate(r.created_at)}</time>
                 {r.kind !== 'ANSWER' && (

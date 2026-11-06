@@ -108,7 +108,7 @@ export default function RelatedSuggestions({ postId, professorshipId }: Props) {
               <span className="home-academic-card__text">
                 <span className="foros-related__quote">{a.excerpt}</span>
                 <span className="foros-meta">
-                  <span>{a.author.name}</span>
+                  <Link to={`/perfil/${a.author.id}`} className="foros-author-link" onClick={event => event.stopPropagation()}>{a.author.name}</Link>
                   <span>·</span>
                   <span>
                     {a.likes_count} {a.likes_count === 1 ? 'like' : 'likes'}

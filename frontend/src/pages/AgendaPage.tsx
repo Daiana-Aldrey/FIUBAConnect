@@ -41,6 +41,7 @@ export default function AgendaPage() {
     }
     if (agendaResult.status === 'fulfilled') {
       setMine(agendaResult.value);
+      window.dispatchEvent(new CustomEvent('notificationsUpdated'));
     } else {
       setMessage({ text: 'No se pudo cargar tu agenda personal.', error: true });
     }

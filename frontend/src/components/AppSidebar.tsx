@@ -6,7 +6,7 @@ import { resolveAvatarUrl } from '../api/profile';
 const sections: { label: string; icon: HomeIconName; to?: string }[] = [
   { label: 'Planificador', icon: 'grid', to: '/planificador' },
   { label: 'Foros', icon: 'message', to: '/foros' },
-  { label: 'Notificaciones', icon: 'bell' },
+  { label: 'Notificaciones', icon: 'bell', to: '/notificaciones' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
   { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria' },
 ];
@@ -23,9 +23,17 @@ export default function AppSidebar() {
   const [unreadCount, setUnreadCount] = useState<number>(0);
 
   const loadUnread = useCallback(() => {
-    fetch('/api/forums/notifications/unread-count', { credentials: 'include' })
-      .then(res => res.ok ? res.json() : 0)
-      .then((n: number) => setUnreadCount(typeof n === 'number' ? n : 0))
+    fetch('/api/notifications/unread-count', { credentials: 'include' })
+      .then(res => res.ok ? res.json() : null)
+      .then(data => {
+        if (data && typeof data.count === 'number') {
+          setUnreadCount(data.count);
+        } else if (typeof data === 'number') {
+          setUnreadCount(data);
+        } else {
+          setUnreadCount(0);
+        }
+      })
       .catch(() => setUnreadCount(0));
   }, []);
 
@@ -33,7 +41,11 @@ export default function AppSidebar() {
     loadUnread();
     const handleUpdate = () => loadUnread();
     window.addEventListener('focus', handleUpdate);
-    return () => window.removeEventListener('focus', handleUpdate);
+    window.addEventListener('notificationsUpdated', handleUpdate);
+    return () => {
+      window.removeEventListener('focus', handleUpdate);
+      window.removeEventListener('notificationsUpdated', handleUpdate);
+    };
   }, [loadUnread]);
 
   const loadProfile = useCallback(() => {

@@ -62,6 +62,7 @@ export default function App() {
           <Route path="/foros/c/:professorshipId" element={<ForumThreadPage />} />
           <Route path="/foros/m/:subjectCode" element={<SubjectForumPage />} />
           <Route path="/foros/p/:postId" element={<PostDetailPage />} />
+          <Route path="/notificaciones" element={<NotificationsPage />} />
           <Route path="/foros/notificaciones" element={<NotificationsPage />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
         </Route>

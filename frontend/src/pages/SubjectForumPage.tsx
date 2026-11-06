@@ -1,5 +1,6 @@
 // src/pages/SubjectForumPage.tsx
 import { useEffect, useState } from 'react';
+import { csrfHeaders } from '../api/csrf';
 import ForumSearchInput from '../components/forum/ForumSearchInput';
 import ForumSearchResults, { type Sort } from '../components/forum/ForumSearchResults';
 import ForumTopicTags from '../components/forum/ForumTopicTags';
@@ -68,6 +69,7 @@ export default function SubjectForumPage() {
   const size = 20;
   const [forum, setForum] = useState<{ code: string; name: string; category: ForumCategory } | null>(null);
   const [professorships, setProfessorships] = useState<ProfessorshipForum[] | null>(null);
+  const [isFollowing, setIsFollowing] = useState(false);
 
   useEffect(() => {
     if (!subjectCode) return;
@@ -85,10 +87,31 @@ export default function SubjectForumPage() {
         if (!cancelled) setProfessorships(json);
       })
       .catch(() => undefined);
+    fetch(`/api/notifications/follows/subjects/${code}`, { credentials: 'include' })
+      .then(res => (res.ok ? res.json() : { following: false }))
+      .then(data => {
+        if (!cancelled) setIsFollowing(Boolean(data.following));
+      })
+      .catch(() => undefined);
     return () => {
       cancelled = true;
     };
   }, [subjectCode]);
+
+  const toggleFollowSubject = async () => {
+    if (!subjectCode) return;
+    const next = !isFollowing;
+    setIsFollowing(next);
+    try {
+      await fetch(`/api/notifications/follows/subjects/${encodeURIComponent(subjectCode)}`, {
+        method: next ? 'POST' : 'DELETE',
+        credentials: 'include',
+        headers: csrfHeaders(),
+      });
+    } catch {
+      setIsFollowing(!next);
+    }
+  };
 
   useEffect(() => {
     if (!subjectCode || query) return;
@@ -138,7 +161,16 @@ export default function SubjectForumPage() {
           <p>Todas las consultas y materiales compartidos entre las cátedras de la materia.</p>
         </div>
 
-        <div className="action-group">
+        <div className="action-group" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <button
+            type="button"
+            className={`btn ${isFollowing ? 'btn--primary' : 'btn--secondary'}`}
+            onClick={toggleFollowSubject}
+            title={isFollowing ? 'Dejar de seguir materia' : 'Recibir notificaciones de esta materia'}
+          >
+            <HomeIcon name={isFollowing ? "bookmark" : "plus"} size={16} />
+            {isFollowing ? 'Siguiendo materia' : 'Seguir materia'}
+          </button>
           <button
             type="button"
             className="button save-plan-btn"

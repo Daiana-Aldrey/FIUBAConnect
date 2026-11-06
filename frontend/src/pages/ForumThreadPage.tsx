@@ -1,5 +1,6 @@
 // src/pages/ForumThreadPage.tsx
 import { useEffect, useState } from 'react';
+import { csrfHeaders } from '../api/csrf';
 import ForumSearchInput from '../components/forum/ForumSearchInput';
 import ForumSearchResults, { type Sort } from '../components/forum/ForumSearchResults';
 import ForumTopicTags from '../components/forum/ForumTopicTags';
@@ -68,6 +69,36 @@ export default function ForumThreadPage() {
   const [showForm, setShowForm] = useState(false);
   const [postsRefresh, setPostsRefresh] = useState(0);
   const size = 20;
+  const [isFollowing, setIsFollowing] = useState(false);
+
+  useEffect(() => {
+    if (!professorshipId) return;
+    let cancelled = false;
+    fetch(`/api/notifications/follows/professorships/${professorshipId}`, { credentials: 'include' })
+      .then(res => (res.ok ? res.json() : { following: false }))
+      .then(data => {
+        if (!cancelled) setIsFollowing(Boolean(data.following));
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [professorshipId]);
+
+  const toggleFollowProfessorship = async () => {
+    if (!professorshipId) return;
+    const next = !isFollowing;
+    setIsFollowing(next);
+    try {
+      await fetch(`/api/notifications/follows/professorships/${professorshipId}`, {
+        method: next ? 'POST' : 'DELETE',
+        credentials: 'include',
+        headers: csrfHeaders(),
+      });
+    } catch {
+      setIsFollowing(!next);
+    }
+  };
 
   useEffect(() => {
     let cancelled = false;
@@ -186,8 +217,16 @@ export default function ForumThreadPage() {
           <p>{forum.professors.join(', ') || 'Equipo docente'}</p>
         </div>
 
-        <div className="action-group">
-
+        <div className="action-group" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+          <button
+            type="button"
+            className={`btn ${isFollowing ? 'btn--primary' : 'btn--secondary'}`}
+            onClick={toggleFollowProfessorship}
+            title={isFollowing ? 'Dejar de seguir cátedra' : 'Recibir notificaciones de esta cátedra'}
+          >
+            <HomeIcon name={isFollowing ? "bookmark" : "plus"} size={16} />
+            {isFollowing ? 'Siguiendo cátedra' : 'Seguir cátedra'}
+          </button>
           <button
             type="button"
             className="button save-plan-btn"

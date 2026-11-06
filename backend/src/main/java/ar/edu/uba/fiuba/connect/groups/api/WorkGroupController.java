@@ -1,0 +1,43 @@
+package ar.edu.uba.fiuba.connect.groups.api;
+
+import ar.edu.uba.fiuba.connect.groups.application.WorkGroupService;
+
+import jakarta.validation.Valid;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.security.core.annotation.AuthenticationPrincipal;
+import org.springframework.security.oauth2.core.oidc.user.OidcUser;
+import org.springframework.web.bind.annotation.*;
+
+@RestController
+@RequestMapping("/work-groups")
+public class WorkGroupController {
+    private final WorkGroupService groups;
+
+    public WorkGroupController(WorkGroupService groups) {
+        this.groups = groups;
+    }
+
+    public record Publication(@NotNull @Positive Long subjectId, @NotNull @Positive Long sectionId,
+                              @NotBlank @Size(max = 100) String name, @NotBlank String proposal,
+                              String availability) {}
+
+    @PostMapping
+    @ResponseStatus(HttpStatus.CREATED)
+    public WorkGroupService.Group publish(@AuthenticationPrincipal OidcUser user,
+                                          @Valid @RequestBody Publication publication) {
+        return groups.publish(user.getSubject(), publication.subjectId(), publication.sectionId(),
+            publication.name(), publication.proposal(), publication.availability());
+    }
+
+    @GetMapping
+    public List<WorkGroupService.Group> list(@AuthenticationPrincipal OidcUser user,
+                                             @RequestParam @Positive long subjectId,
+                                             @RequestParam @Positive long sectionId) {
+        return groups.list(user.getSubject(), subjectId, sectionId);
+    }
+}

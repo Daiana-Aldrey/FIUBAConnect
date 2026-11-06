@@ -18,10 +18,10 @@ public class WorkGroupService {
         this.access = access;
     }
 
-    public record Group(long id, long subjectId, long sectionId, String name, String proposal,
+    public record Group(long id, long subjectId, long sectionId, int memberCount, int capacity, String proposal,
                         String availability, boolean mine) {
         static Group forStudent(WorkGroup group, long studentId) {
-            return new Group(group.id(), group.subjectId(), group.sectionId(), group.name(), group.proposal(),
+            return new Group(group.id(), group.subjectId(), group.sectionId(), group.memberCount(), group.capacity(), group.proposal(),
                 group.availability(), group.isOwnedBy(studentId));
         }
     }
@@ -33,11 +33,14 @@ public class WorkGroupService {
     }
 
     @Transactional
-    public Group publish(String googleId, long subjectId, long sectionId, String name, String proposal, String availability) {
+    public Group publish(String googleId, long subjectId, long sectionId, int memberCount, int capacity, String proposal, String availability) {
         long owner = access.student(googleId);
         requireSection(subjectId, sectionId);
         String schedule = availability == null || availability.isBlank() ? null : availability.strip();
-        WorkGroup group = groups.create(subjectId, sectionId, owner, name.strip(), proposal.strip(), schedule);
+        if (memberCount >= capacity) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indicá al menos una vacante para publicar");
+        }
+        WorkGroup group = groups.create(subjectId, sectionId, owner, memberCount, capacity, proposal.strip(), schedule);
         return Group.forStudent(group, owner);
     }
 

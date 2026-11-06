@@ -49,7 +49,7 @@ class WorkGroupIntegrationTest {
         mvc.perform(get("/work-groups").param("subjectId", "" + subject).param("sectionId", "" + section)
                 .with(oidcLogin().idToken(t -> t.subject("reader"))))
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].name").value("Grupo de práctica"))
+            .andExpect(jsonPath("$[0].proposal").value("Resolver guías"))
             .andExpect(jsonPath("$[0].availability").value("Jueves por la tarde"))
             .andExpect(jsonPath("$[0].mine").value(false));
         mvc.perform(get("/work-groups").param("subjectId", "" + subject).param("sectionId", "" + other)
@@ -74,7 +74,7 @@ class WorkGroupIntegrationTest {
                 .content(publication(Long.MAX_VALUE, section)))
             .andExpect(status().isNotFound());
         mvc.perform(post("/work-groups").with(session).with(csrf()).contentType("application/json")
-                .content(publication(subject, section).replace("Grupo de práctica", " ")))
+                .content(publication(subject, section).replace("Resolver guías", " ")))
             .andExpect(status().isBadRequest());
         org.junit.jupiter.api.Assertions.assertEquals(0, db.queryForObject("SELECT count(*) FROM work_groups", Integer.class));
     }
@@ -122,6 +122,23 @@ class WorkGroupIntegrationTest {
             "SELECT count(*) FROM work_group_join_requests WHERE group_id=?", Integer.class, group));
     }
 
+    @Test void lastSeatIsConsumedOnlyOnce() throws Exception {
+        long group = openGroup();
+        String url = "/work-groups/" + group + "/requests";
+        var owner = oidcLogin().idToken(t -> t.subject("owner"));
+        for (String user : new String[]{"applicant", "outsider"}) {
+            mvc.perform(post(url).with(oidcLogin().idToken(t -> t.subject(user))).with(csrf())).andExpect(status().isCreated());
+        }
+        var ids = db.queryForList("SELECT id FROM work_group_join_requests WHERE group_id=? ORDER BY id", Long.class, group);
+        mvc.perform(post("/work-groups/requests/" + ids.get(0) + "/accept").with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post("/work-groups/requests/" + ids.get(1) + "/accept").with(owner).with(csrf())).andExpect(status().isConflict());
+        db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('late', true)");
+        mvc.perform(post(url).with(oidcLogin().idToken(t -> t.subject("late"))).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(get("/work-groups/requests").with(owner)).andExpect(jsonPath("$.received[0].full").value(true));
+        mvc.perform(post("/work-groups/requests/" + ids.get(1) + "/reject").with(owner).with(csrf())).andExpect(status().isNoContent());
+        org.junit.jupiter.api.Assertions.assertEquals(3, db.queryForObject("SELECT member_count FROM work_groups WHERE id=?", Integer.class, group));
+    }
+
     private long openGroup() throws Exception {
         long subject = subject();
         long section = section(subject, "01", 2026);
@@ -133,7 +150,7 @@ class WorkGroupIntegrationTest {
 
     private String publication(long subject, long section) {
         return """
-            {"subjectId":%d,"sectionId":%d,"name":"Grupo de práctica","proposal":"Resolver guías",
+            {"subjectId":%d,"sectionId":%d,"memberCount":2,"capacity":3,"proposal":"Resolver guías",
              "availability":"Jueves por la tarde"}
             """.formatted(subject, section);
     }

@@ -19,8 +19,8 @@ public class JoinRequestRepository {
 
 
     public Optional<Target> target(long groupId) {
-        return db.query("SELECT owner_id, accepting_requests FROM work_groups WHERE id=? FOR SHARE",
-            (row, index) -> new Target(row.getLong("owner_id"), row.getBoolean("accepting_requests")), groupId)
+        return db.query("SELECT owner_id, (accepting_requests AND member_count < capacity) AS open FROM work_groups WHERE id=? FOR SHARE",
+            (row, index) -> new Target(row.getLong("owner_id"), row.getBoolean("open")), groupId)
             .stream().findFirst();
     }
 
@@ -38,12 +38,20 @@ public class JoinRequestRepository {
             """, (row, index) -> JoinRequestStatus.valueOf(row.getString("status")), requestId, ownerId).stream().findFirst();
     }
 
+    public boolean takeVacancy(long requestId) {
+        // PostgreSQL vuelve a evaluar el límite al obtener el bloqueo de la fila.
+        return db.update("""
+            UPDATE work_groups SET member_count=member_count+1
+            WHERE id=(SELECT group_id FROM work_group_join_requests WHERE id=?) AND member_count < capacity
+            """, requestId) == 1;
+    }
+
     public void decide(long requestId, JoinRequestStatus status) {
         db.update("UPDATE work_group_join_requests SET status=?, decided_at=now() WHERE id=?", status.name(), requestId);
     }
 
     private static final String LIST = """
-        SELECT r.id, g.id AS group_id, g.name, r.status,
+        SELECT r.id, g.id AS group_id, g.proposal, g.member_count = g.capacity AS full, r.status,
                COALESCE(NULLIF(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'Estudiante') AS applicant_name
         FROM work_group_join_requests r JOIN work_groups g ON g.id=r.group_id
         LEFT JOIN personal_data p ON p.user_id=r.applicant_id
@@ -59,6 +67,6 @@ public class JoinRequestRepository {
 
     private List<JoinRequest> entries(String sql, long studentId) {
         return db.query(sql, (row, index) -> new JoinRequest(row.getLong("id"), row.getLong("group_id"),
-            row.getString("name"), row.getString("applicant_name"), JoinRequestStatus.valueOf(row.getString("status"))), studentId);
+            row.getString("proposal"), row.getBoolean("full"), row.getString("applicant_name"), JoinRequestStatus.valueOf(row.getString("status"))), studentId);
     }
 }

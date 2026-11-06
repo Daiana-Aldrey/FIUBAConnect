@@ -2,11 +2,13 @@ CREATE TABLE work_groups (
     id BIGSERIAL PRIMARY KEY,
     section_id BIGINT NOT NULL REFERENCES course_sections(id),
     owner_id BIGINT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
-    name VARCHAR(100) NOT NULL CHECK (btrim(name) <> ''),
+    member_count INTEGER NOT NULL,
+    capacity INTEGER NOT NULL,
     proposal TEXT NOT NULL CHECK (btrim(proposal) <> ''),
     availability TEXT,
     accepting_requests BOOLEAN NOT NULL DEFAULT TRUE,
-    created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+    created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+    CONSTRAINT work_group_occupancy CHECK (member_count >= 1 AND member_count <= capacity)
 );
 
 CREATE INDEX idx_work_groups_open_section

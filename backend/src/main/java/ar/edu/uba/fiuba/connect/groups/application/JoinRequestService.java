@@ -51,6 +51,9 @@ public class JoinRequestService {
         if (current != JoinRequestStatus.PENDING || decision == JoinRequestStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La solicitud solo se puede resolver una vez");
         }
+        if (decision == JoinRequestStatus.ACCEPTED && !requests.takeVacancy(requestId)) {
+            throw new ResponseStatusException(HttpStatus.CONFLICT, "El grupo ya está completo");
+        }
         requests.decide(requestId, decision);
     }
 }

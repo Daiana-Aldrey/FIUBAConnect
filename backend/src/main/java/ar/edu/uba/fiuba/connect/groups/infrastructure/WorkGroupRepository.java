@@ -19,20 +19,20 @@ public class WorkGroupRepository {
             Boolean.class, sectionId, subjectId));
     }
 
-    public WorkGroup create(long subjectId, long sectionId, long ownerId, String name, String proposal, String availability) {
+    public WorkGroup create(long subjectId, long sectionId, long ownerId, int memberCount, int capacity, String proposal, String availability) {
         long id = db.queryForObject("""
-            INSERT INTO work_groups (section_id, owner_id, name, proposal, availability)
-            VALUES (?, ?, ?, ?, ?) RETURNING id
-            """, Long.class, sectionId, ownerId, name, proposal, availability);
-        return new WorkGroup(id, subjectId, sectionId, ownerId, name, proposal, availability);
+            INSERT INTO work_groups (section_id, owner_id, member_count, capacity, proposal, availability)
+            VALUES (?, ?, ?, ?, ?, ?) RETURNING id
+            """, Long.class, sectionId, ownerId, memberCount, capacity, proposal, availability);
+        return new WorkGroup(id, subjectId, sectionId, ownerId, memberCount, capacity, proposal, availability);
     }
 
     public List<WorkGroup> findOpen(long subjectId, long sectionId) {
         return db.query("""
-            SELECT id, owner_id, name, proposal, availability
+            SELECT id, owner_id, member_count, capacity, proposal, availability
             FROM work_groups WHERE section_id = ? AND accepting_requests
             ORDER BY created_at DESC, id DESC
             """, (row, index) -> new WorkGroup(row.getLong("id"), subjectId, sectionId, row.getLong("owner_id"),
-                row.getString("name"), row.getString("proposal"), row.getString("availability")), sectionId);
+                row.getInt("member_count"), row.getInt("capacity"), row.getString("proposal"), row.getString("availability")), sectionId);
     }
 }

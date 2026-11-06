@@ -6,7 +6,6 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
-import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -23,7 +22,8 @@ public class WorkGroupController {
     }
 
     public record Publication(@NotNull @Positive Long subjectId, @NotNull @Positive Long sectionId,
-                              @NotBlank @Size(max = 100) String name, @NotBlank String proposal,
+                              @NotNull @Positive Integer memberCount, @NotNull @Positive Integer capacity,
+                              @NotBlank String proposal,
                               String availability) {}
 
     @PostMapping
@@ -31,7 +31,7 @@ public class WorkGroupController {
     public WorkGroupService.Group publish(@AuthenticationPrincipal OidcUser user,
                                           @Valid @RequestBody Publication publication) {
         return groups.publish(user.getSubject(), publication.subjectId(), publication.sectionId(),
-            publication.name(), publication.proposal(), publication.availability());
+            publication.memberCount(), publication.capacity(), publication.proposal(), publication.availability());
     }
 
     @GetMapping

@@ -24,7 +24,7 @@ export default function SuggestedMatchesSection({ refreshKey, onRequestChanged }
   async function loadMatches() {
     setLoading(true);
     try {
-      const data = await connectionsApi.getSuggestedMatches(10);
+      const data = await connectionsApi.getSuggestedMatches(20);
       setMatches(data);
       // Cargar estado de conexión para cada match
       for (const match of data) {

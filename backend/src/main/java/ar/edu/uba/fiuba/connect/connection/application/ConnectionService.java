@@ -303,26 +303,33 @@ public class ConnectionService {
     @Transactional(readOnly = true)
     public List<SuggestedMatchDTO> getSuggestedMatches(String userGoogleId, int limit) {
         User user = requireActiveUser(userGoogleId);
-        
-        // Obtener materias que el usuario está cursando o aprobó
-        List<String> userSubjectCodes = getUserSubjectCodes(user);
-        if (userSubjectCodes.isEmpty()) {
-            return List.of();
+        Integer subjectCount = jdbcTemplate.queryForObject("""
+                SELECT COUNT(*) FROM academic_subject_courses
+                WHERE user_id = ? AND state IN ('IN_PROGRESS', 'COMPLETED')
+                """, Integer.class, user.getId());
+
+        if (subjectCount != null && subjectCount == 0) {
+            return getSuggestionsForUsersWithoutSubjects(user, limit);
         }
 
-        // Buscar otros usuarios con materias en común
         String sql = """
-            SELECT DISTINCT u.id, pd.first_name, pd.last_name,
-                   COUNT(DISTINCT asc2.subject_code) as common_count
+            SELECT u.id, pd.first_name, pd.last_name,
+                   COUNT(DISTINCT asc2.subject_code) AS common_count,
+                   SUM(CASE
+                       WHEN asc2.state = 'IN_PROGRESS' AND mine.state = 'IN_PROGRESS' THEN 3
+                       ELSE 1
+                   END) AS match_score
             FROM users u
             JOIN personal_data pd ON pd.user_id = u.id
-            JOIN academic_subject_courses asc2 ON asc2.user_id = u.id
-            WHERE u.id <> ? 
+            JOIN academic_subject_courses asc2
+              ON asc2.user_id = u.id
+             AND asc2.state IN ('IN_PROGRESS', 'COMPLETED')
+            JOIN academic_subject_courses mine
+              ON mine.user_id = ?
+             AND mine.subject_code = asc2.subject_code
+             AND mine.state IN ('IN_PROGRESS', 'COMPLETED')
+            WHERE u.id <> ?
               AND u.account_status = 'ACTIVE'
-              AND asc2.subject_code IN (
-                  SELECT subject_code FROM academic_subject_courses 
-                  WHERE user_id = ? AND state IN ('IN_PROGRESS', 'COMPLETED')
-              )
               AND NOT EXISTS (
                   SELECT 1 FROM user_blocks ub 
                   WHERE (ub.blocker_id = ? AND ub.blocked_id = u.id)
@@ -340,7 +347,7 @@ public class ConnectionService {
                       OR (cr.from_user_id = u.id AND cr.to_user_id = ?))
               )
             GROUP BY u.id, pd.first_name, pd.last_name
-            ORDER BY common_count DESC, u.id
+            ORDER BY match_score DESC, common_count DESC, u.id
             LIMIT ?
             """;
 
@@ -356,6 +363,52 @@ public class ConnectionService {
                 rs.getInt("common_count")
             );
         }, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), limit);
+    }
+
+    private List<SuggestedMatchDTO> getSuggestionsForUsersWithoutSubjects(User user, int limit) {
+        String careerCode = jdbcTemplate.queryForObject("""
+                SELECT career_code FROM personal_data WHERE user_id = ?
+                """, String.class, user.getId());
+        String sql = """
+            SELECT u.id, pd.first_name, pd.last_name,
+                   CASE WHEN pd.career_code = ? THEN 1 ELSE 0 END AS career_match
+            FROM users u
+            JOIN personal_data pd ON pd.user_id = u.id
+            WHERE u.id <> ?
+              AND u.account_status = 'ACTIVE'
+              AND NOT EXISTS (
+                  SELECT 1 FROM academic_subject_courses asc2
+                  WHERE asc2.user_id = u.id
+                    AND asc2.state IN ('IN_PROGRESS', 'COMPLETED')
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM user_blocks ub
+                  WHERE (ub.blocker_id = ? AND ub.blocked_id = u.id)
+                     OR (ub.blocker_id = u.id AND ub.blocked_id = ?)
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM user_connections uc
+                  WHERE (uc.user_a_id = ? AND uc.user_b_id = u.id)
+                     OR (uc.user_a_id = u.id AND uc.user_b_id = ?)
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM connection_requests cr
+                  WHERE cr.status = 'PENDING'
+                    AND ((cr.from_user_id = ? AND cr.to_user_id = u.id)
+                      OR (cr.from_user_id = u.id AND cr.to_user_id = ?))
+              )
+            ORDER BY career_match DESC, u.id
+            LIMIT ?
+            """;
+
+        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+            String firstName = rs.getString("first_name");
+            String lastName = rs.getString("last_name");
+            String name = (firstName != null ? firstName : "") + (lastName != null ? " " + lastName : "");
+            if (name.trim().isEmpty()) name = "Estudiante";
+            return new SuggestedMatchDTO(rs.getLong("id"), name.trim(), "Sin materias registradas", 0);
+        }, careerCode, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(),
+                user.getId(), user.getId(), limit);
     }
 
     // ========== VALIDACIONES ==========

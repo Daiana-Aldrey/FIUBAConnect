@@ -88,7 +88,7 @@ public class ConnectionController {
     @Operation(summary = "Obtener matches sugeridos")
     public List<ConnectionService.SuggestedMatchDTO> getSuggestedMatches(
             @AuthenticationPrincipal OidcUser user,
-            @RequestParam(defaultValue = "10") int limit) {
+            @RequestParam(defaultValue = "20") int limit) {
         return connectionService.getSuggestedMatches(user.getSubject(), limit);
     }
 

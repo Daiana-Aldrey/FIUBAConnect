@@ -93,7 +93,7 @@ export const connectionsApi = {
   getConnectionStatus: (otherUserId: number) =>
     apiFetch<ConnectionStatusDTO>(`/api/connections/status/${otherUserId}`),
 
-  getSuggestedMatches: (limit = 10) =>
+  getSuggestedMatches: (limit = 20) =>
     apiFetch<SuggestedMatchDTO[]>(`/api/connections/suggested?limit=${limit}`),
 
   getPublicProfile: (userId: number) =>

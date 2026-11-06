@@ -45,6 +45,10 @@ public class NotificationDtos {
 
     public record FollowStatusDto(boolean following) {}
 
+    public record SuggestedSubjectDto(String code, String name, String category, int posts_count) {}
+
+    public record FollowedSpaceDto(String type, String code, Long id, String name, String subjectName, String link) {}
+
     public record TriggerNotificationRequest(
             String type,
             String title,

@@ -21,6 +21,8 @@ type SearchResult = {
   comments_count: number;
   likes_count: number;
   dislikes_count: number;
+  in_my_courses?: boolean;
+  is_followed?: boolean;
 };
 type SearchPage = { items: SearchResult[]; page: number; total_elements: number; total_pages: number };
 
@@ -123,6 +125,11 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
 
             <span className="home-academic-card__text">
               <span className="foros-meta" style={{ marginTop: 0, marginBottom: 4 }}>
+                {r.is_followed && (
+                  <span className="foros-badge foros-badge--following" title="Contenido de un espacio que seguís (priorizado)">
+                    Siguiendo
+                  </span>
+                )}
                 <span className={`foros-badge foros-badge--${r.kind === 'MATERIAL' ? 'material' : 'question'}`}>
                   {KIND_LABEL[r.kind]}
                   {r.material_kind ? ` · ${r.material_kind}` : ''}

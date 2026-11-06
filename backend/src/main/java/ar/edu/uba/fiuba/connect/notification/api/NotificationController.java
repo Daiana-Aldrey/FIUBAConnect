@@ -13,6 +13,8 @@ import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.server.ResponseStatusException;
 
+import java.util.List;
+
 @RestController
 @RequestMapping("/notifications")
 @Tag(name = "Notifications", description = "Centro de notificaciones y preferencias del estudiante")
@@ -138,6 +140,24 @@ public class NotificationController {
         User appUser = requireUser(user);
         int generated = notificationService.checkUpcomingAgendaReminders(appUser);
         return ResponseEntity.ok(new NotificationDtos.UnreadCountDto(generated));
+    }
+
+    @GetMapping("/follows/suggested")
+    @Operation(summary = "Obtener sugerencias de materias en curso para seguir")
+    public List<NotificationDtos.SuggestedSubjectDto> getSuggestedSubjects(
+            @AuthenticationPrincipal OidcUser user
+    ) {
+        User appUser = requireUser(user);
+        return notificationService.getSuggestedSubjectsToFollow(appUser);
+    }
+
+    @GetMapping("/follows/mine")
+    @Operation(summary = "Obtener materias y cátedras seguidas por el estudiante")
+    public List<NotificationDtos.FollowedSpaceDto> getFollowedSpaces(
+            @AuthenticationPrincipal OidcUser user
+    ) {
+        User appUser = requireUser(user);
+        return notificationService.getFollowedSpaces(appUser);
     }
 
     @GetMapping("/follows/subjects/{code}")

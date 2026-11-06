@@ -67,7 +67,7 @@ export default function SubjectForumPage() {
   const [showForm, setShowForm] = useState(false);
   const [postsRefresh, setPostsRefresh] = useState(0);
   const size = 20;
-  const [forum, setForum] = useState<{ code: string; name: string; category: ForumCategory } | null>(null);
+  const [forum, setForum] = useState<{ code: string; name: string; category: ForumCategory; academic_state?: string | null } | null>(null);
   const [professorships, setProfessorships] = useState<ProfessorshipForum[] | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
 
@@ -181,6 +181,26 @@ export default function SubjectForumPage() {
           </button>
         </div>
       </section>
+
+      {forum?.academic_state === 'IN_PROGRESS' && !isFollowing && (
+        <div className="foros-in-progress-callout" role="status">
+          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+            <span className="home-icon-tile home-icon-tile--blue" style={{ width: 32, height: 32, flexShrink: 0 }}>
+              <HomeIcon name="bell" size={16} />
+            </span>
+            <p>
+              <strong>Estás cursando esta materia.</strong> Seguila para enterarte de nuevas consultas y materiales importantes.
+            </p>
+          </div>
+          <button
+            type="button"
+            className="foros-btn-sm"
+            onClick={toggleFollowSubject}
+          >
+            <HomeIcon name="plus" size={14} /> Seguir materia
+          </button>
+        </div>
+      )}
 
       {showForm && subjectCode && (
         <section className="home-panel" aria-label="Crear nueva publicación en la materia">

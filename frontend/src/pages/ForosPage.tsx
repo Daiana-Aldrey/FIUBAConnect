@@ -1,6 +1,7 @@
 // src/pages/ForosPage.tsx
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { csrfHeaders } from '../api/csrf';
 import HomeIcon from '../components/HomeIcon';
 import { ChevronDownIcon, SearchIcon } from '../components/Icons';
 import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
@@ -28,6 +29,15 @@ interface SubjectForumsResponse {
   others: SubjectForum[];
 }
 
+interface FollowedSpace {
+  type: 'SUBJECT' | 'PROFESSORSHIP';
+  code: string;
+  id: number | null;
+  name: string;
+  subjectName: string;
+  link: string;
+}
+
 /** Solapas de la portada: una por categoría del plan. */
 const GROUPS: { category: ForumCategory; title: string }[] = [
   { category: 'CBC', title: 'CBC' },
@@ -47,36 +57,66 @@ const ACADEMIC_STATE = {
   RETAKEN: { label: 'Recursada', className: 'foros-state--retaken' },
 };
 
-function ForumCard({ forum }: { forum: SubjectForum }) {
+function ForumCard({
+  forum,
+  onFollow,
+}: {
+  forum: SubjectForum;
+  onFollow?: (forum: SubjectForum) => void;
+}) {
   const state = forum.academic_state ? ACADEMIC_STATE[forum.academic_state] : null;
   return (
-    <Link
-      to={`/foros/m/${encodeURIComponent(forum.code)}`}
+    <div
       className={`home-academic-card foros-forum-card ${state?.className ?? CATEGORY_CLASS[forum.category]}`}
     >
-      <span className="home-icon-tile foros-cat-tile">
-        <HomeIcon name="message" />
-      </span>
-      <span className="home-academic-card__text">
-        <span className="home-eyebrow home-eyebrow--compact">{forum.code}</span>
-        <strong>{forum.name}</strong>
-        <span className="foros-meta">
-          {state && <span className="foros-badge foros-badge--topic">{state.label}</span>}
-          <span className="foros-badge foros-badge--topic">
-            {plural(forum.professorships.length, 'cátedra', 'cátedras')}
-          </span>
-          <span className="foros-badge foros-badge--topic">
-            {plural(forum.posts_count, 'publicación', 'publicaciones')}
+      <Link
+        to={`/foros/m/${encodeURIComponent(forum.code)}`}
+        className="foros-forum-card__main"
+      >
+        <span className="home-icon-tile foros-cat-tile">
+          <HomeIcon name="message" />
+        </span>
+        <span className="home-academic-card__text">
+          <span className="home-eyebrow home-eyebrow--compact">{forum.code}</span>
+          <strong>{forum.name}</strong>
+          <span className="foros-meta">
+            {state && <span className="foros-badge foros-badge--topic">{state.label}</span>}
+            <span className="foros-badge foros-badge--topic">
+              {plural(forum.professorships.length, 'cátedra', 'cátedras')}
+            </span>
+            <span className="foros-badge foros-badge--topic">
+              {plural(forum.posts_count, 'publicación', 'publicaciones')}
+            </span>
           </span>
         </span>
-      </span>
-      <HomeIcon name="chevron" size={14} />
-    </Link>
+      </Link>
+      {onFollow ? (
+        <button
+          type="button"
+          className="foros-btn-sm"
+          onClick={() => onFollow(forum)}
+          title={`Seguir foro de ${forum.name}`}
+          style={{ flexShrink: 0 }}
+        >
+          <HomeIcon name="plus" size={14} /> Seguir
+        </button>
+      ) : (
+        <Link
+          to={`/foros/m/${encodeURIComponent(forum.code)}`}
+          className="foros-forum-card__arrow"
+          tabIndex={-1}
+          aria-hidden="true"
+        >
+          <HomeIcon name="chevron" size={14} />
+        </Link>
+      )}
+    </div>
   );
 }
 
 export default function ForosPage() {
   const [data, setData] = useState<SubjectForumsResponse | null>(null);
+  const [followed, setFollowed] = useState<FollowedSpace[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
@@ -98,10 +138,63 @@ export default function ForosPage() {
       .finally(() => {
         if (!cancelled) setLoading(false);
       });
+
+    fetch('/api/notifications/follows/mine', { credentials: 'include' })
+      .then(res => res.ok ? res.json() : [])
+      .then(json => {
+        if (!cancelled) setFollowed(json);
+      })
+      .catch(() => undefined);
+
     return () => {
       cancelled = true;
     };
   }, []);
+
+  const handleFollowSubjectForum = async (forum: SubjectForum) => {
+    try {
+      const res = await fetch(`/api/notifications/follows/subjects/${encodeURIComponent(forum.code)}`, {
+        method: 'POST',
+        credentials: 'include',
+        headers: csrfHeaders(),
+      });
+      if (res.ok) {
+        setFollowed(prev => [
+          ...prev,
+          {
+            type: 'SUBJECT',
+            code: forum.code,
+            id: null,
+            name: forum.name,
+            subjectName: forum.name,
+            link: `/foros/m/${encodeURIComponent(forum.code)}`,
+          },
+        ]);
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const handleUnfollowSpace = async (space: FollowedSpace) => {
+    try {
+      const url = space.type === 'SUBJECT'
+        ? `/api/notifications/follows/subjects/${encodeURIComponent(space.code)}`
+        : `/api/notifications/follows/professorships/${space.id}`;
+      const res = await fetch(url, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: csrfHeaders(),
+      });
+      if (res.ok) {
+        setFollowed(prev => prev.filter(f => !(f.type === space.type && (space.id ? f.id === space.id : f.code === space.code))));
+      }
+    } catch {
+      // ignore
+    }
+  };
+
+  const followedCodes = useMemo(() => new Set(followed.map(f => f.code)), [followed]);
 
   const q = normalize(query.trim());
   const all = useMemo(() => [...(data?.mine ?? []), ...(data?.others ?? [])], [data]);
@@ -127,7 +220,9 @@ export default function ForosPage() {
       return next;
     });
 
-  const mine = (data?.mine ?? []).filter(subjectMatches);
+  const mine = (data?.mine ?? [])
+    .filter(f => !followedCodes.has(f.code))
+    .filter(subjectMatches);
   const groups = GROUPS.map(g => ({ ...g, forums: (data?.others ?? []).filter(f => f.category === g.category) }))
     .filter(g => g.forums.length > 0)
     .map(g => ({ ...g, visible: g.forums.filter(subjectMatches) }));
@@ -145,7 +240,14 @@ export default function ForosPage() {
       </section>
 
       <div className="foros-status-slot" aria-live="polite">
-        {error && <p className="inline-error-message" role="alert">No se pudieron cargar los foros. Intentá nuevamente más tarde.</p>}
+        {/* Renderizar solo si realmente hay un error */}
+        {error && (
+          <div className="foros-status-slot" aria-live="polite">
+            <p className="inline-error-message" role="alert">
+              No se pudieron cargar los foros. Intentá nuevamente más tarde.
+            </p>
+          </div>
+        )}
       </div>
 
       <section className="home-panel foros-toolbar" aria-label="Buscar foro de materia o cátedra">
@@ -208,8 +310,60 @@ export default function ForosPage() {
               </div>
             </section>
           )}
+          
+          {followed.length > 0 && !q && (
+            <section className="home-academic" aria-labelledby="followed-spaces-title">
+              <div className="home-section-heading">
+                <div>
+                  <p className="home-eyebrow">Siguiendo</p>
+                  <h2 id="followed-spaces-title">Materias y cátedras que seguís</h2>
+                </div>
+                <p className="home-section-hint">Recibís notificaciones y su contenido está priorizado en tus recomendaciones.</p>
+              </div>
 
-          {(mine.length > 0 || !q) && (
+              <div className="foros-followed-list">
+                {followed.map(space => {
+                  const chairCleanName = space.name.replace(/^Cátedra\s+/i, '');
+                  const displayName = space.type === 'PROFESSORSHIP'
+                    ? `${space.subjectName} · Cátedra: ${chairCleanName}`
+                    : space.name;
+
+                  return (
+                    <div key={`${space.type}-${space.id || space.code}`} className="foros-followed-row">
+                      <Link to={space.link} className="foros-followed-main" title={`Ir al foro de ${displayName}`}>
+                        <span className="home-icon-tile home-icon-tile--green" style={{ flexShrink: 0 }}>
+                          <HomeIcon name={space.type === 'PROFESSORSHIP' ? 'people' : 'bookmark'} />
+                        </span>
+
+                        <div className="foros-followed-info">
+                          <span className="foros-followed-type">
+                            {space.type === 'PROFESSORSHIP' ? 'Cátedra' : 'Materia'}
+                          </span>
+                          <div className="foros-followed-title-row">
+                            <strong className="foros-followed-name">{displayName}</strong>
+                            <span className="foros-followed-chevron">
+                              <HomeIcon name="chevron" size={14} />
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+
+                      <button
+                        type="button"
+                        className="btn-unfollow"
+                        onClick={() => handleUnfollowSpace(space)}
+                        title={`Dejar de seguir ${displayName}`}
+                      >
+                        Dejar de seguir
+                      </button>
+                    </div>
+                  );
+                })}
+              </div>
+            </section>
+          )}        
+
+          {((data?.mine && data.mine.length > 0) || !q) && (
             <section className="home-academic" aria-labelledby="mine-forums-title">
               <div className="home-section-heading">
                 <div>
@@ -222,13 +376,19 @@ export default function ForosPage() {
                 <div className="home-panel">
                   <div className="home-empty home-empty--compact">
                     <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="grid" size={22} /></span>
-                    <h3>No tenés foros recomendados</h3>
-                    <p>Actualizá tus materias en Situación académica para ver recomendaciones.</p>
+                    <h3>{data?.mine && data.mine.length > 0 ? 'Ya seguís todos tus foros recomendados' : 'No tenés foros recomendados'}</h3>
+                    <p>
+                      {data?.mine && data.mine.length > 0
+                        ? 'Encontrás el acceso rápido y novedades en la sección de materias que seguís.'
+                        : 'Actualizá tus materias en Situación académica para ver recomendaciones.'}
+                    </p>
                   </div>
                 </div>
               ) : (
                 <div className="foros-grid">
-                  {mine.map(f => <ForumCard key={f.code} forum={f} />)}
+                  {mine.map(f => (
+                    <ForumCard key={f.code} forum={f} onFollow={handleFollowSubjectForum} />
+                  ))}
                 </div>
               )}
             </section>

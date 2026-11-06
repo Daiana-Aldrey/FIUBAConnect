@@ -25,17 +25,16 @@
 /* -- BARRA DE HERRAMIENTAS, BÚSQUEDA Y FILTROS -- */
    
 .foros-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 12px;
-  align-items: center;
-  justify-content: space-between;
-  padding: 16px 20px;
+  padding: 0;
+  background: transparent;
+  border: none;
+  box-shadow: none;
+  margin-top: -6px;
 }
 
 .foros-search {
-  position: relative;
-  flex: 1 1 320px;
+  position: relative !important;
+  width: 100%;
   display: flex;
   align-items: center;
 }
@@ -43,27 +42,31 @@
 .foros-search__icon {
   position: absolute;
   left: 14px;
-  color: var(--color-text-muted, #9ca3af);
+  top: 50%;
+  transform: translateY(-50%);
+  color: #9ca3af;
   pointer-events: none;
   display: flex;
   align-items: center;
+  z-index: 2;
 }
 
 .foros-search__input {
   width: 100%;
-  padding: 10px 14px 10px 40px;
-  border: 1px solid var(--app-border);
-  border-radius: 10px;
-  background: var(--app-surface);
+  padding: 12px 16px 12px 44px;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 12px;
+  background: var(--app-surface, #ffffff);
   color: var(--color-text);
-  font-size: 0.925rem;
+  font-size: 0.95rem;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
   transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 
 .foros-search__input:focus {
   outline: none;
-  border-color: var(--color-accent, #7c3aed);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+  border-color: #1e5348;
+  box-shadow: 0 0 0 3px rgba(30, 83, 71, 0.15);
 }
 
 .foros-filters {
@@ -145,20 +148,21 @@
 }
 
 .foros-tag:hover {
-  border-color: var(--color-accent, #7c3aed);
+  border-color: #1e5348;
 }
 
 .foros-tag--active {
-  background: var(--color-accent, #7c3aed);
-  border-color: var(--color-accent, #7c3aed);
+  background: #1e5348;
+  border-color: #1e5348;
   color: #fff;
 }
 
 /* -- GRILLAS, LISTAS Y ETIQUETAS  -- */
 .foros-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
   gap: 14px;
+  width: 100%;
 }
 
 .foros-list {
@@ -204,6 +208,13 @@
   border: 1px solid var(--app-border);
   color: var(--color-text);
   text-transform: none;
+}
+
+.foros-badge--following {
+  background: rgba(30, 83, 71, 0.12);
+  border: 1px solid rgba(30, 83, 71, 0.35);
+  color: #1e5348;
+  font-weight: 700;
 }
 
 .foros-excerpt {
@@ -269,9 +280,12 @@
 }
 
 .foros-status-slot {
-  min-height: 42px;
   display: flex;
   align-items: center;
+}
+
+.foros-status-slot:empty {
+  display: none;
 }
 
 .foros-vote-error {
@@ -301,8 +315,8 @@
 .foros-input:focus,
 .foros-textarea:focus {
   outline: none;
-  border-color: var(--color-accent, #7c3aed);
-  box-shadow: 0 0 0 3px rgba(124, 58, 237, 0.12);
+  border-color: #1e5348;
+  box-shadow: 0 0 0 3px rgba(30, 83, 71, 0.15);
 }
 
 .foros-form-actions {
@@ -335,8 +349,8 @@
   width: 40px;
   height: 40px;
   border-radius: 50%;
-  background: rgba(124, 58, 237, 0.14);
-  color: var(--color-accent, #7c3aed);
+  background: rgba(30, 83, 71, 0.12);
+  color: #1e5348;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -416,14 +430,16 @@
 }
 
 .foros-comment-card--highlight {
-  outline: 2px solid var(--color-accent, #7c3aed);
+  outline: 2px solid #1e5348;
   outline-offset: 2px;
 }
 
-.foros-like-btn--active {
-  border-color: var(--color-accent, #7c3aed) !important;
-  color: var(--color-accent, #7c3aed) !important;
-  background: rgba(124, 58, 237, 0.08) !important;
+.foros-like-btn--active,
+.foros-vote-button:hover,
+.foros-vote-button--active {
+  color: #1e5348 !important;
+  border-color: #1e5348 !important;
+  background: rgba(30, 83, 71, 0.08) !important;
 }
 
 .foros-card-actions {
@@ -625,8 +641,8 @@
 }
 
 .foros-preview-tab--active {
-  background: var(--color-accent, #7c3aed);
-  border-color: var(--color-accent, #7c3aed);
+  background: #1e5348;
+  border-color: #1e5348;
   color: #ffffff;
 }
 
@@ -908,10 +924,10 @@
 }
 
 .foros-cat--electiva {
-  --cat-strong: #5b3f9e;
-  --cat-bg: #e4ddf5;
-  --cat-bg-soft: #f4f1fb;
-  --cat-border: #c3b5e8;
+  --cat-strong: #2b5876;
+  --cat-bg: #e3ebf2;
+  --cat-bg-soft: #f2f6f9;
+  --cat-border: #b0c4de;
 }
 
 .foros-cat--otra {
@@ -922,8 +938,12 @@
 }
 
 .home-academic-card.foros-forum-card {
-  background: var(--cat-bg);
-  border-color: var(--cat-border);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  width: 100%;
+  padding: 14px 18px;
 }
 
 .home-academic-card.foros-subforum-card {
@@ -1001,17 +1021,17 @@
 }
 
 .foros-state--in-progress {
-  --cat-strong: #4b4f9d;
-  --cat-bg: #e9eaff;
-  --cat-bg-soft: #f4f1fb;
-  --cat-border: #c3b5e8;
+  --cat-strong: #1e5348;
+  --cat-bg: #e6f0ed;
+  --cat-bg-soft: #f2f7f5;
+  --cat-border: #b3d1c8;
 }
 
 .foros-state--completed {
-  --cat-strong: #73408c;
-  --cat-bg: #f4e9f8;
-  --cat-bg-soft: #f4f1fb;
-  --cat-border: #c3b5e8;
+  --cat-strong: #255d6a;
+  --cat-bg: #e1f0f4;
+  --cat-bg-soft: #f0f7f9;
+  --cat-border: #a8d4e0;
 }
 
 .foros-state--retaken {
@@ -1044,4 +1064,164 @@
     border-left: none;
     border-top: 1px solid var(--app-border);
   }
+}
+
+/* Card de Foro enriquecida con soporte para acción de seguir */
+.foros-forum-card__main {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.foros-forum-card__arrow {
+  display: flex;
+  align-items: center;
+  color: inherit;
+  flex-shrink: 0;
+  opacity: 0.6;
+  transition: opacity 0.15s ease, transform 0.15s ease;
+}
+
+.home-academic-card.foros-forum-card:hover .foros-forum-card__arrow {
+  opacity: 1;
+  transform: translateX(3px);
+}
+
+.foros-btn-sm {
+  padding: 6px 14px;
+  font-size: 0.82rem;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  border: 1px solid #1e5348;
+  background: #1e5348;
+  color: #ffffff;
+  font-weight: 600;
+  transition: all 0.15s ease;
+}
+
+.foros-btn-sm:hover {
+  background: #153e36;
+  border-color: #153e36;
+}
+/* Callout en SubjectForumPage */
+.foros-in-progress-callout {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  margin-bottom: 20px;
+  padding: 14px 18px;
+  border-radius: 10px;
+  background: rgba(37, 99, 235, 0.06);
+  border: 1px solid rgba(37, 99, 235, 0.25);
+}
+
+.foros-in-progress-callout p {
+  margin: 0;
+  font-size: 0.9rem;
+  color: var(--color-text);
+}
+
+/* --- LISTA DE MATERIAS Y CÁTEDRAS SEGUIDAS --- */
+.foros-followed-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 100%;
+}
+
+.foros-followed-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  background: var(--app-surface, #ffffff);
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 12px;
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.foros-followed-row:hover {
+  border-color: rgba(30, 83, 71, 0.3);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.03);
+}
+
+/* Área principal de navegación */
+.foros-followed-main {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+  text-decoration: none;
+  color: inherit;
+}
+
+.foros-followed-info {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.foros-followed-type {
+  font-size: 0.74rem;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: #1e5348;
+}
+
+.foros-followed-title-row {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.foros-followed-name {
+  font-size: 0.95rem;
+  font-weight: 700;
+  color: var(--color-text);
+  line-height: 1.3;
+}
+
+.foros-followed-chevron {
+  color: var(--color-text-muted, #9ca3af);
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  transition: transform 0.15s ease, color 0.15s ease;
+}
+
+.foros-followed-main:hover .foros-followed-chevron {
+  color: #1e5348;
+  transform: translateX(3px);
+}
+
+/* Botón 'Dejar de seguir' separado */
+.foros-followed-row .btn-unfollow {
+  background: transparent;
+  border: 1px solid var(--app-border, #e2e8f0);
+  border-radius: 8px;
+  padding: 6px 14px;
+  font-size: 0.8rem;
+  font-weight: 600;
+  color: var(--color-text-muted, #64748b);
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: all 0.15s ease;
+}
+
+.foros-followed-row .btn-unfollow:hover {
+  background: rgba(239, 68, 68, 0.08);
+  border-color: rgba(239, 68, 68, 0.25);
+  color: #dc2626;
 }

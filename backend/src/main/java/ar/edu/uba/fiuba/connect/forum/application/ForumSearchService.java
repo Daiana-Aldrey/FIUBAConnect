@@ -31,7 +31,7 @@ public class ForumSearchService {
     static final int MAX_TERMS = 8;
     static final int MAX_SIZE = 50;
 
-    private static final String ORDER_BY = "in_my_courses DESC, score DESC, i.likes_count - i.dislikes_count DESC, i.created_at DESC, i.id DESC";
+    private static final String ORDER_BY = "is_followed DESC, in_my_courses DESC, score DESC, i.likes_count - i.dislikes_count DESC, i.created_at DESC, i.id DESC";
 
     public enum Kind { QUESTION, ANSWER, MATERIAL }
 
@@ -42,7 +42,7 @@ public class ForumSearchService {
     public record SearchResultDto(String kind, Long id, Long post_id, String title, String excerpt, AuthorDto author,
                                   OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic,
                                   String material_kind, int comments_count, int likes_count, int dislikes_count,
-                                  boolean in_my_courses, boolean outdated) {}
+                                  boolean in_my_courses, boolean is_followed, boolean outdated) {}
 
     /** Minúsculas y sin tildes en SQL; debe coincidir con {@link #normalize(String)}. */
     private static final String ACCENTS = "áéíóúüàèìòùâêîôûäëïöñ";
@@ -82,6 +82,10 @@ public class ForumSearchService {
             JOIN forum_subject_codes fsc ON fsc.code = ac.subject_code
             WHERE ac.user_id = ?
             """
+            + "), my_followed_subjects AS ("
+            + "SELECT subject_code FROM followed_subjects WHERE user_id = ?"
+            + "), my_followed_professorships AS ("
+            + "SELECT professorship_id FROM followed_professorships WHERE user_id = ?"
             + ") ";
 
     private final JdbcTemplate jdbcTemplate;
@@ -136,19 +140,25 @@ public class ForumSearchService {
 
         List<Object> countParams = new ArrayList<>();
         countParams.add(userId);
+        countParams.add(userId);
+        countParams.add(userId);
         countParams.addAll(whereParams);
         int total = jdbcTemplate.queryForObject(ITEMS + "SELECT COUNT(*) FROM items i" + where, Integer.class, countParams.toArray());
 
         String sql = ITEMS + "SELECT i.kind, i.id, i.post_id, i.title, SUBSTRING(i.body FROM 1 FOR 200) AS excerpt, i.created_at, "
                 + "i.subject_code, fs.name AS subject_name, i.professorship_id, pr.name AS professorship_name, i.topic_id, t.name AS topic_name, "
                 + "i.material_kind, i.outdated, i.comments_count, i.likes_count, i.dislikes_count, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, "
-                + "(i.subject_code IN (SELECT code FROM my_subjects)) AS in_my_courses, (" + score + ") AS score "
+                + "(i.subject_code IN (SELECT code FROM my_subjects)) AS in_my_courses, "
+                + "(i.subject_code IN (SELECT subject_code FROM my_followed_subjects) OR (i.professorship_id IS NOT NULL AND i.professorship_id IN (SELECT professorship_id FROM my_followed_professorships))) AS is_followed, "
+                + "(" + score + ") AS score "
                 + "FROM items i JOIN forum_subjects fs ON fs.code = i.subject_code "
                 + "LEFT JOIN professorships pr ON pr.id = i.professorship_id "
                 + "LEFT JOIN topics t ON t.id = i.topic_id "
                 + "JOIN users u ON u.id = i.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id"
                 + where + " ORDER BY " + orderBy + " LIMIT ? OFFSET ?";
         List<Object> params = new ArrayList<>();
+        params.add(userId);
+        params.add(userId);
         params.add(userId);
         params.addAll(scoreParams);
         params.addAll(whereParams);
@@ -213,6 +223,7 @@ public class ForumSearchService {
                 rs.getInt("likes_count"),
                 rs.getInt("dislikes_count"),
                 rs.getBoolean("in_my_courses"),
+                rs.getBoolean("is_followed"),
                 rs.getBoolean("outdated"));
     }
 }

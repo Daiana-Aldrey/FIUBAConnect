@@ -15,6 +15,7 @@ import org.springframework.data.domain.Page;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Pageable;
 import org.springframework.http.HttpStatus;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
@@ -34,6 +35,7 @@ public class NotificationService {
     private final UserEventRepository userEventRepository;
     private final UserRepository userRepository;
     private final PersonalDataRepository personalDataRepository;
+    private final JdbcTemplate jdbcTemplate;
 
     public NotificationService(
             NotificationRepository notificationRepository,
@@ -42,7 +44,8 @@ public class NotificationService {
             FollowedProfessorshipRepository followedProfessorshipRepository,
             UserEventRepository userEventRepository,
             UserRepository userRepository,
-            PersonalDataRepository personalDataRepository
+            PersonalDataRepository personalDataRepository,
+            JdbcTemplate jdbcTemplate
     ) {
         this.notificationRepository = notificationRepository;
         this.preferencesRepository = preferencesRepository;
@@ -51,6 +54,7 @@ public class NotificationService {
         this.userEventRepository = userEventRepository;
         this.userRepository = userRepository;
         this.personalDataRepository = personalDataRepository;
+        this.jdbcTemplate = jdbcTemplate;
     }
 
     @Transactional
@@ -224,6 +228,85 @@ public class NotificationService {
     @Transactional(readOnly = true)
     public boolean isFollowingProfessorship(User user, Long professorshipId) {
         return followedProfessorshipRepository.existsByUserIdAndProfessorshipId(user.getId(), professorshipId);
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotificationDtos.SuggestedSubjectDto> getSuggestedSubjectsToFollow(User user) {
+        String sql = """
+            SELECT DISTINCT fs.code, fs.name,
+                   (SELECT COUNT(*) FROM posts p WHERE p.subject_code = fs.code) AS posts_count,
+                   (SELECT CASE
+                               WHEN bool_or(a.is_cbc) THEN 'CBC'
+                               WHEN bool_or(a.category = 'Materias Electivas') THEN 'ELECTIVA'
+                               WHEN COUNT(a.id) > 0 THEN 'OBLIGATORIA'
+                               ELSE 'OTRA'
+                           END
+                    FROM forum_subject_codes fsc2 JOIN academic_subjects a ON a.code = fsc2.code
+                    WHERE fsc2.forum_subject_code = fs.code) AS category
+            FROM academic_subject_courses asc_cur
+            JOIN forum_subject_codes fsc ON fsc.code = asc_cur.subject_code
+            JOIN forum_subjects fs ON fs.code = fsc.forum_subject_code
+            WHERE asc_cur.user_id = ?
+              AND asc_cur.state = 'IN_PROGRESS'
+              AND NOT EXISTS (
+                  SELECT 1 FROM followed_subjects fsub
+                  WHERE fsub.user_id = asc_cur.user_id AND fsub.subject_code = fs.code
+              )
+              AND NOT EXISTS (
+                  SELECT 1 FROM followed_professorships fprof
+                  JOIN professorships pr ON pr.id = fprof.professorship_id
+                  WHERE fprof.user_id = asc_cur.user_id AND pr.subject_code = fs.code
+              )
+            ORDER BY fs.name, fs.code
+        """;
+        return jdbcTemplate.query(sql, (rs, rowNum) -> new NotificationDtos.SuggestedSubjectDto(
+                rs.getString("code"),
+                rs.getString("name"),
+                rs.getString("category"),
+                rs.getInt("posts_count")
+        ), user.getId());
+    }
+
+    @Transactional(readOnly = true)
+    public List<NotificationDtos.FollowedSpaceDto> getFollowedSpaces(User user) {
+        List<NotificationDtos.FollowedSpaceDto> list = new ArrayList<>();
+
+        String subjectsSql = """
+            SELECT fs.code, fs.name
+            FROM followed_subjects fsub
+            JOIN forum_subjects fs ON fs.code = fsub.subject_code
+            WHERE fsub.user_id = ?
+            ORDER BY fs.name
+        """;
+        List<NotificationDtos.FollowedSpaceDto> subs = jdbcTemplate.query(subjectsSql, (rs, rowNum) -> new NotificationDtos.FollowedSpaceDto(
+                "SUBJECT",
+                rs.getString("code"),
+                null,
+                rs.getString("name"),
+                rs.getString("name"),
+                "/foros/m/" + rs.getString("code")
+        ), user.getId());
+        list.addAll(subs);
+
+        String profsSql = """
+            SELECT pr.id, pr.name, pr.subject_code, fs.name AS subject_name
+            FROM followed_professorships fprof
+            JOIN professorships pr ON pr.id = fprof.professorship_id
+            JOIN forum_subjects fs ON fs.code = pr.subject_code
+            WHERE fprof.user_id = ?
+            ORDER BY pr.name
+        """;
+        List<NotificationDtos.FollowedSpaceDto> profs = jdbcTemplate.query(profsSql, (rs, rowNum) -> new NotificationDtos.FollowedSpaceDto(
+                "PROFESSORSHIP",
+                rs.getString("subject_code"),
+                rs.getLong("id"),
+                rs.getString("name"),
+                rs.getString("subject_name"),
+                "/foros/c/" + rs.getLong("id")
+        ), user.getId());
+        list.addAll(profs);
+
+        return list;
     }
 
     @Transactional

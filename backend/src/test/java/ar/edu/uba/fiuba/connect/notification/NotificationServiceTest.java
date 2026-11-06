@@ -37,6 +37,7 @@ class NotificationServiceTest {
     private UserEventRepository userEventRepository;
     private UserRepository userRepository;
     private PersonalDataRepository personalDataRepository;
+    private org.springframework.jdbc.core.JdbcTemplate jdbcTemplate;
     private NotificationService notificationService;
 
     private User recipient;
@@ -51,6 +52,7 @@ class NotificationServiceTest {
         userEventRepository = mock(UserEventRepository.class);
         userRepository = mock(UserRepository.class);
         personalDataRepository = mock(PersonalDataRepository.class);
+        jdbcTemplate = mock(org.springframework.jdbc.core.JdbcTemplate.class);
 
         notificationService = new NotificationService(
                 notificationRepository,
@@ -59,7 +61,8 @@ class NotificationServiceTest {
                 followedProfessorshipRepository,
                 userEventRepository,
                 userRepository,
-                personalDataRepository
+                personalDataRepository,
+                jdbcTemplate
         );
 
         recipient = User.register("google-1", "user1@fi.uba.ar", "Juan", "Perez");
@@ -325,5 +328,26 @@ class NotificationServiceTest {
         int deleted = notificationService.deleteAllNotifications(recipient);
         assertEquals(5, deleted);
         verify(notificationRepository).deleteAllByUser_Id(1L);
+    }
+
+    @Test
+    void consultaSugerenciasDeMateriasParaSeguir() {
+        when(jdbcTemplate.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), eq(1L)))
+                .thenReturn(List.of(new NotificationDtos.SuggestedSubjectDto("75.08", "Sistemas Operativos", "OBLIGATORIA", 12)));
+
+        List<NotificationDtos.SuggestedSubjectDto> suggestions = notificationService.getSuggestedSubjectsToFollow(recipient);
+        assertEquals(1, suggestions.size());
+        assertEquals("75.08", suggestions.get(0).code());
+        assertEquals("Sistemas Operativos", suggestions.get(0).name());
+    }
+
+    @Test
+    void consultaMateriasYCatedrasSeguidas() {
+        when(jdbcTemplate.query(anyString(), any(org.springframework.jdbc.core.RowMapper.class), eq(1L)))
+                .thenReturn(List.of(new NotificationDtos.FollowedSpaceDto("SUBJECT", "75.08", null, "Sistemas Operativos", "Sistemas Operativos", "/foros/m/75.08")));
+
+        List<NotificationDtos.FollowedSpaceDto> followed = notificationService.getFollowedSpaces(recipient);
+        assertFalse(followed.isEmpty());
+        assertEquals("75.08", followed.get(0).code());
     }
 }

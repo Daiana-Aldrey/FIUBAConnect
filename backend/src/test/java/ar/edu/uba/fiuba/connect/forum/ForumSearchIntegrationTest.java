@@ -178,6 +178,48 @@ class ForumSearchIntegrationTest {
 
     }
 
+    @Test void relevancePrioritizesFollowedSpacesAndRemovesOnUnfollow() throws Exception {
+        long postNormal = post("QUESTION", "SRC", acero, limites, "Consulta normal", "algo");
+        long postFollowed = post("QUESTION", "SRC-OTRA", otherProf, otherTopic, "Consulta seguida", "algo");
+
+        // Sin seguir nada
+        mvc.perform(get("/forums/search").param("q", "consulta").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(postFollowed))
+            .andExpect(jsonPath("$.items[0].is_followed").value(false));
+
+        // Seguir materia SRC
+        db.update("INSERT INTO followed_subjects (user_id, subject_code) VALUES (?, 'SRC')", user);
+
+        mvc.perform(get("/forums/search").param("q", "consulta").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(postNormal))
+            .andExpect(jsonPath("$.items[0].is_followed").value(true))
+            .andExpect(jsonPath("$.items[1].id").value(postFollowed))
+            .andExpect(jsonPath("$.items[1].is_followed").value(false));
+
+        // Dejar de seguir materia SRC
+        db.update("DELETE FROM followed_subjects WHERE user_id = ? AND subject_code = 'SRC'", user);
+
+        // Seguir cátedra de SRC-OTRA
+        db.update("INSERT INTO followed_professorships (user_id, professorship_id) VALUES (?, ?)", user, otherProf);
+
+        mvc.perform(get("/forums/search").param("q", "consulta").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].id").value(postFollowed))
+            .andExpect(jsonPath("$.items[0].is_followed").value(true))
+            .andExpect(jsonPath("$.items[1].id").value(postNormal))
+            .andExpect(jsonPath("$.items[1].is_followed").value(false));
+
+        // Dejar de seguir cátedra elimina priorización
+        db.update("DELETE FROM followed_professorships WHERE user_id = ? AND professorship_id = ?", user, otherProf);
+
+        mvc.perform(get("/forums/search").param("q", "consulta").with(login()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items[0].is_followed").value(false))
+            .andExpect(jsonPath("$.items[1].is_followed").value(false));
+    }
+
     @Test void likeWildcardsAreLiteral() throws Exception {
         post("QUESTION", "SRC", acero, limites, "Cualquier cosa", "x");
         mvc.perform(get("/forums/search").param("q", "%").param("subject_code", "SRC").with(login()))

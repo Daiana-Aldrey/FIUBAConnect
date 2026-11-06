@@ -79,6 +79,58 @@ class WorkGroupIntegrationTest {
         org.junit.jupiter.api.Assertions.assertEquals(0, db.queryForObject("SELECT count(*) FROM work_groups", Integer.class));
     }
 
+    @org.junit.jupiter.params.ParameterizedTest
+    @org.junit.jupiter.params.provider.CsvSource({"accept,ACCEPTED,reject", "reject,REJECTED,accept"})
+    void onlyOwnerCanResolveAndDecisionIsFinal(String action, String status, String opposite) throws Exception {
+        long group = openGroup();
+        var applicant = oidcLogin().idToken(t -> t.subject("applicant"));
+        var owner = oidcLogin().idToken(t -> t.subject("owner"));
+        var outsider = oidcLogin().idToken(t -> t.subject("outsider"));
+        String submit = "/work-groups/" + group + "/requests";
+        mvc.perform(post(submit).with(applicant).with(csrf())).andExpect(status().isCreated())
+            .andExpect(jsonPath("$.status").value("PENDING"));
+        mvc.perform(post(submit).with(applicant).with(csrf())).andExpect(status().isConflict());
+        long request = db.queryForObject("SELECT id FROM work_group_join_requests WHERE group_id=?", Long.class, group);
+        String decision = "/work-groups/requests/" + request + "/";
+        mvc.perform(get("/work-groups/requests").with(outsider)).andExpect(jsonPath("$.sent").isEmpty())
+            .andExpect(jsonPath("$.received").isEmpty());
+        mvc.perform(get("/work-groups/requests").with(owner)).andExpect(jsonPath("$.received[0].id").value(request));
+        mvc.perform(post(decision + action).with(outsider).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(decision + action).with(owner)).andExpect(status().isForbidden());
+        mvc.perform(post(decision + action).with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post(decision + opposite).with(owner).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post(submit).with(applicant).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(get("/work-groups/requests").with(applicant)).andExpect(jsonPath("$.sent.length()").value(1))
+            .andExpect(jsonPath("$.sent[0].status").value(status)).andExpect(jsonPath("$.received").isEmpty());
+    }
+
+    @Test void rejectsOwnClosedAndUnknownGroupAndRequiresSessionCsrfAndCompletedProfile() throws Exception {
+        long group = openGroup();
+        String submit = "/work-groups/" + group + "/requests";
+        var applicant = oidcLogin().idToken(t -> t.subject("applicant"));
+        mvc.perform(post(submit).with(csrf())).andExpect(status().isUnauthorized());
+        mvc.perform(post(submit).with(applicant)).andExpect(status().isForbidden());
+        mvc.perform(post(submit).with(oidcLogin().idToken(t -> t.subject("pending"))).with(csrf()))
+            .andExpect(status().isForbidden());
+        mvc.perform(post(submit).with(oidcLogin().idToken(t -> t.subject("owner"))).with(csrf()))
+            .andExpect(status().isConflict());
+        db.update("UPDATE work_groups SET accepting_requests=false WHERE id=?", group);
+        mvc.perform(post(submit).with(applicant).with(csrf())).andExpect(status().isConflict());
+        mvc.perform(post("/work-groups/9223372036854775807/requests").with(applicant).with(csrf()))
+            .andExpect(status().isNotFound());
+        org.junit.jupiter.api.Assertions.assertEquals(0, db.queryForObject(
+            "SELECT count(*) FROM work_group_join_requests WHERE group_id=?", Integer.class, group));
+    }
+
+    private long openGroup() throws Exception {
+        long subject = subject();
+        long section = section(subject, "01", 2026);
+        db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('owner',true),('applicant',true),('outsider',true),('pending',false)");
+        mvc.perform(post("/work-groups").with(oidcLogin().idToken(t -> t.subject("owner"))).with(csrf())
+            .contentType("application/json").content(publication(subject, section))).andExpect(status().isCreated());
+        return db.queryForObject("SELECT id FROM work_groups WHERE section_id=?", Long.class, section);
+    }
+
     private String publication(long subject, long section) {
         return """
             {"subjectId":%d,"sectionId":%d,"name":"Grupo de práctica","proposal":"Resolver guías",

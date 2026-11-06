@@ -2,8 +2,6 @@ package ar.edu.uba.fiuba.connect.groups.application;
 
 import ar.edu.uba.fiuba.connect.groups.domain.WorkGroup;
 import ar.edu.uba.fiuba.connect.groups.infrastructure.WorkGroupRepository;
-import ar.edu.uba.fiuba.connect.user.domain.User;
-import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,11 +11,11 @@ import org.springframework.web.server.ResponseStatusException;
 @Service
 public class WorkGroupService {
     private final WorkGroupRepository groups;
-    private final UserRepository users;
+    private final GroupStudentAccess access;
 
-    public WorkGroupService(WorkGroupRepository groups, UserRepository users) {
+    public WorkGroupService(WorkGroupRepository groups, GroupStudentAccess access) {
         this.groups = groups;
-        this.users = users;
+        this.access = access;
     }
 
     public record Group(long id, long subjectId, long sectionId, String name, String proposal,
@@ -28,11 +26,6 @@ public class WorkGroupService {
         }
     }
 
-    private long student(String googleId) {
-        return users.findByGoogleId(googleId).filter(User::isOnboardingCompleted).map(User::getId)
-            .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Completá tu perfil para acceder a los grupos"));
-    }
-
     private void requireSection(long subjectId, long sectionId) {
         if (!groups.sectionExists(subjectId, sectionId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La comisión no corresponde a la materia");
@@ -41,7 +34,7 @@ public class WorkGroupService {
 
     @Transactional
     public Group publish(String googleId, long subjectId, long sectionId, String name, String proposal, String availability) {
-        long owner = student(googleId);
+        long owner = access.student(googleId);
         requireSection(subjectId, sectionId);
         String schedule = availability == null || availability.isBlank() ? null : availability.strip();
         WorkGroup group = groups.create(subjectId, sectionId, owner, name.strip(), proposal.strip(), schedule);
@@ -50,7 +43,7 @@ public class WorkGroupService {
 
     @Transactional(readOnly = true)
     public List<Group> list(String googleId, long subjectId, long sectionId) {
-        long viewer = student(googleId);
+        long viewer = access.student(googleId);
         requireSection(subjectId, sectionId);
         return groups.findOpen(subjectId, sectionId).stream().map(group -> Group.forStudent(group, viewer)).toList();
     }

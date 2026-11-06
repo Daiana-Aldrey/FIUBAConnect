@@ -270,8 +270,13 @@ export default function NotificationsPage() {
       }
     }
 
-    if (n.link && n.link.trim() !== '') {
-      navigate(n.link);
+    let targetLink = n.link;
+    if (n.type === 'ACADEMIC_REMINDER' && (!targetLink || targetLink === '/agenda')) {
+      targetLink = '/agenda?view=mine';
+    }
+
+    if (targetLink && targetLink.trim() !== '') {
+      navigate(targetLink);
     } else if (n.post) {
       navigate(`/foros/p/${n.post.id}`);
     }

@@ -231,7 +231,7 @@ public class NotificationController {
             case CONNECTION_REQUEST, CONNECTION_ACCEPTED, NEW_MESSAGE -> "/conexiones";
             case MATCH_FOUND, MATCH_UPDATED -> "/conexiones/cambio-comision";
             case CONTENT_COMMENTED, FOLLOWED_CONTENT -> "/foros";
-            case ACADEMIC_REMINDER -> "/agenda";
+            case ACADEMIC_REMINDER -> "/agenda?view=mine";
             default -> "/home";
         };
 

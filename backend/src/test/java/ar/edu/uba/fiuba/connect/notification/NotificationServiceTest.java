@@ -283,7 +283,31 @@ class NotificationServiceTest {
         assertEquals("ACADEMIC_REMINDER", saved.getType());
         assertTrue(saved.getTitle().contains("1er Parcial"));
         assertTrue(saved.getTitle().contains("en 3 días"));
-        assertEquals("/agenda", saved.getLinkUrl());
+        assertEquals("/agenda?view=mine", saved.getLinkUrl());
+    }
+
+    @Test
+    void noGeneraRecordatorioParaEventosDeCursadaDelPlanificador() {
+        LocalDate eventDate = LocalDate.now().plusDays(3);
+        UserEvent cursadaEvent = UserEvent.create(
+                recipient,
+                null,
+                "Física I A · Lun 08:00 a 11:00",
+                "Comisión 01",
+                eventDate,
+                eventDate,
+                LocalTime.of(8, 0),
+                LocalTime.of(11, 0),
+                "CURSADA",
+                "#2563eb"
+        );
+        ReflectionTestUtils.setField(cursadaEvent, "id", 60L);
+
+        when(userEventRepository.findAllByUserIdOrderByStartDateAscEndDateAsc(1L)).thenReturn(List.of(cursadaEvent));
+
+        int reminders = notificationService.checkUpcomingAgendaReminders(recipient);
+        assertEquals(0, reminders);
+        verify(notificationRepository, never()).save(any(Notification.class));
     }
 
     @Test

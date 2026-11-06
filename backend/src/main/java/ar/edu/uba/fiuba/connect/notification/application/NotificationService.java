@@ -280,6 +280,12 @@ public class NotificationService {
         int createdCount = 0;
 
         for (UserEvent event : events) {
+            String category = event.getCategory() != null ? event.getCategory().trim().toUpperCase() : "";
+            // No generar notificaciones para cursadas semanales regulares asignadas por el planificador
+            if ("CURSADA".equals(category) || (event.getAcademicEvent() == null && ("CLASE".equals(category) || "CLASES".equals(category)))) {
+                continue;
+            }
+
             LocalDate start = event.getStartDate();
             if (start != null) {
                 long daysUntil = java.time.temporal.ChronoUnit.DAYS.between(today, start);
@@ -311,7 +317,7 @@ public class NotificationService {
                                 NotificationType.ACADEMIC_REMINDER,
                                 title,
                                 message,
-                                "/agenda",
+                                "/agenda?view=mine",
                                 null,
                                 refId,
                                 null,

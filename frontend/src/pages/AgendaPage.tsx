@@ -1,4 +1,5 @@
 import { type CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import { addAgendaEvent, deleteAgendaEvent, fetchAcademicEvents, fetchAgenda, updateAgendaEvent, type AgendaEvent } from '../api/agenda';
 import HomeIcon from '../components/HomeIcon';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
@@ -20,7 +21,15 @@ export default function AgendaPage() {
   const [active, setActive] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [academic, setAcademic] = useState<AgendaEvent[]>([]);
   const [mine, setMine] = useState<AgendaEvent[]>([]);
-  const [view, setView] = useState<View>('institutional');
+  const [searchParams] = useSearchParams();
+  const [view, setView] = useState<View>(() => (searchParams.get('view') === 'mine' ? 'mine' : 'institutional'));
+
+  useEffect(() => {
+    const qView = searchParams.get('view');
+    if (qView === 'mine' || qView === 'institutional') {
+      setView(qView);
+    }
+  }, [searchParams]);
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
   const [modal, setModal] = useState<AgendaEvent | 'personal' | null>(null);

@@ -17,9 +17,9 @@ export default function MatchPanel({ request, subject, contact, busy, onRespond 
     {request ? <>
       <p className="exchange-muted">{request.subjectName}</p>
       <div className="exchange-directions">
-        <div><span>Vos</span><strong>{request.currentId} <span aria-label="a">→</span> {request.desiredId}</strong>
+        <div><span>Vos</span><strong>{request.currentId} <HomeIcon name="arrow-right" size={13} /> {request.desiredId}</strong>
           <small>{subject?.commissions.find(item => item.id === request.desiredId)?.schedule}</small></div>
-        <div><span>{matched || accepted ? 'Otro estudiante' : 'Cambio inverso buscado'}</span><strong>{request.desiredId} <span aria-label="a">→</span> {request.currentId}</strong>
+        <div><span>{matched || accepted ? 'Otro estudiante' : 'Cambio inverso buscado'}</span><strong>{request.desiredId} <HomeIcon name="arrow-right" size={13} /> {request.currentId}</strong>
           <small>{subject?.commissions.find(item => item.id === request.currentId)?.schedule}</small></div>
       </div>
       {matched && <>

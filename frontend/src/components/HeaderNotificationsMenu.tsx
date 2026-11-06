@@ -333,7 +333,8 @@ export default function HeaderNotificationsMenu() {
               className="header-notifications-view-all-btn"
               onClick={handleViewAll}
             >
-              {totalCount > 7 ? `Ver todas (${totalCount}) →` : 'Ver todas las notificaciones →'}
+              <span>{totalCount > 7 ? `Ver todas (${totalCount})` : 'Ver todas las notificaciones'}</span>
+              <HomeIcon name="arrow-right" size={12} />
             </button>
           </div>
         </div>

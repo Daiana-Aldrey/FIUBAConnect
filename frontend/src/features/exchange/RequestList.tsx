@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import HomeIcon from '../../components/HomeIcon';
 import { statusLabels, type ExchangeRequest } from './model';
 
 interface Props {
@@ -27,7 +28,7 @@ export default function RequestList({ requests, available, selectedId, busy, onS
           const detailLabel = request.status === 'matched' ? 'Ver match' : request.status === 'accepted' ? 'Ver contacto' : 'Ver detalle';
           return <tr key={request.id} className={request.id === selectedId ? 'exchange-row--selected' : ''}>
             <th scope="row">{request.subjectName}</th>
-            <td data-label="Cambio"><span className="exchange-route">{request.currentId} → {request.desiredId}</span></td>
+            <td data-label="Cambio"><span className="exchange-route">{request.currentId} <HomeIcon name="arrow-right" size={12} /> {request.desiredId}</span></td>
             <td data-label="Estado"><span className={`exchange-badge exchange-badge--${request.status}`}>{statusLabels[request.status]}</span>
               {request.status === 'matched' && request.myAcceptance && <small className="exchange-waiting">Esperando al otro estudiante</small>}
             </td>

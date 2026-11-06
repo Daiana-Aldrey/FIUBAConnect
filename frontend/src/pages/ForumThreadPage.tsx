@@ -207,8 +207,8 @@ export default function ForumThreadPage() {
     <div className="home-page foros-page">
       <section className="page-title compact">
         <div>
-          <Link to={`/foros/m/${encodeURIComponent(forum.subject.code)}`} className="foros-breadcrumb">
-            ← Volver al foro de {forum.subject.name}
+          <Link to={`/foros/m/${encodeURIComponent(forum.subject.code)}`} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <HomeIcon name="arrow-left" size={14} /> Volver al foro de {forum.subject.name}
           </Link>
           <p className="eyebrow">
             SUBFORO DE CÁTEDRA · {forum.subject.code} · {forum.subject.name}

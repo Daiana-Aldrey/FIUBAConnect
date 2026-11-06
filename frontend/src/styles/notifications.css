@@ -3,6 +3,7 @@
 .notifications-page {
   padding: 0 0 60px;
   max-width: 900px;
+  min-height: 480px;
 }
 
 .notifications-header {
@@ -57,6 +58,7 @@
   margin-bottom: 24px;
   padding-bottom: 16px;
   border-bottom: 1px solid var(--app-border);
+  min-height: 52px;
 }
 
 .notifications-tabs {
@@ -73,7 +75,8 @@
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.2s ease;
+  transition: background 0.15s ease, border-color 0.15s ease, color 0.15s ease;
+  user-select: none;
 }
 
 .notifications-tab-btn--active {
@@ -221,6 +224,19 @@
   gap: 8px;
   font-size: 11px;
   color: var(--color-muted);
+}
+
+.notification-card-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--color-accent);
+  font-weight: 600;
+  transition: transform 0.15s ease;
+}
+
+.notification-card:hover .notification-card-link {
+  transform: translateX(3px);
 }
 
 .notification-unread-dot {
@@ -763,10 +779,15 @@ input:checked + .switch-slider:before {
   font-size: 12px;
   font-weight: 700;
   cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: transform 0.15s ease;
 }
 
 .header-notifications-view-all-btn:hover {
   text-decoration: underline;
+  transform: translateX(2px);
 }
 
 .header-notifications-mark-read-btn {

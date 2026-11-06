@@ -153,8 +153,8 @@ export default function SubjectForumPage() {
     <div className="home-page foros-page">
       <section className="page-title compact">
         <div>
-          <Link to="/foros" className="btn btn--secondary" style={{ marginBottom: 12 }}>
-            ← Volver a todos los foros
+          <Link to="/foros" className="btn btn--secondary" style={{ marginBottom: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <HomeIcon name="arrow-left" size={14} /> Volver a todos los foros
           </Link>
           <p className="eyebrow">FORO GENERAL · {subjectCode}</p>
           <h1>{subjectName}</h1>

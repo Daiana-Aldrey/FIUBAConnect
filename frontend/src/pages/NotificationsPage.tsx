@@ -619,8 +619,9 @@ export default function NotificationsPage() {
                     )}
                     <span>{formatDate(n.created_at)}</span>
                     <span>·</span>
-                    <span style={{ color: 'var(--color-accent)', fontWeight: 600 }}>
-                      Ver detalle →
+                    <span className="notification-card-link">
+                      <span>Ver detalle</span>
+                      <HomeIcon name="arrow-right" size={12} />
                     </span>
                   </div>
                 </div>

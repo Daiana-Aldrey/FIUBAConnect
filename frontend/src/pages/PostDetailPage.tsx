@@ -166,8 +166,8 @@ export default function PostDetailPage() {
       {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO */}
       <header className="foros-reader-topbar">
         <div className="foros-reader-topbar__left">
-          <Link to={backLink} className="foros-breadcrumb">
-            ← Volver a {post.subject.code}
+          <Link to={backLink} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <HomeIcon name="arrow-left" size={14} /> Volver a {post.subject.code}
           </Link>
           <div className="foros-reader-title-box">
             <span className="foros-reader-icon">📄</span>

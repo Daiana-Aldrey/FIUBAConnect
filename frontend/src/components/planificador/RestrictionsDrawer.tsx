@@ -64,11 +64,13 @@ export default function RestrictionsDrawer({
         className="restrictions-drawer"
         onMouseDown={(event) => event.stopPropagation()}
       >
-        {restrictionError && (
-          <div role="alert" className="drawer-toast-error">
-            {restrictionError}
-          </div>
-        )}
+        <div className="form-error-slot" aria-live="polite" style={{ margin: '0 0 12px' }}>
+          {restrictionError && (
+            <p role="alert" className="inline-error-message">
+              {restrictionError}
+            </p>
+          )}
+        </div>
 
         <div>
           <div className="drawer-head">

@@ -733,13 +733,23 @@ export default function Planificador() {
       </section>
 
       {toastMessage && (
-        <p
-          className={`toast-notification toast-notification--${toastMessage.type}`}
-          role="alert"
-          style={{ marginBottom: "20px" }}
-        >
-          {toastMessage.text}
-        </p>
+        toastMessage.type === "error" ? (
+          <p
+            className="inline-error-message"
+            role="alert"
+            style={{ marginBottom: "20px" }}
+          >
+            {toastMessage.text}
+          </p>
+        ) : (
+          <p
+            className="toast-notification toast-notification--success"
+            role="status"
+            style={{ marginBottom: "20px" }}
+          >
+            {toastMessage.text}
+          </p>
+        )
       )}
 
       {/* Hasta saber si el usuario tiene plan no se muestra nada, para no mostrar la estructura un instante */}

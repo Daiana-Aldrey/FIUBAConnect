@@ -191,7 +191,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       </p>
 
       {loading && <p>Cargando tus datos personales...</p>}
-      {error && <p className="toast-notification toast-notification--error" role="alert">{error}</p>}
+      {error && <p className="inline-error-message" role="alert" style={{ marginBottom: 16 }}>{error}</p>}
 
       {!loading && !error && !onboarding && !editing && (
         <PersonalDataSummary

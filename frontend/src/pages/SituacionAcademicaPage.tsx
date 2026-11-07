@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { useAutoDismiss, SUCCESS_TOAST_DURATION } from '../hooks/useAutoDismiss';
 import AcademicSubjectCatalog, {
   type SubjectDraft,
   type PersonalStatus,
@@ -82,7 +83,7 @@ export default function SituacionAcademicaPage() {
   const [saving, setSaving] = useState(false);
 
   const [error, setError] = useState('');
-  const [message, setMessage] = useState('');
+  const [message, setMessage] = useAutoDismiss('', SUCCESS_TOAST_DURATION);
   const [invalidCode, setInvalidCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -220,13 +221,6 @@ export default function SituacionAcademicaPage() {
         setInvalidCode(code);
         setMessage('');
         setError(`No se guardaron los cambios: ${name} ${problem}.`);
-
-        document.getElementById(`academic-subject-${code}`)
-          ?.scrollIntoView({
-            behavior: 'smooth',
-            block: 'center',
-          });
-
         return;
       }
     }
@@ -283,6 +277,7 @@ export default function SituacionAcademicaPage() {
       setSaved(loaded);
       setMessage('Cambios guardados correctamente.');
     } catch (err) {
+      setInvalidCode(null);
       setError(
         err instanceof Error
           ? `No se pudieron guardar los cambios: ${err.message}`
@@ -313,24 +308,18 @@ export default function SituacionAcademicaPage() {
         Consultá tu avance y editá las materias en esta misma página.
       </p>
 
-      {(error || message) && (
-        <div
-          className={`toast-notification toast-notification--${error ? 'error' : 'success'}`}
-          role={error ? 'alert' : 'status'}
-        >
-          <span>{error || message}</span>
+      {error && !invalidCode && (
+        <p className="inline-error-message" role="alert" style={{ marginBottom: 16 }}>
+          {error}
+        </p>
+      )}
 
-          <button
-            type="button"
-            className="toast-notification__close"
-            aria-label="Cerrar notificación"
-            onClick={() => {
-              setError('');
-              setMessage('');
-            }}
-          >
-            ×
-          </button>
+      {message && !error && (
+        <div
+          className="toast-notification toast-notification--success"
+          role="status"
+        >
+          <span>{message}</span>
         </div>
       )}
 
@@ -454,6 +443,7 @@ export default function SituacionAcademicaPage() {
                   subjects={status.subjects}
                   draft={draft}
                   invalidCode={invalidCode}
+                  errorMessage={error}
                   disabled={saving}
                   onChange={edit}
                   today={today()}

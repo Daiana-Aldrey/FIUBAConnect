@@ -169,11 +169,13 @@ export default function PersonalDataForm({
         onChange={onNetworksChange}
       />
 
-      {saveError && (
-        <p className="personal-feedback personal-feedback-error toast-notification toast-notification--error" role="alert">
-          {saveError}
-        </p>
-      )}
+      <div className="form-error-slot" aria-live="polite">
+        {saveError && (
+          <p className="inline-error-message" role="alert">
+            {saveError}
+          </p>
+        )}
+      </div>
 
       {success && (
         <p className="personal-feedback personal-feedback-success toast-notification toast-notification--success" role="status">

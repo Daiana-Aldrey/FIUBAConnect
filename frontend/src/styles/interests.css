@@ -135,8 +135,8 @@
    margin-top: auto las empuja hacia abajo; el padding-bottom deja aire antes del footer. */
 .prefs-section {
   margin-top: auto;
-  padding-top: clamp(20px, 4vh, 40px);
-  padding-bottom: clamp(12px, 3vh, 32px);
+  padding-top: clamp(14px, 3vh, 32px);
+  padding-bottom: clamp(6px, 1.5vh, 16px);
 }
 
 .onboarding--interests .subtitle {

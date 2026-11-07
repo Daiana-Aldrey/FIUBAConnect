@@ -49,7 +49,7 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
   const [campus, setCampus] = useState<CampusId | ''>('');
   const [shift, setShift] = useState<ShiftId | ''>('');
   const [saving, setSaving] = useState(false);
-  const [saveError, setSaveError] = useAutoDismiss('');
+  const [saveError, setSaveError] = useState('');
   const [saveSuccess, setSaveSuccess] = useAutoDismiss('', SUCCESS_TOAST_DURATION);
   // En el perfil se muestra lo elegido sin poder tocarlo hasta apretar "Editar"
   const [editing, setEditing] = useState(onboarding);
@@ -71,24 +71,63 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
       .catch(() => setSaveError('No pudimos cargar tus intereses.'));
   }, [onboarding]);
 
+  const getMissing = (currentSelected: InterestId[], currentCampus: string, currentShift: string) => {
+    const missing: string[] = [];
+    if (currentSelected.length < MIN_INTERESTS) {
+      missing.push(`al menos ${MIN_INTERESTS} intereses`);
+    }
+    if (!currentCampus) missing.push('sede');
+    if (!currentShift) missing.push('turno');
+    return missing;
+  };
+
   const toggleInterest = (id: InterestId) => {
     if (!editing) return;
-    setSaveError('');
-    setSelected((current) =>
-      current.includes(id) ? current.filter((item) => item !== id) : [...current, id],
-    );
+    setSelected((current) => {
+      const next = current.includes(id) ? current.filter((item) => item !== id) : [...current, id];
+      if (saveError) {
+        const missing = getMissing(next, campus, shift);
+        if (missing.length === 0) {
+          setSaveError('');
+        } else {
+          setSaveError(`Falta completar: ${missing.join(', ')}.`);
+        }
+      }
+      return next;
+    });
+  };
+
+  const handleCampusChange = (newCampus: CampusId | '') => {
+    setCampus(newCampus);
+    if (saveError) {
+      const missing = getMissing(selected, newCampus, shift);
+      if (missing.length === 0) {
+        setSaveError('');
+      } else {
+        setSaveError(`Falta completar: ${missing.join(', ')}.`);
+      }
+    }
+  };
+
+  const handleShiftChange = (newShift: ShiftId | '') => {
+    setShift(newShift);
+    if (saveError) {
+      const missing = getMissing(selected, campus, newShift);
+      if (missing.length === 0) {
+        setSaveError('');
+      } else {
+        setSaveError(`Falta completar: ${missing.join(', ')}.`);
+      }
+    }
   };
 
   const canFinish = selected.length >= MIN_INTERESTS && campus !== '' && shift !== '';
 
   const handleFinish = async () => {
     if (saving) return;
-    if (!canFinish) {
-      const missing = [];
-      if (selected.length < MIN_INTERESTS) missing.push(`al menos ${MIN_INTERESTS} intereses`);
-      if (!campus) missing.push('una sede');
-      if (!shift) missing.push('un turno');
-      setSaveError(`Para continuar, elegí ${missing.join(', ')}.`);
+    const missing = getMissing(selected, campus, shift);
+    if (!canFinish || !campus || !shift) {
+      setSaveError(`Falta completar: ${missing.join(', ')}.`);
       return;
     }
 
@@ -194,8 +233,7 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
             </span>
             <span className="select">
               <select value={campus} disabled={!editing} onChange={(e) => {
-                setCampus(e.target.value as CampusId | '');
-                setSaveError('');
+                handleCampusChange(e.target.value as CampusId | '');
               }}>
                 <option value="" disabled>
                   Elegí una sede
@@ -217,8 +255,7 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
             </span>
             <span className="select">
               <select value={shift} disabled={!editing} onChange={(e) => {
-                setShift(e.target.value as ShiftId | '');
-                setSaveError('');
+                handleShiftChange(e.target.value as ShiftId | '');
               }}>
                 <option value="" disabled>
                   Elegí un turno
@@ -234,9 +271,15 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
           </label>
         </div>
 
-        {saveError && <div className="toast-notification toast-notification--error" role="alert">{saveError}</div>}
+        <div className="form-error-slot" aria-live="polite" style={{ marginTop: 8 }}>
+          {saveError && (
+            <p className="inline-error-message" role="alert">
+              {saveError}
+            </p>
+          )}
+        </div>
         {saveSuccess && (
-          <div className="toast-notification toast-notification--success toast-notification--bottom" role="status">
+          <div className="toast-notification toast-notification--success" role="status">
             {saveSuccess}
           </div>
         )}

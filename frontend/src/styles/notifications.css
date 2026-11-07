@@ -196,6 +196,7 @@
 
 .notification-tag--connection { background: #e0f2fe; color: #0369a1; }
 .notification-tag--accepted { background: #dcfce7; color: #15803d; }
+.notification-tag--rejected { background: #fee2e2; color: #b91c1c; }
 .notification-tag--message { background: #eff6ff; color: #1d4ed8; }
 .notification-tag--match { background: #f3e8ff; color: #7e22ce; }
 .notification-tag--update { background: #fef3c7; color: #b45309; }

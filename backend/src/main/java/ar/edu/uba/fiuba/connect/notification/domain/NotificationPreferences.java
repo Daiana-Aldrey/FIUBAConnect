@@ -86,7 +86,7 @@ public class NotificationPreferences implements Persistable<Long> {
         if (type == null) return true;
         return switch (type) {
             case CONNECTION_REQUEST -> connectionRequestsEnabled;
-            case CONNECTION_ACCEPTED -> connectionAcceptedEnabled;
+            case CONNECTION_ACCEPTED, CONNECTION_REJECTED -> connectionAcceptedEnabled;
             case NEW_MESSAGE -> messagesEnabled;
             case MATCH_FOUND -> matchesEnabled;
             case MATCH_UPDATED -> matchUpdatesEnabled;

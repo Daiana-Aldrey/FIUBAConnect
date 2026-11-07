@@ -87,20 +87,24 @@ public class JoinRequestService {
         }
         requests.decide(requestId, decision);
 
-        if (decision == JoinRequestStatus.ACCEPTED) {
+        if (decision == JoinRequestStatus.ACCEPTED || decision == JoinRequestStatus.REJECTED) {
+            boolean accepted = decision == JoinRequestStatus.ACCEPTED;
             userRepository.findById(current.applicantId()).ifPresent(applicantUser -> {
                 userRepository.findById(owner).ifPresent(ownerUser -> {
                     String ownerName = getStudentDisplayName(ownerUser);
-                    String title = "¡Solicitud de grupo aceptada!";
-                    String message = ownerName + " aceptó tu solicitud para unirte al grupo de " + current.subjectName() + " (Comisión " + current.courseCode() + ").";
+                    String title = accepted ? "¡Solicitud de grupo aceptada!" : "Solicitud de grupo rechazada";
+                    String action = accepted ? "aceptó" : "rechazó";
+                    String message = ownerName + " " + action + " tu solicitud para unirte al grupo de " + current.subjectName() + " (Comisión " + current.courseCode() + ").";
+                    NotificationType notificationType = accepted ? NotificationType.CONNECTION_ACCEPTED : NotificationType.CONNECTION_REJECTED;
+                    String refId = (accepted ? "work_group_request_accepted_" : "work_group_request_rejected_") + requestId;
                     notificationService.notifyUser(
                         applicantUser,
-                        NotificationType.CONNECTION_ACCEPTED,
+                        notificationType,
                         title,
                         message,
                         "/conexiones/grupos-de-trabajo",
                         ownerUser,
-                        "work_group_request_accepted_" + requestId,
+                        refId,
                         null,
                         null
                     );

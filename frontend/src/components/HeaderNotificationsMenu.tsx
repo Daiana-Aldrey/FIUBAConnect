@@ -50,6 +50,8 @@ function getNotificationBadge(type: string): {
       return { icon: 'people', tileClass: 'notification-icon-tile--blue', label: 'Solicitud' };
     case 'CONNECTION_ACCEPTED':
       return { icon: 'sparkle', tileClass: 'notification-icon-tile--green', label: 'Conexión' };
+    case 'CONNECTION_REJECTED':
+      return { icon: 'people', tileClass: 'notification-icon-tile--rose', label: 'Rechazada' };
     case 'NEW_MESSAGE':
       return { icon: 'message', tileClass: 'notification-icon-tile--blue', label: 'Mensaje' };
     case 'MATCH_FOUND':

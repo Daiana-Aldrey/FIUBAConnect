@@ -85,6 +85,13 @@ function getNotificationMetadata(type: string): {
         tagClass: 'notification-tag--accepted',
         tagLabel: 'Conexión aceptada',
       };
+    case 'CONNECTION_REJECTED':
+      return {
+        icon: 'people',
+        tileClass: 'notification-icon-tile--rose',
+        tagClass: 'notification-tag--rejected',
+        tagLabel: 'Solicitud rechazada',
+      };
     case 'NEW_MESSAGE':
       return {
         icon: 'message',

@@ -236,6 +236,7 @@ public class NotificationController {
                 : switch (type) {
             case CONNECTION_REQUEST -> "Un compañero te ha enviado una solicitud de conexión.";
             case CONNECTION_ACCEPTED -> "Tu solicitud de conexión ha sido aceptada.";
+            case CONNECTION_REJECTED -> "Tu solicitud de conexión ha sido rechazada.";
             case NEW_MESSAGE -> "Recibiste un nuevo mensaje en tu conversación.";
             case MATCH_FOUND -> "¡Se encontró un nuevo match compatible para tu intercambio de comisión!";
             case MATCH_UPDATED -> "Una de tus solicitudes o matches tuvo una actualización.";
@@ -248,7 +249,7 @@ public class NotificationController {
         String link = (req.link() != null && !req.link().isBlank())
                 ? req.link()
                 : switch (type) {
-            case CONNECTION_REQUEST, CONNECTION_ACCEPTED, NEW_MESSAGE -> "/conexiones";
+            case CONNECTION_REQUEST, CONNECTION_ACCEPTED, CONNECTION_REJECTED, NEW_MESSAGE -> "/conexiones";
             case MATCH_FOUND, MATCH_UPDATED -> "/conexiones/cambio-comision";
             case CONTENT_COMMENTED, FOLLOWED_CONTENT -> "/foros";
             case ACADEMIC_REMINDER -> "/agenda?view=mine";

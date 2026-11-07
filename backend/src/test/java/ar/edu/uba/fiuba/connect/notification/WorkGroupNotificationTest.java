@@ -121,7 +121,7 @@ class WorkGroupNotificationTest {
     }
 
     @Test
-    void noNotificaConnectionAcceptedCuandoEsRechazado() {
+    void notificaConnectionRejectedAlPostulanteCuandoEsRechazado() {
         when(access.student("google-owner")).thenReturn(101L);
 
         JoinRequestRepository.LockedRequest locked = new JoinRequestRepository.LockedRequest(
@@ -133,9 +133,22 @@ class WorkGroupNotificationTest {
         );
         when(requests.lockOwnedRequest(501L, 101L)).thenReturn(Optional.of(locked));
 
+        when(userRepository.findById(102L)).thenReturn(Optional.of(applicant));
+        when(userRepository.findById(101L)).thenReturn(Optional.of(owner));
+
         joinRequestService.decide("google-owner", 501L, JoinRequestStatus.REJECTED);
 
         verify(requests).decide(501L, JoinRequestStatus.REJECTED);
-        verifyNoInteractions(notificationService);
+        verify(notificationService).notifyUser(
+                eq(applicant),
+                eq(NotificationType.CONNECTION_REJECTED),
+                eq("Solicitud de grupo rechazada"),
+                contains("Martin Buchwald rechazó tu solicitud para unirte al grupo de Algoritmos y Programación III (Comisión 01)"),
+                eq("/conexiones/grupos-de-trabajo"),
+                eq(owner),
+                eq("work_group_request_rejected_501"),
+                isNull(),
+                isNull()
+        );
     }
 }

@@ -109,6 +109,6 @@ logging:
 
 app:
   auth:
-    allowed-email-domain: ${FIUBA_ALLOWED_EMAIL_DOMAIN:fiuba.uba.ar}
+    allowed-email-domain: ${FIUBA_ALLOWED_EMAIL_DOMAIN:fi.uba.ar}
     require-verified-email: true
     frontend-url: ${FRONTEND_URL:http://localhost:5173}

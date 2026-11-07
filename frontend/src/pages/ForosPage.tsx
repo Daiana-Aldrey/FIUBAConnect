@@ -1,10 +1,11 @@
 // src/pages/ForosPage.tsx
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { csrfHeaders } from '../api/csrf';
 import HomeIcon from '../components/HomeIcon';
 import { ChevronDownIcon, SearchIcon } from '../components/Icons';
 import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
+import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
 import '../styles/planificador.css';
 import '../styles/foros.css';
@@ -60,9 +61,11 @@ const ACADEMIC_STATE = {
 function ForumCard({
   forum,
   onFollow,
+  following,
 }: {
   forum: SubjectForum;
   onFollow?: (forum: SubjectForum) => void;
+  following?: boolean;
 }) {
   const state = forum.academic_state ? ACADEMIC_STATE[forum.academic_state] : null;
   return (
@@ -94,7 +97,12 @@ function ForumCard({
         <button
           type="button"
           className="foros-btn-sm"
-          onClick={() => onFollow(forum)}
+          onClick={e => {
+            e.preventDefault();
+            e.stopPropagation();
+            onFollow(forum);
+          }}
+          disabled={following}
           title={`Seguir foro de ${forum.name}`}
           style={{ flexShrink: 0 }}
         >
@@ -117,10 +125,26 @@ function ForumCard({
 export default function ForosPage() {
   const [data, setData] = useState<SubjectForumsResponse | null>(null);
   const [followed, setFollowed] = useState<FollowedSpace[]>([]);
+  const [followingCode, setFollowingCode] = useState<string | null>(null);
+  const [feedback, setFeedback] = useAutoDismiss<string | null>(null, 3000);
+  const [actionError, setActionError] = useAutoDismiss<string | null>(null, 4000);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<ForumCategory>>(new Set());
+  const recommendedSectionRef = useRef<HTMLElement | null>(null);
+  const anchorTopRef = useRef<number | null>(null);
+
+  useLayoutEffect(() => {
+    if (anchorTopRef.current !== null && recommendedSectionRef.current) {
+      const newTop = recommendedSectionRef.current.getBoundingClientRect().top;
+      const delta = newTop - anchorTopRef.current;
+      if (Math.abs(delta) > 1) {
+        window.scrollBy({ top: delta, behavior: 'instant' });
+      }
+      anchorTopRef.current = null;
+    }
+  }, [followed]);
 
   useEffect(() => {
     let cancelled = false;
@@ -152,6 +176,7 @@ export default function ForosPage() {
   }, []);
 
   const handleFollowSubjectForum = async (forum: SubjectForum) => {
+    setFollowingCode(forum.code);
     try {
       const res = await fetch(`/api/notifications/follows/subjects/${encodeURIComponent(forum.code)}`, {
         method: 'POST',
@@ -159,6 +184,9 @@ export default function ForosPage() {
         headers: csrfHeaders(),
       });
       if (res.ok) {
+        if (recommendedSectionRef.current) {
+          anchorTopRef.current = recommendedSectionRef.current.getBoundingClientRect().top;
+        }
         setFollowed(prev => [
           ...prev,
           {
@@ -170,9 +198,14 @@ export default function ForosPage() {
             link: `/foros/m/${encodeURIComponent(forum.code)}`,
           },
         ]);
+        setFeedback(`Ahora seguís el foro de ${forum.name}`);
+      } else {
+        setActionError(`No se pudo seguir el foro de ${forum.name}. Intentá nuevamente.`);
       }
     } catch {
-      // ignore
+      setActionError(`Error de conexión al intentar seguir el foro de ${forum.name}.`);
+    } finally {
+      setFollowingCode(null);
     }
   };
 
@@ -188,13 +221,19 @@ export default function ForosPage() {
       });
       if (res.ok) {
         setFollowed(prev => prev.filter(f => !(f.type === space.type && (space.id ? f.id === space.id : f.code === space.code))));
+        setFeedback(`Dejaste de seguir ${space.name}`);
+      } else {
+        setActionError(`No se pudo dejar de seguir ${space.name}.`);
       }
     } catch {
-      // ignore
+      setActionError(`Error de conexión al intentar dejar de seguir ${space.name}.`);
     }
   };
 
-  const followedCodes = useMemo(() => new Set(followed.map(f => f.code)), [followed]);
+  const followedSubjectCodes = useMemo(
+    () => new Set(followed.filter(f => f.type === 'SUBJECT').map(f => f.code)),
+    [followed],
+  );
 
   const q = normalize(query.trim());
   const all = useMemo(() => [...(data?.mine ?? []), ...(data?.others ?? [])], [data]);
@@ -221,7 +260,7 @@ export default function ForosPage() {
     });
 
   const mine = (data?.mine ?? [])
-    .filter(f => !followedCodes.has(f.code))
+    .filter(f => !followedSubjectCodes.has(f.code))
     .filter(subjectMatches);
   const groups = GROUPS.map(g => ({ ...g, forums: (data?.others ?? []).filter(f => f.category === g.category) }))
     .filter(g => g.forums.length > 0)
@@ -231,6 +270,16 @@ export default function ForosPage() {
 
   return (
     <div className="home-page foros-page">
+      {feedback && (
+        <div className="toast-notification toast-notification--success" role="status">
+          {feedback}
+        </div>
+      )}
+      {actionError && (
+        <div className="toast-notification toast-notification--error" role="alert">
+          {actionError}
+        </div>
+      )}
       <section className="page-title compact">
         <div>
           <p className="eyebrow">COMUNIDAD ACADÉMICA</p>
@@ -364,7 +413,7 @@ export default function ForosPage() {
           )}        
 
           {((data?.mine && data.mine.length > 0) || !q) && (
-            <section className="home-academic" aria-labelledby="mine-forums-title">
+            <section className="home-academic" aria-labelledby="mine-forums-title" ref={recommendedSectionRef}>
               <div className="home-section-heading">
                 <div>
                   <p className="home-eyebrow">Tu contexto académico</p>
@@ -385,9 +434,14 @@ export default function ForosPage() {
                   </div>
                 </div>
               ) : (
-                <div className="foros-grid">
+                <div className="foros-recommended-list">
                   {mine.map(f => (
-                    <ForumCard key={f.code} forum={f} onFollow={handleFollowSubjectForum} />
+                    <ForumCard
+                      key={f.code}
+                      forum={f}
+                      onFollow={handleFollowSubjectForum}
+                      following={followingCode === f.code}
+                    />
                   ))}
                 </div>
               )}

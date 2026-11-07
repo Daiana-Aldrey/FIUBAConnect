@@ -1130,7 +1130,8 @@
 }
 
 /* --- LISTA DE MATERIAS Y CÁTEDRAS SEGUIDAS --- */
-.foros-followed-list {
+.foros-followed-list,
+.foros-recommended-list {
   display: flex;
   flex-direction: column;
   gap: 10px;

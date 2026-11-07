@@ -54,7 +54,7 @@ export default function LoginStep() {
         {status === 'loading' && <p className="muted">Verificando tu sesión…</p>}
 
         {status === 'error' && (
-          <div className="toast-notification toast-notification--error" role="alert">
+          <div className="notice notice--error" role="alert">
             <AlertIcon size={20} />
             <span>No pudimos conectarnos con el servidor. ¿Está levantado el backend?</span>
           </div>

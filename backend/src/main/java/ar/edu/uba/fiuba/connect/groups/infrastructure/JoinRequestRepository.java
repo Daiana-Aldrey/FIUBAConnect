@@ -16,12 +16,24 @@ public class JoinRequestRepository {
         this.db = db;
     }
 
-    public record Target(long ownerId, boolean open) {}
-
+    public record Target(long ownerId, boolean open, String subjectName, String courseCode, String proposal) {}
 
     public Optional<Target> target(long groupId) {
-        return db.query("SELECT owner_id, (accepting_requests AND member_count < capacity) AS open FROM work_groups WHERE id=? FOR SHARE",
-            (row, index) -> new Target(row.getLong("owner_id"), row.getBoolean("open")), groupId)
+        return db.query("""
+            SELECT g.owner_id, (g.accepting_requests AND g.member_count < g.capacity) AS open,
+                   s.name AS subject_name, cs.course_code, g.proposal
+            FROM work_groups g
+            JOIN course_sections cs ON cs.id = g.section_id
+            JOIN academic_subjects s ON s.id = cs.subject_id
+            WHERE g.id = ? FOR SHARE
+            """,
+            (row, index) -> new Target(
+                row.getLong("owner_id"),
+                row.getBoolean("open"),
+                row.getString("subject_name"),
+                row.getString("course_code"),
+                row.getString("proposal")
+            ), groupId)
             .stream().findFirst();
     }
 
@@ -32,11 +44,23 @@ public class JoinRequestRepository {
             """, (row, index) -> row.getLong("id"), groupId, studentId).stream().findFirst();
     }
 
-    public Optional<JoinRequestStatus> lockOwnedRequest(long requestId, long ownerId) {
+    public record LockedRequest(JoinRequestStatus status, long applicantId, String subjectName, String courseCode, String proposal) {}
+
+    public Optional<LockedRequest> lockOwnedRequest(long requestId, long ownerId) {
         return db.query("""
-            SELECT r.status FROM work_group_join_requests r JOIN work_groups g ON g.id=r.group_id
-            WHERE r.id=? AND g.owner_id=? FOR UPDATE OF r
-            """, (row, index) -> JoinRequestStatus.valueOf(row.getString("status")), requestId, ownerId).stream().findFirst();
+            SELECT r.status, r.applicant_id, s.name AS subject_name, cs.course_code, g.proposal
+            FROM work_group_join_requests r
+            JOIN work_groups g ON g.id = r.group_id
+            JOIN course_sections cs ON cs.id = g.section_id
+            JOIN academic_subjects s ON s.id = cs.subject_id
+            WHERE r.id = ? AND g.owner_id = ? FOR UPDATE OF r
+            """, (row, index) -> new LockedRequest(
+                JoinRequestStatus.valueOf(row.getString("status")),
+                row.getLong("applicant_id"),
+                row.getString("subject_name"),
+                row.getString("course_code"),
+                row.getString("proposal")
+            ), requestId, ownerId).stream().findFirst();
     }
 
     public boolean takeVacancy(long requestId) {

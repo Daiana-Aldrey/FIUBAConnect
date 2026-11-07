@@ -7,14 +7,14 @@ import org.springframework.stereotype.Component;
 import org.springframework.web.server.ResponseStatusException;
 
 @Component
-class GroupStudentAccess {
+public class GroupStudentAccess {
     private final UserRepository users;
 
-    GroupStudentAccess(UserRepository users) {
+    public GroupStudentAccess(UserRepository users) {
         this.users = users;
     }
 
-    long student(String googleId) {
+    public long student(String googleId) {
         return users.findByGoogleId(googleId).filter(User::isOnboardingCompleted).map(User::getId)
             .orElseThrow(() -> new ResponseStatusException(HttpStatus.FORBIDDEN, "Completá tu perfil para acceder a los grupos"));
     }

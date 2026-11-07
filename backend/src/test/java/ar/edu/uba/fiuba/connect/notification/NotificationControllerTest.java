@@ -173,4 +173,32 @@ class NotificationControllerTest {
         assertEquals(204, res.getStatusCode().value());
         verify(notificationService).deleteAllNotifications(appUser);
     }
+
+    @Test
+    void sigueYMuestraEstadoDeMateria() {
+        when(notificationService.isFollowingSubject(appUser, "75.08")).thenReturn(true);
+        var status = controller.getSubjectFollowStatus("75.08", oidcUser);
+        assertTrue(status.following());
+
+        var response = controller.followSubject("75.08", oidcUser);
+        assertTrue(response.getStatusCode().is2xxSuccessful());
+        verify(notificationService).followSubject(appUser, "75.08");
+    }
+
+    @Test
+    void dejaDeSeguirMateria() {
+        var response = controller.unfollowSubject("75.08", oidcUser);
+        assertTrue(response.getStatusCode().is2xxSuccessful());
+        verify(notificationService).unfollowSubject(appUser, "75.08");
+    }
+
+    @Test
+    void listaEspaciosSeguidos() {
+        when(notificationService.getFollowedSpaces(appUser)).thenReturn(List.of(
+                new NotificationDtos.FollowedSpaceDto("SUBJECT", "75.08", null, "Sistemas Distribuidos", "Sistemas Distribuidos", "/foros/m/75.08")
+        ));
+        var list = controller.getFollowedSpaces(oidcUser);
+        assertEquals(1, list.size());
+        assertEquals("75.08", list.get(0).code());
+    }
 }

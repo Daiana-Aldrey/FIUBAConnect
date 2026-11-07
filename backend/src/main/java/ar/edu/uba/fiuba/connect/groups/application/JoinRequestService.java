@@ -3,6 +3,10 @@ package ar.edu.uba.fiuba.connect.groups.application;
 import ar.edu.uba.fiuba.connect.groups.domain.JoinRequest;
 import ar.edu.uba.fiuba.connect.groups.domain.JoinRequestStatus;
 import ar.edu.uba.fiuba.connect.groups.infrastructure.JoinRequestRepository;
+import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
+import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
+import ar.edu.uba.fiuba.connect.user.domain.User;
+import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -13,10 +17,17 @@ import org.springframework.web.server.ResponseStatusException;
 public class JoinRequestService {
     private final JoinRequestRepository requests;
     private final GroupStudentAccess access;
+    private final UserRepository userRepository;
+    private final NotificationService notificationService;
 
-    public JoinRequestService(JoinRequestRepository requests, GroupStudentAccess access) {
+    public JoinRequestService(JoinRequestRepository requests,
+                              GroupStudentAccess access,
+                              UserRepository userRepository,
+                              NotificationService notificationService) {
         this.requests = requests;
         this.access = access;
+        this.userRepository = userRepository;
+        this.notificationService = notificationService;
     }
 
     public record Submitted(long id, JoinRequestStatus status) {}
@@ -34,6 +45,26 @@ public class JoinRequestService {
         }
         long id = requests.insert(groupId, student).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.CONFLICT, "Ya enviaste una solicitud para este grupo"));
+
+        userRepository.findById(group.ownerId()).ifPresent(ownerUser -> {
+            userRepository.findById(student).ifPresent(applicantUser -> {
+                String applicantName = getStudentDisplayName(applicantUser);
+                String title = "Nueva solicitud para tu grupo de trabajo";
+                String message = applicantName + " quiere unirse a tu grupo de " + group.subjectName() + " (Comisión " + group.courseCode() + ").";
+                notificationService.notifyUser(
+                    ownerUser,
+                    NotificationType.CONNECTION_REQUEST,
+                    title,
+                    message,
+                    "/conexiones/grupos-de-trabajo",
+                    applicantUser,
+                    "work_group_request_" + id,
+                    null,
+                    null
+                );
+            });
+        });
+
         return new Submitted(id, JoinRequestStatus.PENDING);
     }
 
@@ -48,12 +79,44 @@ public class JoinRequestService {
         long owner = access.student(googleId);
         var current = requests.lockOwnedRequest(requestId, owner).orElseThrow(() ->
             new ResponseStatusException(HttpStatus.NOT_FOUND, "Solicitud no disponible para tu usuario"));
-        if (current != JoinRequestStatus.PENDING || decision == JoinRequestStatus.PENDING) {
+        if (current.status() != JoinRequestStatus.PENDING || decision == JoinRequestStatus.PENDING) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "La solicitud solo se puede resolver una vez");
         }
         if (decision == JoinRequestStatus.ACCEPTED && !requests.takeVacancy(requestId)) {
             throw new ResponseStatusException(HttpStatus.CONFLICT, "El grupo ya está completo");
         }
         requests.decide(requestId, decision);
+
+        if (decision == JoinRequestStatus.ACCEPTED) {
+            userRepository.findById(current.applicantId()).ifPresent(applicantUser -> {
+                userRepository.findById(owner).ifPresent(ownerUser -> {
+                    String ownerName = getStudentDisplayName(ownerUser);
+                    String title = "¡Solicitud de grupo aceptada!";
+                    String message = ownerName + " aceptó tu solicitud para unirte al grupo de " + current.subjectName() + " (Comisión " + current.courseCode() + ").";
+                    notificationService.notifyUser(
+                        applicantUser,
+                        NotificationType.CONNECTION_ACCEPTED,
+                        title,
+                        message,
+                        "/conexiones/grupos-de-trabajo",
+                        ownerUser,
+                        "work_group_request_accepted_" + requestId,
+                        null,
+                        null
+                    );
+                });
+            });
+        }
+    }
+
+    private String getStudentDisplayName(User user) {
+        if (user != null && user.getPersonalData() != null) {
+            String first = user.getPersonalData().getFirstName();
+            String last = user.getPersonalData().getLastName();
+            if (first != null && !first.isBlank()) {
+                return (first + " " + (last != null ? last : "")).trim();
+            }
+        }
+        return "Un estudiante";
     }
 }

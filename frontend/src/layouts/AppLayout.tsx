@@ -9,6 +9,7 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
   const { pathname } = useLocation();
   const pageTitle = pathname === '/vida-universitaria/reviews' ? 'Reviews de cátedras'
     : pathname === '/vida-universitaria' ? 'Vida universitaria'
+    : pathname === '/conexiones/grupos-de-trabajo' ? 'Grupos de trabajo'
     : pathname === '/conexiones/cambio-comision' ? 'Cambio de comisión'
     : pathname === '/conexiones' ? 'Conexiones'
     : pathname === '/planificador' ? 'Planificador'

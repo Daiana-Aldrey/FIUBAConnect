@@ -1,0 +1,65 @@
+package ar.edu.uba.fiuba.connect.groups.application;
+
+import ar.edu.uba.fiuba.connect.groups.domain.OwnedPublication;
+import ar.edu.uba.fiuba.connect.groups.domain.WorkGroup;
+import ar.edu.uba.fiuba.connect.groups.infrastructure.WorkGroupRepository;
+import java.util.List;
+import org.springframework.http.HttpStatus;
+import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.server.ResponseStatusException;
+
+@Service
+public class WorkGroupService {
+    private final WorkGroupRepository groups;
+    private final GroupStudentAccess access;
+
+    public WorkGroupService(WorkGroupRepository groups, GroupStudentAccess access) {
+        this.groups = groups;
+        this.access = access;
+    }
+
+    public record Group(long id, long subjectId, long sectionId, int memberCount, int capacity, String proposal,
+                        String availability, boolean mine) {
+        static Group forStudent(WorkGroup group, long studentId) {
+            return new Group(group.id(), group.subjectId(), group.sectionId(), group.memberCount(), group.capacity(), group.proposal(),
+                group.availability(), group.isOwnedBy(studentId));
+        }
+    }
+
+    public List<OwnedPublication> mine(String googleId) {
+        return groups.findOwned(access.student(googleId));
+    }
+
+    @Transactional
+    public void complete(String googleId, long groupId) {
+        if (!groups.markComplete(groupId, access.student(googleId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no disponible para tu usuario");
+        }
+    }
+
+    private void requireSection(long subjectId, long sectionId) {
+        if (!groups.sectionExists(subjectId, sectionId)) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La comisión no corresponde a la materia");
+        }
+    }
+
+    @Transactional
+    public Group publish(String googleId, long subjectId, long sectionId, int memberCount, int capacity, String proposal, String availability) {
+        long owner = access.student(googleId);
+        requireSection(subjectId, sectionId);
+        String schedule = availability == null || availability.isBlank() ? null : availability.strip();
+        if (memberCount >= capacity) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indicá al menos una vacante para publicar");
+        }
+        WorkGroup group = groups.create(subjectId, sectionId, owner, memberCount, capacity, proposal.strip(), schedule);
+        return Group.forStudent(group, owner);
+    }
+
+    @Transactional(readOnly = true)
+    public List<Group> list(String googleId, long subjectId, long sectionId) {
+        long viewer = access.student(googleId);
+        requireSection(subjectId, sectionId);
+        return groups.findVisible(subjectId, sectionId, viewer).stream().map(group -> Group.forStudent(group, viewer)).toList();
+    }
+}

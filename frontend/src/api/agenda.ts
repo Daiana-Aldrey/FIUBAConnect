@@ -11,7 +11,11 @@ export interface AgendaEvent {
   category: string;
   color: string;
   academicEventId: number | null;
+  // Lugar del evento académico; null en eventos personales
+  location: string | null;
 }
+
+export type OpportunityCategory = 'CHARLAS' | 'TALLERES' | 'ACTIVIDADES';
 
 async function request<T>(url: string, init?: RequestInit): Promise<T> {
   const response = await fetch(url, { credentials: 'include', ...init });
@@ -24,6 +28,15 @@ async function request<T>(url: string, init?: RequestInit): Promise<T> {
 
 export function fetchAcademicEvents(year: number): Promise<AgendaEvent[]> {
   return request(`/api/academic-events?year=${year}`);
+}
+
+/** Charlas, talleres y actividades activas, en orden cronológico. */
+export function fetchOpportunities(query: string, category: OpportunityCategory | null, signal?: AbortSignal): Promise<AgendaEvent[]> {
+  const params = new URLSearchParams();
+  if (query.trim()) params.set('q', query.trim());
+  if (category) params.set('category', category);
+  const suffix = params.toString() ? `?${params}` : '';
+  return request(`/api/academic-events/opportunities${suffix}`, { signal });
 }
 
 export function fetchAgenda(): Promise<AgendaEvent[]> {

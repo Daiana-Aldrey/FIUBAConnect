@@ -50,7 +50,7 @@ function formatDate(iso: string) {
 
     if (diffMins < 1) return 'Hace instantes';
     if (diffMins < 60) return `Hace ${diffMins} min`;
-    if (diffHours < 24) return `Hace ${diffHours} h`;
+    if (diffHours < 24) return diffHours === 1 ? 'Hace 1h' : `Hace ${diffHours}hs`;
     if (diffDays === 1) return 'Ayer';
     if (diffDays < 7) return `Hace ${diffDays} días`;
 
@@ -127,6 +127,20 @@ function getNotificationMetadata(type: string): {
         tileClass: 'notification-icon-tile--warm',
         tagClass: 'notification-tag--agenda',
         tagLabel: 'Recordatorio de agenda',
+      };
+    case 'MATERIAL':
+      return {
+        icon: 'book',
+        tileClass: 'notification-icon-tile--teal',
+        tagClass: 'notification-tag--follow',
+        tagLabel: 'Material',
+      };
+    case 'QUESTION':
+      return {
+        icon: 'message',
+        tileClass: 'notification-icon-tile--rose',
+        tagClass: 'notification-tag--comment',
+        tagLabel: 'Consulta',
       };
     default:
       return {

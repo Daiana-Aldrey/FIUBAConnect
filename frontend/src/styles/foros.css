@@ -1225,3 +1225,55 @@
   border-color: rgba(239, 68, 68, 0.25);
   color: #dc2626;
 }
+
+/* Botón de seguir en cabecera de materia / cátedra */
+.foros-follow-btn {
+  height: 40px;
+  min-width: 175px;
+  padding: 0 16px;
+  white-space: nowrap;
+}
+
+.foros-follow-btn.button-secondary {
+  background: white;
+  border: 1px solid #d1d5db;
+  color: var(--ink, #111827);
+  box-shadow: none;
+}
+
+.foros-follow-btn.button-secondary:hover {
+  background: #f9fafb;
+  border-color: #9ca3af;
+  color: var(--ink, #111827);
+  transform: translateY(-1px);
+}
+
+.foros-follow-btn:not(.button-secondary) {
+  background: var(--brand, #1c3a27);
+  border: 1px solid var(--brand, #1c3a27);
+  color: #ffffff;
+  box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
+}
+
+.foros-follow-btn:not(.button-secondary):hover {
+  background: var(--brand-2, #2d6a4f);
+  border-color: var(--brand-2, #2d6a4f);
+  transform: translateY(-1px);
+}
+
+/* Botón de nueva publicación en cabecera de materia / cátedra */
+.foros-new-post-btn {
+  height: 40px;
+  min-width: 145px;
+  padding: 0 20px;
+  white-space: nowrap;
+}
+
+.foros-new-post-btn:hover,
+.action-group .save-plan-btn:hover {
+  background: var(--brand-2, #2d6a4f);
+  border-color: var(--brand-2, #2d6a4f);
+  transform: translateY(-1px);
+}
+
+

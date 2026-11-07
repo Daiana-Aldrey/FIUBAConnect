@@ -164,7 +164,7 @@ export default function SubjectForumPage() {
         <div className="action-group" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button
             type="button"
-            className={`btn ${isFollowing ? 'btn--primary' : 'btn--secondary'}`}
+            className={`button ${isFollowing ? '' : 'button-secondary'} foros-follow-btn`}
             onClick={toggleFollowSubject}
             title={isFollowing ? 'Dejar de seguir materia' : 'Recibir notificaciones de esta materia'}
           >
@@ -173,7 +173,7 @@ export default function SubjectForumPage() {
           </button>
           <button
             type="button"
-            className="button save-plan-btn"
+            className="button save-plan-btn foros-new-post-btn"
             onClick={() => setShowForm(prev => !prev)}
           >
             <HomeIcon name="plus" size={16} />

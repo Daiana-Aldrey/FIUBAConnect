@@ -727,7 +727,13 @@ input:checked + .switch-slider:before {
 .header-notification-time {
   font-size: 11px;
   color: var(--color-muted);
+}
+
+.header-notification-meta-actions {
   margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
 }
 
 .header-notification-unread-dot {

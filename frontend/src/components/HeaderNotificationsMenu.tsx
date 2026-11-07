@@ -27,7 +27,7 @@ function formatRelativeTime(iso: string) {
 
     if (diffMins < 1) return 'Hace instantes';
     if (diffMins < 60) return `${diffMins}m`;
-    if (diffHours < 24) return `${diffHours}h`;
+    if (diffHours < 24) return diffHours === 1 ? '1h' : `${diffHours}hs`;
     if (diffDays === 1) return 'Ayer';
     if (diffDays < 7) return `${diffDays}d`;
 
@@ -63,6 +63,10 @@ function getNotificationBadge(type: string): {
       return { icon: 'book', tileClass: 'notification-icon-tile--teal', label: 'Seguimiento' };
     case 'ACADEMIC_REMINDER':
       return { icon: 'calendar', tileClass: 'notification-icon-tile--warm', label: 'Agenda' };
+    case 'MATERIAL':
+      return { icon: 'book', tileClass: 'notification-icon-tile--teal', label: 'Material' };
+    case 'QUESTION':
+      return { icon: 'message', tileClass: 'notification-icon-tile--rose', label: 'Consulta' };
     default:
       return { icon: 'bell', tileClass: 'notification-icon-tile--blue', label: 'Alerta' };
   }
@@ -303,16 +307,18 @@ export default function HeaderNotificationsMenu() {
                       <div className="header-notification-meta">
                         <span className="header-notification-tag">{meta.label}</span>
                         <span className="header-notification-time">{formatRelativeTime(n.created_at)}</span>
-                        {!n.read && <span className="header-notification-unread-dot" />}
-                        <button
-                          type="button"
-                          className="header-notification-item-delete"
-                          title="Eliminar notificación"
-                          aria-label="Eliminar notificación"
-                          onClick={e => handleDeleteNotification(e, n.id)}
-                        >
-                          <HomeIcon name="trash" size={13} />
-                        </button>
+                        <div className="header-notification-meta-actions">
+                          {!n.read && <span className="header-notification-unread-dot" />}
+                          <button
+                            type="button"
+                            className="header-notification-item-delete"
+                            title="Eliminar notificación"
+                            aria-label="Eliminar notificación"
+                            onClick={e => handleDeleteNotification(e, n.id)}
+                          >
+                            <HomeIcon name="trash" size={13} />
+                          </button>
+                        </div>
                       </div>
                       <p className="header-notification-title">{n.title}</p>
                       {n.message && <p className="header-notification-desc">{n.message}</p>}

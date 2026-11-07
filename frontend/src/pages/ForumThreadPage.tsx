@@ -220,7 +220,7 @@ export default function ForumThreadPage() {
         <div className="action-group" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
           <button
             type="button"
-            className={`btn ${isFollowing ? 'btn--primary' : 'btn--secondary'}`}
+            className={`button ${isFollowing ? '' : 'button-secondary'} foros-follow-btn`}
             onClick={toggleFollowProfessorship}
             title={isFollowing ? 'Dejar de seguir cátedra' : 'Recibir notificaciones de esta cátedra'}
           >
@@ -229,7 +229,7 @@ export default function ForumThreadPage() {
           </button>
           <button
             type="button"
-            className="button save-plan-btn"
+            className="button save-plan-btn foros-new-post-btn"
             onClick={() => setShowForm(prev => !prev)}
           >
             <HomeIcon name="plus" size={16} />

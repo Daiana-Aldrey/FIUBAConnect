@@ -27,12 +27,16 @@ public class WorkGroupRepository {
         return new WorkGroup(id, subjectId, sectionId, ownerId, memberCount, capacity, proposal, availability);
     }
 
-    public List<WorkGroup> findOpen(long subjectId, long sectionId) {
+    public List<WorkGroup> findVisible(long subjectId, long sectionId, long viewerId) {
         return db.query("""
             SELECT id, owner_id, member_count, capacity, proposal, availability
-            FROM work_groups WHERE section_id = ? AND accepting_requests
+            FROM work_groups g
+            WHERE g.section_id = ? AND g.accepting_requests
+              AND (g.member_count < g.capacity OR g.owner_id = ? OR EXISTS (
+                  SELECT 1 FROM work_group_join_requests r WHERE r.group_id = g.id AND r.applicant_id = ?
+              ))
             ORDER BY created_at DESC, id DESC
             """, (row, index) -> new WorkGroup(row.getLong("id"), subjectId, sectionId, row.getLong("owner_id"),
-                row.getInt("member_count"), row.getInt("capacity"), row.getString("proposal"), row.getString("availability")), sectionId);
+                row.getInt("member_count"), row.getInt("capacity"), row.getString("proposal"), row.getString("availability")), sectionId, viewerId, viewerId);
     }
 }

@@ -48,6 +48,6 @@ public class WorkGroupService {
     public List<Group> list(String googleId, long subjectId, long sectionId) {
         long viewer = access.student(googleId);
         requireSection(subjectId, sectionId);
-        return groups.findOpen(subjectId, sectionId).stream().map(group -> Group.forStudent(group, viewer)).toList();
+        return groups.findVisible(subjectId, sectionId, viewer).stream().map(group -> Group.forStudent(group, viewer)).toList();
     }
 }

@@ -83,6 +83,8 @@ class WorkGroupIntegrationTest {
     @org.junit.jupiter.params.provider.CsvSource({"accept,ACCEPTED,reject", "reject,REJECTED,accept"})
     void onlyOwnerCanResolveAndDecisionIsFinal(String action, String status, String opposite) throws Exception {
         long group = openGroup();
+        db.update("INSERT INTO section_professors (section_id,professor) SELECT section_id,? FROM work_groups WHERE id=?",
+            "Buchwald Martin (Profesor/a Adjunto/a)", group);
         var applicant = oidcLogin().idToken(t -> t.subject("applicant"));
         var owner = oidcLogin().idToken(t -> t.subject("owner"));
         var outsider = oidcLogin().idToken(t -> t.subject("outsider"));
@@ -94,13 +96,18 @@ class WorkGroupIntegrationTest {
         String decision = "/work-groups/requests/" + request + "/";
         mvc.perform(get("/work-groups/requests").with(outsider)).andExpect(jsonPath("$.sent").isEmpty())
             .andExpect(jsonPath("$.received").isEmpty());
-        mvc.perform(get("/work-groups/requests").with(owner)).andExpect(jsonPath("$.received[0].id").value(request));
+        mvc.perform(get("/work-groups/requests").with(owner)).andExpect(jsonPath("$.received[0].id").value(request))
+            .andExpect(jsonPath("$.received[0].course.commission").value("01"))
+            .andExpect(jsonPath("$.received[0].course.professors[0]").value("Buchwald Martin (Profesor/a Adjunto/a)"));
         mvc.perform(post(decision + action).with(outsider).with(csrf())).andExpect(status().isNotFound());
         mvc.perform(post(decision + action).with(owner)).andExpect(status().isForbidden());
         mvc.perform(post(decision + action).with(owner).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(post(decision + opposite).with(owner).with(csrf())).andExpect(status().isConflict());
         mvc.perform(post(submit).with(applicant).with(csrf())).andExpect(status().isConflict());
         mvc.perform(get("/work-groups/requests").with(applicant)).andExpect(jsonPath("$.sent.length()").value(1))
+            .andExpect(jsonPath("$.sent[0].course.subject").value("Materia de prueba"))
+            .andExpect(jsonPath("$.sent[0].course.year").value(2026))
+            .andExpect(jsonPath("$.sent[0].course.semester").value(1))
             .andExpect(jsonPath("$.sent[0].status").value(status)).andExpect(jsonPath("$.received").isEmpty());
     }
 
@@ -133,6 +140,15 @@ class WorkGroupIntegrationTest {
         mvc.perform(post("/work-groups/requests/" + ids.get(0) + "/accept").with(owner).with(csrf())).andExpect(status().isNoContent());
         mvc.perform(post("/work-groups/requests/" + ids.get(1) + "/accept").with(owner).with(csrf())).andExpect(status().isConflict());
         db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('late', true)");
+        long sectionId = db.queryForObject("SELECT section_id FROM work_groups WHERE id=?", Long.class, group);
+        long subjectId = db.queryForObject("SELECT subject_id FROM course_sections WHERE id=?", Long.class, sectionId);
+        String listing = "/work-groups?subjectId=" + subjectId + "&sectionId=" + sectionId;
+        mvc.perform(get(listing).with(oidcLogin().idToken(t -> t.subject("late"))))
+            .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
+        for (String participant : new String[]{"owner", "applicant", "outsider"}) {
+            mvc.perform(get(listing).with(oidcLogin().idToken(t -> t.subject(participant))))
+                .andExpect(status().isOk()).andExpect(jsonPath("$[0].id").value(group));
+        }
         mvc.perform(post(url).with(oidcLogin().idToken(t -> t.subject("late"))).with(csrf())).andExpect(status().isConflict());
         mvc.perform(get("/work-groups/requests").with(owner)).andExpect(jsonPath("$.received[0].full").value(true));
         mvc.perform(post("/work-groups/requests/" + ids.get(1) + "/reject").with(owner).with(csrf())).andExpect(status().isNoContent());

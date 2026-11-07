@@ -280,6 +280,18 @@
   cursor: not-allowed;
 }
 
+.academic-subject-main .form-error-slot {
+  min-height: 38px;
+  display: flex;
+  align-items: center;
+}
+
+.academic-subject-main .inline-error-message {
+  font-size: 13px;
+  padding: 6px 10px;
+  line-height: 1.35;
+}
+
 .academic-requirements {
   flex: 1 1 280px;
   padding: 12px 14px;

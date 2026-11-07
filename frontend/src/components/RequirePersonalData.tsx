@@ -56,7 +56,11 @@ export default function RequirePersonalData({ children }: { children: ReactNode 
   }
   if (status === 'finished') return <Navigate to="/home" replace />;
   if (status === 'error') {
-    return <p className="toast-notification toast-notification--error" role="alert">No se pudieron verificar tus datos. Recargá la página.</p>;
+    return (
+      <div style={{ padding: 24, maxWidth: 480, margin: '40px auto' }}>
+        <p className="inline-error-message" role="alert">No se pudieron verificar tus datos. Recargá la página.</p>
+      </div>
+    );
   }
 
   return <>{children}</>;

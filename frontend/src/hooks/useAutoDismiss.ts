@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-export const DEFAULT_TOAST_DURATION = 1400;
-export const SUCCESS_TOAST_DURATION = 3000;
+export const DEFAULT_TOAST_DURATION = 4000;
+export const SUCCESS_TOAST_DURATION = 4000;
 
 export function useAutoDismiss<T>(
   initialValue: T,

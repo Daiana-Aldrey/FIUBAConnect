@@ -19,6 +19,7 @@ interface Props {
   subjects: AcademicSubject[];
   draft: Record<string, SubjectDraft>;
   invalidCode: string | null;
+  errorMessage?: string;
   disabled: boolean;
   today: string;
   onChange: (
@@ -64,6 +65,7 @@ export default function AcademicSubjectCatalog({
   subjects,
   draft,
   invalidCode,
+  errorMessage,
   disabled,
   today,
   onChange,
@@ -302,6 +304,7 @@ export default function AcademicSubjectCatalog({
                     approvedCodes={approvedCodes}
                     expanded={expandedSubjects.has(subject.code)}
                     invalid={invalidCode === subject.code}
+                    errorMessage={invalidCode === subject.code ? errorMessage : undefined}
                     disabled={disabled}
                     today={today}
                     onToggle={() =>
@@ -347,6 +350,7 @@ interface SubjectRowProps {
   approvedCodes: Set<string>;
   expanded: boolean;
   invalid: boolean;
+  errorMessage?: string;
   disabled: boolean;
   today: string;
   onToggle: () => void;
@@ -361,6 +365,7 @@ function SubjectRow({
   approvedCodes,
   expanded,
   invalid,
+  errorMessage,
   disabled,
   today,
   onToggle,
@@ -511,6 +516,14 @@ function SubjectRow({
                   }
                 />
               </label>
+            </div>
+
+            <div className="form-error-slot" aria-live="polite">
+              {invalid && (
+                <p className="inline-error-message" role="alert">
+                  {errorMessage || (state === 'APPROVED' ? 'La materia aprobada debe tener una nota entre 4 y 10.' : 'Datos inválidos en esta materia.')}
+                </p>
+              )}
             </div>
           </div>
 

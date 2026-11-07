@@ -28,9 +28,9 @@ export default function RequireSession({ onboarding }: { onboarding: 'pending' |
     return (
       <main className="session-status">
         {state.status === 'loading' ? <p role="status">Verificando tu sesión…</p> : (
-          <div className="toast-notification toast-notification--error" role="alert">
-            <h1>No pudimos verificar tu sesión</h1>
-            <p>Revisá tu conexión e intentá de nuevo.</p>
+          <div className="inline-error-message" role="alert" style={{ maxWidth: 420, margin: '24px auto', textAlign: 'center' }}>
+            <h2 style={{ margin: '0 0 8px', fontSize: 18, color: 'inherit' }}>No pudimos verificar tu sesión</h2>
+            <p style={{ margin: '0 0 16px', color: 'inherit' }}>Revisá tu conexión e intentá de nuevo.</p>
             <button className="btn btn--primary" type="button" onClick={() => {
               setState({ status: 'loading' });
               setAttempt(value => value + 1);

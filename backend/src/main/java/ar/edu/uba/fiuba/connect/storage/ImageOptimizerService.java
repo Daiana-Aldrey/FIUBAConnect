@@ -38,7 +38,7 @@ public class ImageOptimizerService {
 
         Thumbnails.of(file.getInputStream())
                 .size(maxWidth, maxHeight)
-                .outputFormat("webp")
+                .outputFormat("jpg")
                 .outputQuality(quality)
                 .toOutputStream(outputStream);
 
@@ -46,8 +46,8 @@ public class ImageOptimizerService {
         return new ProcessedFile(
                 new ByteArrayInputStream(bytes),
                 bytes.length,
-                "image/webp",
-                "webp"
+                "image/jpeg",
+                "jpg"
         );
     }
 

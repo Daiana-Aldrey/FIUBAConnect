@@ -112,7 +112,13 @@ export default function AgendaPage() {
 
   return (
     <div className="agenda-page">
-      {message && <div className={`toast-notification toast-notification--${message.error ? 'error' : 'success'}`} role={message.error ? 'alert' : 'status'}>{message.text}</div>}
+      {message && (
+        message.error ? (
+          <p className="inline-error-message" role="alert" style={{ marginBottom: 16 }}>{message.text}</p>
+        ) : (
+          <div className="toast-notification toast-notification--success" role="status">{message.text}</div>
+        )
+      )}
       <header className="agenda-heading">
         <div><p className="home-eyebrow">Organizá tu cursada</p><h1>Agenda</h1><p>Consultá las fechas académicas, charlas, talleres y actividades, y sumá tus propios recordatorios.</p></div>
         <button className="btn btn--primary" type="button" onClick={() => setModal('personal')}><HomeIcon name="plus" size={16} /> Evento personal</button>

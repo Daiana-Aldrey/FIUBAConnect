@@ -633,11 +633,13 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
                   <Icon name="building" size={16} /> Seleccionar Foto
                 </label>
 
-                {uploadError && (
-                  <div className="toast-notification toast-notification--error" role="alert">
-                    <Icon name="lock" size={15} /> {uploadError}
-                  </div>
-                )}
+                <div className="form-error-slot" aria-live="polite">
+                  {uploadError && (
+                    <p className="inline-error-message" role="alert">
+                      {uploadError}
+                    </p>
+                  )}
+                </div>
               </div>
             ) : (
               <>
@@ -897,7 +899,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
         )}
 
         {saveSuccess && (
-          <div className="toast-notification toast-notification--success toast-notification--bottom" role="status">
+          <div className="toast-notification toast-notification--success" role="status">
             {saveSuccess}
           </div>
         )}

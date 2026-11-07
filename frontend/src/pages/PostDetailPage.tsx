@@ -155,22 +155,178 @@ export default function PostDetailPage() {
   if (loading) return <div className="home-page foros-page"><p className="lead">Cargando recurso…</p></div>;
   if (error || !post) return <div className="home-page foros-page"><h2>Publicación no encontrada</h2></div>;
 
-  const activeFile = post.files?.find(f => f.id === activeFileId) || post.files?.[0];
+  const hasFiles = Boolean(post.files && post.files.length > 0);
+  const activeFile = hasFiles ? (post.files?.find(f => f.id === activeFileId) || post.files?.[0]) : null;
   const activeFileUrl = activeFile ? `/api/storage/${activeFile.file_path}` : '';
   const isPdf = activeFile?.mime_type?.includes('pdf') || activeFile?.file_name?.toLowerCase().endsWith('.pdf');
+  const isImage = activeFile?.mime_type?.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(activeFile?.file_name || '');
   const backLink = post.professorship ? `/foros/c/${post.professorship.id}` : `/foros/m/${post.subject.code}`;
+
+  // Si la consulta/publicación NO adjuntó archivo ni imagen, se muestra verticalmente
+  // con la consulta arriba y las respuestas abajo (sin espacio de iframe vacío al lado).
+  if (!hasFiles) {
+    return (
+      <div className="home-page foros-page">
+        {toast && <div className="toast-notification toast-notification--success" role="status">{toast}</div>}
+
+        <div className="foros-thread-container">
+          <Link to={backLink} className="foros-breadcrumb">
+            ← Volver a {post.subject.code}
+          </Link>
+
+          {/* Tarjeta Principal de la Consulta / Publicación */}
+          <article className="foros-thread-card">
+            <header className="foros-thread-header">
+              <div className="foros-meta">
+                <span className={`foros-badge foros-badge--${post.type === 'MATERIAL' ? 'material' : 'question'}`}>
+                  {post.type === 'MATERIAL' ? 'Material de estudio' : 'Consulta'}
+                  {post.material_kind ? ` · ${post.material_kind}` : ''}
+                </span>
+                {post.topic && <span className="foros-badge foros-badge--topic">#{post.topic.name}</span>}
+                {post.professorship ? (
+                  <span>{post.professorship.name}</span>
+                ) : (
+                  <span>General de la materia</span>
+                )}
+              </div>
+
+              <h1 className="foros-thread-title">{post.title}</h1>
+
+              <div className="foros-author" style={{ marginTop: 4 }}>
+                <div className="foros-avatar">
+                  {post.author.avatar_url ? (
+                    <img src={post.author.avatar_url} alt={post.author.name} />
+                  ) : (
+                    getInitials(post.author.name)
+                  )}
+                </div>
+                <div className="foros-author__info">
+                  <span className="foros-author__name">{post.author.name}</span>
+                  <span className="foros-author__date">Publicado el {formatDateTime(post.created_at)}</span>
+                </div>
+              </div>
+            </header>
+
+            <div className="foros-thread-body">
+              <p>{post.body}</p>
+            </div>
+
+            <footer className="foros-thread-actions">
+              <span className="foros-thread-actions-label">
+                {post.type === 'QUESTION' ? '¿Te resultó útil esta consulta?' : '¿Te resultó útil este recurso?'}
+              </span>
+              <VoteButtons
+                endpoint={`/api/forums/posts/${post.id}/rating`}
+                likesCount={post.likes_count}
+                dislikesCount={post.dislikes_count}
+                voteByMe={post.vote_by_me}
+                onChange={result => setPost(curr => curr ? { ...curr, ...result } : curr)}
+              />
+            </footer>
+          </article>
+
+          {/* Sección de Respuestas DEBAJO de la consulta */}
+          <section className="foros-thread-replies">
+            <div className="foros-thread-replies-header">
+              <h2>{post.type === 'QUESTION' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h2>
+            </div>
+
+            <div className="foros-comments-list">
+              {comments.length === 0 ? (
+                <div
+                  className="home-empty home-empty--compact"
+                  style={{
+                    padding: '32px 16px',
+                    background: 'var(--app-surface)',
+                    border: '1px solid var(--app-border)',
+                    borderRadius: '12px',
+                  }}
+                >
+                  <p style={{ margin: 0, color: 'var(--color-muted)' }}>
+                    {post.type === 'QUESTION'
+                      ? 'Todavía no hay respuestas. ¡Sé la primera persona en responder y ayudar!'
+                      : 'Todavía no hay comentarios. ¡Sé la primera persona en comentar!'}
+                  </p>
+                </div>
+              ) : (
+                comments.map(comment => (
+                  <div key={comment.id} className="foros-comment-card">
+                    <div className="foros-comment-card__header">
+                      <div className="foros-author">
+                        <div className="foros-avatar" style={{ width: 34, height: 34, fontSize: '0.825rem' }}>
+                          {comment.author.avatar_url ? (
+                            <img src={comment.author.avatar_url} alt={comment.author.name} />
+                          ) : (
+                            getInitials(comment.author.name)
+                          )}
+                        </div>
+                        <div className="foros-author__info">
+                          <span className="foros-author__name">{comment.author.name}</span>
+                          <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
+                        </div>
+                      </div>
+                    </div>
+                    <p className="foros-comment-card__body">{comment.body}</p>
+                  </div>
+                ))
+              )}
+            </div>
+
+            {/* Formulario para agregar respuesta */}
+            <div className="foros-thread-reply-form">
+              <h3 style={{ margin: '0 0 12px 0', fontSize: '1.1rem', fontWeight: 700 }}>
+                {post.type === 'QUESTION' ? 'Dejá tu respuesta' : 'Dejá tu comentario'}
+              </h3>
+              <form onSubmit={handleCommentSubmit} className="foros-form">
+                <label className="foros-field">
+                  <textarea
+                    className="foros-textarea"
+                    rows={4}
+                    placeholder={
+                      post.type === 'QUESTION'
+                        ? 'Escribí una respuesta clara para ayudar con esta consulta…'
+                        : 'Escribí un comentario constructivo…'
+                    }
+                    value={newComment}
+                    onChange={e => setNewComment(e.target.value)}
+                  />
+                </label>
+                <div className="foros-form-error-slot" aria-live="polite">
+                  {commentError && <p className="inline-error-message" role="alert">{commentError}</p>}
+                </div>
+                <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
+                  <button
+                    type="submit"
+                    className="button save-plan-btn"
+                    disabled={submittingComment || !newComment.trim()}
+                  >
+                    {submittingComment ? 'Enviando…' : 'Publicar respuesta'}
+                  </button>
+                </div>
+              </form>
+            </div>
+          </section>
+        </div>
+      </div>
+    );
+  }
 
   return (
     <div className="home-page foros-page foros-reader-page">
       {toast && <div className="toast-notification toast-notification--success" role="status">{toast}</div>}
-      {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO */}
+      {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO O IMAGEN */}
       <header className="foros-reader-topbar">
         <div className="foros-reader-topbar__left">
           <Link to={backLink} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <HomeIcon name="arrow-left" size={14} /> Volver a {post.subject.code}
           </Link>
           <div className="foros-reader-title-box">
-            <span className="foros-reader-icon">📄</span>
+            <span
+              className={`foros-reader-icon foros-reader-icon--${post.type === 'QUESTION' ? 'blue' : 'green'}`}
+              aria-hidden="true"
+            >
+              <HomeIcon name={post.type === 'QUESTION' ? 'message' : 'file'} size={22} />
+            </span>
             <div>
               <h1>{post.title}</h1>
               <span className="foros-reader-subtitle">
@@ -195,7 +351,7 @@ export default function PostDetailPage() {
               style={{ textDecoration: 'none' }}
             >
               <HomeIcon name="download" size={16} />
-              <span>Descargar PDF</span>
+              <span>{isPdf ? 'Descargar PDF' : isImage ? 'Descargar imagen' : 'Descargar archivo'}</span>
             </a>
           )}
         </div>
@@ -211,7 +367,8 @@ export default function PostDetailPage() {
               className={`foros-preview-tab ${file.id === activeFile?.id ? 'foros-preview-tab--active' : ''}`}
               onClick={() => setActiveFileId(file.id)}
             >
-              📄 {file.file_name}
+              <HomeIcon name="file" size={16} />
+              <span>{file.file_name}</span>
             </button>
           ))}
         </div>
@@ -242,9 +399,9 @@ export default function PostDetailPage() {
 
         {/* COLUMNA DERECHA: SIDEBAR DE VALORACIÓN Y COMENTARIOS */}
         <aside className="foros-reader-sidebar">
-          {/* Valoración / Votos del material */}
+          {/* Valoración / Votos del material o consulta */}
           <section className="foros-sidebar-section">
-            <p className="eyebrow">VALORACIÓN DEL RECURSO</p>
+            <p className="eyebrow">{post.type === 'QUESTION' ? 'VALORACIÓN DE LA CONSULTA' : 'VALORACIÓN DEL RECURSO'}</p>
             <h3>¿Te resultó útil?</h3>
             <div className="foros-post-vote" style={{ borderTop: 'none', paddingTop: 0, marginTop: 8 }}>
               <VoteButtons
@@ -259,10 +416,10 @@ export default function PostDetailPage() {
 
           <hr style={{ border: 'none', borderTop: '1px solid var(--app-border)', margin: '16px 0' }} />
 
-          {/* Lista de Comentarios */}
+          {/* Lista de Comentarios / Respuestas */}
           <section className="foros-sidebar-section">
             <div className="home-panel__header" style={{ padding: 0, marginBottom: 12 }}>
-              <h3>Comentarios ({comments.length})</h3>
+              <h3>{post.type === 'QUESTION' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h3>
             </div>
 
             <div className="foros-comments-list">
@@ -289,11 +446,17 @@ export default function PostDetailPage() {
             {/* Formulario para agregar comentario */}
             <form onSubmit={handleCommentSubmit} className="foros-form" style={{ marginTop: 16 }}>
               <label className="foros-field">
-                <span className="field-label">Dejá tu comentario <span className="opcional-tag">Opcional</span></span>
+                <span className="field-label">
+                  {post.type === 'QUESTION' ? 'Dejá tu respuesta' : 'Dejá tu comentario'} <span className="opcional-tag">Opcional</span>
+                </span>
                 <textarea
                   className="foros-textarea"
                   rows={3}
-                  placeholder="Escribí una respuesta o comentario constructivo…"
+                  placeholder={
+                    post.type === 'QUESTION'
+                      ? 'Escribí una respuesta constructiva para ayudar…'
+                      : 'Escribí una respuesta o comentario constructivo…'
+                  }
                   value={newComment}
                   onChange={e => setNewComment(e.target.value)}
                 />

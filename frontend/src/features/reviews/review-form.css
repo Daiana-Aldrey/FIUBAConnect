@@ -2,8 +2,6 @@
 .reviews-heading--actions > div > p:last-child { margin: 0; color: var(--color-muted); font-size: 14px; }
 .reviews-page .review-primary { background: var(--color-primary); border-color: var(--color-primary); color: #fff; min-height: 46px; padding: 12px 22px; font-size: 13px; }
 .reviews-page .review-primary:hover:not(:disabled) { background: var(--color-accent); border-color: var(--color-accent); color: #fff; }
-.reviews-page .review-add { display: inline-flex; align-items: center; justify-content: center; gap: 8px; flex-shrink: 0; min-height: 50px; border-radius: 10px; box-shadow: 0 4px 12px #143d3020; }
-.review-add > span { font-size: 23px; line-height: 1; }
 .review-dialog { width: min(740px, calc(100vw - 32px)); max-height: calc(100dvh - 40px); box-sizing: border-box; padding: 0; border: 1px solid var(--app-border); border-radius: 18px; background: var(--app-surface); color: var(--color-text); box-shadow: 0 24px 80px #0f302c40; overflow: auto; }
 .review-dialog::backdrop { background: #102c296b; backdrop-filter: blur(3px); }
 .review-dialog-heading { display: flex; align-items: flex-start; justify-content: space-between; gap: 20px; padding: 28px 30px 22px; border-bottom: 1px solid var(--app-border); }

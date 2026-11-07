@@ -19,13 +19,14 @@ public class AcademicEvent {
     @Column(name = "start_time") private LocalTime startTime;
     @Column(name = "end_time") private LocalTime endTime;
     @Column(nullable = false, length = 50) private String category;
+    @Column(nullable = false, length = 200) private String location;
     @Column(name = "created_at", nullable = false, updatable = false) private OffsetDateTime createdAt;
 
     protected AcademicEvent() {}
 
     public static AcademicEvent create(String title, String description, LocalDate startDate,
                                        LocalDate endDate, LocalTime startTime, LocalTime endTime,
-                                       String category) {
+                                       String category, String location) {
         AcademicEvent event = new AcademicEvent();
         event.title = title;
         event.description = description;
@@ -34,6 +35,7 @@ public class AcademicEvent {
         event.startTime = startTime;
         event.endTime = endTime;
         event.category = category;
+        event.location = location;
         event.createdAt = OffsetDateTime.now(ZoneOffset.UTC);
         return event;
     }
@@ -46,4 +48,5 @@ public class AcademicEvent {
     public LocalTime getStartTime() { return startTime; }
     public LocalTime getEndTime() { return endTime; }
     public String getCategory() { return category; }
+    public String getLocation() { return location; }
 }

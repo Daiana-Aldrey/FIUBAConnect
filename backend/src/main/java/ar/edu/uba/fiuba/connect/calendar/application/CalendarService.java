@@ -8,16 +8,30 @@ import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import java.text.Normalizer;
+import java.time.Clock;
 import java.time.LocalDate;
 import java.time.LocalTime;
+import java.time.ZoneId;
+import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 public class CalendarService {
     private static final String DEFAULT_COLOR = "#000000";
+    // Categorías que se listan en "Eventos y oportunidades"
+    public static final Set<String> OPPORTUNITY_CATEGORIES = Set.of("CHARLAS", "TALLERES", "ACTIVIDADES");
+    private static final Comparator<AcademicEvent> CHRONOLOGICAL = Comparator
+            .comparing(AcademicEvent::getStartDate)
+            .thenComparing(AcademicEvent::getStartTime, Comparator.nullsFirst(Comparator.naturalOrder()))
+            .thenComparing(AcademicEvent::getTitle);
     private final AcademicEventRepository academicEvents;
     private final UserEventRepository events;
     private final UserRepository users;
+    private final Clock clock = Clock.system(ZoneId.of("America/Argentina/Buenos_Aires"));
     private final NotificationService notificationService;
 
     public CalendarService(AcademicEventRepository academicEvents, UserEventRepository events,
@@ -43,13 +57,41 @@ public class CalendarService {
                 .map(this::academicResponse).toList();
     }
 
+    /**
+     * Charlas, talleres y actividades que todavía no terminaron, en orden cronológico.
+     * {@code query} busca en título, descripción y lugar sin distinguir mayúsculas ni acentos.
+     */
+    @Transactional(readOnly = true)
+    public List<CalendarDtos.EventResponse> findOpportunities(String query, String category) {
+        String normalizedCategory = category == null || category.isBlank() ? null : category.trim().toUpperCase(Locale.ROOT);
+        if (normalizedCategory != null && !OPPORTUNITY_CATEGORIES.contains(normalizedCategory)) {
+            throw new CalendarException("category", "Categoría inválida");
+        }
+        List<String> terms = query == null ? List.of()
+                : Arrays.stream(normalize(query).split("\\s+")).filter(term -> !term.isEmpty()).toList();
+        return academicEvents.findByCategoryInAndEndDateGreaterThanEqual(
+                        normalizedCategory == null ? OPPORTUNITY_CATEGORIES : Set.of(normalizedCategory),
+                        LocalDate.now(clock)).stream()
+                .filter(event -> {
+                    String haystack = normalize(event.getTitle() + " " + event.getDescription() + " " + event.getLocation());
+                    return terms.stream().allMatch(haystack::contains);
+                })
+                .sorted(CHRONOLOGICAL)
+                .map(this::academicResponse).toList();
+    }
+
+    private static String normalize(String value) {
+        return Normalizer.normalize(value, Normalizer.Form.NFD)
+                .replaceAll("\\p{M}", "").toLowerCase(Locale.ROOT).trim();
+    }
+
     @Transactional
     public CalendarDtos.EventResponse createAcademic(CalendarDtos.AcademicEventRequest request) {
         validateDates(request.startDate(), request.endDate(), request.startTime(), request.endTime());
         AcademicEvent event = academicEvents.save(AcademicEvent.create(
                 request.title().trim(), request.description().trim(), request.startDate(),
                 request.endDate(), request.startTime(), request.endTime(),
-                request.category().trim().toUpperCase()));
+                request.category().trim().toUpperCase(), request.location().trim()));
         return academicResponse(event);
     }
 
@@ -136,13 +178,14 @@ public class CalendarService {
 
     private CalendarDtos.EventResponse academicResponse(AcademicEvent e) {
         return new CalendarDtos.EventResponse(e.getId(), e.getTitle(), e.getDescription(), e.getStartDate(),
-                e.getEndDate(), e.getStartTime(), e.getEndTime(), e.getCategory(), colorFor(e.getCategory()), e.getId());
+                e.getEndDate(), e.getStartTime(), e.getEndTime(), e.getCategory(), colorFor(e.getCategory()), e.getId(), e.getLocation());
     }
 
     private CalendarDtos.EventResponse eventResponse(UserEvent e) {
         return new CalendarDtos.EventResponse(e.getId(), e.getTitle(), e.getDescription(), e.getStartDate(),
                 e.getEndDate(), e.getStartTime(), e.getEndTime(), e.getCategory(), e.getColor(),
-                e.getAcademicEvent() == null ? null : e.getAcademicEvent().getId());
+                e.getAcademicEvent() == null ? null : e.getAcademicEvent().getId(),
+                e.getAcademicEvent() == null ? null : e.getAcademicEvent().getLocation());
     }
 
     private String colorFor(String category) {
@@ -151,6 +194,7 @@ public class CalendarService {
             case "INSCRIPCIONES" -> "#7863b5";
             case "TRAMITES" -> "#9a663f";
             case "CHARLAS" -> "#4479ac";
+            case "TALLERES" -> "#b0731f";
             default -> "#1f5a47";
         };
     }

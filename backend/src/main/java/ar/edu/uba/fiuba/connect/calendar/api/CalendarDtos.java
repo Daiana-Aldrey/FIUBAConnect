@@ -14,7 +14,8 @@ public final class CalendarDtos {
             @NotNull LocalDate endDate,
             LocalTime startTime,
             LocalTime endTime,
-            @NotBlank @Size(max = 50) String category) {}
+            @NotBlank @Size(max = 50) String category,
+            @NotBlank @Size(max = 200) String location) {}
 
     public record AgendaRequest(
             Long academicEventId,
@@ -30,5 +31,5 @@ public final class CalendarDtos {
     public record EventResponse(Long id, String title, String description, LocalDate startDate,
                                 LocalDate endDate, LocalTime startTime, LocalTime endTime,
                                 String category, String color,
-                                Long academicEventId) {}
+                                Long academicEventId, String location) {}
 }

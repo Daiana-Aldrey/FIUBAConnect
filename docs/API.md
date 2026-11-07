@@ -42,6 +42,7 @@ health check son públicas; las rutas de negocio requieren autenticación.
 | `GET` | `/careers/{code}/department` | Sí | Obtener el departamento de una carrera |
 | `GET` | `/departments/{code}` | Sí | Obtener un departamento por código |
 | `GET` | `/academic-events` | Sí | Listar eventos del calendario académico |
+| `GET` | `/academic-events/opportunities` | Sí | Buscar charlas, talleres y actividades activas |
 | `POST` | `/academic-events` | Sí | Crear un evento académico puntual |
 | `GET` | `/agenda` | Sí | Obtener la agenda personal |
 | `POST` | `/agenda` | Sí | Agregar un evento académico o crear uno personal |
@@ -366,13 +367,38 @@ en cada mes correspondiente. `category` filtra por categoría.
     "endDate": "2026-03-07",
     "category": "INSCRIPCIONES",
     "color": "#7863b5",
-    "academicEventId": 1
+    "academicEventId": 1,
+    "location": "Online"
   }
 ]
 ```
 
+`location` es obligatorio en los eventos académicos. Los períodos que se
+gestionan por web (inscripciones, trámites) tienen `"Online"`. En la agenda
+personal, los eventos personales devuelven `location: null`.
+
 El calendario oficial 2026-2027 se carga idempotentemente desde
 `backend/src/seeds/academic_events_2026.json`.
+
+### Buscar eventos y oportunidades
+
+```http
+GET /api/academic-events/opportunities?q=inteligencia%20artificial&category=CHARLAS
+```
+
+Devuelve las charlas, talleres y actividades (`CHARLAS`, `TALLERES`,
+`ACTIVIDADES`) que todavía no terminaron (`endDate >= hoy`), en orden
+cronológico: fecha de inicio, luego hora (los de todo el día primero) y título.
+
+- `q` (opcional): palabras clave. Cada palabra tiene que aparecer en el título,
+  la descripción o el lugar; no distingue mayúsculas ni acentos.
+- `category` (opcional): `CHARLAS`, `TALLERES` o `ACTIVIDADES`.
+
+Respuestas:
+
+- `200 OK`: lista con el mismo formato que `GET /api/academic-events`; vacía si
+  nada coincide.
+- `400 Bad Request`: `category` fuera de las tres permitidas.
 
 ### Crear un evento académico
 
@@ -388,7 +414,8 @@ X-XSRF-TOKEN: <token>
   "description": "Actividad académica puntual",
   "startDate": "2026-04-10",
   "endDate": "2026-04-10",
-  "category": "CHARLAS"
+  "category": "CHARLAS",
+  "location": "Aula Magna, Paseo Colón 850"
 }
 ```
 

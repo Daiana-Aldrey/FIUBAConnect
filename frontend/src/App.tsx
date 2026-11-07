@@ -10,6 +10,7 @@ import RequirePersonalData from './components/RequirePersonalData';
 import RequireSession from './components/RequireSession';
 import AppLayout from './layouts/AppLayout';
 import AgendaPage from './pages/AgendaPage';
+import WorkGroupsPage from './pages/WorkGroupsPage';
 import ConnectionsPage from './pages/ConnectionsPage';
 import ExchangePage from './pages/ExchangePage';
 import { exchangeGateway } from './features/exchange/gateway';
@@ -56,6 +57,7 @@ export default function App() {
           <Route path="/situacion-academica" element={<SituacionAcademicaPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/conexiones" element={<ConnectionsPage />} />
+          <Route path="/conexiones/grupos-de-trabajo" element={<WorkGroupsPage />} />
           <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
           <Route path="/planificador" element={<Planificador />} />
           <Route path="/foros" element={<ForosPage />} />

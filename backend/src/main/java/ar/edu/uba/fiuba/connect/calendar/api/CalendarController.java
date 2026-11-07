@@ -25,6 +25,13 @@ public class CalendarController {
         return service.findAcademicEvents(year, month, category);
     }
 
+    @GetMapping("/academic-events/opportunities")
+    public List<CalendarDtos.EventResponse> opportunities(
+            @RequestParam(required = false) String q,
+            @RequestParam(required = false) String category) {
+        return service.findOpportunities(q, category);
+    }
+
     @PostMapping("/academic-events")
     public ResponseEntity<CalendarDtos.EventResponse> createAcademic(
             @Valid @RequestBody CalendarDtos.AcademicEventRequest request) {

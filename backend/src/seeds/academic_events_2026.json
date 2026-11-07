@@ -3,6 +3,7 @@
     "title": "Período de Clases",
     "description": "Desarrollo del período de clases cuatrimestrales (lunes a sábado según calendario académico FIUBA 2026-2027).",
     "category": "CLASES",
+    "location": "Sedes FIUBA (Paseo Colón 850 y Las Heras 2214)",
     "start_date": "2026-03-09",
     "end_date": "2026-06-27"
   },
@@ -10,6 +11,7 @@
     "title": "Evaluaciones Parciales",
     "description": "Período de evaluaciones parciales de asignaturas.",
     "category": "EXAMENES",
+    "location": "Sedes FIUBA (aula según cada asignatura)",
     "start_date": "2026-05-04",
     "end_date": "2026-05-09"
   },
@@ -17,6 +19,7 @@
     "title": "Evaluaciones Parciales - 1ra. recuperación",
     "description": "Primera fecha de recuperación de evaluaciones parciales.",
     "category": "EXAMENES",
+    "location": "Sedes FIUBA (aula según cada asignatura)",
     "start_date": "2026-06-15",
     "end_date": "2026-06-20"
   },
@@ -24,6 +27,7 @@
     "title": "Evaluaciones Parciales - 2da. recuperación",
     "description": "Segunda fecha de recuperación de evaluaciones parciales.",
     "category": "EXAMENES",
+    "location": "Sedes FIUBA (aula según cada asignatura)",
     "start_date": "2026-06-29",
     "end_date": "2026-07-04"
   },
@@ -31,6 +35,7 @@
     "title": "Período para completar encuestas estudiantiles",
     "description": "Habilitación de encuestas estudiantiles de fin de cursada.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-06-22",
     "end_date": "2026-07-18"
   },
@@ -38,6 +43,7 @@
     "title": "Evaluaciones Integradoras",
     "description": "Mesas de evaluaciones integradoras / finales.",
     "category": "INTEGRADORAS",
+    "location": "Sedes FIUBA (aula según cada asignatura)",
     "start_date": "2026-07-06",
     "end_date": "2026-08-08"
   },
@@ -45,6 +51,7 @@
     "title": "Presentación de Certificados de Trabajo / Discapacidad",
     "description": "Recepción de certificados de trabajo o discapacidad para prioridad de inscripción.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-02-09",
     "end_date": "2026-02-21"
   },
@@ -52,6 +59,7 @@
     "title": "Publicación de oferta horaria de asignaturas para cursar",
     "description": "Consulta de comisiones y horarios disponibles para el cuatrimestre.",
     "category": "INSCRIPCIONES",
+    "location": "Online",
     "start_date": "2026-02-23",
     "end_date": "2026-02-28"
   },
@@ -59,6 +67,7 @@
     "title": "Publicación de Prioridades para Inscripción Asignat. a Cursar",
     "description": "Publicación de turnos y prioridades en SIU Guaraní.",
     "category": "INSCRIPCIONES",
+    "location": "Online",
     "start_date": "2026-02-23",
     "end_date": "2026-02-28"
   },
@@ -66,6 +75,7 @@
     "title": "Inscripción para Cursar Asignaturas",
     "description": "Período de inscripción a materias a través de SIU Guaraní.",
     "category": "INSCRIPCIONES",
+    "location": "Online",
     "start_date": "2026-03-02",
     "end_date": "2026-03-07"
   },
@@ -73,6 +83,7 @@
     "title": "Desinscripción de Asignaturas",
     "description": "Período habilitado para darse de baja de asignaturas inscriptas.",
     "category": "INSCRIPCIONES",
+    "location": "Online",
     "start_date": "2026-03-16",
     "end_date": "2026-03-28"
   },
@@ -80,6 +91,7 @@
     "title": "Inscripción para Evaluaciones Integradoras",
     "description": "Inscripción a mesas de evaluaciones integradoras.",
     "category": "INSCRIPCIONES",
+    "location": "Online",
     "start_date": "2026-06-29",
     "end_date": "2026-08-01"
   },
@@ -87,6 +99,7 @@
     "title": "Admisión de estudiantes del CBC",
     "description": "Período de admisión e ingreso para estudiantes provenientes del CBC.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-02-09",
     "end_date": "2026-03-07"
   },
@@ -94,6 +107,7 @@
     "title": "Periodo postulaciones movilidad academica saliente (sig cuatr)",
     "description": "Postulaciones para programas de intercambio académico para el cuatrimestre siguiente.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-03-16",
     "end_date": "2026-04-25"
   },
@@ -101,6 +115,7 @@
     "title": "Periodo de Solicitud de Prórrogas de Asignaturas Vencidas",
     "description": "Presentación de solicitudes de prórroga de regularidad de cursada.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-03-09",
     "end_date": "2026-05-30"
   },
@@ -108,6 +123,7 @@
     "title": "Período de Solicitud de Excepciones de Correlatividades",
     "description": "Presentación de solicitudes de excepción al régimen de correlatividades.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-02-16",
     "end_date": "2026-02-28"
   },
@@ -115,6 +131,7 @@
     "title": "Recepción de otros trámites (para el cuatrimestre siguiente)",
     "description": "Ventanilla de recepción de trámites académicos generales.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-04-06",
     "end_date": "2026-06-27"
   },
@@ -122,6 +139,7 @@
     "title": "Publicación de oferta horaria de asignaturas de cursos de verano",
     "description": "Publicación de materias y horarios para el Curso de Verano 2027.",
     "category": "CURSOS_VERANO",
+    "location": "Online",
     "start_date": "2026-12-14",
     "end_date": "2026-12-19"
   },
@@ -129,6 +147,7 @@
     "title": "Inscripción para Cursos de Verano 2027",
     "description": "Período de inscripción al Curso de Verano 2027.",
     "category": "CURSOS_VERANO",
+    "location": "Online",
     "start_date": "2026-12-21",
     "end_date": "2026-12-26"
   },
@@ -136,6 +155,7 @@
     "title": "Desinscripción de Cursos de Verano",
     "description": "Baja de asignaturas del Curso de Verano 2027.",
     "category": "CURSOS_VERANO",
+    "location": "Online",
     "start_date": "2027-01-18",
     "end_date": "2027-01-23"
   },
@@ -143,6 +163,7 @@
     "title": "Inicio de los Cursos de Verano",
     "description": "Comienzo de clases del Curso de Verano 2027.",
     "category": "CURSOS_VERANO",
+    "location": "Sedes FIUBA (Paseo Colón 850 y Las Heras 2214)",
     "start_date": "2027-01-18",
     "end_date": "2027-02-27"
   },
@@ -150,6 +171,7 @@
     "title": "Recepción de trámites de simultaneidad entre carreras de FIUBA",
     "description": "Solicitud de simultaneidad de carreras dentro de la facultad.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-02-09",
     "end_date": "2026-02-28"
   },
@@ -157,6 +179,7 @@
     "title": "Periodo para abonar tramite de convalidación para el sig. cuatrim.",
     "description": "Abono de aranceles correspondientes a trámites de convalidación.",
     "category": "TRAMITES",
+    "location": "Online",
     "start_date": "2026-05-04",
     "end_date": "2026-06-27"
   },
@@ -164,6 +187,7 @@
     "title": "Periodo para mesas de examen especiales",
     "description": "Solicitud y desarrollo de mesas de examen especiales.",
     "category": "EXAMENES",
+    "location": "Sedes FIUBA (aula según cada asignatura)",
     "start_date": "2026-04-06",
     "end_date": "2026-06-13"
   },
@@ -171,6 +195,7 @@
     "title": "Charla de Ingresantes",
     "description": "Jornada de bienvenida e introducción para ingresantes a FIUBA.",
     "category": "CHARLAS",
+    "location": "Aula Magna, Paseo Colón 850",
     "start_date": "2026-03-02",
     "end_date": "2026-03-07"
   },
@@ -178,7 +203,94 @@
     "title": "Charla de Bienvenida a estudiantes de movilidad academica",
     "description": "Encuentro de recepción para estudiantes de intercambio académico.",
     "category": "CHARLAS",
+    "location": "Aula Magna, Paseo Colón 850",
     "start_date": "2026-03-02",
     "end_date": "2026-03-07"
+  },
+  {
+    "title": "Charla: IA generativa en la industria",
+    "description": "Profesionales de la industria cuentan cómo aplican modelos de lenguaje e inteligencia artificial en productos reales.",
+    "category": "CHARLAS",
+    "location": "Aula Magna, Paseo Colón 850",
+    "start_date": "2026-11-12",
+    "end_date": "2026-11-12",
+    "start_time": "18:00",
+    "end_time": "20:00"
+  },
+  {
+    "title": "Taller: Git y GitHub desde cero",
+    "description": "Taller práctico de control de versiones: commits, ramas, merge y pull requests. Traer notebook.",
+    "category": "TALLERES",
+    "location": "Laboratorio 3, Las Heras 2214",
+    "start_date": "2026-11-17",
+    "end_date": "2026-11-17",
+    "start_time": "14:00",
+    "end_time": "17:00"
+  },
+  {
+    "title": "Charla: Ética e inteligencia artificial",
+    "description": "Debate abierto sobre sesgos, privacidad y responsabilidad en sistemas de IA.",
+    "category": "CHARLAS",
+    "location": "Aula 402, Las Heras 2214",
+    "start_date": "2026-11-24",
+    "end_date": "2026-11-24",
+    "start_time": "17:00",
+    "end_time": "18:30"
+  },
+  {
+    "title": "Hackathon FIUBA 2026",
+    "description": "Competencia de 48 horas en equipos para desarrollar soluciones de software con impacto social.",
+    "category": "ACTIVIDADES",
+    "location": "Sede Paseo Colón 850",
+    "start_date": "2026-11-27",
+    "end_date": "2026-11-29"
+  },
+  {
+    "title": "Charla: Investigación en IA en FIUBA",
+    "description": "Grupos de investigación presentan sus líneas de trabajo en inteligencia artificial y buscan tesistas.",
+    "category": "CHARLAS",
+    "location": "Laboratorio de Sistemas Inteligentes, Paseo Colón 850",
+    "start_date": "2026-12-02",
+    "end_date": "2026-12-02"
+  },
+  {
+    "title": "Taller: Armado de CV y LinkedIn para IT",
+    "description": "Taller de orientación laboral: cómo presentar proyectos, experiencia y habilidades técnicas.",
+    "category": "TALLERES",
+    "location": "Online",
+    "start_date": "2026-12-03",
+    "end_date": "2026-12-03",
+    "start_time": "19:00",
+    "end_time": "20:30"
+  },
+  {
+    "title": "Feria de Empleo y Pasantías IT",
+    "description": "Empresas del sector tecnológico presentan búsquedas de pasantías y primer empleo para estudiantes.",
+    "category": "ACTIVIDADES",
+    "location": "Hall central, Paseo Colón 850",
+    "start_date": "2026-12-09",
+    "end_date": "2026-12-10",
+    "start_time": "10:00",
+    "end_time": "17:00"
+  },
+  {
+    "title": "Taller: Introducción a Docker",
+    "description": "Contenedores, imágenes y docker compose aplicados a proyectos de la carrera.",
+    "category": "TALLERES",
+    "location": "Laboratorio 1, Paseo Colón 850",
+    "start_date": "2027-02-10",
+    "end_date": "2027-02-10",
+    "start_time": "15:00",
+    "end_time": "18:00"
+  },
+  {
+    "title": "Charla: Ciberseguridad para desarrolladores",
+    "description": "Buenas prácticas de seguridad en aplicaciones web: OWASP Top 10, autenticación y manejo de secretos.",
+    "category": "CHARLAS",
+    "location": "Aula 201, Paseo Colón 850",
+    "start_date": "2027-03-11",
+    "end_date": "2027-03-11",
+    "start_time": "18:30",
+    "end_time": "20:00"
   }
 ]

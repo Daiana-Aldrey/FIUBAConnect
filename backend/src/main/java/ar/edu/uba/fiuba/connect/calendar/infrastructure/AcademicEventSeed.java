@@ -30,8 +30,15 @@ public class AcademicEventSeed implements CommandLineRunner {
                 LocalTime startTime = item.hasNonNull("start_time") ? LocalTime.parse(item.get("start_time").asText()) : null;
                 LocalTime endTime = item.hasNonNull("end_time") ? LocalTime.parse(item.get("end_time").asText()) : null;
                 repository.save(AcademicEvent.create(title, item.path("description").asText(), start, end,
-                        startTime, endTime, item.path("category").asText().toUpperCase()));
+                        startTime, endTime, item.path("category").asText().toUpperCase(),
+                        location(item, title)));
             }
         }
+    }
+
+    private static String location(JsonNode item, String title) {
+        String location = item.path("location").asText("").trim();
+        if (location.isEmpty()) throw new IllegalStateException("El evento \"" + title + "\" no tiene location");
+        return location;
     }
 }

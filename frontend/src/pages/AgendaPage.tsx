@@ -1,10 +1,12 @@
 import { type CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
 import { addAgendaEvent, deleteAgendaEvent, fetchAcademicEvents, fetchAgenda, updateAgendaEvent, type AgendaEvent } from '../api/agenda';
 import HomeIcon from '../components/HomeIcon';
+import OpportunitiesView from '../components/agenda/OpportunitiesView';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/agenda.css';
 
 type View = 'institutional' | 'mine';
+type PageView = 'calendar' | 'opportunities';
 const monthFormatter = new Intl.DateTimeFormat('es-AR', { month: 'long', year: 'numeric' });
 const dateFormatter = new Intl.DateTimeFormat('es-AR', { day: 'numeric', month: 'short', year: 'numeric' });
 const dayFormatter = new Intl.DateTimeFormat('es-AR', { weekday: 'long', day: 'numeric', month: 'long' });
@@ -20,6 +22,7 @@ export default function AgendaPage() {
   const [active, setActive] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [academic, setAcademic] = useState<AgendaEvent[]>([]);
   const [mine, setMine] = useState<AgendaEvent[]>([]);
+  const [pageView, setPageView] = useState<PageView>('calendar');
   const [view, setView] = useState<View>('institutional');
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [hidden, setHidden] = useState<Set<string>>(new Set());
@@ -85,6 +88,14 @@ export default function AgendaPage() {
   const showMessage = (text: string, error = false) => {
     setMessage({ text, error });
   };
+  const toggleAcademicEvent = (event: AgendaEvent) => {
+    if (academicAgendaIds.has(event.id)) {
+      const saved = mine.find(item => item.academicEventId === event.id);
+      if (saved) void deleteAgendaEvent(saved.id).then(() => { showMessage('Evento quitado de tu agenda.'); return load(); }).catch(error => showMessage(error.message, true));
+    } else {
+      void addAgendaEvent({ academicEventId: event.id }).then(() => { showMessage('Evento agregado a tu agenda.'); return load(); }).catch(error => showMessage(error.message, true));
+    }
+  };
   const deleteEvent = (event: AgendaEvent) => {
     void deleteAgendaEvent(event.id).then(() => { showMessage('Evento eliminado.'); return load(); }).catch(error => showMessage(error.message, true));
   };
@@ -93,10 +104,14 @@ export default function AgendaPage() {
     <div className="agenda-page">
       {message && <div className={`toast-notification toast-notification--${message.error ? 'error' : 'success'}`} role={message.error ? 'alert' : 'status'}>{message.text}</div>}
       <header className="agenda-heading">
-        <div><p className="home-eyebrow">Organizá tu cursada</p><h1>Agenda</h1><p>Consultá las fechas académicas y sumá tus propios recordatorios.</p></div>
+        <div><p className="home-eyebrow">Organizá tu cursada</p><h1>Agenda</h1><p>Consultá las fechas académicas, charlas, talleres y actividades, y sumá tus propios recordatorios.</p></div>
         <button className="btn btn--primary" type="button" onClick={() => setModal('personal')}><HomeIcon name="plus" size={16} /> Evento personal</button>
       </header>
-      <div className="agenda-layout">
+      <div className="agenda-tabs agenda-view-switch" role="tablist" aria-label="Vista de la agenda">
+        <button type="button" role="tab" aria-selected={pageView === 'calendar'} onClick={() => setPageView('calendar')}>Calendario</button>
+        <button type="button" role="tab" aria-selected={pageView === 'opportunities'} onClick={() => setPageView('opportunities')}>Eventos y oportunidades</button>
+      </div>
+      {pageView === 'opportunities' ? <OpportunitiesView savedIds={academicAgendaIds} onToggleAgenda={toggleAcademicEvent} onOpen={setModal} /> : <div className="agenda-layout">
         <section className="agenda-calendar panel">
           <header className="agenda-calendar__header">
             <button className="agenda-round-button" type="button" aria-label="Mes anterior" onClick={() => { setSelectedDate(null); setActive(new Date(active.getFullYear(), active.getMonth() - 1, 1)); }}><HomeIcon name="chevron-left" size={16} /></button>
@@ -132,14 +147,7 @@ export default function AgendaPage() {
             {filtered.length === 0 && !loading ? <p className="agenda-empty">No hay eventos para esta vista.</p> : filtered.map(event => <article className="agenda-event-card" key={`${event.academicEventId === null ? 'personal' : 'academic'}-${event.id}`} style={{ borderLeftColor: event.color }}>
               <button type="button" className="agenda-event-card__body" onClick={() => goToEvent(event)}><strong>{event.title}</strong><span>{dateFormatter.format(dateOnly(event.startDate))} — {dateFormatter.format(dateOnly(event.endDate))}</span><span>{timeLabel(event)}</span></button>
               <div className="agenda-event-card__actions">
-                {view !== 'mine' && <button type="button" className="agenda-event-action" aria-label={academicAgendaIds.has(event.id) ? `Quitar ${event.title} de mi agenda` : `Agregar ${event.title}`} onClick={() => {
-                  if (academicAgendaIds.has(event.id)) {
-                    const saved = mine.find(item => item.academicEventId === event.id);
-                    if (saved) void deleteAgendaEvent(saved.id).then(() => { showMessage('Evento quitado de tu agenda.'); return load(); }).catch(error => showMessage(error.message, true));
-                  } else {
-                    void addAgendaEvent({ academicEventId: event.id }).then(() => { showMessage('Evento agregado a tu agenda.'); return load(); }).catch(error => showMessage(error.message, true));
-                  }
-                }}>{academicAgendaIds.has(event.id) ? '−' : <HomeIcon name="plus" size={15} />}</button>}
+                {view !== 'mine' && <button type="button" className="agenda-event-action" aria-label={academicAgendaIds.has(event.id) ? `Quitar ${event.title} de mi agenda` : `Agregar ${event.title}`} onClick={() => toggleAcademicEvent(event)}>{academicAgendaIds.has(event.id) ? '−' : <HomeIcon name="plus" size={15} />}</button>}
                 <button type="button" className="agenda-event-action" aria-pressed={hidden.has(`${event.academicEventId === null ? 'personal' : 'academic'}-${event.id}`)} aria-label={`${hidden.has(`${event.academicEventId === null ? 'personal' : 'academic'}-${event.id}`) ? 'Mostrar' : 'Ocultar'} ${event.title}`} onClick={() => toggleHidden(`${event.academicEventId === null ? 'personal' : 'academic'}-${event.id}`)}><HomeIcon name={hidden.has(`${event.academicEventId === null ? 'personal' : 'academic'}-${event.id}`) ? 'eye-off' : 'eye'} size={15} /></button>
                 {view === 'mine' && event.academicEventId == null && <button type="button" className="agenda-event-action" aria-label={`Editar ${event.title}`} onClick={clickEvent => { clickEvent.stopPropagation(); setEditingEvent(event); setModal(event); }}><HomeIcon name="edit" size={15} /></button>}
                 {view === 'mine' && <button type="button" aria-label={`Eliminar ${event.title}`} onClick={clickEvent => { clickEvent.stopPropagation(); if (event.academicEventId == null) setEventToDelete(event); else deleteEvent(event); }}>×</button>}
@@ -147,7 +155,7 @@ export default function AgendaPage() {
             </article>)}
           </div>
         </aside>
-      </div>
+      </div>}
       {modal && <EventModal key={`${editingEvent ? 'edit' : 'view'}-${modal === 'personal' ? 'new' : modal.id}`} event={modal} editing={editingEvent !== null} selectedDate={selectedDate} close={closeModal} save={async data => { try { if (editingEvent) { await updateAgendaEvent(editingEvent.id, data); showMessage('Evento personal actualizado.'); } else { await addAgendaEvent(data); showMessage('Evento personal guardado.'); } closeModal(); await load(); } catch (error) { showMessage(error instanceof Error ? error.message : 'No se pudo guardar el evento.', true); } }} />}
       {eventToDelete && <div className="agenda-modal-backdrop" role="presentation" onMouseDown={() => setEventToDelete(null)}><div className="agenda-confirmation" role="alertdialog" aria-modal="true" aria-labelledby="delete-event-title" onMouseDown={event => event.stopPropagation()}>
         <h2 id="delete-event-title">¿Eliminar evento?</h2>
@@ -191,6 +199,6 @@ function EventModal({ event, editing = false, selectedDate, close, save }: { eve
   };
   return <div className="agenda-modal-backdrop" role="presentation" onMouseDown={close}><div className="agenda-modal" role="dialog" aria-modal="true" aria-labelledby="agenda-modal-title" onMouseDown={event => event.stopPropagation()}>
     <header><h2 id="agenda-modal-title">{personal ? 'Nuevo evento personal' : editing ? 'Editar evento personal' : event.title}</h2><button type="button" onClick={close} aria-label="Cerrar">×</button></header>
-    {form ? <form onSubmit={submit}><label>Título<input required value={title} onChange={event => setTitle(event.target.value)} /></label><label>Descripción (opcional)<textarea value={description} onChange={event => setDescription(event.target.value)} /></label><div className="agenda-form-row"><label>Desde<input required type="date" max={endDate || undefined} value={startDate} onChange={event => { setStartDate(event.target.value); setDateError(''); }} /></label><label>Hasta<input type="date" min={startDate || undefined} value={endDate} onChange={event => { setEndDate(event.target.value); setDateError(''); }} /></label></div><label className="agenda-checkbox"><input type="checkbox" checked={allDay} onChange={event => { setAllDay(event.target.checked); setDateError(''); }} />Todo el día</label>{!allDay && <div className="agenda-form-row"><label>Hora de inicio<input required type="time" value={startTime} onChange={event => { setStartTime(event.target.value); setDateError(''); }} /></label><label>Hora de fin<input required type="time" value={endTime} onChange={event => { setEndTime(event.target.value); setDateError(''); }} /></label></div>}{dateError && <p className="agenda-form-error" role="alert">{dateError}</p>}<div className="agenda-form-row"><label>Tipo<select required value={category} onChange={event => setCategory(event.target.value)}>{categories.map(value => <option key={value}>{value}</option>)}</select></label><label className="agenda-color-field">Color<input className="agenda-color-input" aria-label="Color del evento" type="color" value={color} onChange={event => setColor(event.target.value)} /></label></div><button className="btn btn--primary" type="submit">{editing ? 'Guardar cambios' : 'Guardar evento'}</button></form> : <div className="agenda-modal__detail"><p>{event.description || 'Sin descripción.'}</p><p><strong>Desde:</strong> {dateFormatter.format(dateOnly(event.startDate))}</p><p><strong>Hasta:</strong> {dateFormatter.format(dateOnly(event.endDate))}</p><p><strong>Horario:</strong> {timeLabel(event)}</p></div>}
+    {form ? <form onSubmit={submit}><label>Título<input required value={title} onChange={event => setTitle(event.target.value)} /></label><label>Descripción (opcional)<textarea value={description} onChange={event => setDescription(event.target.value)} /></label><div className="agenda-form-row"><label>Desde<input required type="date" max={endDate || undefined} value={startDate} onChange={event => { setStartDate(event.target.value); setDateError(''); }} /></label><label>Hasta<input type="date" min={startDate || undefined} value={endDate} onChange={event => { setEndDate(event.target.value); setDateError(''); }} /></label></div><label className="agenda-checkbox"><input type="checkbox" checked={allDay} onChange={event => { setAllDay(event.target.checked); setDateError(''); }} />Todo el día</label>{!allDay && <div className="agenda-form-row"><label>Hora de inicio<input required type="time" value={startTime} onChange={event => { setStartTime(event.target.value); setDateError(''); }} /></label><label>Hora de fin<input required type="time" value={endTime} onChange={event => { setEndTime(event.target.value); setDateError(''); }} /></label></div>}{dateError && <p className="agenda-form-error" role="alert">{dateError}</p>}<div className="agenda-form-row"><label>Tipo<select required value={category} onChange={event => setCategory(event.target.value)}>{categories.map(value => <option key={value}>{value}</option>)}</select></label><label className="agenda-color-field">Color<input className="agenda-color-input" aria-label="Color del evento" type="color" value={color} onChange={event => setColor(event.target.value)} /></label></div><button className="btn btn--primary" type="submit">{editing ? 'Guardar cambios' : 'Guardar evento'}</button></form> : <div className="agenda-modal__detail"><p>{event.description || 'Sin descripción.'}</p><p><strong>Desde:</strong> {dateFormatter.format(dateOnly(event.startDate))}</p><p><strong>Hasta:</strong> {dateFormatter.format(dateOnly(event.endDate))}</p><p><strong>Horario:</strong> {timeLabel(event)}</p>{event.location && <p><strong>Lugar:</strong> {event.location}</p>}</div>}
   </div></div>;
 }

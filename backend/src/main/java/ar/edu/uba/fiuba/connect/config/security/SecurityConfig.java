@@ -71,7 +71,7 @@ public class SecurityConfig {
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/uploads/**",      // Permite acceder a recursos públicos
-                                "/api/storage/**"   // Permite la carga de archivos adjuntos en el visor
+                                "/storage/**"       // Permite la carga de archivos adjuntos en el visor
                         ).permitAll()
                         .anyRequest().authenticated()
                 )

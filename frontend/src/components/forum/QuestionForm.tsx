@@ -52,10 +52,23 @@ export default function QuestionForm({
     preselectedProfessorshipId ? String(preselectedProfessorshipId) : '',
   );
   const [files, setFiles] = useState<File[]>([]);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const [feedback, setFeedback] = useAutoDismiss<string | null>(null);
   const [formError, setFormError] = useState('');
+
+  useEffect(() => {
+    if (postType === 'QUESTION' && files.length > 0 && files[0].type.startsWith('image/')) {
+      const url = URL.createObjectURL(files[0]);
+      setPreviewUrl(url);
+      return () => {
+        URL.revokeObjectURL(url);
+      };
+    } else {
+      setPreviewUrl(null);
+    }
+  }, [files, postType]);
 
   useEffect(() => {
     let cancelled = false;
@@ -116,11 +129,54 @@ export default function QuestionForm({
     };
   }, [preselectedSubjectCode, preselectedProfessorshipId, availableProfessorships]);
 
+  const switchPostType = (newType: 'QUESTION' | 'MATERIAL') => {
+    if (newType !== postType) {
+      setPostType(newType);
+      setFiles([]);
+      setFormError('');
+    }
+  };
+
+  const handleImageChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    setFormError('');
+    if (e.target.files && e.target.files[0]) {
+      const selected = e.target.files[0];
+      const maxBytes = 2 * 1024 * 1024; // 2 MB para fotos en consultas
+
+      if (!selected.type.startsWith('image/') && !selected.name.match(/\.(png|jpe?g|webp)$/i)) {
+        setFormError('Solo se permiten archivos de imagen (.png, .jpg, .jpeg o .webp).');
+        e.target.value = '';
+        return;
+      }
+
+      if (selected.size > maxBytes) {
+        setFormError(
+          `La foto "${selected.name}" supera el tamaño máximo permitido de 2 MB (pesa ${(selected.size / (1024 * 1024)).toFixed(2)} MB).`,
+        );
+        e.target.value = '';
+        return;
+      }
+
+      setFiles([selected]);
+      e.target.value = '';
+    }
+  };
+
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormError('');
     if (e.target.files) {
       const selected = Array.from(e.target.files);
+      const maxBytes = 15 * 1024 * 1024; // 15 MB para documentos de materiales
+      const tooLarge = selected.find(f => f.size > maxBytes);
+      if (tooLarge) {
+        setFormError(
+          `El archivo "${tooLarge.name}" supera el límite máximo de 15 MB (pesa ${(tooLarge.size / (1024 * 1024)).toFixed(2)} MB).`,
+        );
+        e.target.value = '';
+        return;
+      }
       setFiles(prev => [...prev, ...selected]);
+      e.target.value = '';
     }
   };
 
@@ -199,7 +255,7 @@ export default function QuestionForm({
       const createdPost = await res.json();
 
       // Subir cada archivo adjunto a MinIO
-      if (postType === 'MATERIAL' && files.length > 0) {
+      if (files.length > 0) {
         for (const file of files) {
           const formData = new FormData();
           formData.append('file', file);
@@ -214,7 +270,10 @@ export default function QuestionForm({
           });
 
           if (!fileRes.ok) {
-            console.error('Error al subir el archivo adjunto:', file.name);
+            const errData = await fileRes.json().catch(() => null);
+            const msg = errData?.message || `Error al subir el archivo adjunto: ${file.name}`;
+            console.error('Error al subir el archivo adjunto:', file.name, errData);
+            throw new Error(msg);
           }
         }
       }
@@ -247,10 +306,7 @@ export default function QuestionForm({
             type="button"
             className={`interest-card${postType === 'QUESTION' ? ' interest-card--selected' : ''}`}
             aria-pressed={postType === 'QUESTION'}
-            onClick={() => {
-              setPostType('QUESTION');
-              setFormError('');
-            }}
+            onClick={() => switchPostType('QUESTION')}
           >
             <span className="interest-card__icon">
               <ChatIcon />
@@ -264,10 +320,7 @@ export default function QuestionForm({
             type="button"
             className={`interest-card${postType === 'MATERIAL' ? ' interest-card--selected' : ''}`}
             aria-pressed={postType === 'MATERIAL'}
-            onClick={() => {
-              setPostType('MATERIAL');
-              setFormError('');
-            }}
+            onClick={() => switchPostType('MATERIAL')}
           >
             <span className="interest-card__icon">
               <BookIcon />
@@ -428,12 +481,70 @@ export default function QuestionForm({
         />
       </label>
 
+      {/* Campo para Subir Foto en Consultas */}
+      {postType === 'QUESTION' && (
+        <div className="foros-field">
+          <span className="field-label">
+            Adjuntar imagen <span className="opcional-tag">Opcional</span>
+          </span>
+          <p className="field-hint" style={{ fontSize: '0.825rem', color: 'var(--color-muted)', margin: '0 0 8px 0' }}>
+            Podés adjuntar una foto de tu ejercicio o captura del problema (JPG, PNG o WEBP, máx. 2 MB).
+          </p>
+
+          {files.length === 0 ? (
+            <div className="foros-file-dropzone">
+              <input
+                type="file"
+                id="file-upload-question-image"
+                accept="image/png,image/jpeg,image/webp,image/jpg"
+                onChange={handleImageChange}
+                style={{ display: 'none' }}
+              />
+              <label htmlFor="file-upload-question-image" className="foros-btn-upload">
+                <HomeIcon name="plus" size={16} />
+                <span>Seleccionar foto desde tu equipo (máx. 2 MB)</span>
+              </label>
+            </div>
+          ) : (
+            <div className="foros-image-preview-card">
+              <div className="foros-image-preview-info">
+                {previewUrl && (
+                  <img
+                    src={previewUrl}
+                    alt="Vista previa"
+                    className="foros-image-preview-thumb"
+                  />
+                )}
+                <div className="foros-image-preview-details">
+                  <strong className="foros-image-preview-name">{files[0].name}</strong>
+                  <span className="foros-image-preview-size">
+                    {(files[0].size / (1024 * 1024)).toFixed(2)} MB
+                  </span>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => removeFile(0)}
+                className="foros-btn-remove"
+                title="Quitar foto"
+                aria-label="Quitar foto"
+              >
+                <HomeIcon name="x" size={14} />
+              </button>
+            </div>
+          )}
+        </div>
+      )}
+
       {/* Campo para Subir Documentos en Materiales */}
       {postType === 'MATERIAL' && (
         <div className="foros-field">
           <span className="field-label">
             Documentos adjuntos {files.length === 0 && <span className="required-tag">Obligatorio</span>}
           </span>
+          <p className="field-hint" style={{ fontSize: '0.825rem', color: 'var(--color-muted)', margin: '0 0 8px 0' }}>
+            Archivos del recurso (PDF, imágenes, Word o ZIP, máx. 15 MB por archivo).
+          </p>
           <div className="foros-file-dropzone">
             <input
               type="file"
@@ -444,7 +555,8 @@ export default function QuestionForm({
               style={{ display: 'none' }}
             />
             <label htmlFor="file-upload-question-form" className="foros-btn-upload">
-              Seleccionar archivos desde tu equipo
+              <HomeIcon name="plus" size={16} />
+              <span>Seleccionar archivos desde tu equipo (máx. 15 MB)</span>
             </label>
           </div>
 
@@ -452,14 +564,18 @@ export default function QuestionForm({
             <div className="foros-files-preview">
               {files.map((file, idx) => (
                 <div key={idx} className="foros-file-item">
-                  <span> {file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                  <span className="foros-file-item-info">
+                    <HomeIcon name="file" size={16} />
+                    <span>{file.name} ({(file.size / (1024 * 1024)).toFixed(2)} MB)</span>
+                  </span>
                   <button
                     type="button"
                     onClick={() => removeFile(idx)}
                     className="foros-btn-remove"
                     title="Quitar archivo"
+                    aria-label="Quitar archivo"
                   >
-                    ✕
+                    <HomeIcon name="x" size={14} />
                   </button>
                 </div>
               ))}

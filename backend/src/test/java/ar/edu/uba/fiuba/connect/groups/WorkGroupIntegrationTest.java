@@ -155,6 +155,22 @@ class WorkGroupIntegrationTest {
         org.junit.jupiter.api.Assertions.assertEquals(3, db.queryForObject("SELECT member_count FROM work_groups WHERE id=?", Integer.class, group));
     }
 
+    @Test void onlyTheOwnerCanCompleteAndListTheirPublication() throws Exception {
+        long group = openGroup();
+        var owner = oidcLogin().idToken(t -> t.subject("owner"));
+        var other = oidcLogin().idToken(t -> t.subject("outsider"));
+        String url = "/work-groups/" + group + "/complete";
+        mvc.perform(post(url).with(other).with(csrf())).andExpect(status().isNotFound());
+        mvc.perform(post(url).with(owner)).andExpect(status().isForbidden());
+        mvc.perform(post(url).with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(post(url).with(owner).with(csrf())).andExpect(status().isNoContent());
+        mvc.perform(get("/work-groups/mine").with(other)).andExpect(jsonPath("$").isEmpty());
+        mvc.perform(get("/work-groups/mine").with(owner)).andExpect(jsonPath("$[0].id").value(group))
+            .andExpect(jsonPath("$[0].subject").value("Materia de prueba"))
+            .andExpect(jsonPath("$[0].memberCount").value(3));
+        mvc.perform(post("/work-groups/" + group + "/requests").with(other).with(csrf())).andExpect(status().isConflict());
+    }
+
     private long openGroup() throws Exception {
         long subject = subject();
         long section = section(subject, "01", 2026);

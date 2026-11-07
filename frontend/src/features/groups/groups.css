@@ -45,3 +45,33 @@
 .wg-page button.wg-join { min-height: 40px; padding-inline: 18px; font-weight: 700; }
 .wg-page button.wg-join:hover:enabled { background: #10342d; }
 .wg-page button.wg-join:focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
+
+.wg-view-switch {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin-block: 24px;
+  border-bottom: 1px solid var(--app-border);
+}
+.wg-view-switch button {
+  padding: 10px 6px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  border-radius: 0;
+  background: transparent;
+  color: var(--color-muted);
+}
+.wg-view-switch button[aria-pressed="true"] {
+  border-bottom-color: var(--color-accent);
+  color: var(--color-accent);
+  font-weight: 700;
+}
+.wg-card-footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--app-border);
+}

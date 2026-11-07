@@ -1,6 +1,6 @@
 import { csrfHeaders } from '../../api/csrf';
 
-export interface WorkGroup { id: number; memberCount: number; capacity: number; proposal: string; availability?: string; mine: boolean }
+export interface WorkGroup { id: number; memberCount: number; capacity: number; proposal: string; availability?: string; mine: boolean; subject?: string; commission?: string; semester?: number; year?: number }
 export type JoinStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 interface RequestCourse { subject: string; commission: string; professors: string[]; year: number; semester: number }
 export interface JoinRequest { course: RequestCourse; id: number; groupId: number; proposal: string; full: boolean; applicantName: string; status: JoinStatus }
@@ -25,5 +25,6 @@ async function post(path: string, conflict: string, body?: Publication) {
   throw new Error(messages[response.status] ?? 'No pudimos completar la operación. Intentá nuevamente.');
 }
 export const publishGroup = (draft: Publication) => post('', 'No se pudo publicar el grupo.', draft);
+export const completeGroup = (id: number) => post(`/${id}/complete`, 'No pudimos marcar el grupo como completo.');
 export const requestToJoin = (id: number) => post(`/${id}/requests`, 'Ya te postulaste o el grupo no tiene vacantes.');
 export const resolveRequest = (id: number, decision: Decision) => post(`/requests/${id}/${decision}`, 'La solicitud ya fue resuelta o el grupo está completo.');

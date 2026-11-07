@@ -1,5 +1,6 @@
 package ar.edu.uba.fiuba.connect.groups.api;
 
+import ar.edu.uba.fiuba.connect.groups.domain.OwnedPublication;
 import ar.edu.uba.fiuba.connect.groups.application.WorkGroupService;
 
 import jakarta.validation.Valid;
@@ -32,6 +33,17 @@ public class WorkGroupController {
                                           @Valid @RequestBody Publication publication) {
         return groups.publish(user.getSubject(), publication.subjectId(), publication.sectionId(),
             publication.memberCount(), publication.capacity(), publication.proposal(), publication.availability());
+    }
+
+    @PostMapping("/{id}/complete")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    public void complete(@AuthenticationPrincipal OidcUser user, @PathVariable @Positive long id) {
+        groups.complete(user.getSubject(), id);
+    }
+
+    @GetMapping("/mine")
+    public List<OwnedPublication> mine(@AuthenticationPrincipal OidcUser user) {
+        return groups.mine(user.getSubject());
     }
 
     @GetMapping

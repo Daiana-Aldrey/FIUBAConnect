@@ -1,5 +1,6 @@
 package ar.edu.uba.fiuba.connect.groups.application;
 
+import ar.edu.uba.fiuba.connect.groups.domain.OwnedPublication;
 import ar.edu.uba.fiuba.connect.groups.domain.WorkGroup;
 import ar.edu.uba.fiuba.connect.groups.infrastructure.WorkGroupRepository;
 import java.util.List;
@@ -23,6 +24,17 @@ public class WorkGroupService {
         static Group forStudent(WorkGroup group, long studentId) {
             return new Group(group.id(), group.subjectId(), group.sectionId(), group.memberCount(), group.capacity(), group.proposal(),
                 group.availability(), group.isOwnedBy(studentId));
+        }
+    }
+
+    public List<OwnedPublication> mine(String googleId) {
+        return groups.findOwned(access.student(googleId));
+    }
+
+    @Transactional
+    public void complete(String googleId, long groupId) {
+        if (!groups.markComplete(groupId, access.student(googleId))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no disponible para tu usuario");
         }
     }
 

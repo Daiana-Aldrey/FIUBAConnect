@@ -6,19 +6,20 @@ import HomeIcon from '../components/HomeIcon';
 import { useApiResource } from '../hooks/useApiResource';
 import PublishGroupForm, { type GroupDraft } from '../features/groups/PublishGroupForm';
 import RequestInbox from '../features/groups/RequestInbox';
-import { publishGroup, requestToJoin, resolveRequest, statusLabels, type Inbox, type WorkGroup } from '../features/groups/groupsApi';
+import { completeGroup, publishGroup, requestToJoin, resolveRequest, statusLabels, type Inbox, type WorkGroup } from '../features/groups/groupsApi';
 import '../styles/connections.css';
 import '../features/groups/groups.css';
 
 export default function WorkGroupsPage() {
   const [subjectId, setSubject] = useState('');
   const [sectionId, setSection] = useState('');
+  const [mineOnly, setMineOnly] = useState(false);
   const [publishing, setPublishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
-  const groups = useApiResource<WorkGroup[]>(sectionId ? `/api/work-groups?${new URLSearchParams({ subjectId, sectionId })}` : null);
+  const groups = useApiResource<WorkGroup[]>(mineOnly ? '/api/work-groups/mine' : sectionId ? `/api/work-groups?${new URLSearchParams({ subjectId, sectionId })}` : null);
   const inbox = useApiResource<Inbox>('/api/work-groups/requests');
 
   function clearFeedback() { setNotice(''); setError(''); }
@@ -55,23 +56,38 @@ export default function WorkGroupsPage() {
       <p className="connections-intro">Encontrá un grupo para tu cursada o publicá tu propuesta.</p></div>
       <PublishAction disabled={busy} onClick={() => { clearFeedback(); setPublishing(true); }}>Publicar un grupo</PublishAction>
     </header>
-    <GroupCourseFields id="search" subjectId={subjectId} sectionId={sectionId} disabled={filtersLocked}
-      onChange={(subject, section) => { setSubject(subject); setSection(section); clearFeedback(); }} />
+    <div className="wg-view-switch" role="group" aria-label="Filtrar publicaciones">
+      <button aria-pressed={!mineOnly} disabled={filtersLocked} onClick={() => setMineOnly(false)}>Por comisión</button>
+      <button aria-pressed={mineOnly} disabled={filtersLocked} onClick={() => setMineOnly(true)}>Mis publicaciones</button>
+    </div>
+    {!mineOnly && <GroupCourseFields id="search" subjectId={subjectId} sectionId={sectionId} disabled={filtersLocked}
+      onChange={(subject, section) => { setSubject(subject); setSection(section); clearFeedback(); }} />}
     {notice && <p className="wg-notice" role="status">{notice}</p>}
     {!publishing && error && <p className="wg-error" role="alert">{error}</p>}
       {publishing && <PublishGroupForm initialSubject={subjectId} initialSection={sectionId} error={error} busy={busy} onPublish={publish} onCancel={() => { setPublishing(false); clearFeedback(); }} />}
-    <h2>Grupos disponibles</h2>
+    <h2>{mineOnly ? 'Mis publicaciones' : 'Grupos disponibles'}</h2>
     <div className="wg-layout"><div className="wg-results">
-      {!sectionId && <p>Elegí una materia y una comisión para ver sus grupos.</p>}
+      {!mineOnly && !sectionId && <p>Elegí una materia y una comisión para ver sus grupos.</p>}
       <ResourceNotice resource={groups} />
-      {groups.data?.length === 0 && <p className="wg-card">No hay grupos disponibles para esta materia y comisión.</p>}
+      {groups.data?.length === 0 && <p className="wg-card">{mineOnly ? 'Todavía no publicaste ningún grupo.' : 'No hay grupos disponibles para esta materia y comisión.'}</p>}
       {groups.data?.map(group => {
         const sent = inbox.data?.sent.find(request => request.groupId === group.id);
         return <article className="wg-card" key={group.id}><h3>{group.proposal}</h3>
+          {group.subject && <p>{group.subject} · Comisión {group.commission} · {group.semester}C {group.year}</p>}
           <p><strong>{group.memberCount}/{group.capacity} integrantes</strong>{group.memberCount >= group.capacity && ' · Grupo completo'}</p>
           {group.availability && <p><strong>Disponibilidad:</strong> {group.availability}</p>}
-          {group.mine ? <span className="wg-request-badge wg-state--owner">Tu grupo</span> : sent ? <span className={`wg-request-badge wg-state--${sent.status.toLowerCase()}`}>Solicitud {statusLabels[sent.status].toLowerCase()}</span>
-            : group.memberCount >= group.capacity ? null : <button className="wg-primary wg-join" disabled={busy || !inbox.data} onClick={() => void run(() => requestToJoin(group.id), 'Tu solicitud quedó pendiente.')}>Solicitar unirme</button>}
+          <div className="wg-card-footer">
+            {group.mine ? <>
+              <span className="wg-request-badge wg-state--owner">Tu grupo</span>
+              {group.memberCount < group.capacity && <button disabled={busy}
+                onClick={() => void run(() => completeGroup(group.id), 'Tu grupo quedó completo.')}>
+                Marcar como completo
+              </button>}
+            </> : sent ? <span className={`wg-request-badge wg-state--${sent.status.toLowerCase()}`}>
+              Solicitud {statusLabels[sent.status].toLowerCase()}
+            </span> : group.memberCount < group.capacity && <button className="wg-primary wg-join" disabled={busy || !inbox.data}
+              onClick={() => void run(() => requestToJoin(group.id), 'Tu solicitud quedó pendiente.')}>Solicitar unirme</button>}
+          </div>
         </article>;
       })}
     </div><aside className="wg-card wg-inbox"><div className="wg-heading"><h2>Mis solicitudes</h2>

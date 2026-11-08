@@ -1,7 +1,6 @@
 package ar.edu.uba.fiuba.connect.forum.infrastructure;
 
 import ar.edu.uba.fiuba.connect.forum.domain.ContentRating;
-import ar.edu.uba.fiuba.connect.user.domain.User;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -31,11 +30,4 @@ public interface ContentRatingRepository extends JpaRepository<ContentRating, Lo
             String contentType, Long contentId, ContentRating.VoteType voteType);
 
     long countByContentTypeAndContentId(String contentType, Long contentId);
-
-    // Para rate limiting: contar valoraciones de un usuario en ventana de tiempo
-    @Query("""
-        SELECT COUNT(cr) FROM ContentRating cr
-        WHERE cr.user = :user AND cr.createdAt > :since
-        """)
-    long countByUserAndCreatedAtAfter(@Param("user") User user, @Param("since") java.time.OffsetDateTime since);
 }

@@ -1,21 +1,27 @@
 package ar.edu.uba.fiuba.connect.forum.application;
 
+import ar.edu.uba.fiuba.connect.forum.domain.Comment;
 import ar.edu.uba.fiuba.connect.forum.domain.ContentRating;
 import ar.edu.uba.fiuba.connect.forum.domain.Post;
-import ar.edu.uba.fiuba.connect.forum.domain.Comment;
+import ar.edu.uba.fiuba.connect.forum.infrastructure.CommentRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ContentRatingRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.PostRepository;
-import ar.edu.uba.fiuba.connect.forum.infrastructure.CommentRepository;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.server.ResponseStatusException;
 
-import java.time.OffsetDateTime;
+import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Optional;
+import java.util.concurrent.ConcurrentHashMap;
 
 import static org.springframework.http.HttpStatus.*;
 
@@ -30,24 +36,38 @@ public class ContentRatingService {
     private final JdbcTemplate jdbcTemplate;
 
     private final int rateLimitPerMinute;
+    private final Clock clock;
+    private final ConcurrentHashMap<Long, Deque<Instant>> userActionTimestamps = new ConcurrentHashMap<>();
 
+    @Autowired
     public ContentRatingService(ContentRatingRepository ratingRepository,
                                 PostRepository postRepository,
                                 CommentRepository commentRepository,
                                 UserRepository userRepository,
                                 JdbcTemplate jdbcTemplate,
                                 @Value("${app.rating.rate-limit-per-minute:30}") int rateLimitPerMinute) {
+        this(ratingRepository, postRepository, commentRepository, userRepository, jdbcTemplate, rateLimitPerMinute, Clock.systemUTC());
+    }
+
+    public ContentRatingService(ContentRatingRepository ratingRepository,
+                                PostRepository postRepository,
+                                CommentRepository commentRepository,
+                                UserRepository userRepository,
+                                JdbcTemplate jdbcTemplate,
+                                int rateLimitPerMinute,
+                                Clock clock) {
         this.ratingRepository = ratingRepository;
         this.postRepository = postRepository;
         this.commentRepository = commentRepository;
         this.userRepository = userRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.rateLimitPerMinute = rateLimitPerMinute;
+        this.clock = clock;
     }
 
     public RatingResult rateContent(String userGoogleId, RateContentRequest request) {
         User user = requireActiveUser(userGoogleId);
-        checkRateLimit(user);
+        recordAndCheckRateLimit(user.getId());
 
         // Validar tipo de contenido
         if (!isRateableContentType(request.contentType())) {
@@ -94,6 +114,7 @@ public class ContentRatingService {
 
     public RatingResult removeRating(String userGoogleId, String contentType, Long contentId) {
         User user = requireActiveUser(userGoogleId);
+        recordAndCheckRateLimit(user.getId());
 
         if (!isRateableContentType(contentType)) {
             throw new ResponseStatusException(BAD_REQUEST, "Tipo de contenido no valorable");
@@ -134,13 +155,34 @@ public class ContentRatingService {
         );
     }
 
-    private void checkRateLimit(User user) {
+    private void recordAndCheckRateLimit(Long userId) {
         if (rateLimitPerMinute <= 0) return;
-        OffsetDateTime since = OffsetDateTime.now().minusMinutes(1);
-        long count = ratingRepository.countByUserAndCreatedAtAfter(user, since);
-        if (count >= rateLimitPerMinute) {
-            throw new ResponseStatusException(TOO_MANY_REQUESTS, "Demasiadas valoraciones en poco tiempo");
+        Instant now = clock.instant();
+        Instant cutoff = now.minus(1, ChronoUnit.MINUTES);
+
+        if (userActionTimestamps.size() > 1000) {
+            userActionTimestamps.entrySet().removeIf(entry -> {
+                Deque<Instant> q = entry.getValue();
+                return q == null || q.isEmpty() || q.peekLast().isBefore(cutoff);
+            });
         }
+
+        userActionTimestamps.compute(userId, (id, timestamps) -> {
+            if (timestamps == null) {
+                timestamps = new ArrayDeque<>();
+            } else {
+                while (!timestamps.isEmpty() && timestamps.peekFirst().isBefore(cutoff)) {
+                    timestamps.pollFirst();
+                }
+            }
+
+            if (timestamps.size() >= rateLimitPerMinute) {
+                throw new ResponseStatusException(TOO_MANY_REQUESTS, "Demasiadas valoraciones en poco tiempo");
+            }
+
+            timestamps.addLast(now);
+            return timestamps;
+        });
     }
 
     private void validateContentEligible(String contentType, Long contentId) {

@@ -630,3 +630,5 @@ comments (1) ─────< (N) notifications
     (`forum_subjects`, `forum_subject_codes`, `professorships`,
     `professorship_professors`, `topics`, `posts`, `post_links`, `comments`,
     `material_ratings`, `notifications`).
+16. **V15__add_connections_requests_blocks.sql**: Conexiones académicas entre usuarios (`user_connections`), solicitudes (`connection_requests`), bloqueos (`user_blocks`) y cooldowns tras rechazo (`connection_rejection_cooldowns`).
+17. **V16__unified_content_ratings.sql**: Esquema unificado y polimórfico de valoraciones (`content_ratings`, `rateable_content_types`). Migración de votos de `material_ratings` y `comment_ratings`.

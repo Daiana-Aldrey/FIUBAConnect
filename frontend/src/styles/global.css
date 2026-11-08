@@ -114,13 +114,12 @@ body {
   cursor: pointer;
 }
 
-.inline-error-message {
+.inline-error-message,
+.inline-success-message {
   margin: 0;
   padding: 8px 10px;
-  border: 1px solid #fecaca;
+  border: 1px solid;
   border-radius: 6px;
-  color: #991b1b;
-  background: #fef2f2;
   font-size: 14px;
   line-height: 1.4;
   width: 100%;
@@ -133,6 +132,18 @@ body {
   align-items: center;
   box-sizing: border-box;
   width: 100%;
+}
+
+.inline-error-message {
+  border-color: #fecaca;
+  color: #991b1b;
+  background: #fef2f2;
+}
+
+.inline-success-message {
+  border-color: #bbf7d0;
+  color: #166534;
+  background: #f0fdf4;
 }
 
 .forum-field-error-slot {

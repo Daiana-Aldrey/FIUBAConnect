@@ -3,7 +3,8 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
 import VoteButtons from '../components/forum/VoteButtons';
-import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import ReportContent, { type ReportTarget } from '../components/forum/ReportContent';
+import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
 import '../styles/planificador.css';
 import '../styles/foros.css';
@@ -23,6 +24,7 @@ export interface PostFile {
 
 interface CommentItem {
   id: number;
+  can_delete: boolean;
   author: Author;
   body: string;
   created_at: string;
@@ -73,6 +75,7 @@ function getInitials(name: string) {
 
 export default function PostDetailPage() {
   const { postId } = useParams();
+  const [reportTarget, setReportTarget] = useState<ReportTarget | null>(null);
   const [post, setPost] = useState<PostDetail | null>(null);
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [activeFileId, setActiveFileId] = useState<number | null>(null);
@@ -81,10 +84,14 @@ export default function PostDetailPage() {
 
   const [newComment, setNewComment] = useState('');
   const [submittingComment, setSubmittingComment] = useState(false);
-  const [toast, setToast] = useAutoDismiss<string | null>(null);
+  const [success, setSuccess] = useAutoDismiss<ReportTarget | { kind: 'reply' } | null>(
+    null, SUCCESS_TOAST_DURATION,
+  );
   const [commentError, setCommentError] = useState('');
 
   useEffect(() => {
+    setReportTarget(null);
+    setSuccess(null);
     if (!postId) return;
     let cancelled = false;
     setLoading(true);
@@ -118,13 +125,14 @@ export default function PostDetailPage() {
       });
 
     return () => { cancelled = true; };
-  }, [postId]);
+  }, [postId, setSuccess]);
 
   const handleCommentSubmit = async (e: FormEvent) => {
     e.preventDefault();
     if (!post || submittingComment || !newComment.trim()) return;
 
     setSubmittingComment(true);
+    setSuccess(null);
     setCommentError('');
     try {
       const token = readCsrfToken();
@@ -144,7 +152,7 @@ export default function PostDetailPage() {
       setComments(prev => [...prev, created]);
       setPost(prev => (prev ? { ...prev, comments_count: prev.comments_count + 1 } : prev));
       setNewComment('');
-      setToast('Respuesta agregada.');
+      setSuccess({ kind: 'reply' });
     } catch {
       setCommentError('No se pudo enviar tu respuesta.');
     } finally {
@@ -162,12 +170,48 @@ export default function PostDetailPage() {
   const isImage = activeFile?.mime_type?.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(activeFile?.file_name || '');
   const backLink = post.professorship ? `/foros/c/${post.professorship.id}` : `/foros/m/${post.subject.code}`;
 
+  const reportDialog = reportTarget && (
+    <ReportContent
+      target={reportTarget}
+      onClose={() => setReportTarget(null)}
+      onReported={() => {
+        setReportTarget(null);
+        setSuccess(reportTarget);
+      }}
+    />
+  );
+  const reportPostButton = !post.can_mark_outdated && (
+    <button type="button" className="button"
+      onClick={() => setReportTarget({ kind: 'posts', id: post.id })}>
+      Reportar publicación
+    </button>
+  );
+  const reportPostStatus = success?.kind === 'posts' && success.id === post.id && (
+    <p className="inline-success-message" role="status">Reporte enviado.</p>
+  );
+
+  function renderCommentReport(comment: CommentItem) {
+    return (
+      <>
+        {!comment.can_delete && (
+          <button type="button" className="button"
+            onClick={() => setReportTarget({ kind: 'comments', id: comment.id })}>
+            Reportar comentario
+          </button>
+        )}
+        {success?.kind === 'comments' && success.id === comment.id && (
+          <p className="inline-success-message" role="status">Reporte enviado.</p>
+        )}
+      </>
+    );
+  }
+
   // Si la consulta/publicación NO adjuntó archivo ni imagen, se muestra verticalmente
   // con la consulta arriba y las respuestas abajo (sin espacio de iframe vacío al lado).
   if (!hasFiles) {
     return (
       <div className="home-page foros-page">
-        {toast && <div className="toast-notification toast-notification--success" role="status">{toast}</div>}
+        {reportDialog}
 
         <div className="foros-thread-container">
           <Link to={backLink} className="foros-breadcrumb">
@@ -209,9 +253,11 @@ export default function PostDetailPage() {
 
             <div className="foros-thread-body">
               <p>{post.body}</p>
+              {reportPostStatus}
             </div>
 
             <footer className="foros-thread-actions">
+              {reportPostButton}
               <span className="foros-thread-actions-label">
                 {post.type === 'QUESTION' ? '¿Te resultó útil esta consulta?' : '¿Te resultó útil este recurso?'}
               </span>
@@ -267,6 +313,7 @@ export default function PostDetailPage() {
                       </div>
                     </div>
                     <p className="foros-comment-card__body">{comment.body}</p>
+                    {renderCommentReport(comment)}
                   </div>
                 ))
               )}
@@ -293,6 +340,9 @@ export default function PostDetailPage() {
                 </label>
                 <div className="foros-form-error-slot" aria-live="polite">
                   {commentError && <p className="inline-error-message" role="alert">{commentError}</p>}
+                  {success?.kind === 'reply' && (
+                    <p className="inline-success-message" role="status">Respuesta agregada.</p>
+                  )}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
                   <button
@@ -313,7 +363,7 @@ export default function PostDetailPage() {
 
   return (
     <div className="home-page foros-page foros-reader-page">
-      {toast && <div className="toast-notification toast-notification--success" role="status">{toast}</div>}
+      {reportDialog}
       {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO O IMAGEN */}
       <header className="foros-reader-topbar">
         <div className="foros-reader-topbar__left">
@@ -336,11 +386,13 @@ export default function PostDetailPage() {
               {post.body && (
                 <p className="foros-reader-topbar-desc">{post.body}</p>
               )}
+              {reportPostStatus}
             </div>
           </div>
         </div>
 
         <div className="foros-reader-topbar__right">
+          {reportPostButton}
           {activeFile && (
             <a
               href={activeFileUrl}
@@ -439,6 +491,7 @@ export default function PostDetailPage() {
                     <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
                   </div>
                   <p className="foros-comment-card__body">{comment.body}</p>
+                  {renderCommentReport(comment)}
                 </div>
               ))}
             </div>
@@ -463,6 +516,9 @@ export default function PostDetailPage() {
               </label>
               <div className="foros-form-error-slot" aria-live="polite">
                 {commentError && <p className="inline-error-message" role="alert">{commentError}</p>}
+                {success?.kind === 'reply' && (
+                  <p className="inline-success-message" role="status">Respuesta agregada.</p>
+                )}
               </div>
               <button
                 type="submit"

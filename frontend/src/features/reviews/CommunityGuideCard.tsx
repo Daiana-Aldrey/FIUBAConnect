@@ -53,7 +53,6 @@ export default function CommunityGuideCard({ subjectId, sectionId }: { subjectId
     {resource.loading && <p role="status">Consultando la guía comunitaria…</p>}
     {(resource.error || guide?.status === 'unavailable') && <div className="community-guide-notice" role="status"><p>No pudimos consultar la fuente externa. Las reviews de FIUBA Connect siguen disponibles.</p><button type="button" onClick={resource.retry}>Reintentar</button></div>}
     {guide && guide.status !== 'unavailable' && <>
-      {guide.status === 'stale' && <p className="community-guide-notice" role="status">No pudimos actualizar la fuente. Se muestra la última consulta disponible.</p>}
       {messages[guide.matchStatus] && <p className="reviews-muted">{messages[guide.matchStatus]}</p>}
       {guide.general && (guide.general.blocks.length > 0 || (!guide.chair && !guide.chairs?.length)) && <SourceSection content={guide.general} sourceUrl={guide.sourceUrl} />}
       {guide.matchStatus === 'subject_overview' && <p className="reviews-muted">Estos son los apartados de la materia en el documento. Pueden incluir cátedras sin oferta actual registrada.</p>}

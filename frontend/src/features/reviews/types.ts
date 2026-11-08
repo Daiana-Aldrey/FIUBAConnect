@@ -2,7 +2,7 @@ export interface ReviewSubject { id: number; code: string; name: string; career:
 export interface ReviewSection { id: number; code: string; period: Period; professors: string[] }
 export interface Period { year: number; semester: number }
 export interface Review {
-  id: number; author: string; period: Period; rating: number; comment?: string; old: boolean; createdAt: string; mine: boolean;
+  id: number; authorId: number; author: string; period: Period; rating: number; comment?: string; old: boolean; createdAt: string; mine: boolean;
   explanations?: number; workload?: number; material?: number; organization?: number;
 }
 export interface ReviewsResult {

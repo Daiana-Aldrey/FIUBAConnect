@@ -1,0 +1,101 @@
+import { readCsrfToken } from './csrf';
+
+export interface ConnectionRequestDTO {
+  id: number;
+  fromUserId: number;
+  fromUserName: string;
+  toUserId: number;
+  toUserName: string;
+  status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
+  createdAt: string;
+  resolvedAt: string | null;
+}
+
+export interface ConnectionStatusDTO {
+  status: 'NONE' | 'PENDING_SENT' | 'PENDING_RECEIVED' | 'CONNECTED' | 'BLOCKED' | 'COOLDOWN' | 'SELF';
+  requestId: number | null;
+  requestStatus: string | null;
+  requestCreatedAt: string | null;
+}
+
+export interface UserConnectionDTO {
+  id: number;
+  userId: number;
+  userName: string;
+  createdAt: string;
+}
+
+export interface SuggestedMatchDTO {
+  userId: number;
+  name: string;
+  reason: string;
+  commonSubjects: number;
+}
+
+export interface PublicProfileDTO {
+  userId: number;
+  name: string;
+  careerCode: string | null;
+  campus: string | null;
+  shift: string | null;
+  avatarUrl: string | null;
+  subjects: { code: string; name: string; state: string; common: boolean }[];
+  interests: string[];
+}
+
+async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const token = readCsrfToken();
+  const response = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers: {
+      'Accept': 'application/json',
+      ...(token ? { 'X-XSRF-TOKEN': token } : {}),
+      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
+      ...options.headers,
+    },
+  });
+  if (!response.ok) {
+    const err = await response.json().catch(() => ({ message: 'Error' }));
+    throw new Error(err.message || `Error ${response.status}`);
+  }
+  return response.json() as Promise<T>;
+}
+
+export const connectionsApi = {
+  createRequest: (targetUserId: number) =>
+    apiFetch<ConnectionRequestDTO>('/api/connections/requests', {
+      method: 'POST',
+      body: JSON.stringify({ targetUserId }),
+    }),
+
+  getSentRequests: () =>
+    apiFetch<ConnectionRequestDTO[]>('/api/connections/requests/sent'),
+
+  getReceivedRequests: () =>
+    apiFetch<ConnectionRequestDTO[]>('/api/connections/requests/received'),
+
+  getPendingReceivedRequests: () =>
+    apiFetch<ConnectionRequestDTO[]>('/api/connections/requests/pending'),
+
+  acceptRequest: (requestId: number) =>
+    apiFetch<ConnectionRequestDTO>(`/api/connections/requests/${requestId}/accept`, { method: 'PUT' }),
+
+  rejectRequest: (requestId: number) =>
+    apiFetch<ConnectionRequestDTO>(`/api/connections/requests/${requestId}/reject`, { method: 'PUT' }),
+
+  cancelRequest: (requestId: number) =>
+    apiFetch<ConnectionRequestDTO>(`/api/connections/requests/${requestId}`, { method: 'DELETE' }),
+
+  getConnections: () =>
+    apiFetch<UserConnectionDTO[]>('/api/connections/connections'),
+
+  getConnectionStatus: (otherUserId: number) =>
+    apiFetch<ConnectionStatusDTO>(`/api/connections/status/${otherUserId}`),
+
+  getSuggestedMatches: (limit = 20) =>
+    apiFetch<SuggestedMatchDTO[]>(`/api/connections/suggested?limit=${limit}`),
+
+  getPublicProfile: (userId: number) =>
+    apiFetch<PublicProfileDTO>(`/api/connections/profile/${userId}`),
+};

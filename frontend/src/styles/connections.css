@@ -10,4 +10,343 @@
 .connections-card-action { display: flex; align-items: center; gap: 8px; color: var(--color-accent); margin-top: 20px; font-size: 12px; font-weight: 600; }
 .connections-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 22px; color: var(--color-accent); font-size: 12px; text-decoration: none; }
 .connections-back:hover { text-decoration: underline; }
-@media (max-width: 700px) { .connections-card { padding: 20px 16px; gap: 12px; } }
+
+.connections-divider {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  margin: 32px 0;
+  color: var(--color-muted);
+  font-size: 12px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.connections-divider::before,
+.connections-divider::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--app-border);
+}
+
+/* -- CONNECTIONS SECTION -- */
+.connections-section {
+  margin-top: 24px;
+}
+
+.connections-section:first-of-type {
+  margin-top: 24px;
+}
+
+.connections-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0 0 16px;
+  font-size: 1.1rem;
+  font-weight: 700;
+  color: var(--color-text);
+}
+
+/* -- TABS -- */
+.connections-tabs {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--app-border);
+  padding-bottom: 8px;
+}
+
+.connections-tab {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border: 1px solid transparent;
+  border-bottom: none;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  color: var(--color-muted);
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.connections-tab:hover {
+  color: var(--color-text);
+  background: var(--app-surface);
+}
+
+.connections-tab--active {
+  color: var(--color-accent);
+  border-color: var(--app-border);
+  background: var(--app-surface);
+}
+
+.connections-tab-count {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: var(--app-border);
+  color: var(--color-muted);
+  font-size: 11px;
+  font-weight: 700;
+}
+
+.connections-tab--active .connections-tab-count {
+  background: var(--color-accent);
+  color: #fff;
+}
+
+/* -- LIST & CARDS -- */
+.connections-list {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.connections-list .connections-card {
+  flex-direction: row;
+  align-items: center;
+  gap: 16px;
+  min-height: 72px;
+  padding: 12px 16px;
+}
+
+.connections-list .connections-card-header {
+  flex: 1;
+  min-width: 0;
+}
+
+.connections-user-info {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+.connections-user-link { color: inherit; font-size: 13px; font-weight: 700; text-decoration: none; overflow-wrap: anywhere; }
+.connections-user-link:hover { color: var(--color-accent); text-decoration: underline; }
+
+.connections-list .connections-card-actions {
+  flex-shrink: 0;
+  margin-top: 0;
+}
+
+.connections-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-surface);
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.connections-card:hover {
+  border-color: var(--color-accent);
+  box-shadow: 0 2px 8px rgba(124, 58, 237, 0.1);
+}
+
+.connections-card--received { border-left: 3px solid var(--color-accent); }
+.connections-card--sent { border-left: 3px solid var(--color-info, #0ea5e9); }
+.connections-card--connection { border-left: 3px solid var(--color-success, #16a34a); }
+
+.connections-card-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.connections-user {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.connections-avatar {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: rgba(124, 58, 237, 0.14);
+  color: var(--color-accent, #7c3aed);
+  font-weight: 700;
+  font-size: 0.95rem;
+  flex-shrink: 0;
+}
+
+.connections-user strong { font-size: 14px; color: var(--color-text); }
+.connections-meta { font-size: 12px; color: var(--color-muted); }
+
+.connections-status {
+  display: inline-flex;
+  align-items: center;
+  padding: 4px 10px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  flex-shrink: 0;
+}
+
+.connections-status--pending { background: rgba(234, 179, 8, 0.12); color: #ca8a04; }
+.connections-status--accepted { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+.connections-status--rejected { background: rgba(220, 38, 38, 0.12); color: #dc2626; }
+.connections-status--cancelled { background: var(--app-border); color: var(--color-muted); }
+.connections-status--connected { background: rgba(22, 163, 74, 0.12); color: #16a34a; }
+
+.connections-card-meta {
+  display: flex;
+  gap: 16px;
+  font-size: 12px;
+  color: var(--color-muted);
+}
+
+.connections-card-actions {
+  display: flex;
+  gap: 8px;
+  margin-top: 4px;
+}
+
+.connections-loading {
+  text-align: center;
+  padding: 32px;
+  color: var(--color-muted);
+}
+
+.connections-empty {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  padding: 48px 24px;
+  text-align: center;
+  color: var(--color-muted);
+}
+
+.connections-empty h3 { margin: 0; font-size: 16px; color: var(--color-text); }
+.connections-empty p { margin: 0; font-size: 13px; max-width: 280px; }
+
+.connections-error {
+  padding: 12px 16px;
+  margin-bottom: 16px;
+  border-radius: 8px;
+  background: rgba(220, 38, 38, 0.1);
+  color: #dc2626;
+  font-size: 13px;
+}
+
+/* -- SUGGESTED MATCHES -- */
+.suggested-section {
+  margin-top: 8px;
+}
+
+.suggested-carousel {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.suggested-carousel-viewport {
+  flex: 1;
+  overflow: hidden;
+  scroll-behavior: smooth;
+}
+
+.suggested-carousel-track {
+  display: flex;
+  gap: 16px;
+}
+
+.suggested-carousel-track .suggested-card {
+  flex: 0 0 calc((100% - 32px) / 3);
+  box-sizing: border-box;
+}
+
+.suggested-carousel-control {
+  display: grid;
+  place-items: center;
+  width: 36px;
+  height: 36px;
+  flex-shrink: 0;
+  border: 1px solid var(--app-border);
+  border-radius: 50%;
+  background: var(--app-surface);
+  color: var(--color-accent);
+  font-size: 24px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.suggested-carousel-control:hover {
+  border-color: var(--color-accent);
+  background: var(--app-soft-green);
+}
+
+.suggested-card {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 12px;
+  min-height: 250px;
+  padding: 18px;
+  border: 1px solid var(--app-border);
+  border-radius: 12px;
+  background: var(--app-surface);
+  transition: border-color 0.15s ease;
+}
+
+.suggested-card:hover {
+  border-color: var(--color-accent);
+}
+
+.suggested-avatar {
+  display: grid;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  height: 128px;
+  border-radius: 16px;
+  background: rgba(124, 58, 237, 0.14);
+  color: var(--color-accent);
+  font-weight: 700;
+  font-size: 2.4rem;
+  flex-shrink: 0;
+}
+
+.suggested-info {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.suggested-card .btn {
+  width: 100%;
+  margin-top: auto;
+}
+
+.suggested-info strong { font-size: 14px; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggested-reason { font-size: 12px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggested-common { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--color-accent); font-weight: 500; }
+
+@media (max-width: 700px) {
+  .connections-tabs { flex-wrap: wrap; }
+  .connections-list .connections-card { padding: 12px; }
+  .connections-list .connections-card-header { align-items: center; }
+  .connections-list .connections-card-actions { flex-direction: row; }
+  .suggested-carousel-track .suggested-card { flex-basis: 100%; }
+  .connections-status { display: none; }
+}

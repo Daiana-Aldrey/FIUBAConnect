@@ -11,6 +11,6 @@ public final class ReviewsData {
     public record Schedule(String day, String start, String end, String type) {}
     public record Section(String code, Period period, String campus, List<String> professors, List<Schedule> schedules) {}
     public record Summary(long count, Double rating, Double explanations, Double workload, Double material, Double organization) {}
-    public record Review(long id, String author, Period period, int rating, String comment, boolean old, OffsetDateTime createdAt, boolean mine, Integer explanations, Integer workload, Integer material, Integer organization) {}
+    public record Review(long id, long authorId, String author, Period period, int rating, String comment, boolean old, OffsetDateTime createdAt, boolean mine, Integer explanations, Integer workload, Integer material, Integer organization) {}
     public record Result(Section section, Summary summary, List<Review> reviews, int page, int size, int oldAfterSemesters) {}
 }

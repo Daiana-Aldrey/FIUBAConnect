@@ -630,3 +630,6 @@ comments (1) ─────< (N) notifications
     (`forum_subjects`, `forum_subject_codes`, `professorships`,
     `professorship_professors`, `topics`, `posts`, `post_links`, `comments`,
     `material_ratings`, `notifications`).
+16. **V13 - V16**: Eventos académicos y talleres (V13), grupos de trabajo (V14), sistema de notificaciones (V15) y reportes de foros (V16).
+17. **V17__add_connections_requests_blocks.sql**: Conexiones académicas entre usuarios (`user_connections`), solicitudes (`connection_requests`), bloqueos (`user_blocks`) y cooldowns tras rechazo (`connection_rejection_cooldowns`).
+18. **V18__unified_content_ratings.sql**: Esquema unificado y polimórfico de valoraciones (`content_ratings`, `rateable_content_types`). Migración de votos de `material_ratings` y `comment_ratings`.

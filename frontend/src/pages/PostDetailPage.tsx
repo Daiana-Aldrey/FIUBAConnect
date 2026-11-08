@@ -2,7 +2,7 @@ import { readCsrfToken } from '../api/csrf';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
-import VoteButtons from '../components/forum/VoteButtons';
+import RatingButtons from '../components/forum/RatingButtons';
 import ReportContent, { type ReportTarget } from '../components/forum/ReportContent';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
@@ -261,12 +261,17 @@ export default function PostDetailPage() {
               <span className="foros-thread-actions-label">
                 {post.type === 'QUESTION' ? '¿Te resultó útil esta consulta?' : '¿Te resultó útil este recurso?'}
               </span>
-              <VoteButtons
-                endpoint={`/api/forums/posts/${post.id}/rating`}
-                likesCount={post.likes_count}
-                dislikesCount={post.dislikes_count}
-                voteByMe={post.vote_by_me}
-                onChange={result => setPost(curr => curr ? { ...curr, ...result } : curr)}
+              <RatingButtons
+                contentType={post.type === 'MATERIAL' ? 'POST_MATERIAL' : 'POST_QUESTION'}
+                contentId={post.id}
+                initialSummary={{
+                  likes: post.likes_count,
+                  dislikes: post.dislikes_count,
+                  total: post.likes_count + post.dislikes_count,
+                  noRatings: post.likes_count + post.dislikes_count === 0,
+                }}
+                initialVoteByMe={post.vote_by_me}
+                onChange={(summary, voteByMe) => setPost(curr => curr ? { ...curr, likes_count: summary.likes, dislikes_count: summary.dislikes, vote_by_me: voteByMe } : curr)}
               />
             </footer>
           </article>
@@ -313,6 +318,17 @@ export default function PostDetailPage() {
                       </div>
                     </div>
                     <p className="foros-comment-card__body">{comment.body}</p>
+                    <RatingButtons
+                      contentType="COMMENT"
+                      contentId={comment.id}
+                      initialSummary={{
+                        likes: comment.likes_count,
+                        dislikes: comment.dislikes_count,
+                        total: comment.likes_count + comment.dislikes_count,
+                        noRatings: comment.likes_count + comment.dislikes_count === 0,
+                      }}
+                      initialVoteByMe={comment.vote_by_me}
+                    />
                     {renderCommentReport(comment)}
                   </div>
                 ))
@@ -380,7 +396,7 @@ export default function PostDetailPage() {
             <div>
               <h1>{post.title}</h1>
               <span className="foros-reader-subtitle">
-                Publicado el {formatDateTime(post.created_at)} por {post.author.name}
+                Publicado el {formatDateTime(post.created_at)} por <Link to={`/perfil/${post.author.id}`} className="foros-author-link">{post.author.name}</Link>
               </span>
               {/* Descripción ubicada debajo del título */}
               {post.body && (
@@ -456,12 +472,17 @@ export default function PostDetailPage() {
             <p className="eyebrow">{post.type === 'QUESTION' ? 'VALORACIÓN DE LA CONSULTA' : 'VALORACIÓN DEL RECURSO'}</p>
             <h3>¿Te resultó útil?</h3>
             <div className="foros-post-vote" style={{ borderTop: 'none', paddingTop: 0, marginTop: 8 }}>
-              <VoteButtons
-                endpoint={`/api/forums/posts/${post.id}/rating`}
-                likesCount={post.likes_count}
-                dislikesCount={post.dislikes_count}
-                voteByMe={post.vote_by_me}
-                onChange={result => setPost(curr => curr ? { ...curr, ...result } : curr)}
+              <RatingButtons
+                contentType={post.type === 'MATERIAL' ? 'POST_MATERIAL' : 'POST_QUESTION'}
+                contentId={post.id}
+                initialSummary={{
+                  likes: post.likes_count,
+                  dislikes: post.dislikes_count,
+                  total: post.likes_count + post.dislikes_count,
+                  noRatings: post.likes_count + post.dislikes_count === 0,
+                }}
+                initialVoteByMe={post.vote_by_me}
+                onChange={(summary, voteByMe) => setPost(curr => curr ? { ...curr, likes_count: summary.likes, dislikes_count: summary.dislikes, vote_by_me: voteByMe } : curr)}
               />
             </div>
           </section>
@@ -486,11 +507,22 @@ export default function PostDetailPage() {
                           getInitials(comment.author.name)
                         )}
                       </div>
-                      <span className="foros-author__name">{comment.author.name}</span>
+                      <Link to={`/perfil/${comment.author.id}`} className="foros-author__name">{comment.author.name}</Link>
                     </div>
                     <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
                   </div>
                   <p className="foros-comment-card__body">{comment.body}</p>
+                  <RatingButtons
+                    contentType="COMMENT"
+                    contentId={comment.id}
+                    initialSummary={{
+                      likes: comment.likes_count,
+                      dislikes: comment.dislikes_count,
+                      total: comment.likes_count + comment.dislikes_count,
+                      noRatings: comment.likes_count + comment.dislikes_count === 0,
+                    }}
+                    initialVoteByMe={comment.vote_by_me}
+                  />
                   {renderCommentReport(comment)}
                 </div>
               ))}

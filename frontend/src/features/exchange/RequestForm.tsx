@@ -34,13 +34,18 @@ export default function RequestForm({ subjects, requests, onPublish, available, 
     <h2 id="exchange-new">Nueva solicitud</h2>
     <form onSubmit={submit} className="exchange-form" onChange={() => setError('')}>
       <fieldset disabled={!available || busy}>
-      <label htmlFor="exchange-subject">Materia</label>
+      <label htmlFor="exchange-subject">
+        <span className="field-label">Materia {!subjectId && <span className="required-tag">Obligatorio</span>}</span>
+      </label>
       <SubjectSelect id="exchange-subject" value={subjectId} disabled={!available || busy || !subjects.length} required
         placeholder={subjects.length ? 'Seleccioná una materia' : 'Sin materias disponibles'}
         subjects={[...subjects].sort((a,b) => a.name.localeCompare(b.name, 'es')).map(subject => ({ id: subject.id, name: subject.name }))}
         onChange={value => { setSubjectId(value); setCurrentId(''); setDesiredId(''); setError(''); }} />
       {subjectId && <div className="exchange-fields">
-        <div><label htmlFor="exchange-current">Comisión actual</label>
+        <div>
+          <label htmlFor="exchange-current">
+            <span className="field-label">Comisión actual {!currentId && <span className="required-tag">Obligatorio</span>}</span>
+          </label>
           <select id="exchange-current" required disabled={!subjectId} value={currentId} onChange={event => {
             setCurrentId(event.target.value);
             if (event.target.value === desiredId) setDesiredId('');
@@ -49,7 +54,10 @@ export default function RequestForm({ subjects, requests, onPublish, available, 
             {commissions.map(item => <option key={item.id} value={item.id}>{item.id} · {item.schedule}</option>)}
           </select>
         </div>
-        <div><label htmlFor="exchange-desired">Comisión deseada</label>
+        <div>
+          <label htmlFor="exchange-desired">
+            <span className="field-label">Comisión deseada {!desiredId && <span className="required-tag">Obligatorio</span>}</span>
+          </label>
           <select id="exchange-desired" required disabled={!currentId} value={desiredId} onChange={event => setDesiredId(event.target.value)}>
             <option value="">La que buscás</option>
             {commissions.filter(item => item.id !== currentId).map(item => <option key={item.id} value={item.id}>{item.id} · {item.schedule}</option>)}

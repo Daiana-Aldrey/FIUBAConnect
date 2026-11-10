@@ -65,7 +65,7 @@ export default function ReportContent({ target, onClose, onReported }: {
       <h2 id="report-title">{target.kind === 'posts' ? 'Reportar publicación' : 'Reportar comentario'}</h2>
       <form className="foros-form" onSubmit={submit}>
         <label className="foros-field">
-          Motivo
+          <span className="field-label">Motivo {!reason && <span className="required-tag">Obligatorio</span>}</span>
           <span className="foros-select-wrapper">
             <select className="foros-select" required value={reason} disabled={sending}
               onChange={event => { setReason(event.target.value); setError(''); }}>
@@ -78,7 +78,7 @@ export default function ReportContent({ target, onClose, onReported }: {
           </span>
         </label>
         <label className="foros-field">
-          Descripción (opcional)
+          <span className="field-label">Descripción {!description.trim() && <span className="opcional-tag">Opcional</span>}</span>
           <textarea className="foros-textarea" rows={3} maxLength={DESCRIPTION_LIMIT}
             value={description} disabled={sending}
             onChange={event => setDescription(event.target.value)} />

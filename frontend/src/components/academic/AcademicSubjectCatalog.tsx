@@ -482,7 +482,9 @@ function SubjectRow({
 
             <div className="academic-subject-fields">
               <label className="academic-field">
-                Nota (opcional)
+                <span className="field-label">
+                  Nota {!entry?.grade && <span className="opcional-tag">Opcional</span>}
+                </span>
 
                 <input
                   type="number"
@@ -502,7 +504,9 @@ function SubjectRow({
               </label>
 
               <label className="academic-field">
-                Fecha (opcional)
+                <span className="field-label">
+                  Fecha {!entry?.date && <span className="opcional-tag">Opcional</span>}
+                </span>
 
                 <input
                   type="date"

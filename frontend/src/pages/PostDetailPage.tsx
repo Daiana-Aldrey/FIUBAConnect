@@ -532,7 +532,7 @@ export default function PostDetailPage() {
             <form onSubmit={handleCommentSubmit} className="foros-form" style={{ marginTop: 16 }}>
               <label className="foros-field">
                 <span className="field-label">
-                  {post.type === 'QUESTION' ? 'Dejá tu respuesta' : 'Dejá tu comentario'} <span className="opcional-tag">Opcional</span>
+                  {post.type === 'QUESTION' ? 'Dejá tu respuesta' : 'Dejá tu comentario'} {!newComment.trim() && <span className="opcional-tag">Opcional</span>}
                 </span>
                 <textarea
                   className="foros-textarea"

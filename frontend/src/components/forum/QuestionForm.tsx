@@ -485,7 +485,7 @@ export default function QuestionForm({
       {postType === 'QUESTION' && (
         <div className="foros-field">
           <span className="field-label">
-            Adjuntar imagen <span className="opcional-tag">Opcional</span>
+            Adjuntar imagen {files.length === 0 && <span className="opcional-tag">Opcional</span>}
           </span>
           <p className="field-hint" style={{ fontSize: '0.825rem', color: 'var(--color-muted)', margin: '0 0 8px 0' }}>
             Podés adjuntar una foto de tu ejercicio o captura del problema (JPG, PNG o WEBP, máx. 2 MB).

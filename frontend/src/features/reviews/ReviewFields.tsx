@@ -20,7 +20,8 @@ export function ReviewCommentField({ countId, value, onChange, placeholder, publ
   publishingNote?: boolean; countClassName?: string;
 }) {
   return <section className="review-form-section">
-    <label>Tu experiencia en palabras <span className="review-optional">Opcional</span>
+    <label>
+      <span className="field-label">Tu experiencia en palabras {!value.trim() && <span className="opcional-tag">Opcional</span>}</span>
       <textarea name="comment" value={value} onChange={event => onChange(event.target.value)} maxLength={3000} rows={4} placeholder={placeholder} aria-describedby={countId} />
     </label>
     <div className="review-comment-meta"><span id={countId} className={`review-comment-count ${countClassName}`.trim()} aria-live="polite" aria-atomic="true">{value.length}/3000 caracteres</span></div>

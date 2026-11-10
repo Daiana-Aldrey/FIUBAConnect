@@ -29,16 +29,28 @@ export default function PublishGroupForm({ initialSubject, initialSection, busy,
       <button type="button" disabled={busy} onClick={onCancel} aria-label="Cerrar formulario">×</button></header>
     <form className="review-compose" onSubmit={submit}>
       <fieldset className="review-form-body" disabled={busy}>
-        <GroupCourseFields id="publish" subjectId={subject} sectionId={section} disabled={busy}
+        <GroupCourseFields id="publish" subjectId={subject} sectionId={section} disabled={busy} required
           onChange={(id, next) => { setSubject(id); setSection(next); }} />
-        <label>¿Para qué trabajo buscan integrantes?<textarea required value={proposal} onChange={e => setProposal(e.target.value)}
-          placeholder="Por ejemplo, buscamos un integrante para el TP2." /></label>
+        <label>
+          <span className="field-label">¿Para qué trabajo buscan integrantes? {!proposal.trim() && <span className="required-tag">Obligatorio</span>}</span>
+          <textarea required value={proposal} onChange={e => setProposal(e.target.value)}
+            placeholder="Por ejemplo, buscamos un integrante para el TP2." />
+        </label>
         <div className="review-compose-grid">
-          <label>Integrantes actuales, incluyéndote<input type="number" required min={1} step={1} value={current} onChange={e => setCurrent(e.target.value)} /></label>
-          <label>Total de integrantes<input type="number" required min={Math.max(2, members + 1)} step={1} value={total} onChange={e => setTotal(e.target.value)} /></label>
+          <label>
+            <span className="field-label">Integrantes actuales, incluyéndote {!current && <span className="required-tag">Obligatorio</span>}</span>
+            <input type="number" required min={1} step={1} value={current} onChange={e => setCurrent(e.target.value)} />
+          </label>
+          <label>
+            <span className="field-label">Total de integrantes {!total && <span className="required-tag">Obligatorio</span>}</span>
+            <input type="number" required min={Math.max(2, members + 1)} step={1} value={total} onChange={e => setTotal(e.target.value)} />
+          </label>
         </div>
         <p aria-live="polite">{validSize ? `${members}/${capacity} integrantes · ${capacity - members} ${(capacity - members) === 1 ? 'vacante' : 'vacantes'}` : 'Para publicar, el grupo debe tener al menos una vacante.'}</p>
-        <label>Disponibilidad (opcional)<input value={availability} onChange={e => setAvailability(e.target.value)} /></label>
+        <label>
+          <span className="field-label">Disponibilidad {!availability.trim() && <span className="opcional-tag">Opcional</span>}</span>
+          <input value={availability} onChange={e => setAvailability(e.target.value)} />
+        </label>
       </fieldset>
       {error && <p className="review-form-error" role="alert">{error}</p>}
       <footer className="review-compose-footer"><div className="review-compose-actions">

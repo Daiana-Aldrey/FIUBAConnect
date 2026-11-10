@@ -68,7 +68,9 @@ export default function ReviewForm({ onCancel, onPublished }: {
         <section className="review-form-section" aria-labelledby="review-course-title">
           <h3 id="review-course-title">¿Dónde cursaste?</h3>
           <div>
-            <label htmlFor="review-form-subject">Materia <span className="review-required">Obligatorio</span></label>
+            <label htmlFor="review-form-subject">
+              <span className="field-label">Materia {!subjectId && <span className="required-tag">Obligatorio</span>}</span>
+            </label>
             <SubjectSelect id="review-form-subject" required value={subjectId} subjects={(subjects.data ?? []).map(subject => ({ id: String(subject.id), name: subject.name, detail: `${subject.code} · ${subject.career} · ${subject.plan}` }))}
               placeholder={subjects.loading ? 'Cargando materias…' : 'Seleccioná una materia'}
               disabled={saving || subjects.loading || !subjects.data?.length} onChange={value => {
@@ -76,14 +78,16 @@ export default function ReviewForm({ onCancel, onPublished }: {
               }} />
           </div>
           <div className="review-compose-grid">
-            <label>Comisión <span className="review-required">Obligatorio</span>
+            <label>
+              <span className="field-label">Comisión {!sectionId && <span className="required-tag">Obligatorio</span>}</span>
               <select required value={sectionId} disabled={!subjectId || sections.loading || !sections.data?.length} onChange={event => {
                 setSectionId(event.target.value); setPeriodId(''); setError('');
               }}><option value="">{sections.loading ? 'Cargando comisiones…' : 'Seleccioná una comisión'}</option>
                 {sections.data?.map(item => <option key={item.id} value={item.id}>Comisión {item.code} {professorSurname(item.professors)}</option>)}
               </select>
             </label>
-            <label>Período de cursada <span className="review-required">Obligatorio</span>
+            <label>
+              <span className="field-label">Período de cursada {!periodId && <span className="required-tag">Obligatorio</span>}</span>
               <select name="period" required value={periodId} disabled={!sectionId || periods.loading || !periods.data?.length} onChange={event => setPeriodId(event.target.value)}>
                 <option value="">{periods.loading ? 'Cargando períodos…' : 'Seleccioná el período'}</option>
                 {periods.data?.map(item => <option key={item.sectionId} value={item.sectionId}>{periodLabel(item.period)}</option>)}

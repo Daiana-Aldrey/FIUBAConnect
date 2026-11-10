@@ -303,33 +303,65 @@ public class ConnectionService {
     @Transactional(readOnly = true)
     public List<SuggestedMatchDTO> getSuggestedMatches(String userGoogleId, int limit) {
         User user = requireActiveUser(userGoogleId);
-        Integer subjectCount = jdbcTemplate.queryForObject("""
-                SELECT COUNT(*) FROM academic_subject_courses
-                WHERE user_id = ? AND state IN ('IN_PROGRESS', 'COMPLETED')
-                """, Integer.class, user.getId());
-
-        if (subjectCount != null && subjectCount == 0) {
-            return getSuggestionsForUsersWithoutSubjects(user, limit);
-        }
 
         String sql = """
-            SELECT u.id, pd.first_name, pd.last_name,
-                   COUNT(DISTINCT asc2.subject_code) AS common_count,
-                   SUM(CASE
-                       WHEN asc2.state = 'IN_PROGRESS' AND mine.state = 'IN_PROGRESS' THEN 3
-                       ELSE 1
-                   END) AS match_score
+            WITH my_subjects AS (
+                SELECT DISTINCT subject_code, state
+                FROM academic_subject_courses
+                WHERE user_id = ? AND state IN ('IN_PROGRESS', 'COMPLETED')
+            ),
+            my_interests AS (
+                SELECT DISTINCT interest
+                FROM interests
+                WHERE user_id = ?
+            ),
+            my_pref AS (
+                SELECT campus, shift
+                FROM preferences
+                WHERE user_id = ?
+            ),
+            candidate_subjects AS (
+                SELECT c.user_id,
+                       COUNT(DISTINCT c.subject_code) AS common_subjects_count,
+                       SUM(CASE WHEN c.state = 'IN_PROGRESS' AND ms.state = 'IN_PROGRESS' THEN 10 ELSE 4 END) AS subjects_score
+                FROM academic_subject_courses c
+                JOIN my_subjects ms ON ms.subject_code = c.subject_code
+                WHERE c.state IN ('IN_PROGRESS', 'COMPLETED')
+                GROUP BY c.user_id
+            ),
+            candidate_interests AS (
+                SELECT ci.user_id,
+                       COUNT(DISTINCT ci.interest) AS common_interests_count,
+                       STRING_AGG(DISTINCT ci.interest, ',' ORDER BY ci.interest) AS shared_interests
+                FROM interests ci
+                JOIN my_interests mi ON mi.interest = ci.interest
+                GROUP BY ci.user_id
+            )
+            SELECT u.id,
+                   pd.first_name,
+                   pd.last_name,
+                   COALESCE(cs.common_subjects_count, 0) AS common_subjects,
+                   COALESCE(ci.common_interests_count, 0) AS common_interests,
+                   COALESCE(ci.shared_interests, '') AS shared_interests,
+                   (cp.campus IS NOT NULL AND mp.campus IS NOT NULL AND cp.campus = mp.campus) AS same_campus,
+                   (cp.shift IS NOT NULL AND mp.shift IS NOT NULL AND cp.shift = mp.shift) AS same_shift,
+                   cp.campus AS candidate_campus,
+                   cp.shift AS candidate_shift,
+                   (COALESCE(cs.subjects_score, 0)
+                    + (COALESCE(ci.common_interests_count, 0) * 3)
+                    + CASE WHEN cp.campus IS NOT NULL AND mp.campus IS NOT NULL AND cp.campus = mp.campus THEN 2 ELSE 0 END
+                    + CASE WHEN cp.shift IS NOT NULL AND mp.shift IS NOT NULL AND cp.shift = mp.shift THEN 2 ELSE 0 END
+                   ) AS total_score
             FROM users u
             JOIN personal_data pd ON pd.user_id = u.id
-            JOIN academic_subject_courses asc2
-              ON asc2.user_id = u.id
-             AND asc2.state IN ('IN_PROGRESS', 'COMPLETED')
-            JOIN academic_subject_courses mine
-              ON mine.user_id = ?
-             AND mine.subject_code = asc2.subject_code
-             AND mine.state IN ('IN_PROGRESS', 'COMPLETED')
+            LEFT JOIN preferences cp ON cp.user_id = u.id
+            LEFT JOIN my_pref mp ON true
+            LEFT JOIN candidate_subjects cs ON cs.user_id = u.id
+            LEFT JOIN candidate_interests ci ON ci.user_id = u.id
             WHERE u.id <> ?
               AND u.account_status = 'ACTIVE'
+              -- Filtro anidado: DEBE haber afinidad de materias o intereses. Sede y turno no califican solos.
+              AND (COALESCE(cs.common_subjects_count, 0) > 0 OR COALESCE(ci.common_interests_count, 0) > 0)
               AND NOT EXISTS (
                   SELECT 1 FROM user_blocks ub 
                   WHERE (ub.blocker_id = ? AND ub.blocked_id = u.id)
@@ -346,23 +378,69 @@ public class ConnectionService {
                     AND ((cr.from_user_id = ? AND cr.to_user_id = u.id)
                       OR (cr.from_user_id = u.id AND cr.to_user_id = ?))
               )
-            GROUP BY u.id, pd.first_name, pd.last_name
-            ORDER BY match_score DESC, common_count DESC, u.id
+            ORDER BY total_score DESC, common_subjects DESC, common_interests DESC, same_campus DESC, same_shift DESC, u.id
             LIMIT ?
             """;
 
-        return jdbcTemplate.query(sql, (rs, rowNum) -> {
+        List<SuggestedMatchDTO> matches = jdbcTemplate.query(sql, (rs, rowNum) -> {
             String firstName = rs.getString("first_name");
             String lastName = rs.getString("last_name");
             String name = (firstName != null ? firstName : "") + (lastName != null ? " " + lastName : "");
             if (name.trim().isEmpty()) name = "Estudiante";
+
+            int commonSubjects = rs.getInt("common_subjects");
+            int commonInterests = rs.getInt("common_interests");
+            String sharedInterestsRaw = rs.getString("shared_interests");
+            List<String> sharedInterests = (sharedInterestsRaw != null && !sharedInterestsRaw.isBlank())
+                    ? List.of(sharedInterestsRaw.split(","))
+                    : List.of();
+
+            boolean sameCampus = Boolean.TRUE.equals(rs.getObject("same_campus", Boolean.class));
+            boolean sameShift = Boolean.TRUE.equals(rs.getObject("same_shift", Boolean.class));
+            String candidateCampus = rs.getString("candidate_campus");
+            String candidateShift = rs.getString("candidate_shift");
+            int totalScore = rs.getInt("total_score");
+
             return new SuggestedMatchDTO(
-                rs.getLong("id"),
-                name.trim(),
-                rs.getInt("common_count") + " materias en común",
-                rs.getInt("common_count")
+                    rs.getLong("id"),
+                    name.trim(),
+                    buildMatchReason(commonSubjects, commonInterests, sameCampus, sameShift),
+                    commonSubjects,
+                    commonInterests,
+                    sharedInterests,
+                    sameCampus,
+                    sameShift,
+                    candidateCampus,
+                    candidateShift,
+                    totalScore
             );
-        }, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), limit);
+        }, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), limit);
+
+        if (matches.isEmpty()) {
+            return getSuggestionsForUsersWithoutSubjects(user, limit);
+        }
+
+        return matches;
+    }
+
+    private static String buildMatchReason(int commonSubjects, int commonInterests, boolean sameCampus, boolean sameShift) {
+        if (commonSubjects > 0 && commonInterests > 0) {
+            String sLabel = commonSubjects == 1 ? "1 materia" : commonSubjects + " materias";
+            String iLabel = commonInterests == 1 ? "1 interés" : commonInterests + " intereses";
+            return sLabel + " y " + iLabel + " en común";
+        } else if (commonSubjects > 0) {
+            return commonSubjects == 1 ? "1 materia en común" : commonSubjects + " materias en común";
+        } else if (commonInterests > 0) {
+            return commonInterests == 1 ? "1 interés en común" : commonInterests + " intereses en común";
+        } else if (sameCampus && sameShift) {
+            return "Misma sede y turno";
+        } else if (sameCampus) {
+            return "Misma sede";
+        } else if (sameShift) {
+            return "Mismo turno";
+        } else {
+            return "Sugerencia por carrera";
+        }
     }
 
     private List<SuggestedMatchDTO> getSuggestionsForUsersWithoutSubjects(User user, int limit) {
@@ -371,16 +449,19 @@ public class ConnectionService {
                 """, String.class, user.getId());
         String sql = """
             SELECT u.id, pd.first_name, pd.last_name,
-                   CASE WHEN pd.career_code = ? THEN 1 ELSE 0 END AS career_match
+                   cp.campus AS candidate_campus, cp.shift AS candidate_shift,
+                   (cp.campus IS NOT NULL AND mp.campus IS NOT NULL AND cp.campus = mp.campus) AS same_campus,
+                   (cp.shift IS NOT NULL AND mp.shift IS NOT NULL AND cp.shift = mp.shift) AS same_shift,
+                   (CASE WHEN pd.career_code = ? THEN 5 ELSE 1 END
+                    + CASE WHEN cp.campus IS NOT NULL AND mp.campus IS NOT NULL AND cp.campus = mp.campus THEN 2 ELSE 0 END
+                    + CASE WHEN cp.shift IS NOT NULL AND mp.shift IS NOT NULL AND cp.shift = mp.shift THEN 2 ELSE 0 END
+                   ) AS fallback_score
             FROM users u
             JOIN personal_data pd ON pd.user_id = u.id
+            LEFT JOIN preferences cp ON cp.user_id = u.id
+            LEFT JOIN preferences mp ON mp.user_id = ?
             WHERE u.id <> ?
               AND u.account_status = 'ACTIVE'
-              AND NOT EXISTS (
-                  SELECT 1 FROM academic_subject_courses asc2
-                  WHERE asc2.user_id = u.id
-                    AND asc2.state IN ('IN_PROGRESS', 'COMPLETED')
-              )
               AND NOT EXISTS (
                   SELECT 1 FROM user_blocks ub
                   WHERE (ub.blocker_id = ? AND ub.blocked_id = u.id)
@@ -397,7 +478,7 @@ public class ConnectionService {
                     AND ((cr.from_user_id = ? AND cr.to_user_id = u.id)
                       OR (cr.from_user_id = u.id AND cr.to_user_id = ?))
               )
-            ORDER BY career_match DESC, u.id
+            ORDER BY fallback_score DESC, same_campus DESC, same_shift DESC, u.id
             LIMIT ?
             """;
 
@@ -406,8 +487,36 @@ public class ConnectionService {
             String lastName = rs.getString("last_name");
             String name = (firstName != null ? firstName : "") + (lastName != null ? " " + lastName : "");
             if (name.trim().isEmpty()) name = "Estudiante";
-            return new SuggestedMatchDTO(rs.getLong("id"), name.trim(), "Sin materias registradas", 0);
-        }, careerCode, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(),
+
+            boolean sameCampus = Boolean.TRUE.equals(rs.getObject("same_campus", Boolean.class));
+            boolean sameShift = Boolean.TRUE.equals(rs.getObject("same_shift", Boolean.class));
+            String candidateCampus = rs.getString("candidate_campus");
+            String candidateShift = rs.getString("candidate_shift");
+            int fallbackScore = rs.getInt("fallback_score");
+
+            String reason = "Sugerencia por carrera";
+            if (sameCampus && sameShift) {
+                reason = "Misma carrera, sede y turno";
+            } else if (sameCampus) {
+                reason = "Misma carrera y sede";
+            } else if (sameShift) {
+                reason = "Misma carrera y turno";
+            }
+
+            return new SuggestedMatchDTO(
+                    rs.getLong("id"),
+                    name.trim(),
+                    reason,
+                    0,
+                    0,
+                    List.of(),
+                    sameCampus,
+                    sameShift,
+                    candidateCampus,
+                    candidateShift,
+                    fallbackScore
+            );
+        }, careerCode, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(),
                 user.getId(), user.getId(), limit);
     }
 
@@ -515,8 +624,27 @@ public class ConnectionService {
             Long userId,
             String name,
             String reason,
-            int commonSubjects
-    ) {}
+            int commonSubjects,
+            int commonInterests,
+            List<String> sharedInterests,
+            boolean sameCampus,
+            boolean sameShift,
+            String campus,
+            String shift,
+            int matchScore
+    ) {
+        public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests, boolean sameCampus, boolean sameShift, String campus, String shift) {
+            this(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, 0);
+        }
+
+        public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests) {
+            this(userId, name, reason, commonSubjects, commonInterests, sharedInterests, false, false, null, null, 0);
+        }
+
+        public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects) {
+            this(userId, name, reason, commonSubjects, 0, List.of(), false, false, null, null, 0);
+        }
+    }
 
     public record PublicProfileDTO(
             Long userId,

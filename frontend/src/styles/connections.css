@@ -340,7 +340,31 @@
 
 .suggested-info strong { font-size: 14px; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .suggested-reason { font-size: 12px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggested-badges {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  margin-top: 2px;
+}
 .suggested-common { display: inline-flex; align-items: center; gap: 4px; font-size: 11px; color: var(--color-accent); font-weight: 500; }
+.suggested-common--interests { color: var(--color-success, #16a34a); }
+.suggested-common--preference { color: var(--color-info, #0ea5e9); }
+.suggested-tags {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  margin-top: 4px;
+}
+.suggested-tag {
+  display: inline-block;
+  padding: 2px 6px;
+  border-radius: 4px;
+  background: rgba(124, 58, 237, 0.08);
+  color: var(--color-accent, #7c3aed);
+  font-size: 11px;
+  font-weight: 500;
+  line-height: 1.2;
+}
 
 @media (max-width: 700px) {
   .connections-tabs { flex-wrap: wrap; }

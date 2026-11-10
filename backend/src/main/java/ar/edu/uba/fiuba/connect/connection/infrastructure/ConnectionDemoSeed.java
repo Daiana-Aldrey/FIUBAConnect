@@ -14,16 +14,16 @@ import java.util.List;
 public class ConnectionDemoSeed implements CommandLineRunner {
 
     private static final List<DemoUser> USERS = List.of(
-            new DemoUser("seed-connection-1", "Lucía", "Martínez"),
-            new DemoUser("seed-connection-2", "Santiago", "Pérez"),
-            new DemoUser("seed-connection-3", "Camila", "Rossi"),
-            new DemoUser("seed-connection-4", "Bruno", "Gómez"),
-            new DemoUser("seed-connection-5", "Valentina", "Sosa"),
-            new DemoUser("seed-connection-6", "Mateo", "Fernández"),
-            new DemoUser("seed-connection-7", "Sofía", "Díaz"),
-            new DemoUser("seed-connection-8", "Joaquín", "López"),
-            new DemoUser("seed-connection-9", "Martina", "Acosta"),
-            new DemoUser("seed-connection-10", "Nicolás", "Herrera")
+            new DemoUser("seed-connection-1", "Lucía", "Martínez", List.of("DESARROLLO", "PROYECTOS", "INVESTIGACION"), "PASEO_COLON", "NOCHE"),
+            new DemoUser("seed-connection-2", "Santiago", "Pérez", List.of("DESARROLLO", "IDIOMAS"), "PASEO_COLON", "NOCHE"),
+            new DemoUser("seed-connection-3", "Camila", "Rossi", List.of("PROYECTOS", "EMPRENDIMIENTOS", "DEPORTES"), "LAS_HERAS", "MANANA"),
+            new DemoUser("seed-connection-4", "Bruno", "Gómez", List.of("DESARROLLO", "INVESTIGACION"), "PASEO_COLON", "TARDE"),
+            new DemoUser("seed-connection-5", "Valentina", "Sosa", List.of("TUTORIAS", "CULTURA", "IDIOMAS"), "LAS_HERAS", "TARDE"),
+            new DemoUser("seed-connection-6", "Mateo", "Fernández", List.of("DEPORTES", "PROYECTOS"), "PASEO_COLON", "MANANA"),
+            new DemoUser("seed-connection-7", "Sofía", "Díaz", List.of("DESARROLLO", "EMPRENDIMIENTOS", "PROYECTOS"), "PASEO_COLON", "NOCHE"),
+            new DemoUser("seed-connection-8", "Joaquín", "López", List.of("INVESTIGACION", "TUTORIAS"), "LAS_HERAS", "MANANA"),
+            new DemoUser("seed-connection-9", "Martina", "Acosta", List.of("IDIOMAS", "CULTURA", "DESARROLLO"), "PASEO_COLON", "TARDE"),
+            new DemoUser("seed-connection-10", "Nicolás", "Herrera", List.of("EMPRENDIMIENTOS", "DEPORTES"), "LAS_HERAS", "NOCHE")
     );
 
     private final JdbcTemplate db;
@@ -73,8 +73,23 @@ public class ConnectionDemoSeed implements CommandLineRunner {
                           AND code = subject_code
                     )
                     """, userId);
+            db.update("DELETE FROM interests WHERE user_id = ?", userId);
+            for (String interest : demoUser.interests()) {
+                db.update("""
+                        INSERT INTO interests (user_id, interest)
+                        VALUES (?, ?)
+                        ON CONFLICT (user_id, interest) DO NOTHING
+                        """, userId, interest);
+            }
+
+            db.update("DELETE FROM preferences WHERE user_id = ?", userId);
+            db.update("""
+                    INSERT INTO preferences (user_id, campus, shift)
+                    VALUES (?, ?, ?)
+                    ON CONFLICT (user_id) DO UPDATE SET campus = EXCLUDED.campus, shift = EXCLUDED.shift
+                    """, userId, demoUser.campus(), demoUser.shift());
         }
     }
 
-    private record DemoUser(String googleId, String firstName, String lastName) {}
+    private record DemoUser(String googleId, String firstName, String lastName, List<String> interests, String campus, String shift) {}
 }

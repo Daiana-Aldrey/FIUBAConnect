@@ -30,6 +30,13 @@ export interface SuggestedMatchDTO {
   name: string;
   reason: string;
   commonSubjects: number;
+  commonInterests?: number;
+  sharedInterests?: string[];
+  sameCampus?: boolean;
+  sameShift?: boolean;
+  campus?: string | null;
+  shift?: string | null;
+  matchScore?: number;
 }
 
 export interface PublicProfileDTO {

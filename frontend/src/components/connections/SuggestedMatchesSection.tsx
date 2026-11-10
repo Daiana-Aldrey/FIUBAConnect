@@ -4,6 +4,28 @@ import { Link } from 'react-router-dom';
 import { connectionsApi, type SuggestedMatchDTO, type ConnectionStatusDTO } from '../../api/connections';
 import '../../styles/connections.css';
 
+const interestLabels: Record<string, string> = {
+  DEPORTES: 'Deportes',
+  PROYECTOS: 'Proyectos',
+  TUTORIAS: 'Tutorías',
+  DESARROLLO: 'Desarrollo',
+  INVESTIGACION: 'Investigación',
+  CULTURA: 'Cultura',
+  EMPRENDIMIENTOS: 'Emprendimientos',
+  IDIOMAS: 'Idiomas',
+};
+
+const campusLabels: Record<string, string> = {
+  PASEO_COLON: 'Paseo Colón',
+  LAS_HERAS: 'Las Heras',
+};
+
+const shiftLabels: Record<string, string> = {
+  MANANA: 'Mañana',
+  TARDE: 'Tarde',
+  NOCHE: 'Noche',
+};
+
 interface SuggestedMatchesSectionProps {
   refreshKey: number;
   onRequestChanged: () => void;
@@ -98,7 +120,7 @@ export default function SuggestedMatchesSection({ refreshKey, onRequestChanged }
           <div className="connections-empty">
             <HomeIcon name="people" size={32} />
             <h3>No hay matches sugeridos</h3>
-            <p>Los matches se basan en materias que cursás o aprobaste en común.</p>
+            <p>Los matches se basan en materias cursadas o aprobadas, intereses académicos y preferencias de sede y turno en común.</p>
           </div>
         )}
       </section>
@@ -134,11 +156,40 @@ export default function SuggestedMatchesSection({ refreshKey, onRequestChanged }
                 <div className="suggested-info">
                   <strong>{match.name}</strong>
                   <span className="suggested-reason">{match.reason}</span>
-                  {match.commonSubjects > 0 && (
-                    <span className="suggested-common">
-                      <HomeIcon name="book" size={12} />
-                      {match.commonSubjects} materias en común
-                    </span>
+                  <div className="suggested-badges">
+                    {match.commonSubjects > 0 && (
+                      <span className="suggested-common">
+                        <HomeIcon name="book" size={12} />
+                        {match.commonSubjects} {match.commonSubjects === 1 ? 'materia' : 'materias'} en común
+                      </span>
+                    )}
+                    {Boolean(match.commonInterests && match.commonInterests > 0) && (
+                      <span className="suggested-common suggested-common--interests">
+                        <HomeIcon name="sparkle" size={12} />
+                        {match.commonInterests} {match.commonInterests === 1 ? 'interés' : 'intereses'} en común
+                      </span>
+                    )}
+                    {Boolean(match.sameCampus) && (
+                      <span className="suggested-common suggested-common--preference">
+                        <HomeIcon name="campus" size={12} />
+                        Misma sede{match.campus ? ` (${campusLabels[match.campus] ?? match.campus})` : ''}
+                      </span>
+                    )}
+                    {Boolean(match.sameShift) && (
+                      <span className="suggested-common suggested-common--preference">
+                        <HomeIcon name="clock" size={12} />
+                        Mismo turno{match.shift ? ` (${shiftLabels[match.shift] ?? match.shift})` : ''}
+                      </span>
+                    )}
+                  </div>
+                  {match.sharedInterests && match.sharedInterests.length > 0 && (
+                    <div className="suggested-tags" aria-label="Intereses compartidos">
+                      {match.sharedInterests.map(interest => (
+                        <span key={interest} className="suggested-tag">
+                          {interestLabels[interest] ?? interest}
+                        </span>
+                      ))}
+                    </div>
                   )}
                 </div>
               </Link>

@@ -54,7 +54,7 @@ export default function PublicProfilePage() {
 
   return (
     <section className="public-profile-page" aria-labelledby="public-profile-title">
-      <Link className="connections-back" to="/conexiones">← Volver a conexiones</Link>
+      <Link className="connections-back" to="/conexiones"><HomeIcon name="chevron-left" size={16} />Volver a conexiones</Link>
       <header className="public-profile-hero">
         <div className="public-profile-avatar">
           {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" /> : profile.name.charAt(0).toUpperCase()}

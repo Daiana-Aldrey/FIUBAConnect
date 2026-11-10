@@ -56,6 +56,17 @@
 .review-comment { margin: 12px 0 0; font-size: 12px; line-height: 1.8; white-space: pre-wrap; overflow-wrap: anywhere; }
 .review-entry--old { border-style: dashed; background: #fbfaf6; }
 .review-old-badge { display: inline-block; padding: 3px 7px; margin: 12px 0 0; border-radius: 4px; border: 1px solid #dcc9a2; background: #fcf5e6; color: #70501e; font-size: 10px; font-weight: 600; }
+.reviews-old-group { margin-top: 20px; border: 1px solid var(--app-border); border-radius: 10px; background: var(--app-surface); overflow: hidden; }
+.reviews-old-group > summary { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 14px 16px; background: var(--app-soft-green); cursor: pointer; font-weight: 600; font-size: 13px; color: var(--color-primary); list-style: none; }
+.reviews-old-group > summary::-webkit-details-marker { display: none; }
+.reviews-old-group > summary:focus-visible { outline: 2px solid var(--color-accent); outline-offset: -2px; }
+.reviews-old-summary-text { display: grid; gap: 2px; }
+.reviews-old-summary-hint { font-size: 11px; font-weight: 400; color: var(--color-muted); }
+.reviews-old-count { display: inline-flex; align-items: center; gap: 6px; padding: 4px 10px; border-radius: 999px; background: var(--app-surface); border: 1px solid var(--app-border); color: var(--color-primary); font-size: 11px; font-weight: 600; white-space: nowrap; }
+.reviews-old-count::after { content: '▾'; font-size: 12px; transition: transform .15s ease; }
+.reviews-old-group[open] .reviews-old-count::after { transform: rotate(180deg); }
+.reviews-old-content { padding: 16px; border-top: 1px solid var(--app-border); }
+.reviews-old-content > .reviews-list { margin-top: 0; }
 .reviews-age-note { margin: 20px 0 0; border-top: 1px solid var(--app-border); padding-top: 14px; font-size: 10px; line-height: 1.8; color: var(--color-muted); }
 .reviews-pagination { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 20px; font-size: 11px; }
 .reviews-welcome { display: grid; justify-items: center; padding: 48px 24px; text-align: center; }

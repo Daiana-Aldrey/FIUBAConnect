@@ -59,6 +59,9 @@ class ReviewsIntegrationTest {
             .andExpect(jsonPath("$.reviews.length()").value(1))
             .andExpect(jsonPath("$.reviews[0].comment").value("Actual"))
             .andExpect(jsonPath("$.reviews[0].author").value("NombrePrivado A."))
+            .andExpect(jsonPath("$.oldReviews.length()").value(1))
+            .andExpect(jsonPath("$.oldReviews[0].comment").value("Anterior"))
+            .andExpect(jsonPath("$.oldReviews[0].old").value(true))
             .andExpect(jsonPath("$.official").doesNotExist())
             .andExpect(content().string(org.hamcrest.Matchers.not(org.hamcrest.Matchers.containsString("private@"))));
         mvc.perform(get("/reviews").param("subjectId", "" + subject).param("sectionId", "" + old).param("page", "1").param("size", "1").with(oidcLogin()))

@@ -214,8 +214,8 @@ export default function PostDetailPage() {
         {reportDialog}
 
         <div className="foros-thread-container">
-          <Link to={backLink} className="foros-breadcrumb">
-            ← Volver a {post.subject.code}
+          <Link to={backLink} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
+            <HomeIcon name="arrow-left" size={14} /> Volver a {post.subject.code}
           </Link>
 
           {/* Tarjeta Principal de la Consulta / Publicación */}

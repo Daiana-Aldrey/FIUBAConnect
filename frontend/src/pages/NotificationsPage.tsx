@@ -2,6 +2,7 @@ import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { csrfHeaders } from '../api/csrf';
 import HomeIcon, { type HomeIconName } from '../components/HomeIcon';
+import { useAutoDismiss, SUCCESS_TOAST_DURATION } from '../hooks/useAutoDismiss';
 import '../styles/notifications.css';
 
 export interface ActorDto {
@@ -175,7 +176,8 @@ export default function NotificationsPage() {
     followedContentEnabled: true,
     academicRemindersEnabled: true,
   });
-  const [prefsFeedback, setPrefsFeedback] = useState<string | null>(null);
+  const [prefsSuccess, setPrefsSuccess] = useAutoDismiss<string | null>(null, SUCCESS_TOAST_DURATION);
+  const [prefsError, setPrefsError] = useState<string | null>(null);
   const [showConfirmDeleteAll, setShowConfirmDeleteAll] = useState(false);
   const navigate = useNavigate();
 
@@ -304,7 +306,8 @@ export default function NotificationsPage() {
   };
 
   const savePreferences = async () => {
-    setPrefsFeedback(null);
+    setPrefsError(null);
+    setPrefsSuccess(null);
     try {
       const res = await fetch('/api/notifications/preferences', {
         method: 'PUT',
@@ -318,11 +321,12 @@ export default function NotificationsPage() {
       if (res.ok) {
         const updated = await res.json();
         setPrefs(updated);
-        setPrefsFeedback('Preferencias guardadas correctamente.');
-        setTimeout(() => setPrefsFeedback(null), 3500);
+        setPrefsSuccess('Preferencias guardadas correctamente.');
+      } else {
+        setPrefsError('No se pudieron guardar las preferencias.');
       }
     } catch {
-      setPrefsFeedback('No se pudieron guardar las preferencias.');
+      setPrefsError('No se pudieron guardar las preferencias.');
     }
   };
 
@@ -545,13 +549,19 @@ export default function NotificationsPage() {
             >
               Guardar preferencias
             </button>
-            {prefsFeedback && (
-              <span style={{ fontSize: 13, color: 'var(--color-accent)', fontWeight: 600 }}>
-                {prefsFeedback}
+            {prefsError && (
+              <span className="inline-error-message" role="alert" style={{ width: 'auto' }}>
+                {prefsError}
               </span>
             )}
           </div>
         </section>
+      )}
+
+      {prefsSuccess && (
+        <div className="toast-notification toast-notification--success" role="status">
+          {prefsSuccess}
+        </div>
       )}
 
       {/* Lista de Notificaciones */}

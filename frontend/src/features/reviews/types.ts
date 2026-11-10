@@ -8,7 +8,7 @@ export interface Review {
 export interface ReviewsResult {
   section: { code: string; period: Period; campus: string; professors: string[]; schedules: { day: string; start: string; end: string; type: string }[] };
   summary: { count: number; rating?: number; explanations?: number; workload?: number; material?: number; organization?: number };
-  reviews: Review[]; page: number; size: number; oldAfterSemesters: number;
+  reviews: Review[]; oldReviews?: Review[]; page: number; size: number; oldAfterSemesters: number;
 }
 export function periodLabel(period: Period): string {
   return `${period.semester === 0 ? 'Verano' : `${period.semester}C`} ${period.year}`;

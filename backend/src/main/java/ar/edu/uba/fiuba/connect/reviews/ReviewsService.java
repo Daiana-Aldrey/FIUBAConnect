@@ -83,7 +83,8 @@ public class ReviewsService {
         // El orden es una constante de la aplicación, nunca SQL recibido del cliente.
         String order = sort.equals("rating") ? "r.rating DESC,p.year DESC,p.semester DESC,r.created_at DESC,r.id DESC" : "p.year DESC,p.semester DESC,r.created_at DESC,r.id DESC";
         LocalDate today = LocalDate.now(ZoneId.of("America/Argentina/Buenos_Aires"));
-        var reviews = db.query("""
+        long maxOldSemester = ReviewAge.maxOldSemesterIndex(today);
+        String selectSql = """
             SELECT r.id,r.author_id,r.rating,r.comment,r.created_at,p.year,p.semester,
               r.explanations,r.workload,r.material,r.organization,
               EXISTS (SELECT 1 FROM users u WHERE u.id=r.author_id AND u.google_id=?) AS mine,
@@ -91,13 +92,19 @@ public class ReviewsService {
                 CASE WHEN nullif(trim(pd.last_name),'') IS NULL THEN '' ELSE ' ' || left(trim(pd.last_name),1) || '.' END AS author
             FROM section_reviews r JOIN course_sections cs ON cs.id=r.section_id
             JOIN academic_periods p ON p.id=cs.academic_period_id LEFT JOIN personal_data pd ON pd.user_id=r.author_id
-            WHERE cs.subject_id=? AND cs.course_code=? ORDER BY
-            """ + order + " LIMIT ? OFFSET ?",
-            (rs, row) -> new Review(rs.getLong("id"), rs.getLong("author_id"), rs.getString("author"), new Period(rs.getInt("year"), rs.getInt("semester")),
-                rs.getInt("rating"), rs.getString("comment"), ReviewAge.isOld(rs.getInt("year"), rs.getInt("semester"), today),
-                rs.getObject("created_at", OffsetDateTime.class), rs.getBoolean("mine"),
-                rs.getObject("explanations", Integer.class), rs.getObject("workload", Integer.class),
-                rs.getObject("material", Integer.class), rs.getObject("organization", Integer.class)), googleId, subjectId, section.code(), size, (long) page * size);
-        return new Result(section, summary, reviews, page, size, ReviewAge.OLD_AFTER_SEMESTERS);
+            """;
+        org.springframework.jdbc.core.RowMapper<Review> reviewMapper = (rs, row) -> new Review(
+            rs.getLong("id"), rs.getLong("author_id"), rs.getString("author"),
+            new Period(rs.getInt("year"), rs.getInt("semester")),
+            rs.getInt("rating"), rs.getString("comment"),
+            ReviewAge.isOld(rs.getInt("year"), rs.getInt("semester"), today),
+            rs.getObject("created_at", OffsetDateTime.class), rs.getBoolean("mine"),
+            rs.getObject("explanations", Integer.class), rs.getObject("workload", Integer.class),
+            rs.getObject("material", Integer.class), rs.getObject("organization", Integer.class));
+        var reviews = db.query(selectSql + " WHERE cs.subject_id=? AND cs.course_code=? ORDER BY (CASE WHEN (p.year * 2 + p.semester) <= ? THEN 1 ELSE 0 END) ASC, " + order + " LIMIT ? OFFSET ?",
+            reviewMapper, googleId, subjectId, section.code(), maxOldSemester, size, (long) page * size);
+        var oldReviews = db.query(selectSql + " WHERE cs.subject_id=? AND cs.course_code=? AND (p.year * 2 + p.semester) <= ? ORDER BY " + order,
+            reviewMapper, googleId, subjectId, section.code(), maxOldSemester);
+        return new Result(section, summary, reviews, oldReviews, page, size, ReviewAge.OLD_AFTER_SEMESTERS);
     }
 }

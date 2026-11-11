@@ -593,7 +593,7 @@ public class ForumController {
         else {
             String b = body.trim();
             if (b.isBlank()) errors.add(new ProfileDtos.ValidationError("body", "El cuerpo no puede estar vacío"));
-            if (b.length() > 4000) errors.add(new ProfileDtos.ValidationError("body", "El cuerpo no puede superar 4000 caracteres"));
+            if (body.length() > 300) errors.add(new ProfileDtos.ValidationError("body", "La descripción no puede superar los 300 caracteres."));
         }
         if (!errors.isEmpty()) {
             return ResponseEntity.badRequest().body(new ProfileDtos.ValidationErrors(errors));
@@ -667,7 +667,7 @@ public class ForumController {
         else {
             String b = body.trim();
             if (b.isBlank()) errors.add(new ProfileDtos.ValidationError("body", "El cuerpo no puede estar vacío"));
-            if (b.length() > 4000) errors.add(new ProfileDtos.ValidationError("body", "El cuerpo no puede superar 4000 caracteres"));
+            if (body.length() > 300) errors.add(new ProfileDtos.ValidationError("body", "La descripción no puede superar los 300 caracteres."));
         }
         if (materialKind == null || materialKind.isBlank()) errors.add(new ProfileDtos.ValidationError("material_kind", "La clasificación es obligatoria"));
         else {

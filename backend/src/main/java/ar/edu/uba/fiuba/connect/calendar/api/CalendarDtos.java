@@ -9,7 +9,7 @@ public final class CalendarDtos {
 
     public record AcademicEventRequest(
             @NotBlank @Size(max = 200) String title,
-            @NotBlank String description,
+            @NotBlank @Size(max = 300, message = "La descripción no puede superar los 300 caracteres.") String description,
             @NotNull LocalDate startDate,
             @NotNull LocalDate endDate,
             LocalTime startTime,

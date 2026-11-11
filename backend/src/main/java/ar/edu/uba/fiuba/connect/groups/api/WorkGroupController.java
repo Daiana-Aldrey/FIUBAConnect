@@ -7,6 +7,7 @@ import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
+import jakarta.validation.constraints.Size;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -24,7 +25,7 @@ public class WorkGroupController {
 
     public record Publication(@NotNull @Positive Long subjectId, @NotNull @Positive Long sectionId,
                               @NotNull @Positive Integer memberCount, @NotNull @Positive Integer capacity,
-                              @NotBlank String proposal,
+                              @NotBlank @Size(max = 300, message = "La descripción no puede superar los 300 caracteres.") String proposal,
                               String availability) {}
 
     @PostMapping

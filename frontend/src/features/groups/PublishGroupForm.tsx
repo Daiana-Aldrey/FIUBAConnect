@@ -18,9 +18,11 @@ export default function PublishGroupForm({ initialSubject, initialSection, busy,
   const [total, setTotal] = useState('');
   const members = Number(current), capacity = Number(total);
   const validSize = Number.isInteger(members) && members >= 1 && Number.isInteger(capacity) && capacity > members;
+  const proposalTooLong = proposal.length > 300;
+
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!busy && section && proposal.trim() && validSize) onPublish({ subjectId: Number(subject), sectionId: Number(section),
+    if (!busy && section && proposal.trim() && !proposalTooLong && validSize) onPublish({ subjectId: Number(subject), sectionId: Number(section),
       proposal, availability, memberCount: members, capacity });
   }
   return <dialog ref={dialog} className="review-dialog wg-dialog" aria-labelledby="wg-publish-title"
@@ -33,8 +35,16 @@ export default function PublishGroupForm({ initialSubject, initialSection, busy,
           onChange={(id, next) => { setSubject(id); setSection(next); }} />
         <label>
           <span className="field-label">¿Para qué trabajo buscan integrantes? {!proposal.trim() && <span className="required-tag">Obligatorio</span>}</span>
-          <textarea required value={proposal} onChange={e => setProposal(e.target.value)}
+          <textarea required maxLength={300} aria-invalid={proposalTooLong || undefined}
+            aria-describedby={proposalTooLong ? 'group-proposal-error' : undefined}
+            value={proposal} onChange={e => setProposal(e.target.value)}
             placeholder="Por ejemplo, buscamos un integrante para el TP2." />
+          <small>{proposal.length}/300 caracteres<strong role="status">{proposal.length === 300 ? ' · Llegaste al límite.' : ''}</strong></small>
+          {proposalTooLong && (
+            <span id="group-proposal-error" className="review-form-error" role="alert">
+              La descripción no puede superar los 300 caracteres.
+            </span>
+          )}
         </label>
         <div className="review-compose-grid">
           <label>
@@ -55,7 +65,7 @@ export default function PublishGroupForm({ initialSubject, initialSection, busy,
       {error && <p className="review-form-error" role="alert">{error}</p>}
       <footer className="review-compose-footer"><div className="review-compose-actions">
         <button type="button" disabled={busy} onClick={onCancel}>Cancelar</button>
-        <button className="wg-primary" disabled={busy || !section || !proposal.trim() || !validSize}>{busy ? 'Publicando…' : 'Publicar grupo'}</button>
+        <button className="wg-primary" disabled={busy || !section || !proposal.trim() || proposalTooLong || !validSize}>{busy ? 'Publicando…' : 'Publicar grupo'}</button>
       </div></footer>
     </form>
   </dialog>;

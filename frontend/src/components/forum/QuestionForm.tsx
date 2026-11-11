@@ -185,9 +185,12 @@ export default function QuestionForm({
     setFiles(prev => prev.filter((_, i) => i !== index));
   };
 
+  const descriptionTooLong = content.length > 300;
+
   const canSubmit =
     title.trim().length > 0 &&
     content.trim().length > 0 &&
+    !descriptionTooLong &&
     topicId !== '' &&
     (postType === 'MATERIAL' || Boolean(preselectedProfessorshipId || professorshipId)) &&
     (postType === 'QUESTION' || (materialKind !== '' && files.length > 0));
@@ -473,12 +476,21 @@ export default function QuestionForm({
               ? 'Explicá qué intentaste plantear, qué error tenés o en qué parte te trabaste…'
               : 'Describí qué temas incluye el apunte, de qué cuatrimestre es o detalles relevantes…'
           }
+          aria-invalid={descriptionTooLong || undefined}
+          aria-describedby={descriptionTooLong ? 'material-description-error' : undefined}
+          maxLength={300}
           value={content}
           onChange={e => {
             setContent(e.target.value);
             setFormError('');
           }}
         />
+        <small>{content.length}/300 caracteres<strong role="status">{content.length === 300 ? ' · Llegaste al límite.' : ''}</strong></small>
+        {descriptionTooLong && (
+          <span id="material-description-error" className="inline-error-message" role="alert">
+            La descripción no puede superar los 300 caracteres.
+          </span>
+        )}
       </label>
 
       {/* Campo para Subir Foto en Consultas */}

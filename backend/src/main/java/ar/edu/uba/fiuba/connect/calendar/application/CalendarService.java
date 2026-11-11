@@ -124,7 +124,7 @@ public class CalendarService {
             LocalDate endDate = request.endDate() == null ? request.startDate() : request.endDate();
             validateDates(request.startDate(), endDate, request.startTime(), request.endTime());
             response = eventResponse(events.save(UserEvent.create(user, null, request.title().trim(),
-                    request.description() == null ? "" : request.description().trim(),
+                    validatedDescription(request.description(), null),
                     request.startDate(), endDate, request.startTime(), request.endTime(),
                     request.category().trim().toUpperCase(),
                     request.color() == null || request.color().isBlank() ? DEFAULT_COLOR : request.color().trim())));
@@ -155,10 +155,19 @@ public class CalendarService {
         }
         LocalDate endDate = request.endDate() == null ? request.startDate() : request.endDate();
         validateDates(request.startDate(), endDate, request.startTime(), request.endTime());
-        event.update(request.title().trim(), request.description() == null ? "" : request.description().trim(),
+        event.update(request.title().trim(), validatedDescription(request.description(), event.getDescription()),
                 request.startDate(), endDate, request.startTime(), request.endTime(), request.category().trim().toUpperCase(),
                 request.color() == null || request.color().isBlank() ? DEFAULT_COLOR : request.color().trim());
         return eventResponse(event);
+    }
+
+    private String validatedDescription(String description, String originalDescription) {
+        if (description == null) return "";
+        if (description.length() > 300) {
+            if (description.equals(originalDescription)) return originalDescription;
+            throw new CalendarException("description", "La descripción no puede superar los 300 caracteres.");
+        }
+        return description.trim();
     }
 
     private User user(String googleId) {

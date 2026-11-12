@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
 import RatingButtons from '../components/forum/RatingButtons';
 import ReportContent, { type ReportTarget } from '../components/forum/ReportContent';
+import RelatedSuggestions from '../components/forum/RelatedSuggestions';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
 import '../styles/planificador.css';
@@ -20,6 +21,11 @@ export interface PostFile {
   file_path: string;
   mime_type: string;
   size_bytes: number;
+}
+
+interface PostLink {
+  id: number;
+  url: string;
 }
 
 interface CommentItem {
@@ -50,6 +56,7 @@ interface PostDetail {
   dislikes_count: number;
   vote_by_me: 'LIKE' | 'DISLIKE' | null;
   files: PostFile[];
+  links: PostLink[];
   outdated: boolean;
   can_mark_outdated: boolean;
   comments?: CommentItem[];
@@ -160,6 +167,45 @@ export default function PostDetailPage() {
     }
   };
 
+  const toggleOutdated = async () => {
+    if (!post) return;
+    try {
+      const token = readCsrfToken();
+      const res = await fetch(`/api/forums/posts/${post.id}/outdated`, {
+        method: 'PATCH',
+        credentials: 'include',
+        headers: {
+          'Content-Type': 'application/json',
+          ...(token ? { 'X-XSRF-TOKEN': token } : {}),
+        },
+        body: JSON.stringify({ outdated: !post.outdated }),
+      });
+      if (!res.ok) throw new Error('No se pudo actualizar la marca');
+      setPost(prev => prev ? { ...prev, outdated: !prev.outdated } : prev);
+    } catch {
+      // Error silencioso; se podría mostrar un toast si se desea
+    }
+  };
+
+  const deleteComment = async (commentId: number) => {
+    if (!post) return;
+    try {
+      const token = readCsrfToken();
+      const res = await fetch(`/api/forums/posts/${post.id}/comments/${commentId}`, {
+        method: 'DELETE',
+        credentials: 'include',
+        headers: {
+          ...(token ? { 'X-XSRF-TOKEN': token } : {}),
+        },
+      });
+      if (!res.ok) throw new Error('No se pudo eliminar el comentario');
+      setComments(prev => prev.filter(c => c.id !== commentId));
+      setPost(prev => prev ? { ...prev, comments_count: Math.max(0, prev.comments_count - 1) } : prev);
+    } catch {
+      // Error silencioso
+    }
+  };
+
   if (loading) return <div className="home-page foros-page"><p className="lead">Cargando recurso…</p></div>;
   if (error || !post) return <div className="home-page foros-page"><h2>Publicación no encontrada</h2></div>;
 
@@ -190,10 +236,14 @@ export default function PostDetailPage() {
     <p className="inline-success-message" role="status">Reporte enviado.</p>
   );
 
-  function renderCommentReport(comment: CommentItem) {
+  function renderCommentActions(comment: CommentItem) {
     return (
       <>
-        {!comment.can_delete && (
+        {comment.can_delete ? (
+          <button type="button" className="button" onClick={() => deleteComment(comment.id)}>
+            Eliminar comentario
+          </button>
+        ) : (
           <button type="button" className="button"
             onClick={() => setReportTarget({ kind: 'comments', id: comment.id })}>
             Reportar comentario
@@ -256,8 +306,42 @@ export default function PostDetailPage() {
               {reportPostStatus}
             </div>
 
+            {post.links && post.links.length > 0 && (
+              <div className="foros-attachments">
+                <h4>Links adjuntos</h4>
+                <div className="foros-files-grid">
+                  {post.links.map(link => (
+                    <div key={link.id} className="foros-file-card">
+                      <div className="foros-file-info">
+                        <span className="foros-file-icon">🔗</span>
+                        <div className="foros-file-details">
+                          <a
+                            href={link.url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            className="foros-file-name"
+                          >
+                            {link.url}
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            )}
+
             <footer className="foros-thread-actions">
               {reportPostButton}
+              {post.can_mark_outdated && (
+                <button
+                  type="button"
+                  className="button"
+                  onClick={toggleOutdated}
+                >
+                  {post.outdated ? 'Marcar como vigente' : 'Marcar como desactualizado'}
+                </button>
+              )}
               <span className="foros-thread-actions-label">
                 {post.type === 'QUESTION' ? '¿Te resultó útil esta consulta?' : '¿Te resultó útil este recurso?'}
               </span>
@@ -329,7 +413,7 @@ export default function PostDetailPage() {
                       }}
                       initialVoteByMe={comment.vote_by_me}
                     />
-                    {renderCommentReport(comment)}
+                    {renderCommentActions(comment)}
                   </div>
                 ))
               )}
@@ -372,6 +456,11 @@ export default function PostDetailPage() {
               </form>
             </div>
           </section>
+
+          <RelatedSuggestions
+            postId={post.id}
+            professorshipId={post.professorship?.id ?? null}
+          />
         </div>
       </div>
     );
@@ -401,6 +490,30 @@ export default function PostDetailPage() {
               {/* Descripción ubicada debajo del título */}
               {post.body && (
                 <p className="foros-reader-topbar-desc">{post.body}</p>
+              )}
+              {post.links && post.links.length > 0 && (
+                <div className="foros-attachments" style={{ marginTop: 12 }}>
+                  <h4 style={{ margin: '0 0 8px 0', fontSize: '0.9rem', fontWeight: 600 }}>Links adjuntos</h4>
+                  <div className="foros-files-grid">
+                    {post.links.map(link => (
+                      <div key={link.id} className="foros-file-card">
+                        <div className="foros-file-info">
+                          <span className="foros-file-icon">🔗</span>
+                          <div className="foros-file-details">
+                            <a
+                              href={link.url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="foros-file-name"
+                            >
+                              {link.url}
+                            </a>
+                          </div>
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                </div>
               )}
               {reportPostStatus}
             </div>
@@ -523,7 +636,7 @@ export default function PostDetailPage() {
                     }}
                     initialVoteByMe={comment.vote_by_me}
                   />
-                  {renderCommentReport(comment)}
+                  {renderCommentActions(comment)}
                 </div>
               ))}
             </div>
@@ -562,6 +675,11 @@ export default function PostDetailPage() {
               </button>
             </form>
           </section>
+
+          <RelatedSuggestions
+            postId={post.id}
+            professorshipId={post.professorship?.id ?? null}
+          />
         </aside>
       </div>
     </div>

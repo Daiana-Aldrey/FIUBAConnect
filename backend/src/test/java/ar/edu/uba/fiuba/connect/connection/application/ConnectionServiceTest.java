@@ -4,6 +4,7 @@ import ar.edu.uba.fiuba.connect.connection.infrastructure.ConnectionRejectionCoo
 import ar.edu.uba.fiuba.connect.connection.infrastructure.ConnectionRequestRepository;
 import ar.edu.uba.fiuba.connect.connection.infrastructure.UserBlockRepository;
 import ar.edu.uba.fiuba.connect.connection.infrastructure.UserConnectionRepository;
+import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -30,6 +31,7 @@ class ConnectionServiceTest {
     @Mock UserBlockRepository blockRepository;
     @Mock ConnectionRejectionCooldownRepository cooldownRepository;
     @Mock JdbcTemplate jdbcTemplate;
+    @Mock NotificationService notificationService;
 
     private ConnectionService connectionService;
     private User activeUser;
@@ -43,6 +45,7 @@ class ConnectionServiceTest {
                 blockRepository,
                 cooldownRepository,
                 jdbcTemplate,
+                notificationService,
                 24
         );
 

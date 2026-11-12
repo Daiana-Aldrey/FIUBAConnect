@@ -9,6 +9,8 @@ import ar.edu.uba.fiuba.connect.connection.infrastructure.ConnectionRejectionCoo
 import ar.edu.uba.fiuba.connect.connection.infrastructure.ConnectionRequestRepository;
 import ar.edu.uba.fiuba.connect.connection.infrastructure.UserBlockRepository;
 import ar.edu.uba.fiuba.connect.connection.infrastructure.UserConnectionRepository;
+import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
+import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import org.springframework.beans.factory.annotation.Value;
@@ -35,6 +37,7 @@ public class ConnectionService {
     private final UserBlockRepository blockRepository;
     private final ConnectionRejectionCooldownRepository cooldownRepository;
     private final JdbcTemplate jdbcTemplate;
+    private final NotificationService notificationService;
 
     private final int rejectionCooldownHours;
 
@@ -44,6 +47,7 @@ public class ConnectionService {
                              UserBlockRepository blockRepository,
                              ConnectionRejectionCooldownRepository cooldownRepository,
                              JdbcTemplate jdbcTemplate,
+                              NotificationService notificationService,
                              @Value("${app.connection.rejection-cooldown-hours:24}") int rejectionCooldownHours) {
         this.userRepository = userRepository;
         this.requestRepository = requestRepository;
@@ -51,6 +55,7 @@ public class ConnectionService {
         this.blockRepository = blockRepository;
         this.cooldownRepository = cooldownRepository;
         this.jdbcTemplate = jdbcTemplate;
+        this.notificationService = notificationService;
         this.rejectionCooldownHours = rejectionCooldownHours;
     }
 
@@ -93,6 +98,18 @@ public class ConnectionService {
             throw new ResponseStatusException(CONFLICT, "Solicitud duplicada, por favor recarga");
         }
 
+        notificationService.notifyUser(
+                target,
+                NotificationType.CONNECTION_REQUEST,
+                "Nueva solicitud de conexión",
+                "Recibiste una solicitud de conexión de otro estudiante.",
+                "/conexiones",
+                requester,
+                "connection_request_" + request.getId(),
+                null,
+                null
+        );
+
         return toDTO(request);
     }
 
@@ -121,6 +138,18 @@ public class ConnectionService {
 
         request.accept();
         request = requestRepository.saveAndFlush(request);
+
+        notificationService.notifyUser(
+                request.getFromUser(),
+                NotificationType.CONNECTION_ACCEPTED,
+                "Solicitud de conexión aceptada",
+                "Tu solicitud de conexión fue aceptada.",
+                "/conexiones",
+                user,
+                "connection_request_accepted_" + request.getId(),
+                null,
+                null
+        );
 
         return toDTO(request);
     }

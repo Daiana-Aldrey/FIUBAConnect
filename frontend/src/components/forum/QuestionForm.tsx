@@ -185,7 +185,7 @@ export default function QuestionForm({
     setFiles(prev => prev.filter((_, i) => i !== index));
   };
 
-  const descriptionTooLong = content.length > 300;
+  const descriptionTooLong = content.length > 4000;
 
   const canSubmit =
     title.trim().length > 0 &&
@@ -478,17 +478,17 @@ export default function QuestionForm({
           }
           aria-invalid={descriptionTooLong || undefined}
           aria-describedby={descriptionTooLong ? 'material-description-error' : undefined}
-          maxLength={300}
+          maxLength={4000}
           value={content}
           onChange={e => {
             setContent(e.target.value);
             setFormError('');
           }}
         />
-        <small>{content.length}/300 caracteres<strong role="status">{content.length === 300 ? ' · Llegaste al límite.' : ''}</strong></small>
+        <small>{content.length}/4000 caracteres<strong role="status">{content.length === 4000 ? ' · Llegaste al límite.' : ''}</strong></small>
         {descriptionTooLong && (
           <span id="material-description-error" className="inline-error-message" role="alert">
-            La descripción no puede superar los 300 caracteres.
+            La descripción no puede superar los 4000 caracteres.
           </span>
         )}
       </label>

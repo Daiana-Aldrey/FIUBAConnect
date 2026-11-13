@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
 import ConnectionRequestsSection from '../components/connections/ConnectionRequestsSection';
 import SuggestedMatchesSection from '../components/connections/SuggestedMatchesSection';
+import UserSearchSection from '../components/connections/UserSearchSection';
 import '../styles/connections.css';
 
 type Tab = 'received' | 'sent' | 'connections';
@@ -15,7 +16,9 @@ export default function ConnectionsPage() {
     <section className="connections-page" aria-labelledby="connections-title">
       <p className="connections-eyebrow">Tu comunidad</p>
       <h1 id="connections-title">Conexiones</h1>
-      <p className="connections-intro">Gestioná tus solicitudes de conexión y descubrí nuevos matches.</p>
+      <p className="connections-intro">Buscá estudiantes, gestioná tus solicitudes de conexión y descubrí nuevos matches.</p>
+
+      <UserSearchSection onRequestChanged={() => setConnectionsRefreshKey(key => key + 1)} />
 
       <ConnectionRequestsSection
         activeTab={activeTab}

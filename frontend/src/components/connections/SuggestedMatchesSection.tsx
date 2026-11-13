@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import HomeIcon from '../../components/HomeIcon';
 import { Link } from 'react-router-dom';
 import { connectionsApi, type SuggestedMatchDTO, type ConnectionStatusDTO } from '../../api/connections';
+import { campusLabels, shiftLabels } from './labels';
 import '../../styles/connections.css';
 
 const interestLabels: Record<string, string> = {
@@ -13,17 +14,6 @@ const interestLabels: Record<string, string> = {
   CULTURA: 'Cultura',
   EMPRENDIMIENTOS: 'Emprendimientos',
   IDIOMAS: 'Idiomas',
-};
-
-const campusLabels: Record<string, string> = {
-  PASEO_COLON: 'Paseo Colón',
-  LAS_HERAS: 'Las Heras',
-};
-
-const shiftLabels: Record<string, string> = {
-  MANANA: 'Mañana',
-  TARDE: 'Tarde',
-  NOCHE: 'Noche',
 };
 
 interface SuggestedMatchesSectionProps {

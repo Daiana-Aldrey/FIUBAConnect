@@ -50,6 +50,30 @@ export interface PublicProfileDTO {
   interests: string[];
 }
 
+export interface UserSearchResultDTO {
+  userId: number;
+  name: string;
+  careerCode: string | null;
+  careerName: string | null;
+  campus: string | null;
+  shift: string | null;
+  avatarUrl: string | null;
+  connectionStatus: Exclude<ConnectionStatusDTO['status'], 'SELF'>;
+  requestId: number | null;
+}
+
+export interface UserSearchPageDTO {
+  results: UserSearchResultDTO[];
+  hasMore: boolean;
+}
+
+export interface UserSearchParams {
+  career?: string;
+  limit?: number;
+  offset?: number;
+  signal?: AbortSignal;
+}
+
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const token = readCsrfToken();
   const response = await fetch(url, {
@@ -102,6 +126,12 @@ export const connectionsApi = {
 
   getSuggestedMatches: (limit = 20) =>
     apiFetch<SuggestedMatchDTO[]>(`/api/connections/suggested?limit=${limit}`),
+
+  searchUsers: (query: string, { career, limit = 20, offset = 0, signal }: UserSearchParams = {}) => {
+    const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) });
+    if (career) params.set('career', career);
+    return apiFetch<UserSearchPageDTO>(`/api/connections/search?${params.toString()}`, { signal });
+  },
 
   getPublicProfile: (userId: number) =>
     apiFetch<PublicProfileDTO>(`/api/connections/profile/${userId}`),

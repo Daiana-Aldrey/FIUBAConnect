@@ -65,6 +65,12 @@ health check son públicas; las rutas de negocio requieren autenticación.
 | `GET` | `/forums/notifications` | Sí | Listar notificaciones |
 | `GET` | `/forums/notifications/unread-count` | Sí | Contar notificaciones no leídas |
 | `PATCH` | `/forums/notifications/{id}` | Sí | Marcar notificación como leída |
+| `GET` | `/conversations` | Sí | Listar conversaciones activas del usuario |
+| `POST` | `/conversations` | Sí | Crear o recuperar conversación 1 a 1 |
+| `GET` | `/conversations/{id}` | Sí | Obtener detalle y estado de una conversación |
+| `GET` | `/conversations/{id}/messages` | Sí | Listar mensajes ordenados cronológicamente |
+| `POST` | `/conversations/{id}/messages` | Sí | Enviar un mensaje dentro de una conversación |
+| `PUT` | `/conversations/{id}/read` | Sí | Marcar mensajes no leídos como leídos |
 
 Las rutas se muestran sin el prefijo `/api`; debe agregarse al utilizarlas.
 

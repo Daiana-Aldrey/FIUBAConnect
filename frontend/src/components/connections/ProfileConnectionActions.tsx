@@ -1,11 +1,14 @@
 import { useEffect, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { connectionsApi, type ConnectionStatusDTO } from '../../api/connections';
+import { chatApi } from '../../api/chat';
 
 interface ProfileConnectionActionsProps {
   userId: number;
 }
 
 export default function ProfileConnectionActions({ userId }: ProfileConnectionActionsProps) {
+  const navigate = useNavigate();
   const [status, setStatus] = useState<ConnectionStatusDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState(false);
@@ -63,7 +66,25 @@ export default function ProfileConnectionActions({ userId }: ProfileConnectionAc
   return (
     <div className="public-profile-actions">
       {action}
-      {status.status === 'CONNECTED' && <span className="public-profile-connection-status">Ya están conectados</span>}
+      {status.status === 'CONNECTED' && (
+        <div className="public-profile-action-buttons">
+          <span className="public-profile-connection-status" style={{ alignSelf: 'center' }}>Ya están conectados</span>
+          <button
+            type="button"
+            className="btn btn--primary"
+            onClick={async () => {
+              try {
+                const conv = await chatApi.getOrCreateConversation(userId);
+                navigate(`/conexiones/chat/${conv.id}`);
+              } catch (err: any) {
+                setError(err.message || 'No se pudo iniciar el chat');
+              }
+            }}
+          >
+            Enviar mensaje
+          </button>
+        </div>
+      )}
       {status.status === 'BLOCKED' && <span className="public-profile-connection-status">No se puede solicitar conexión</span>}
       {status.status === 'COOLDOWN' && <span className="public-profile-connection-status">Podrás volver a solicitar conexión más adelante</span>}
       {error && <span className="public-profile-actions--error" role="alert">{error}</span>}

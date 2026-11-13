@@ -38,6 +38,14 @@ export default function ConnectionsPage() {
       </div>
 
       <div className="connections-options">
+        <Link className="connections-card" to="/conexiones/chat">
+          <span className="connections-icon"><HomeIcon name="message" size={24} /></span>
+          <div>
+            <h2>Mensajes de conexiones</h2>
+            <p>Comunicate con tus conexiones activas para coordinar materias, grupos o permutas.</p>
+            <span className="connections-card-action">Abrir chat <HomeIcon name="arrow" size={16} /></span>
+          </div>
+        </Link>
         <Link className="connections-card" to="/conexiones/cambio-comision">
           <span className="connections-icon"><HomeIcon name="people" size={24} /></span>
           <div>

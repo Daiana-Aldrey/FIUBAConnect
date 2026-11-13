@@ -23,6 +23,7 @@ import SubjectForumPage from './pages/SubjectForumPage';
 import PostDetailPage from './pages/PostDetailPage';
 import NotificationsPage from './pages/NotificationsPage';
 import PublicProfilePage from './pages/PublicProfilePage';
+import ChatPage from './pages/ChatPage';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -58,6 +59,12 @@ export default function App() {
           <Route path="/situacion-academica" element={<SituacionAcademicaPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/conexiones" element={<ConnectionsPage />} />
+          <Route path="/conexiones/chat" element={<ChatPage />} />
+          <Route path="/conexiones/chat/:conversationId" element={<ChatPage />} />
+          <Route path="/chat" element={<Navigate to="/conexiones/chat" replace />} />
+          <Route path="/chat/:conversationId" element={<ChatPage />} />
+          <Route path="/mensajes" element={<Navigate to="/conexiones/chat" replace />} />
+          <Route path="/mensajes/:conversationId" element={<ChatPage />} />
           <Route path="/conexiones/grupos-de-trabajo" element={<WorkGroupsPage />} />
           <Route path="/perfil/:userId" element={<PublicProfilePage />} />
           <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />

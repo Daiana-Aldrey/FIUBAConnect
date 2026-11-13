@@ -265,6 +265,15 @@ export default function ConnectionRequestsSection({
                   </div>
                   <span className="connections-status connections-status--connected">Conectados</span>
                 </div>
+                <div className="connections-card-actions" style={{ marginTop: 12 }}>
+                  <Link
+                    to="/conexiones/chat"
+                    className="btn btn--primary"
+                    style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <HomeIcon name="message" size={16} /> Abrir chat
+                  </Link>
+                </div>
               </article>
             ))
           )}

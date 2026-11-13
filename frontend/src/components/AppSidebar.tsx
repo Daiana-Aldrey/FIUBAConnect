@@ -1,11 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link, NavLink } from 'react-router-dom';
+import { Link, NavLink, useLocation } from 'react-router-dom';
 import HomeIcon, { type HomeIconName } from './HomeIcon';
 import { resolveAvatarUrl } from '../api/profile';
 
 const sections: { label: string; icon: HomeIconName; to?: string }[] = [
   { label: 'Planificador', icon: 'grid', to: '/planificador' },
-  { label: 'Foros', icon: 'message', to: '/foros' },
+  { label: 'Foros', icon: 'book', to: '/foros' },
+  { label: 'Mensajes', icon: 'message', to: '/conexiones/chat' },
   { label: 'Notificaciones', icon: 'bell', to: '/notificaciones' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
   { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria' },
@@ -18,6 +19,7 @@ interface ProfileData {
 }
 
 export default function AppSidebar() {
+  const location = useLocation();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Mi perfil');
   const [unreadCount, setUnreadCount] = useState<number>(0);
@@ -128,7 +130,31 @@ export default function AppSidebar() {
           <HomeIcon name="calendar" />Agenda
         </NavLink>
         {sections.map(({ label, icon, to }) => to ? (
-          <NavLink key={label} to={to} className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`}>
+          <NavLink
+            key={label}
+            to={to}
+            className={({ isActive }) => {
+              let active = isActive;
+              if (label === 'Conexiones') {
+                if (
+                  location.pathname.startsWith('/conexiones/chat') ||
+                  location.pathname.startsWith('/mensajes') ||
+                  location.pathname.startsWith('/chat')
+                ) {
+                  active = false;
+                }
+              } else if (label === 'Mensajes') {
+                if (
+                  location.pathname.startsWith('/conexiones/chat') ||
+                  location.pathname.startsWith('/mensajes') ||
+                  location.pathname.startsWith('/chat')
+                ) {
+                  active = true;
+                }
+              }
+              return `app-nav__item${active ? ' app-nav__item--active' : ''}`;
+            }}
+          >
             <HomeIcon name={icon} />{label}{label === 'Notificaciones' && unreadCount > 0 && <span style={{ marginLeft: 8, background: 'var(--color-accent)', color: 'white', borderRadius: 999, padding: '0 6px', fontSize: 11, lineHeight: '18px' }}>{unreadCount}</span>}
           </NavLink>
         ) : (

@@ -5,6 +5,7 @@ import { resolveAvatarUrl } from '../api/profile';
 
 const sections: { label: string; icon: HomeIconName; to?: string }[] = [
   { label: 'Planificador', icon: 'grid', to: '/planificador' },
+  { label: 'Asistente', icon: 'sparkle', to: '/asistente' },
   { label: 'Foros', icon: 'message', to: '/foros' },
   { label: 'Notificaciones', icon: 'bell', to: '/notificaciones' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },

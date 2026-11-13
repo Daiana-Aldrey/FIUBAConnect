@@ -452,7 +452,7 @@ public class ConnectionService {
         return matches;
     }
 
-    private static String buildMatchReason(int commonSubjects, int commonInterests, boolean sameCampus, boolean sameShift) {
+    static String buildMatchReason(int commonSubjects, int commonInterests, boolean sameCampus, boolean sameShift) {
         if (commonSubjects > 0 && commonInterests > 0) {
             String sLabel = commonSubjects == 1 ? "1 materia" : commonSubjects + " materias";
             String iLabel = commonInterests == 1 ? "1 interés" : commonInterests + " intereses";

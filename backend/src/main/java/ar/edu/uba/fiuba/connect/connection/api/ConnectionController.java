@@ -1,6 +1,7 @@
 package ar.edu.uba.fiuba.connect.connection.api;
 
 import ar.edu.uba.fiuba.connect.connection.application.ConnectionService;
+import ar.edu.uba.fiuba.connect.connection.application.UserSearchService;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,9 +16,11 @@ import java.util.List;
 public class ConnectionController {
 
     private final ConnectionService connectionService;
+    private final UserSearchService userSearchService;
 
-    public ConnectionController(ConnectionService connectionService) {
+    public ConnectionController(ConnectionService connectionService, UserSearchService userSearchService) {
         this.connectionService = connectionService;
+        this.userSearchService = userSearchService;
     }
 
     @PostMapping("/requests")
@@ -98,6 +101,16 @@ public class ConnectionController {
             @AuthenticationPrincipal OidcUser user,
             @PathVariable Long userId) {
         return connectionService.getPublicProfile(user.getSubject(), userId);
+    }
+
+    @GetMapping("/search")
+    @Operation(summary = "Buscar estudiantes por nombre (10 por página); si no hay coincidencias devuelve perfiles sugeridos por afinidad")
+    public UserSearchService.UserSearchPageDTO searchUsers(
+            @AuthenticationPrincipal OidcUser user,
+            @RequestParam("q") String query,
+            @RequestParam(required = false) String career,
+            @RequestParam(defaultValue = "0") int page) {
+        return userSearchService.search(user.getSubject(), query, career, page);
     }
 
     public record CreateRequestRequest(Long targetUserId) {}

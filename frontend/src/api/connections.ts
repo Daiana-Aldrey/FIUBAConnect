@@ -50,6 +50,37 @@ export interface PublicProfileDTO {
   interests: string[];
 }
 
+export interface UserSearchResultDTO {
+  userId: number;
+  name: string;
+  careerCode: string | null;
+  careerName: string | null;
+  campus: string | null;
+  shift: string | null;
+  avatarUrl: string | null;
+  connectionStatus: Exclude<ConnectionStatusDTO['status'], 'SELF'>;
+  requestId: number | null;
+  /** Motivo de afinidad; solo viene cuando mode es SUGGESTED. */
+  matchReason: string | null;
+}
+
+export interface UserSearchPageDTO {
+  results: UserSearchResultDTO[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  /** SEARCH: coincidencias por nombre. SUGGESTED: no hubo coincidencias y se sugieren perfiles por afinidad. */
+  mode: 'SEARCH' | 'SUGGESTED';
+}
+
+export interface UserSearchParams {
+  career?: string;
+  /** Página (empieza en 0), de 10 perfiles cada una. */
+  page?: number;
+  signal?: AbortSignal;
+}
+
 async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
   const token = readCsrfToken();
   const response = await fetch(url, {
@@ -102,6 +133,12 @@ export const connectionsApi = {
 
   getSuggestedMatches: (limit = 20) =>
     apiFetch<SuggestedMatchDTO[]>(`/api/connections/suggested?limit=${limit}`),
+
+  searchUsers: (query: string, { career, page = 0, signal }: UserSearchParams = {}) => {
+    const params = new URLSearchParams({ q: query, page: String(page) });
+    if (career) params.set('career', career);
+    return apiFetch<UserSearchPageDTO>(`/api/connections/search?${params.toString()}`, { signal });
+  },
 
   getPublicProfile: (userId: number) =>
     apiFetch<PublicProfileDTO>(`/api/connections/profile/${userId}`),

@@ -633,3 +633,4 @@ comments (1) ─────< (N) notifications
 16. **V13 - V16**: Eventos académicos y talleres (V13), grupos de trabajo (V14), sistema de notificaciones (V15) y reportes de foros (V16).
 17. **V17__add_connections_requests_blocks.sql**: Conexiones académicas entre usuarios (`user_connections`), solicitudes (`connection_requests`), bloqueos (`user_blocks`) y cooldowns tras rechazo (`connection_rejection_cooldowns`).
 18. **V18__unified_content_ratings.sql**: Esquema unificado y polimórfico de valoraciones (`content_ratings`, `rateable_content_types`). Migración de votos de `material_ratings` y `comment_ratings`.
+19. **V19__private_messaging_system.sql**: Sistema de mensajería privada 1 a 1 entre usuarios conectados (`conversations` y `messages`). Conservación de historial en modo solo lectura ante desconexión o revocación de conexión.

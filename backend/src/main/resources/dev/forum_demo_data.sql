@@ -57,14 +57,15 @@ CREATE OR REPLACE FUNCTION pg_temp.cmt(post bigint, author text, body text, days
 
 -- Votos: los primeros `likes` usuarios demo votan LIKE y los siguientes `dislikes` votan DISLIKE.
 CREATE OR REPLACE FUNCTION pg_temp.vote_post(post bigint, likes int, dislikes int) RETURNS void LANGUAGE sql AS $$
-  INSERT INTO material_ratings (post_id, user_id, vote_type)
-  SELECT post, id, CASE WHEN rn <= likes THEN 'LIKE' ELSE 'DISLIKE' END
-  FROM (SELECT id, row_number() OVER (ORDER BY id) rn FROM users WHERE google_id LIKE 'demo-foros-%') s
-  WHERE post IS NOT NULL AND rn <= likes + dislikes $$;
+  INSERT INTO content_ratings (content_type, content_id, user_id, vote_type, created_at)
+  SELECT 'POST_' || upper(p.type), p.id, s.id, CASE WHEN s.rn <= likes THEN 'LIKE' ELSE 'DISLIKE' END, now()
+  FROM posts p
+  CROSS JOIN LATERAL (SELECT id, row_number() OVER (ORDER BY id) rn FROM users WHERE google_id LIKE 'demo-foros-%') s
+  WHERE p.id = post AND post IS NOT NULL AND s.rn <= likes + dislikes $$;
 
 CREATE OR REPLACE FUNCTION pg_temp.vote_cmt(c bigint, likes int, dislikes int) RETURNS void LANGUAGE sql AS $$
-  INSERT INTO comment_ratings (comment_id, user_id, vote_type)
-  SELECT c, id, CASE WHEN rn <= likes THEN 'LIKE' ELSE 'DISLIKE' END
+  INSERT INTO content_ratings (content_type, content_id, user_id, vote_type, created_at)
+  SELECT 'COMMENT', c, id, CASE WHEN rn <= likes THEN 'LIKE' ELSE 'DISLIKE' END, now()
   FROM (SELECT id, row_number() OVER (ORDER BY id) rn FROM users WHERE google_id LIKE 'demo-foros-%') s
   WHERE c IS NOT NULL AND rn <= likes + dislikes $$;
 

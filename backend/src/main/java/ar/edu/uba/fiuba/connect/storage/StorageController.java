@@ -51,10 +51,15 @@ public class StorageController {
                 contentType = "application/octet-stream";
             }
 
+            // Sanitizar el nombre de archivo para evitar Header Injection (CRLF en el nombre)
+            String safeFileName = fileName.replaceAll("[\\r\\n]+", "_");
+
             return ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
                     .contentLength(metadata.contentLength())
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + fileName + "\"")
+                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFileName + "\"")
+                    .header("X-Content-Type-Options", "nosniff")
+                    .header("Content-Security-Policy", "default-src 'none'; sandbox")
                     .body(resource);
 
         } catch (NoSuchKeyException e) {

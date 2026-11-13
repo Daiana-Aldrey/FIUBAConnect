@@ -43,10 +43,12 @@ public class PersonalData {
 
     public Long getId() { return id; }
 
-    public static PersonalData create(User user, String institutionalEmail) {
+    public static PersonalData create(User user, String institutionalEmail, String firstName, String lastName) {
         PersonalData data = new PersonalData();
         data.user = user;
         data.institutionalEmail = institutionalEmail;
+        data.firstName = firstName != null ? firstName.trim() : null;
+        data.lastName = lastName != null ? lastName.trim() : null;
         return data;
     }
 

@@ -140,6 +140,16 @@ public class PersonalDataService {
 
     @Transactional
     public ProfileDtos.UpdateAvatarResponse updateAvatarUrl(String googleId, String avatarUrl) {
+        if (avatarUrl == null || avatarUrl.isBlank()) {
+            throw new ProfileValidationException(
+                    "avatarUrl", "La URL del avatar no puede estar vacía");
+        }
+        boolean isDiceBear = avatarUrl.startsWith("https://api.dicebear.com/9.x/");
+        boolean isInternal = avatarUrl.startsWith("avatars/");
+        if (!isDiceBear && !isInternal) {
+            throw new ProfileValidationException(
+                    "avatarUrl", "La URL del avatar no es válida");
+        }
         PersonalData data = getOrCreate(googleId);
         data.setAvatarUrl(avatarUrl);
         return new ProfileDtos.UpdateAvatarResponse("Avatar actualizado correctamente", avatarUrl);
@@ -171,7 +181,7 @@ public class PersonalDataService {
                 .orElseThrow(() -> new IllegalStateException("No existe el usuario autenticado"));
 
         return personalDataRepository.findByUserId(user.getId())
-                .orElseGet(() -> personalDataRepository.save(PersonalData.create(user, null)));
+                .orElseGet(() -> personalDataRepository.save(PersonalData.create(user, null, null, null)));
     }
 
     private ProfileDtos.ProfileResponse toResponse(PersonalData data) {

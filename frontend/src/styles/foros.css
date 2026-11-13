@@ -1512,3 +1512,62 @@
   color: var(--color-text-muted, #6b7280);
   margin-right: 8px;
 }
+
+/* Tags (chips seleccionables) */
+.foros-tag-groups {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.foros-tag-group {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.foros-tag-group-label {
+  font-size: 0.75rem;
+  font-weight: 700;
+  color: var(--color-muted);
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  margin-bottom: 4px;
+}
+
+.foros-tag-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.foros-tag-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 12px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  font-size: 0.85rem;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.foros-tag-chip:hover {
+  border-color: var(--color-accent);
+  background: var(--app-soft-green);
+}
+
+.foros-tag-chip--selected {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
+}
+
+.foros-tag-chip--selected:hover {
+  background: var(--color-accent);
+}

@@ -1,0 +1,81 @@
+package ar.edu.uba.fiuba.connect.assistant.grounding;
+
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.AcademicContext;
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatMessage;
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatRole;
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.RetrievalResult;
+import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.AnswerGenerator;
+import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.LlmProvider;
+import ar.edu.uba.fiuba.connect.assistant.llm.DeterministicLlmProvider;
+import ar.edu.uba.fiuba.connect.assistant.retrieval.AcademicReranker;
+import ar.edu.uba.fiuba.connect.assistant.retrieval.JdbcRetrievalService;
+import org.springframework.stereotype.Service;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Optional;
+
+/**
+ * Generador de respuestas ancladas a fuentes recuperadas (CA 5).
+ * Si {@code retrieval.hasSufficientContext()} es false, responde de forma controlada sin llamar al LLM.
+ */
+@Service
+public class GroundedAnswerGenerator implements AnswerGenerator {
+
+    private final LlmProvider llmProvider;
+
+    public GroundedAnswerGenerator(LlmProvider llmProvider) {
+        this.llmProvider = llmProvider;
+    }
+
+    @Override
+    public String generate(String query,
+                           List<ChatMessage> history,
+                           AcademicContext context,
+                           RetrievalResult retrieval) {
+        if (retrieval == null || !retrieval.hasSufficientContext()
+                || retrieval.sources() == null || retrieval.sources().isEmpty()) {
+            String normQuery = AcademicReranker.normalize(query);
+            JdbcRetrievalService.PlatformNavigationTarget navigation = JdbcRetrievalService.resolvePlatformNavigation(normQuery);
+            if (navigation != null) {
+                return navigation.answer();
+            }
+            if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
+                return AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER;
+            }
+            if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
+                return AssistantPrompts.NO_REVIEWS_ANSWER;
+            }
+            if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
+                return AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER;
+            }
+            if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
+                return AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
+            }
+            return AssistantPrompts.NO_CONTEXT_ANSWER;
+        }
+
+        if (llmProvider != null && llmProvider.isAvailable()) {
+            List<ChatMessage> conversation = new ArrayList<>();
+            if (history != null) {
+                for (ChatMessage msg : history) {
+                    if (msg != null && msg.role() != null && msg.content() != null && !msg.content().isBlank()) {
+                        conversation.add(msg);
+                    }
+                }
+            }
+            String userPrompt = AssistantPrompts.buildUserPrompt(query, context, retrieval.sources());
+            conversation.add(new ChatMessage(ChatRole.USER, userPrompt));
+
+            Optional<String> raw = llmProvider.complete(AssistantPrompts.SYSTEM_PROMPT, conversation);
+            if (raw.isPresent()) {
+                String sanitized = AssistantPrompts.sanitizeLlmAnswer(raw.get(), retrieval.sources().size());
+                if (sanitized != null) {
+                    return sanitized;
+                }
+            }
+        }
+
+        return DeterministicLlmProvider.buildDeterministicAnswer(query, context, retrieval);
+    }
+}

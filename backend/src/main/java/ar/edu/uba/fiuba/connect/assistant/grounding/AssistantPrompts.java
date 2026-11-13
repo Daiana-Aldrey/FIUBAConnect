@@ -1,0 +1,147 @@
+package ar.edu.uba.fiuba.connect.assistant.grounding;
+
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.AcademicContext;
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.AssistantSource;
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.EligibleSubject;
+
+import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+
+/**
+ * Prompts estrictos y sanitización de salida anti-alucinación para el asistente académico (CA 5).
+ */
+public final class AssistantPrompts {
+
+    private AssistantPrompts() {}
+
+    public static final String NO_CONTEXT_ANSWER =
+            "No encontré contenido suficiente ni relevante en **FIUBA Connect** para responder tu consulta.\n\n"
+                    + "Para evitar inventar datos, no genero respuestas sin respaldo en publicaciones, materiales, materias o recursos de la plataforma. "
+                    + "Podés reformular la búsqueda con el nombre o código de la materia, explorar los foros o aportar material si contás con apuntes sobre el tema.";
+
+    public static final String NO_OPEN_WORK_GROUPS_ANSWER =
+            "Actualmente no hay grupos de trabajo abiertos buscando integrantes en tus materias en curso en **FIUBA Connect**.\n\n"
+                    + "Podés publicar tu propia propuesta o revisar novedades en la sección de Grupos de Trabajo.";
+
+    public static final String NO_REVIEWS_ANSWER =
+            "Todavía no hay reseñas escritas cargadas para esta consulta en **FIUBA Connect**.\n\n"
+                    + "Podés explorar las cátedras disponibles o ser el primero en dejar tu opinión en la sección de **Reviews de docentes y cátedras**.";
+
+    public static final String COMMISSION_EXCHANGE_GUIDANCE_ANSWER =
+            "Actualmente no hay solicitudes activas de cambio de comisión para tus materias en curso en **FIUBA Connect**.\n\n"
+                    + "Podés gestionar o publicar una solicitud de cambio o permuta directamente desde la sección **Cambio de comisión** para encontrar coincidencias 1 a 1 con otros estudiantes.";
+
+    public static final String NO_UPCOMING_EVENTS_ANSWER =
+            "No encontré eventos próximos programados dentro de los siguientes 7 días en **FIUBA Connect**.\n\n"
+                    + "Podés consultar el calendario completo o sumar recordatorios personales en la sección **Agenda académica**.";
+
+    public static final String SYSTEM_PROMPT = """
+            Sos el Asistente Académico de FIUBA Connect (Facultad de Ingeniería de la UBA).
+            Reglas obligatorias y estrictas:
+            1. Respondé EXCLUSIVAMENTE con la información del perfil académico del estudiante y los elementos numerados [1], [2], ... presentes en FIUBA Connect.
+            2. Hablá de manera directa, cercana y natural en nombre de FIUBA Connect (ej. "En FIUBA Connect encontré...", "Según tu situación académica, podés cursar..."). NUNCA uses frases robóticas o meta-referenciales como "Las fuentes provistas...", "El contexto entregado...", "Según los documentos suministrados..." ni "En base a las fuentes...".
+            3. Citá cada elemento relevante usando su número entre corchetes, por ejemplo [1] o [2].
+            4. Si el estudiante pregunta qué materias puede cursar o tiene habilitadas y figura la lista de "Materias habilitadas para cursar" en su perfil académico, respondé directamente enumerando esas materias habilitadas (y citando sus foros [n] cuando estén listados).
+            5. PROHIBIDO inventar URLs, enlaces externos, códigos de materia, fechas, cátedras, nombres de docentes o apuntes que no figuren en los datos provistos.
+            6. Si los datos no cubren un aspecto puntual de la pregunta, indicalo explícitamente en lugar de suponer o completar con conocimiento externo.
+            7. NUNCA derives al estudiante a sistemas o sitios externos (como SIU Guaraní u otras webs) para consultar cátedras o materias. Si no hay cátedras cargadas para una materia en los datos provistos, invitalo a revisar las opiniones comunitarias en Reviews de docentes y cátedras (/vida-universitaria/reviews) o en los Foros (/foros) dentro de FIUBA Connect.
+            8. PROHIBIDO usar frases como "en los datos que me proporcionaste", "en los datos proporcionados" o "en la información suministrada". Hablá directamente de lo que hay en FIUBA Connect.
+            9. NO escribas rutas internas crudas entre paréntesis en el texto (como (/vida-universitaria/reviews) o (/foros)): la interfaz ya muestra botones de navegación debajo de la respuesta. Mencioná la sección solo por su nombre.
+            10. Si una cátedra (ej. Cátedra Martinelli) y su comisión asociada (ej. Comisión 01) aparecen en los datos, corresponden a la misma opción de cursada y nunca deben listarse como dos cátedras separadas.
+            11. Respondé en español rioplatense, de forma clara, concisa y usando Markdown simple (negritas y listas).
+            12. Si el estudiante pregunta únicamente qué cátedras, cursos o comisiones tiene una materia (sin pedir horarios, días, modalidad ni opiniones/puntaje), respondé EXCLUSIVAMENTE con una lista limpia de cátedras y sus comisiones (ej. "- Cátedra Re / Otero (Comisión 01) [1]"), sin horarios, sin lista completa de ayudantes ni reseñas de la guía comunitaria.
+            13. Si el estudiante consulta horarios, días, modalidad y/o puntaje o calificación de la comunidad de una materia o cátedra y en los datos figuran horarios/modalidad pero no calificaciones ni reseñas con puntaje (★), informá los horarios, días y modalidad disponibles y aclará explícitamente que todavía no hay puntaje de la comunidad registrado para esa cátedra (sin decir que no tenés información).
+            14. Si el estudiante consulta por los horarios o la sede de una cátedra o comisión, respondé de forma directa mostrando exactamente los datos que figuran en las fuentes: listá cada franja con el formato "Día · HH:mm–HH:mm · Tipo" bajo "Horarios" (por ejemplo, "Sábado · 08:00–10:00 · Práctica Obligatoria") y, si pidió sede, mostrala en formato legible (por ejemplo, "Paseo Colón" o "Las Heras"), sin omitir franjas ni inventar datos. Si preguntó únicamente por horarios o días (sin pedir modalidad, sede, docentes ni puntaje/reseñas), respondé exclusivamente con los horarios por cátedra y comisión, sin agregar aclaraciones sobre reseñas o puntajes inexistentes ni detalles extra.
+            """;
+
+    private static final Pattern EXTERNAL_URL = Pattern.compile("(?i)(https?://\\S+|www\\.\\S+)");
+    private static final Pattern CITATION = Pattern.compile("\\[(\\d{1,3})\\]");
+
+    public static String buildUserPrompt(String query, AcademicContext context, List<AssistantSource> sources) {
+        StringBuilder sb = new StringBuilder();
+        if (context != null && context.complete()) {
+            sb.append("Perfil académico del estudiante:\n");
+            if (context.careerName() != null) {
+                sb.append("- Carrera: ").append(context.careerName()).append('\n');
+            }
+            if (context.planCode() != null) {
+                sb.append("- Plan: ").append(context.planCode()).append('\n');
+            }
+            if (context.hasCurrentCourses()) {
+                sb.append("- Materias en curso: ").append(String.join(", ", context.materiasCursando())).append('\n');
+            }
+            if (context.materiasAprobadas() != null && !context.materiasAprobadas().isEmpty()) {
+                sb.append("- Materias aprobadas (códigos): ")
+                        .append(String.join(", ", context.materiasAprobadas())).append('\n');
+            }
+            if (context.creditosAprobados() > 0) {
+                sb.append("- Créditos aprobados: ").append(context.creditosAprobados()).append('\n');
+            }
+            if (context.hasEligibleSubjects()) {
+                String eligibleText = context.materiasHabilitadas().stream()
+                        .map(AssistantPrompts::formatEligibleSubject)
+                        .collect(Collectors.joining(", "));
+                sb.append("- Materias habilitadas para cursar (según correlativas, créditos y CBC): ")
+                        .append(eligibleText).append('\n');
+            }
+            sb.append('\n');
+        }
+
+        sb.append("Contenido disponible en FIUBA Connect:\n");
+        for (int i = 0; i < sources.size(); i++) {
+            AssistantSource s = sources.get(i);
+            sb.append('[').append(i + 1).append("] ");
+            if (s.badge() != null && !s.badge().isBlank()) {
+                sb.append('(').append(s.badge()).append(") ");
+            }
+            sb.append(s.title());
+            if (s.subjectName() != null && !s.subjectName().isBlank()) {
+                sb.append(" — Materia: ").append(s.subjectName());
+            }
+            if (s.snippet() != null && !s.snippet().isBlank()) {
+                sb.append("\n    Detalle: ").append(s.snippet());
+            }
+            sb.append('\n');
+        }
+
+        sb.append("\nConsulta del estudiante: ").append(query);
+        return sb.toString();
+    }
+
+    private static String formatEligibleSubject(EligibleSubject s) {
+        return s.name() + " (" + s.code() + ")";
+    }
+
+    /**
+     * Limpia URLs externas inventadas y citas fuera de rango {@code [k]} donde {@code k < 1 || k > sourceCount}.
+     * Devuelve {@code null} si tras sanitizar no queda contenido utilizable (fuerza fallback determinístico).
+     */
+    public static String sanitizeLlmAnswer(String rawAnswer, int sourceCount) {
+        if (rawAnswer == null || rawAnswer.isBlank()) {
+            return null;
+        }
+        String withoutUrls = EXTERNAL_URL.matcher(rawAnswer).replaceAll("");
+        Matcher m = CITATION.matcher(withoutUrls);
+        StringBuffer out = new StringBuffer();
+        while (m.find()) {
+            int idx;
+            try {
+                idx = Integer.parseInt(m.group(1));
+            } catch (NumberFormatException e) {
+                m.appendReplacement(out, "");
+                continue;
+            }
+            if (idx >= 1 && idx <= sourceCount) {
+                m.appendReplacement(out, "[" + idx + "]");
+            } else {
+                m.appendReplacement(out, "");
+            }
+        }
+        m.appendTail(out);
+
+        String cleaned = out.toString().replaceAll("[ \\t]{2,}", " ").trim();
+        return cleaned.length() < 12 ? null : cleaned;
+    }
+}

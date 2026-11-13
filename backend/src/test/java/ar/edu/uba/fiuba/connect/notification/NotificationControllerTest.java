@@ -32,7 +32,10 @@ class NotificationControllerTest {
     void setUp() {
         notificationService = mock(NotificationService.class);
         forumAccessService = mock(ForumAccessService.class);
-        controller = new NotificationController(notificationService, forumAccessService);
+        controller = new NotificationController(
+                notificationService,
+                forumAccessService,
+                mock(org.springframework.core.env.Environment.class));
 
         oidcUser = mock(OidcUser.class);
         when(oidcUser.getSubject()).thenReturn("google-sub-123");

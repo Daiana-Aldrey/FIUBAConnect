@@ -60,17 +60,24 @@ export interface UserSearchResultDTO {
   avatarUrl: string | null;
   connectionStatus: Exclude<ConnectionStatusDTO['status'], 'SELF'>;
   requestId: number | null;
+  /** Motivo de afinidad; solo viene cuando mode es SUGGESTED. */
+  matchReason: string | null;
 }
 
 export interface UserSearchPageDTO {
   results: UserSearchResultDTO[];
-  hasMore: boolean;
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  /** SEARCH: coincidencias por nombre. SUGGESTED: no hubo coincidencias y se sugieren perfiles por afinidad. */
+  mode: 'SEARCH' | 'SUGGESTED';
 }
 
 export interface UserSearchParams {
   career?: string;
-  limit?: number;
-  offset?: number;
+  /** Página (empieza en 0), de 10 perfiles cada una. */
+  page?: number;
   signal?: AbortSignal;
 }
 
@@ -127,8 +134,8 @@ export const connectionsApi = {
   getSuggestedMatches: (limit = 20) =>
     apiFetch<SuggestedMatchDTO[]>(`/api/connections/suggested?limit=${limit}`),
 
-  searchUsers: (query: string, { career, limit = 20, offset = 0, signal }: UserSearchParams = {}) => {
-    const params = new URLSearchParams({ q: query, limit: String(limit), offset: String(offset) });
+  searchUsers: (query: string, { career, page = 0, signal }: UserSearchParams = {}) => {
+    const params = new URLSearchParams({ q: query, page: String(page) });
     if (career) params.set('career', career);
     return apiFetch<UserSearchPageDTO>(`/api/connections/search?${params.toString()}`, { signal });
   },

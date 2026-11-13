@@ -71,7 +71,7 @@ health check son públicas; las rutas de negocio requieren autenticación.
 | `GET` | `/conversations/{id}/messages` | Sí | Listar mensajes ordenados cronológicamente |
 | `POST` | `/conversations/{id}/messages` | Sí | Enviar un mensaje dentro de una conversación |
 | `PUT` | `/conversations/{id}/read` | Sí | Marcar mensajes no leídos como leídos |
-| `GET` | `/connections/search` | Sí | Buscar estudiantes por nombre para conectar |
+| `GET` | `/connections/search` | Sí | Buscar estudiantes por nombre (o sugerir por afinidad si no hay coincidencias) |
 
 Las rutas se muestran sin el prefijo `/api`; debe agregarse al utilizarlas.
 
@@ -692,23 +692,31 @@ Respuesta `200 OK`. Errores: 401, 403, 404
 ### Buscar estudiantes
 
 ```http
-GET /api/connections/search?q=lucia%20martinez&career=036&limit=20&offset=0
+GET /api/connections/search?q=lucia%20martinez&career=036&page=0
 ```
 
 Busca estudiantes por nombre y apellido para enviarles una solicitud de
 conexión. Cada palabra de `q` tiene que aparecer en el nombre completo; no
 distingue mayúsculas ni acentos. Primero aparecen quienes tienen un nombre o
 apellido que empieza con la búsqueda; después, el resto en orden alfabético
-por apellido.
+por apellido. Los resultados se paginan de a 10.
 
 No incluye al propio usuario, cuentas no activas, usuarios que no terminaron
 el onboarding ni usuarios con un bloqueo en cualquier dirección. Sí incluye a
 los ya conectados y a quienes tienen una solicitud pendiente, indicando el
 estado. No expone email, padrón ni teléfono.
 
+**Sin coincidencias:** si la búsqueda no coincide con nadie, la respuesta trae
+`mode: "SUGGESTED"` y, en lugar de coincidencias, perfiles sugeridos ordenados
+por afinidad con el usuario (los mismos pesos que los matches sugeridos:
+materias en común, intereses en común, misma sede y mismo turno, más un punto
+por misma carrera). Las sugerencias excluyen a conexiones existentes y
+solicitudes pendientes, respetan el filtro `career` y también se paginan de a
+10. Cada sugerencia incluye `matchReason`.
+
 - `q` (obligatorio): al menos 2 caracteres.
 - `career` (opcional): código de carrera.
-- `limit` (opcional, 1 a 50, por defecto 20) y `offset` (opcional, por defecto 0).
+- `page` (opcional, desde 0, por defecto 0).
 
 #### Respuesta `200 OK`
 
@@ -724,10 +732,15 @@ estado. No expone email, padrón ni teléfono.
       "shift": "NOCHE",
       "avatarUrl": null,
       "connectionStatus": "NONE",
-      "requestId": null
+      "requestId": null,
+      "matchReason": null
     }
   ],
-  "hasMore": false
+  "page": 0,
+  "pageSize": 10,
+  "total": 1,
+  "totalPages": 1,
+  "mode": "SEARCH"
 }
 ```
 
@@ -736,8 +749,7 @@ estado. No expone email, padrón ni teléfono.
 estado es `PENDING_SENT` o `PENDING_RECEIVED`, para cancelarla, aceptarla o
 rechazarla con los endpoints de `/api/connections/requests`.
 
-Errores: `400` (búsqueda de menos de 2 caracteres, `limit` u `offset`
-inválidos), `401`, `403`.
+Errores: `400` (búsqueda de menos de 2 caracteres o página negativa), `401`, `403`.
 
 ## Convenciones de errores
 

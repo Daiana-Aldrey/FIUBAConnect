@@ -104,14 +104,13 @@ public class ConnectionController {
     }
 
     @GetMapping("/search")
-    @Operation(summary = "Buscar estudiantes por nombre para enviarles una solicitud de conexión")
+    @Operation(summary = "Buscar estudiantes por nombre (10 por página); si no hay coincidencias devuelve perfiles sugeridos por afinidad")
     public UserSearchService.UserSearchPageDTO searchUsers(
             @AuthenticationPrincipal OidcUser user,
             @RequestParam("q") String query,
             @RequestParam(required = false) String career,
-            @RequestParam(defaultValue = "20") int limit,
-            @RequestParam(defaultValue = "0") int offset) {
-        return userSearchService.search(user.getSubject(), query, career, limit, offset);
+            @RequestParam(defaultValue = "0") int page) {
+        return userSearchService.search(user.getSubject(), query, career, page);
     }
 
     public record CreateRequestRequest(Long targetUserId) {}

@@ -3,16 +3,32 @@ import { Link, useSearchParams } from 'react-router-dom';
 import HomeIcon from '../HomeIcon';
 import ConnectionActions from './ConnectionActions';
 import { campusLabels, shiftLabels } from './labels';
-import { connectionsApi, type ConnectionStatusDTO, type UserSearchResultDTO } from '../../api/connections';
+import { connectionsApi, type ConnectionStatusDTO, type UserSearchPageDTO } from '../../api/connections';
 import { fetchCareers, resolveAvatarUrl, type Career } from '../../api/profile';
 
 const DEBOUNCE_MS = 350;
 const MIN_QUERY_LENGTH = 2;
-const PAGE_SIZE = 12;
 
 interface UserSearchSectionProps {
   /** Se llama cuando se envía, cancela, acepta o rechaza una solicitud desde los resultados. */
   onRequestChanged: () => void;
+}
+
+function readPage(value: string | null): number {
+  const page = Number(value);
+  return Number.isInteger(page) && page > 1 ? page - 1 : 0;
+}
+
+/** Números de página a mostrar: primera, última y las vecinas de la actual, con "…" entre saltos. */
+function pageItems(current: number, totalPages: number): (number | 'gap')[] {
+  const pages = new Set([0, totalPages - 1, current - 1, current, current + 1]);
+  const sorted = [...pages].filter(page => page >= 0 && page < totalPages).sort((a, b) => a - b);
+  const items: (number | 'gap')[] = [];
+  sorted.forEach((page, index) => {
+    if (index > 0 && page - sorted[index - 1] > 1) items.push('gap');
+    items.push(page);
+  });
+  return items;
 }
 
 export default function UserSearchSection({ onRequestChanged }: UserSearchSectionProps) {
@@ -20,13 +36,12 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
   const [draft, setDraft] = useState(() => searchParams.get('q') ?? '');
   const [query, setQuery] = useState(() => (searchParams.get('q') ?? '').trim());
   const [career, setCareer] = useState(() => searchParams.get('carrera') ?? '');
+  const [page, setPage] = useState(() => readPage(searchParams.get('pagina')));
   const [careers, setCareers] = useState<Career[]>([]);
-  const [results, setResults] = useState<UserSearchResultDTO[]>([]);
-  const [hasMore, setHasMore] = useState(false);
+  const [data, setData] = useState<UserSearchPageDTO | null>(null);
   const [loading, setLoading] = useState(false);
-  const [loadingMore, setLoadingMore] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const abortRef = useRef<AbortController | null>(null);
+  const sectionRef = useRef<HTMLElement>(null);
 
   const canSearch = query.length >= MIN_QUERY_LENGTH;
 
@@ -34,11 +49,14 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
     fetchCareers().then(setCareers).catch(() => setCareers([]));
   }, []);
 
-  // Espera a que el usuario deje de escribir antes de buscar.
+  // Espera a que el usuario deje de escribir antes de buscar; una búsqueda nueva vuelve a la primera página.
   useEffect(() => {
     const trimmed = draft.trim();
     if (trimmed === query) return;
-    const timer = setTimeout(() => setQuery(trimmed), DEBOUNCE_MS);
+    const timer = setTimeout(() => {
+      setQuery(trimmed);
+      setPage(0);
+    }, DEBOUNCE_MS);
     return () => clearTimeout(timer);
   }, [draft, query]);
 
@@ -48,74 +66,67 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
       const next = new URLSearchParams(previous);
       if (query) next.set('q', query); else next.delete('q');
       if (career) next.set('carrera', career); else next.delete('carrera');
+      if (page > 0) next.set('pagina', String(page + 1)); else next.delete('pagina');
       return next;
     }, { replace: true });
-  }, [query, career, setSearchParams]);
+  }, [query, career, page, setSearchParams]);
 
   useEffect(() => {
-    abortRef.current?.abort();
     if (!canSearch) {
-      setResults([]);
-      setHasMore(false);
+      setData(null);
       setError(null);
       setLoading(false);
       return;
     }
     const controller = new AbortController();
-    abortRef.current = controller;
     setLoading(true);
     setError(null);
-    connectionsApi.searchUsers(query, { career: career || undefined, limit: PAGE_SIZE, signal: controller.signal })
-      .then(page => {
-        setResults(page.results);
-        setHasMore(page.hasMore);
-      })
+    connectionsApi.searchUsers(query, { career: career || undefined, page, signal: controller.signal })
+      .then(setData)
       .catch((cause: unknown) => {
         if (controller.signal.aborted) return;
         setError(cause instanceof Error ? cause.message : 'No se pudo realizar la búsqueda.');
-        setResults([]);
-        setHasMore(false);
+        setData(null);
       })
       .finally(() => {
         if (!controller.signal.aborted) setLoading(false);
       });
     return () => controller.abort();
-  }, [query, career, canSearch]);
+  }, [query, career, page, canSearch]);
 
-  async function loadMore() {
-    if (loadingMore) return;
-    setLoadingMore(true);
-    setError(null);
-    try {
-      const page = await connectionsApi.searchUsers(query, {
-        career: career || undefined,
-        limit: PAGE_SIZE,
-        offset: results.length,
-      });
-      setResults(previous => {
-        const known = new Set(previous.map(result => result.userId));
-        return [...previous, ...page.results.filter(result => !known.has(result.userId))];
-      });
-      setHasMore(page.hasMore);
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'No se pudieron cargar más resultados.');
-    } finally {
-      setLoadingMore(false);
+  // Si la página pedida (por ejemplo, desde la URL) quedó fuera de rango, ir a la última.
+  useEffect(() => {
+    if (data && data.results.length === 0 && data.total > 0 && data.page >= data.totalPages) {
+      setPage(data.totalPages - 1);
     }
+  }, [data]);
+
+  function goToPage(next: number) {
+    setPage(next);
+    sectionRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
 
   function updateResultStatus(userId: number, status: ConnectionStatusDTO) {
-    setResults(previous => previous.map(result => result.userId === userId
-      ? {
-          ...result,
-          connectionStatus: status.status === 'SELF' ? result.connectionStatus : status.status,
-          requestId: status.requestId,
-        }
-      : result));
+    setData(previous => previous && {
+      ...previous,
+      results: previous.results.map(result => result.userId === userId
+        ? {
+            ...result,
+            connectionStatus: status.status === 'SELF' ? result.connectionStatus : status.status,
+            requestId: status.requestId,
+          }
+        : result),
+    });
   }
 
+  const results = data?.results ?? [];
+  const suggested = data?.mode === 'SUGGESTED';
+  const totalPages = data?.totalPages ?? 0;
+  const firstShown = data ? data.page * data.pageSize + 1 : 0;
+  const lastShown = data ? data.page * data.pageSize + results.length : 0;
+
   return (
-    <section className="connections-section user-search" aria-labelledby="user-search-title">
+    <section ref={sectionRef} className="connections-section user-search" aria-labelledby="user-search-title">
       <h2 id="user-search-title" className="connections-section-title">
         <HomeIcon name="search" size={20} />
         Buscar estudiantes
@@ -127,6 +138,7 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
         onSubmit={event => {
           event.preventDefault();
           setQuery(draft.trim());
+          setPage(0);
         }}
       >
         <label className="user-search__input-wrapper">
@@ -145,7 +157,10 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
           className="user-search__career"
           aria-label="Filtrar por carrera"
           value={career}
-          onChange={event => setCareer(event.target.value)}
+          onChange={event => {
+            setCareer(event.target.value);
+            setPage(0);
+          }}
         >
           <option value="">Todas las carreras</option>
           {careers.map(option => (
@@ -160,17 +175,24 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
         )}
         {canSearch && loading && <p className="connections-loading">Buscando estudiantes…</p>}
         {error && <div className="connections-error" role="alert">{error}</div>}
-        {canSearch && !loading && !error && results.length === 0 && (
-          <div className="connections-empty">
-            <HomeIcon name="user" size={32} />
-            <h3>No encontramos estudiantes</h3>
-            <p>Probá con otro nombre o apellido{career ? ', o quitá el filtro de carrera' : ''}.</p>
+        {canSearch && !loading && data && suggested && (
+          <div className="user-search__notice">
+            <strong>No encontramos estudiantes que coincidan con “{query}”{career ? ' en esa carrera' : ''}.</strong>
+            {results.length > 0
+              ? <span>Te sugerimos estos perfiles, ordenados por afinidad con vos.</span>
+              : <span>Probá con otro nombre o apellido{career ? ', o quitá el filtro de carrera' : ''}.</span>}
           </div>
+        )}
+        {canSearch && !loading && data && !suggested && results.length > 0 && (
+          <p className="user-search__summary">
+            {data.total === 1 ? '1 estudiante encontrado' : `${data.total} estudiantes encontrados`}
+            {totalPages > 1 && ` · mostrando ${firstShown}–${lastShown}`}
+          </p>
         )}
       </div>
 
       {canSearch && !loading && results.length > 0 && (
-        <ul className="user-search__results">
+        <ul className="user-search__list">
           {results.map(result => {
             const avatar = resolveAvatarUrl(result.avatarUrl);
             const details = [
@@ -179,13 +201,21 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
               result.shift ? `Turno ${shiftLabels[result.shift] ?? result.shift}` : null,
             ].filter(Boolean).join(' · ');
             return (
-              <li key={result.userId} className="user-search__card">
+              <li key={result.userId} className="user-search__row">
                 <Link className="user-search__profile" to={`/perfil/${result.userId}`}>
                   <span className="user-search__avatar">
                     {avatar ? <img src={avatar} alt="" /> : result.name.charAt(0).toUpperCase()}
                   </span>
                   <span className="user-search__info">
-                    <strong>{result.name}</strong>
+                    <span className="user-search__name-line">
+                      <strong>{result.name}</strong>
+                      {result.matchReason && (
+                        <span className="user-search__reason">
+                          <HomeIcon name="sparkle" size={12} />
+                          {result.matchReason}
+                        </span>
+                      )}
+                    </span>
                     {details && <span className="user-search__details">{details}</span>}
                   </span>
                 </Link>
@@ -206,10 +236,38 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
         </ul>
       )}
 
-      {canSearch && !loading && hasMore && (
-        <button type="button" className="btn btn--secondary user-search__more" disabled={loadingMore} onClick={loadMore}>
-          {loadingMore ? 'Cargando…' : 'Ver más resultados'}
-        </button>
+      {canSearch && !loading && data && totalPages > 1 && (
+        <nav className="user-search__pagination" aria-label="Páginas de resultados">
+          <button
+            type="button"
+            className="user-search__page-button"
+            disabled={data.page === 0}
+            onClick={() => goToPage(data.page - 1)}
+          >
+            ‹ Anterior
+          </button>
+          {pageItems(data.page, totalPages).map((item, index) => item === 'gap'
+            ? <span key={`gap-${index}`} className="user-search__page-gap">…</span>
+            : (
+              <button
+                key={item}
+                type="button"
+                className={`user-search__page-button${item === data.page ? ' user-search__page-button--active' : ''}`}
+                aria-current={item === data.page ? 'page' : undefined}
+                onClick={() => goToPage(item)}
+              >
+                {item + 1}
+              </button>
+            ))}
+          <button
+            type="button"
+            className="user-search__page-button"
+            disabled={data.page >= totalPages - 1}
+            onClick={() => goToPage(data.page + 1)}
+          >
+            Siguiente ›
+          </button>
+        </nav>
       )}
     </section>
   );

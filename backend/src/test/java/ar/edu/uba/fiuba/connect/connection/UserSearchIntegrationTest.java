@@ -68,6 +68,16 @@ class UserSearchIntegrationTest {
         return id;
     }
 
+    private void addPreferences(long userId, String campus, String shift) {
+        db.update("INSERT INTO preferences (user_id, campus, shift) VALUES (?, ?, ?)", userId, campus, shift);
+    }
+
+    private void addInterests(long userId, String... interests) {
+        for (String interest : interests) {
+            db.update("INSERT INTO interests (user_id, interest) VALUES (?, ?)", userId, interest);
+        }
+    }
+
     private long createUser(String googleId, String firstName, String lastName) {
         return createUser(googleId, firstName, lastName, "036", true, "ACTIVE");
     }
@@ -91,11 +101,16 @@ class UserSearchIntegrationTest {
                 .andExpect(jsonPath("$.results[0].name").value("Lucía Martínez"))
                 .andExpect(jsonPath("$.results[0].careerCode").value("036"))
                 .andExpect(jsonPath("$.results[0].connectionStatus").value("NONE"))
-                .andExpect(jsonPath("$.hasMore").value(false));
+                .andExpect(jsonPath("$.results[0].matchReason").doesNotExist())
+                .andExpect(jsonPath("$.mode").value("SEARCH"))
+                .andExpect(jsonPath("$.total").value(1))
+                .andExpect(jsonPath("$.totalPages").value(1));
 
+        // El propio usuario no es una coincidencia: la búsqueda pasa a sugerencias, sin incluirlo.
         mvc.perform(search("buscador"))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.results", hasSize(0)));
+                .andExpect(jsonPath("$.mode").value("SUGGESTED"))
+                .andExpect(jsonPath("$.results[?(@.userId == %d)]".formatted(viewer)).isEmpty());
     }
 
     @Test
@@ -135,7 +150,7 @@ class UserSearchIntegrationTest {
         db.update("INSERT INTO connection_rejection_cooldowns (requester_id, target_id) VALUES (?, ?)", viewer, rejected);
 
         String base = "$.results[?(@.name == 'Pabliux %s')]";
-        mvc.perform(search("pabliux").param("limit", "10"))
+        mvc.perform(search("pabliux"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.results", hasSize(5)))
                 .andExpect(jsonPath(base.formatted("Conectado") + ".connectionStatus").value("CONNECTED"))
@@ -148,8 +163,8 @@ class UserSearchIntegrationTest {
     }
 
     @Test
-    @DisplayName("Filtra por carrera, pagina resultados y prioriza coincidencias al inicio del nombre")
-    void search_filtersPaginatesAndRanks() throws Exception {
+    @DisplayName("Filtra por carrera y prioriza coincidencias al inicio del nombre")
+    void search_filtersAndRanks() throws Exception {
         createUser("search-u1", "Quorin", "Gómez", "036", true, "ACTIVE");
         createUser("search-u2", "Carla", "Quorin", "036", true, "ACTIVE");
         createUser("search-u3", "Quorina", "López", "020", true, "ACTIVE");
@@ -158,29 +173,86 @@ class UserSearchIntegrationTest {
 
         mvc.perform(search("quor").param("career", "036"))
                 .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("SEARCH"))
                 .andExpect(jsonPath("$.results", hasSize(3)))
                 .andExpect(jsonPath("$.results[0:2].name", containsInAnyOrder("Quorin Gómez", "Carla Quorin")))
                 .andExpect(jsonPath("$.results[2].name").value("Juan Aquorin"));
-
-        mvc.perform(search("quor").param("limit", "1"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.results", hasSize(1)))
-                .andExpect(jsonPath("$.hasMore").value(true));
-
-        mvc.perform(search("quor").param("limit", "2").param("offset", "2"))
-                .andExpect(status().isOk())
-                .andExpect(jsonPath("$.results", hasSize(2)))
-                .andExpect(jsonPath("$.results[1].name").value("Juan Aquorin"))
-                .andExpect(jsonPath("$.hasMore").value(false));
     }
 
     @Test
-    @DisplayName("Rechaza búsquedas demasiado cortas o límites inválidos")
+    @DisplayName("Pagina los resultados de a 10 perfiles")
+    void search_paginatesByTen() throws Exception {
+        for (int i = 1; i <= 12; i++) {
+            createUser("search-p" + i, "Paginado", "Zeta%02d".formatted(i));
+        }
+
+        mvc.perform(search("paginado"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.results", hasSize(10)))
+                .andExpect(jsonPath("$.page").value(0))
+                .andExpect(jsonPath("$.pageSize").value(10))
+                .andExpect(jsonPath("$.total").value(12))
+                .andExpect(jsonPath("$.totalPages").value(2))
+                .andExpect(jsonPath("$.results[0].name").value("Paginado Zeta01"));
+
+        mvc.perform(search("paginado").param("page", "1"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("SEARCH"))
+                .andExpect(jsonPath("$.results", hasSize(2)))
+                .andExpect(jsonPath("$.results[*].name", contains("Paginado Zeta11", "Paginado Zeta12")));
+
+        // Una página fuera de rango no se confunde con "sin coincidencias".
+        mvc.perform(search("paginado").param("page", "5"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("SEARCH"))
+                .andExpect(jsonPath("$.results", hasSize(0)))
+                .andExpect(jsonPath("$.total").value(12));
+    }
+
+    @Test
+    @DisplayName("Sin coincidencias, sugiere perfiles ordenados por afinidad y sin conexiones ni solicitudes pendientes")
+    void search_withoutMatchesSuggestsByAffinity() throws Exception {
+        // Se usa otra carrera para aislar el test de los usuarios de ejemplo de las migraciones.
+        db.update("UPDATE personal_data SET career_code = '020' WHERE user_id = ?", viewer);
+        addPreferences(viewer, "PASEO_COLON", "NOCHE");
+        addInterests(viewer, "IDIOMAS", "CULTURA");
+
+        long best = createUser("search-s1", "Bruno", "Afin", "020", true, "ACTIVE");
+        addPreferences(best, "PASEO_COLON", "NOCHE");
+        addInterests(best, "IDIOMAS", "CULTURA");
+
+        long medium = createUser("search-s2", "Carmen", "Media", "020", true, "ACTIVE");
+        addInterests(medium, "IDIOMAS");
+
+        long sameCareer = createUser("search-s3", "Diego", "Carrera", "020", true, "ACTIVE");
+
+        long connected = createUser("search-s4", "Elena", "Conectada", "020", true, "ACTIVE");
+        addInterests(connected, "IDIOMAS", "CULTURA");
+        db.update("INSERT INTO user_connections (user_a_id, user_b_id) VALUES (?, ?)",
+                Math.min(viewer, connected), Math.max(viewer, connected));
+
+        long pending = createUser("search-s5", "Franco", "Pendiente", "020", true, "ACTIVE");
+        addInterests(pending, "IDIOMAS", "CULTURA");
+        db.update("INSERT INTO connection_requests (from_user_id, to_user_id) VALUES (?, ?)", pending, viewer);
+
+        mvc.perform(search("nadiesellamaasi").param("career", "020"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.mode").value("SUGGESTED"))
+                // Puede haber usuarios de ejemplo de la misma carrera, pero sin afinidad quedan detrás.
+                .andExpect(jsonPath("$.results[0:3].userId", contains((int) best, (int) medium, (int) sameCareer)))
+                .andExpect(jsonPath("$.results[?(@.userId == %d)]".formatted(connected)).isEmpty())
+                .andExpect(jsonPath("$.results[?(@.userId == %d)]".formatted(pending)).isEmpty())
+                .andExpect(jsonPath("$.results[0].matchReason").value("2 intereses en común"))
+                .andExpect(jsonPath("$.results[1].matchReason").value("1 interés en común"))
+                .andExpect(jsonPath("$.results[2].matchReason").value("Misma carrera"))
+                .andExpect(jsonPath("$.results[0].connectionStatus").value("NONE"));
+    }
+
+    @Test
+    @DisplayName("Rechaza búsquedas demasiado cortas o páginas inválidas")
     void search_validatesParameters() throws Exception {
         mvc.perform(search(" a ")).andExpect(status().isBadRequest());
-        mvc.perform(search("xanthe").param("limit", "0")).andExpect(status().isBadRequest());
-        mvc.perform(search("xanthe").param("limit", "51")).andExpect(status().isBadRequest());
-        mvc.perform(search("xanthe").param("offset", "-1")).andExpect(status().isBadRequest());
+        mvc.perform(search("xanthe").param("page", "-1")).andExpect(status().isBadRequest());
     }
 
     @Test

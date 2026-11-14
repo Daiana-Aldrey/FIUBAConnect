@@ -59,7 +59,12 @@ public class DeterministicLlmProvider implements LlmProvider {
             return buildEligibleSubjectsAnswer(context, sources);
         }
 
-        boolean schedulesOnly = JdbcRetrievalService.isStrictSchedulesOnlyQuery(normQuery);
+        boolean reviewIntent = JdbcRetrievalService.isReviewIntentQuery(normQuery);
+        boolean workGroupIntent = JdbcRetrievalService.isWorkGroupIntentQuery(normQuery);
+        boolean exchangeIntent = JdbcRetrievalService.isCommissionExchangeQuery(normQuery);
+        boolean procedural = JdbcRetrievalService.isProceduralUsageQuery(normQuery);
+        boolean schedulesOnly = !workGroupIntent && !exchangeIntent
+                && JdbcRetrievalService.isStrictSchedulesOnlyQuery(normQuery);
         StringBuilder sb = new StringBuilder();
         if (schedulesOnly) {
             sb.append("Horarios por comisión en **FIUBA Connect**:\n\n");
@@ -67,11 +72,14 @@ public class DeterministicLlmProvider implements LlmProvider {
             return sb.toString().trim();
         }
 
-        boolean reviewIntent = JdbcRetrievalService.isReviewIntentQuery(normQuery);
-        boolean workGroupIntent = JdbcRetrievalService.isWorkGroupIntentQuery(normQuery);
-        boolean exchangeIntent = JdbcRetrievalService.isCommissionExchangeQuery(normQuery);
+        if (procedural && workGroupIntent) {
+            sb.append(AssistantPrompts.WORK_GROUPS_PROCEDURAL_GUIDE).append("\n\n");
+        } else if (procedural && exchangeIntent) {
+            sb.append(AssistantPrompts.COMMISSION_EXCHANGE_PROCEDURAL_GUIDE).append("\n\n");
+        }
 
-        sb.append(buildDomainIntro(normQuery, sources.size(), retrieval.appliedAcademicBoost())).append("\n\n");
+        String resolvedSubjectName = retrieval.hasResolvedSubjectName() ? retrieval.resolvedSubjectName().trim() : null;
+        sb.append(buildDomainIntro(normQuery, sources.size(), retrieval.appliedAcademicBoost(), resolvedSubjectName)).append("\n\n");
 
         appendSourceBullets(sb, sources);
         boolean hasWrittenReviews = sources.stream().anyMatch(s -> "Reseña".equalsIgnoreCase(s.badge()));
@@ -81,6 +89,7 @@ public class DeterministicLlmProvider implements LlmProvider {
             sb.append("\nTodavía no hay reseñas escritas cargadas para estas cátedras/comisiones en **FIUBA Connect**. "
                     + "Podés consultar la información o dejar la primera reseña en **Reviews de docentes y cátedras**.");
         } else if ((workGroupIntent || exchangeIntent)
+                && resolvedSubjectName == null
                 && (context == null || !context.hasCurrentCourses())
                 && !retrieval.appliedAcademicBoost()) {
             sb.append("\nComo todavía no cargaste materias en curso en **Situación Académica**, te muestro opciones abiertas generales. "
@@ -91,8 +100,20 @@ public class DeterministicLlmProvider implements LlmProvider {
         return sb.toString();
     }
 
-    private static String buildDomainIntro(String normQuery, int count, boolean appliedAcademicBoost) {
+    private static String buildDomainIntro(String normQuery,
+                                           int count,
+                                           boolean appliedAcademicBoost,
+                                           String resolvedSubjectName) {
         String boostNote = appliedAcademicBoost ? " (priorizando contenido de tus materias en curso)" : "";
+        String subjectNote = (resolvedSubjectName != null && !resolvedSubjectName.isBlank())
+                ? " para **" + resolvedSubjectName + "**"
+                : "";
+        if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
+            return "Grupos de trabajo abiertos" + subjectNote + " en **FIUBA Connect**" + boostNote + ":";
+        }
+        if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
+            return "Solicitudes activas de cambio de comisión" + subjectNote + " en **FIUBA Connect**" + boostNote + ":";
+        }
         if (JdbcRetrievalService.isSchedulesOrModalityQuery(normQuery)) {
             return "Información de cursada (horarios, modalidad y sede) en **FIUBA Connect**:";
         }
@@ -118,12 +139,6 @@ public class DeterministicLlmProvider implements LlmProvider {
         }
         if (JdbcRetrievalService.isPrerequisiteQuery(normQuery)) {
             return "Correlativas y requisitos registrados en **FIUBA Connect**:";
-        }
-        if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
-            return "Grupos de trabajo abiertos en **FIUBA Connect**" + boostNote + ":";
-        }
-        if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
-            return "Solicitudes activas de cambio de comisión en **FIUBA Connect**" + boostNote + ":";
         }
         if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
             return "Oportunidades, charlas y talleres vigentes en **Agenda académica** de **FIUBA Connect**:";

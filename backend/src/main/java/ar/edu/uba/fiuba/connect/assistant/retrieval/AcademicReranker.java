@@ -92,7 +92,11 @@ public class AcademicReranker {
             "opinas", "opina", "opinan", "opinar", "opino",
             "recomendas", "recomenda", "recomiendas", "recomienda", "recomiendan", "recomiendo",
             "recomendar", "disponible", "disponibles", "buscando", "gente", "persona", "personas",
-            "alguien", "unirme", "sumarme", "sumar", "integrante", "integrantes",
+            "alguien", "unirme", "sumarme", "sumar", "sumo", "armo", "armar", "pido", "pedir",
+            "solicito", "solicitar", "publico", "publicar", "creo", "crear", "formo", "formar",
+            "encuentro", "encontrar", "hago", "hacer", "realizo", "realizar", "realiza",
+            "gestiono", "gestionar", "gestiona", "tramito", "tramitar", "tramita",
+            "genero", "generar", "cargo", "cargar", "seccion", "integrante", "integrantes",
             "da", "dan", "das", "cursa", "cursan", "dicta", "dictan",
             "ir", "va", "van", "vas", "ve", "vs", "ud", "uds", "eh", "oh"
     );
@@ -198,7 +202,8 @@ public class AcademicReranker {
             }
 
             Optional<String> resolvedRoute = routeResolver.resolve(
-                    candidate.type(), candidate.resourceKind(), candidate.id());
+                    candidate.type(), candidate.resourceKind(), candidate.id(),
+                    candidate.subjectCode(), candidate.subjectName(), candidate.badge());
             if (resolvedRoute.isEmpty() || !routeResolver.isValidRoute(resolvedRoute.get())) {
                 continue;
             }

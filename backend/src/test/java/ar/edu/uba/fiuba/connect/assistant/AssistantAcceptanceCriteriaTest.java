@@ -332,7 +332,8 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(result.sources())
                     .extracting(AssistantSource::resourceKind)
                     .contains(ResourceKind.REVIEW);
-            assertThat(result.sources().get(0).route()).isEqualTo("/vida-universitaria/reviews");
+            assertThat(result.sources().get(0).route())
+                    .isEqualTo("/vida-universitaria/reviews?subjectCode=75.09&subject=Ingenier%C3%ADa%20de%20Software%20I");
             assertThat(result.sources().get(0).title()).contains("Fontela");
         }
 
@@ -359,13 +360,14 @@ class AssistantAcceptanceCriteriaTest {
                 assertThat(result.sources())
                         .extracting(AssistantSource::resourceKind)
                         .contains(ResourceKind.WORK_GROUP);
-                assertThat(result.sources().get(0).route()).isEqualTo("/conexiones/grupos-de-trabajo");
+                assertThat(result.sources().get(0).route())
+                        .isEqualTo("/conexiones/grupos-de-trabajo?subjectCode=75.07&subject=Algoritmos%20y%20Programaci%C3%B3n%20II");
 
                 List<PlatformAction> actions = actionRouter.suggest(query, List.of(), AssistantFixtures.alumnoCursandoSoYAyp2(), result.sources());
                 assertThat(actions).extracting(PlatformAction::actionType)
                         .contains(PlatformActionType.FIND_WORK_GROUP);
                 assertThat(actions).extracting(PlatformAction::route)
-                        .contains("/conexiones/grupos-de-trabajo");
+                        .contains("/conexiones/grupos-de-trabajo?subjectCode=75.07&subject=Algoritmos%20y%20Programaci%C3%B3n%20II");
             }
         }
 
@@ -390,14 +392,15 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(result.sources())
                     .extracting(AssistantSource::resourceKind)
                     .contains(ResourceKind.REVIEW);
-            assertThat(result.sources().get(0).route()).isEqualTo("/vida-universitaria/reviews");
+            assertThat(result.sources().get(0).route())
+                    .isEqualTo("/vida-universitaria/reviews?subjectCode=75.07&subject=Algoritmos%20y%20Programaci%C3%B3n%20II");
 
             List<PlatformAction> actions = actionRouter.suggest(
                     "¿Qué cátedras recomendás?", List.of(), AssistantFixtures.alumnoSinMaterias(), result.sources());
             assertThat(actions).extracting(PlatformAction::actionType)
                     .contains(PlatformActionType.VIEW_REVIEWS);
             assertThat(actions).extracting(PlatformAction::route)
-                    .contains("/vida-universitaria/reviews");
+                    .contains("/vida-universitaria/reviews?subjectCode=75.07&subject=Algoritmos%20y%20Programaci%C3%B3n%20II");
         }
     }
 
@@ -430,6 +433,14 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(routeResolver.isValidRoute("javascript:alert(1)")).isFalse();
             assertThat(routeResolver.isValidRoute("/foros/../admin")).isFalse();
             assertThat(routeResolver.isValidRoute("/ruta/inventada/123")).isFalse();
+            assertThat(routeResolver.isValidRoute("/vida-universitaria/reviews?subjectCode=CB002&subject=%C3%81lgebra%20Lineal")).isTrue();
+            assertThat(routeResolver.isValidRoute("/agenda?tab=opportunities")).isTrue();
+            assertThat(routeResolver.isValidRoute("/notificaciones?config=true")).isTrue();
+            assertThat(routeResolver.isValidRoute("/vida-universitaria/reviews?")).isFalse();
+            assertThat(routeResolver.isValidRoute("/vida-universitaria/reviews?a=1?b=2")).isFalse();
+            assertThat(routeResolver.isValidRoute("/vida-universitaria/reviews?subject=bad space")).isFalse();
+            assertThat(routeResolver.isValidRoute("/vida-universitaria/reviews?next=https://evil.com")).isFalse();
+            assertThat(routeResolver.isValidRoute("/agenda#fragment")).isFalse();
 
             assertThat(routeResolver.resolve(SourceType.POST, null, "abc")).isEmpty();
             assertThat(routeResolver.resolve(SourceType.RESOURCE, ResourceKind.PROFESSORSHIP, "no-num")).isEmpty();
@@ -743,8 +754,9 @@ class AssistantAcceptanceCriteriaTest {
 
             assertThat(noCoursesResp.hasSufficientContext()).isFalse();
             assertThat(noCoursesResp.answer())
-                    .startsWith(AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER)
-                    .contains("Situación Académica");
+                    .isEqualTo(AssistantPrompts.NO_OPEN_WORK_GROUPS_NO_COURSES_ANSWER)
+                    .contains("Situación Académica")
+                    .doesNotContain("en tus materias en curso");
             assertThat(noCoursesResp.suggestedActions())
                     .extracting(PlatformAction::actionType)
                     .contains(PlatformActionType.FIND_WORK_GROUP, PlatformActionType.VIEW_ACADEMIC_STATUS);
@@ -1001,7 +1013,7 @@ class AssistantAcceptanceCriteriaTest {
             AssistantSource source = result.sources().get(0);
             assertThat(source.type()).isEqualTo(SourceType.RESOURCE);
             assertThat(source.resourceKind()).isEqualTo(ResourceKind.REVIEW);
-            assertThat(source.route()).isEqualTo("/vida-universitaria/reviews");
+            assertThat(source.route()).isEqualTo("/vida-universitaria/reviews?subjectCode=CB002&subject=CB002");
             assertThat(source.title()).contains("Vargas");
             assertThat(result.sources()).extracting(AssistantSource::type)
                     .doesNotContain(SourceType.POST, SourceType.MATERIAL);
@@ -1059,7 +1071,8 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(result.sources()).extracting(AssistantSource::subjectCode)
                     .containsOnly("TA047");
             assertThat(result.sources().get(0).snippet()).contains("Ambos cursos 100% virtuales.");
-            assertThat(result.sources().get(0).route()).isEqualTo("/vida-universitaria/reviews");
+            assertThat(result.sources().get(0).route())
+                    .isEqualTo("/vida-universitaria/reviews?subjectCode=TA047&subject=Ciencia%20de%20Datos");
         }
 
         @Test
@@ -1120,7 +1133,7 @@ class AssistantAcceptanceCriteriaTest {
                     .contains(PlatformActionType.VIEW_REVIEWS, PlatformActionType.BROWSE_FORUMS)
                     .doesNotContain(PlatformActionType.UPLOAD_MATERIAL);
             assertThat(followUpActions).extracting(PlatformAction::route)
-                    .contains("/vida-universitaria/reviews", "/foros/m/TA047");
+                    .contains("/vida-universitaria/reviews?subjectCode=TA047&subject=Ciencia%20de%20Datos", "/foros/m/TA047");
         }
 
         @Test
@@ -1378,7 +1391,8 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(activeExchange.hasSufficientContext()).isTrue();
             assertThat(activeExchange.sources()).hasSize(1);
             assertThat(activeExchange.sources().get(0).resourceKind()).isEqualTo(ResourceKind.COURSE_EXCHANGE);
-            assertThat(activeExchange.sources().get(0).route()).isEqualTo("/conexiones/cambio-comision");
+            assertThat(activeExchange.sources().get(0).route())
+                    .isEqualTo("/conexiones/cambio-comision?subjectCode=75.08&subject=Sistemas%20Operativos");
             assertThat(executedSqls).anyMatch(sql -> sql.contains("FROM exchange_requests er") && sql.contains("upper(asub.code) IN"));
 
             RetrievalResult emptyExchange = retrieval.retrieve(
@@ -1394,8 +1408,10 @@ class AssistantAcceptanceCriteriaTest {
             AssistantQueryResponse response = service.query(1L, new AssistantQueryRequest("¿Hay cambios de curso disponibles?", List.of()));
             assertThat(response.emptyResultConfirmed()).isTrue();
             assertThat(response.answer())
-                    .startsWith(AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER)
-                    .contains("Situación Académica");
+                    .isEqualTo(AssistantPrompts.COMMISSION_EXCHANGE_NO_COURSES_ANSWER)
+                    .contains("Situación Académica")
+                    .doesNotContain("para tus materias en curso")
+                    .doesNotContain("en tus materias en curso");
             assertThat(response.suggestedActions())
                     .extracting(PlatformAction::actionType)
                     .contains(PlatformActionType.COMMISSION_EXCHANGE, PlatformActionType.VIEW_ACADEMIC_STATUS);
@@ -1417,7 +1433,8 @@ class AssistantAcceptanceCriteriaTest {
                     "¿Hay grupos de trabajo?", List.of(), AssistantFixtures.alumnoSinMaterias());
             assertThat(generalWg.hasSufficientContext()).isTrue();
             assertThat(generalWg.sources()).hasSize(1);
-            assertThat(generalWg.sources().get(0).route()).isEqualTo("/conexiones/grupos-de-trabajo");
+            assertThat(generalWg.sources().get(0).route())
+                    .isEqualTo("/conexiones/grupos-de-trabajo?subjectCode=75.41&subject=Algoritmos%20y%20Programaci%C3%B3n%20II");
 
             String generalWgAnswer = DeterministicLlmProvider.buildDeterministicAnswer(
                     "¿Hay grupos de trabajo?", AssistantFixtures.alumnoSinMaterias(), generalWg);
@@ -1828,7 +1845,7 @@ class AssistantAcceptanceCriteriaTest {
                 assertThat(notifResp.suggestedActions())
                         .anySatisfy(a -> {
                             assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_NOTIFICATIONS);
-                            assertThat(a.route()).isEqualTo("/notificaciones");
+                            assertThat(a.route()).isEqualTo("/notificaciones?config=true");
                         });
             }
 
@@ -1895,7 +1912,7 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(opportunitySqls).anyMatch(sql -> sql.contains("'CHARLAS', 'TALLERES', 'ACTIVIDADES'"));
             assertThat(withData.hasSufficientContext()).isTrue();
             assertThat(withData.sources()).hasSize(1);
-            assertThat(withData.sources().get(0).route()).isEqualTo("/agenda");
+            assertThat(withData.sources().get(0).route()).isEqualTo("/agenda?tab=opportunities");
             assertThat(withData.sources().get(0).badge()).isEqualTo("Oportunidad · Taller");
             assertThat(withData.suggestedActions())
                     .extracting(PlatformAction::actionType)
@@ -2263,6 +2280,382 @@ class AssistantAcceptanceCriteriaTest {
                     .doesNotContain("(*Cátedra*")
                     .doesNotContain("Cátedra Vargas —")
                     .doesNotContain("Práctica Comisión 01A");
+        }
+
+        @Test
+        @DisplayName("Redirecciones del asistente: horarios de cátedra van a reviews con materia cargada y acciones deep-linkean correctamente")
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        void assistantDeepLinksChairsReviewsForumsGroupsExchangesAndAgendaCorrectly() {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(contains("FROM academic_subjects"), any(RowMapper.class)))
+                    .thenReturn((List) List.of(java.util.Map.entry("CB002", "Álgebra Lineal")));
+            when(jdbc.queryForList(contains("FROM forum_subject_codes"), eq(String.class), eq("CB002")))
+                    .thenReturn(List.of("alglineal"));
+            when(jdbc.query(contains("FROM professorships pr"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of(
+                            new CandidateDocument("7", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
+                                    "Cátedra Vargas - Álgebra Lineal", "Espacio de Cátedra Vargas.",
+                                    "CB002", "Álgebra Lineal", "Cátedra", false, 0, 0.90)
+                    ));
+            when(jdbc.query(contains("FROM course_sections cs"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of(
+                            new CandidateDocument("210", SourceType.RESOURCE, ResourceKind.REVIEW,
+                                    "Comisión 01B - Álgebra Lineal",
+                                    "Comisión 01B para Álgebra Lineal (Vargas). Horarios: LUN 09:00-11:00.",
+                                    "CB002", "Álgebra Lineal", "Comisión", false, 0, 0.85)
+                    ));
+
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            KeywordActionRouter routerWithJdbc = new KeywordActionRouter(routeResolver, jdbc);
+            AssistantService service = new AssistantService(
+                    uid -> AcademicContext.empty(uid),
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    routerWithJdbc,
+                    routeResolver
+            );
+
+            AssistantQueryResponse vargasResponse = service.query(
+                    1L, new AssistantQueryRequest("Que horarios tiene la catedra Vargas?", List.of()));
+            assertThat(vargasResponse.sources()).hasSize(1);
+            assertThat(vargasResponse.sources().get(0).route())
+                    .isEqualTo("/vida-universitaria/reviews?subjectCode=CB002&subject=%C3%81lgebra%20Lineal");
+            assertThat(vargasResponse.suggestedActions())
+                    .anySatisfy(action -> {
+                        assertThat(action.actionType()).isEqualTo(PlatformActionType.VIEW_REVIEWS);
+                        assertThat(action.route())
+                                .isEqualTo("/vida-universitaria/reviews?subjectCode=CB002&subject=%C3%81lgebra%20Lineal");
+                    })
+                    .anySatisfy(action -> {
+                        assertThat(action.actionType()).isEqualTo(PlatformActionType.BROWSE_FORUMS);
+                        assertThat(action.route()).isEqualTo("/foros/m/alglineal");
+                    });
+
+            assertThat(routeResolver.resolve(
+                    SourceType.RESOURCE, ResourceKind.REVIEW, "210", "CB002", "Álgebra Lineal", "Comisión"))
+                    .contains("/vida-universitaria/reviews?subjectCode=CB002&subject=%C3%81lgebra%20Lineal&sectionId=210");
+
+            // Cuando sources está vacío, KeywordActionRouter resuelve igualmente la materia desde academic_subjects
+            when(jdbc.query(contains("FROM academic_subjects WHERE code IS NOT NULL"), any(RowMapper.class)))
+                    .thenAnswer(inv -> {
+                        org.springframework.jdbc.core.RowMapper mapper = inv.getArgument(1);
+                        java.sql.ResultSet rs = mock(java.sql.ResultSet.class);
+                        when(rs.getString("code")).thenReturn("CB002");
+                        when(rs.getString("name")).thenReturn("Álgebra Lineal");
+                        return List.of(mapper.mapRow(rs, 0));
+                    });
+            List<PlatformAction> emptySourceGroupActions = routerWithJdbc.suggest(
+                    "Busco grupo de trabajo para Algebra Lineal", List.of(), AcademicContext.empty(1L), List.of());
+            assertThat(emptySourceGroupActions)
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.FIND_WORK_GROUP);
+                        assertThat(a.route()).isEqualTo("/conexiones/grupos-de-trabajo?subjectCode=CB002&subject=%C3%81lgebra%20Lineal");
+                    });
+
+            List<PlatformAction> emptySourceExchangeActions = routerWithJdbc.suggest(
+                    "Quiero hacer un cambio de comision en Algebra Lineal", List.of(), AcademicContext.empty(1L), List.of());
+            assertThat(emptySourceExchangeActions)
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.COMMISSION_EXCHANGE);
+                        assertThat(a.route()).isEqualTo("/conexiones/cambio-comision?subjectCode=CB002&subject=%C3%81lgebra%20Lineal");
+                    });
+
+            List<PlatformAction> personalAgendaActions = routerWithJdbc.suggest(
+                    "Quiero ver mi agenda personal", List.of(), AcademicContext.empty(1L), List.of());
+            assertThat(personalAgendaActions)
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_AGENDA);
+                        assertThat(a.route()).isEqualTo("/agenda?view=mine");
+                    });
+
+            List<PlatformAction> inboxNotifActions = routerWithJdbc.suggest(
+                    "Tengo notificaciones sin leer?", List.of(), AcademicContext.empty(1L), List.of());
+            assertThat(inboxNotifActions)
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_NOTIFICATIONS);
+                        assertThat(a.route()).isEqualTo("/notificaciones");
+                    });
+
+            AssistantQueryResponse importantEventsNav = service.query(
+                    1L, new AssistantQueryRequest("Como veo eventos importantes?", List.of()));
+            assertThat(importantEventsNav.emptyResultConfirmed()).isTrue();
+            assertThat(importantEventsNav.answer())
+                    .contains("**Agenda académica**")
+                    .doesNotContain("No encontré eventos próximos programados dentro de los siguientes 7 días");
+            assertThat(importantEventsNav.suggestedActions())
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_AGENDA);
+                        assertThat(a.route()).isEqualTo("/agenda");
+                    });
+        }
+
+        @Test
+        @DisplayName("Consultas procedurales de Grupos de Trabajo y Cambio de Comisión anteponen guía de uso con y sin resultados y con/sin cursadas")
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        void proceduralQueriesForWorkGroupsAndCourseExchangesPrependGuideWithAndWithoutResults() {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(contains("FROM academic_subjects"), any(RowMapper.class)))
+                    .thenReturn((List) List.of(
+                            java.util.Map.entry("CB001", "Física"),
+                            java.util.Map.entry("CB005", "Física para Informáticos")
+                    ));
+            when(jdbc.query(contains("FROM work_groups wg"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of());
+            when(jdbc.query(contains("FROM exchange_requests er"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of());
+
+            LlmProvider activeLlm = mock(LlmProvider.class);
+            when(activeLlm.isAvailable()).thenReturn(true);
+
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            KeywordActionRouter routerWithJdbc = new KeywordActionRouter(routeResolver, jdbc);
+            GroundedAnswerGenerator generator = new GroundedAnswerGenerator(activeLlm);
+            AssistantService withCoursesService = new AssistantService(
+                    id -> AssistantFixtures.alumnoCursandoSoYAyp2(), retrieval, generator, routerWithJdbc, routeResolver);
+            AssistantService withoutCoursesService = new AssistantService(
+                    id -> AssistantFixtures.alumnoSinMaterias(), retrieval, generator, routerWithJdbc, routeResolver);
+
+            for (String wgQuery : List.of(
+                    "¿Cómo busco grupo de trabajo?",
+                    "¿Cómo armo un grupo?",
+                    "¿Dónde busco grupo de trabajo?",
+                    "¿Cómo me sumo a un grupo?")) {
+                AssistantQueryResponse emptyWithCourses = withCoursesService.query(
+                        1L, new AssistantQueryRequest(wgQuery, List.of()));
+                assertThat(emptyWithCourses.emptyResultConfirmed()).isTrue();
+                assertThat(emptyWithCourses.answer())
+                        .startsWith(AssistantPrompts.WORK_GROUPS_PROCEDURAL_GUIDE + "\n\n")
+                        .contains(AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER)
+                        .doesNotContain("/conexiones/grupos-de-trabajo");
+                assertThat(emptyWithCourses.suggestedActions())
+                        .extracting(PlatformAction::actionType)
+                        .contains(PlatformActionType.FIND_WORK_GROUP);
+
+                AssistantQueryResponse emptyNoCourses = withoutCoursesService.query(
+                        1L, new AssistantQueryRequest(wgQuery, List.of()));
+                assertThat(emptyNoCourses.emptyResultConfirmed()).isTrue();
+                assertThat(emptyNoCourses.answer())
+                        .startsWith(AssistantPrompts.WORK_GROUPS_PROCEDURAL_GUIDE + "\n\n")
+                        .contains("Situación Académica")
+                        .doesNotContain("en tus materias en curso");
+            }
+
+            // Con resultados encontrados: DeterministicLlmProvider también antepone la guía procedural y no llama al LLM
+            when(jdbc.query(contains("FROM work_groups wg"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of(new CandidateDocument("51", SourceType.RESOURCE, ResourceKind.WORK_GROUP,
+                            "Grupo de trabajo - Sistemas Operativos (Cát. 01) (2/4)",
+                            "Buscamos integrantes para TP.", AssistantFixtures.SO_CODE, "Sistemas Operativos",
+                            "Grupo de trabajo", false, 0, 0.85)));
+
+            AssistantQueryResponse wgWithResults = withCoursesService.query(
+                    1L, new AssistantQueryRequest("¿Cómo busco grupo de trabajo?", List.of()));
+            assertThat(wgWithResults.hasSufficientContext()).isTrue();
+            assertThat(wgWithResults.answer())
+                    .startsWith(AssistantPrompts.WORK_GROUPS_PROCEDURAL_GUIDE + "\n\n")
+                    .contains("Grupo de trabajo - Sistemas Operativos")
+                    .contains("[1]");
+
+            // Cambio de comisión procedural genérico ("Como realizo cambios de curso?") sin cursadas cargadas
+            AssistantQueryResponse genericExchangeProcedural = withoutCoursesService.query(
+                    1L, new AssistantQueryRequest("Como realizo cambios de curso?", List.of()));
+            assertThat(genericExchangeProcedural.emptyResultConfirmed()).isTrue();
+            assertThat(genericExchangeProcedural.answer())
+                    .startsWith(AssistantPrompts.COMMISSION_EXCHANGE_PROCEDURAL_GUIDE + "\n\n")
+                    .contains("Situación Académica")
+                    .doesNotContain("/conexiones/cambio-comision")
+                    .doesNotContain("para tus materias en curso");
+            assertThat(genericExchangeProcedural.suggestedActions())
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.COMMISSION_EXCHANGE);
+                        assertThat(a.route()).isEqualTo("/conexiones/cambio-comision");
+                    });
+
+            // Cambio de comisión procedural con materia explícita y sin resultados
+            AssistantQueryResponse exchangeProcedural = withoutCoursesService.query(
+                    1L, new AssistantQueryRequest("¿Dónde pido cambio de comisión en Física para Informáticos?", List.of()));
+            assertThat(exchangeProcedural.emptyResultConfirmed()).isTrue();
+            assertThat(exchangeProcedural.answer())
+                    .startsWith(AssistantPrompts.COMMISSION_EXCHANGE_PROCEDURAL_GUIDE + "\n\n")
+                    .contains("Actualmente no hay solicitudes activas de cambio de comisión para **Física para Informáticos** en **FIUBA Connect**.")
+                    .contains("Situación Académica")
+                    .doesNotContain("en tus materias en curso")
+                    .doesNotContain("para tus materias en curso")
+                    .doesNotContain("/conexiones/cambio-comision");
+
+            String sanitized = AssistantPrompts.sanitizeLlmAnswer(
+                    "Podés ir a **Conexiones** (`/conexiones/grupos-de-trabajo`) o revisar **Reviews** (/vida-universitaria/reviews) [1].",
+                    1);
+            assertThat(sanitized)
+                    .doesNotContain("/conexiones/grupos-de-trabajo")
+                    .doesNotContain("/vida-universitaria/reviews")
+                    .contains("**Conexiones**")
+                    .contains("[1]");
+            assertThat(exchangeProcedural.suggestedActions())
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.COMMISSION_EXCHANGE);
+                        assertThat(a.label()).isEqualTo("Cambio de comisión en Física para Informáticos");
+                        assertThat(a.route()).isEqualTo("/conexiones/cambio-comision?subjectCode=CB005&subject=F%C3%ADsica%20para%20Inform%C3%A1ticos");
+                    });
+
+            // Cambio de comisión procedural con resultados y materia explícita: no dice "opciones abiertas generales"
+            when(jdbc.query(contains("FROM exchange_requests er"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of(new CandidateDocument("88", SourceType.RESOURCE, ResourceKind.COURSE_EXCHANGE,
+                            "Cambio de comisión - Física para Informáticos (01 → 02)",
+                            "Solicitud activa en Física para Informáticos: ofrece Comisión 01 y busca Comisión 02.",
+                            "CB005", "Física para Informáticos", "Cambio de comisión", false, 0, 0.85)));
+
+            AssistantQueryResponse exchangeWithResults = withoutCoursesService.query(
+                    1L, new AssistantQueryRequest("¿Dónde pido cambio de comisión en Física para Informáticos?", List.of()));
+            assertThat(exchangeWithResults.hasSufficientContext()).isTrue();
+            assertThat(exchangeWithResults.answer())
+                    .startsWith(AssistantPrompts.COMMISSION_EXCHANGE_PROCEDURAL_GUIDE + "\n\n")
+                    .contains("Física para Informáticos")
+                    .contains("[1]")
+                    .doesNotContain("te muestro opciones abiertas generales");
+
+            verify(activeLlm, never()).complete(anyString(), anyList());
+        }
+
+        @Test
+        @DisplayName("Estado vacío diferencia materia explícita, materias en curso y ausencia de cursadas sin contradicciones")
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        void emptyStateDistinguishesExplicitSubjectCurrentCoursesAndNoCourses() {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(contains("FROM academic_subjects"), any(RowMapper.class)))
+                    .thenReturn((List) List.of(
+                            java.util.Map.entry("CB001", "Física"),
+                            java.util.Map.entry("CB005", "Física para Informáticos")
+                    ));
+            when(jdbc.query(contains("FROM work_groups wg"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of());
+            when(jdbc.query(contains("FROM exchange_requests er"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of());
+
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            KeywordActionRouter routerWithJdbc = new KeywordActionRouter(routeResolver, jdbc);
+            GroundedAnswerGenerator generator = new GroundedAnswerGenerator(null);
+
+            AssistantService withCourses = new AssistantService(
+                    id -> AssistantFixtures.alumnoCursandoSoYAyp2(), retrieval, generator, routerWithJdbc, routeResolver);
+            AssistantService withoutCourses = new AssistantService(
+                    id -> AssistantFixtures.alumnoSinMaterias(), retrieval, generator, routerWithJdbc, routeResolver);
+
+            // 1. Materia explícita (Física para Informáticos) sin resultados (con y sin materias en curso)
+            AssistantQueryResponse wgExplicitWithCourses = withCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay grupos de trabajo para Física para Informáticos?", List.of()));
+            assertThat(wgExplicitWithCourses.answer())
+                    .contains("Actualmente no hay grupos de trabajo abiertos buscando integrantes para **Física para Informáticos** en **FIUBA Connect**.")
+                    .doesNotContain("en tus materias en curso");
+
+            AssistantQueryResponse wgExplicitNoCourses = withoutCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay grupos de trabajo para Física para Informáticos?", List.of()));
+            assertThat(wgExplicitNoCourses.answer())
+                    .contains("Actualmente no hay grupos de trabajo abiertos buscando integrantes para **Física para Informáticos** en **FIUBA Connect**.")
+                    .doesNotContain("en tus materias en curso");
+
+            AssistantQueryResponse exExplicitWithCourses = withCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay cambios de comisión para Física para Informáticos?", List.of()));
+            assertThat(exExplicitWithCourses.answer())
+                    .contains("Actualmente no hay solicitudes activas de cambio de comisión para **Física para Informáticos** en **FIUBA Connect**.")
+                    .doesNotContain("en tus materias en curso")
+                    .doesNotContain("para tus materias en curso");
+
+            // 2. Sin materia explícita + con materias en curso
+            AssistantQueryResponse wgGenericWithCourses = withCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay grupos de trabajo?", List.of()));
+            assertThat(wgGenericWithCourses.answer()).isEqualTo(AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER);
+
+            AssistantQueryResponse exGenericWithCourses = withCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay cambios de comisión disponibles?", List.of()));
+            assertThat(exGenericWithCourses.answer()).isEqualTo(AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER);
+
+            // 3. Sin materia explícita + sin materias en curso (sin contradicción)
+            AssistantQueryResponse wgGenericNoCourses = withoutCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay grupos de trabajo?", List.of()));
+            assertThat(wgGenericNoCourses.answer())
+                    .isEqualTo(AssistantPrompts.NO_OPEN_WORK_GROUPS_NO_COURSES_ANSWER)
+                    .contains("Situación Académica")
+                    .doesNotContain("en tus materias en curso");
+
+            AssistantQueryResponse exGenericNoCourses = withoutCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay cambios de comisión disponibles?", List.of()));
+            assertThat(exGenericNoCourses.answer())
+                    .isEqualTo(AssistantPrompts.COMMISSION_EXCHANGE_NO_COURSES_ANSWER)
+                    .contains("Situación Académica")
+                    .doesNotContain("para tus materias en curso")
+                    .doesNotContain("en tus materias en curso");
+        }
+
+        @Test
+        @DisplayName("Desambiguación de materias prioriza la coincidencia más específica ('Física para Informáticos' vs 'Física' y 'Análisis Matemático II' vs 'Análisis Matemático')")
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        void subjectDisambiguationPrioritizesLongestMostSpecificMatchInRetrievalAndRouter() {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(contains("FROM academic_subjects"), any(RowMapper.class)))
+                    .thenReturn((List) List.of(
+                            java.util.Map.entry("CB001", "Física"),
+                            java.util.Map.entry("CB005", "Física para Informáticos"),
+                            java.util.Map.entry("61.02", "Análisis Matemático"),
+                            java.util.Map.entry("61.03", "Análisis Matemático II")
+                    ));
+
+            List<Object[]> capturedWgParams = new java.util.ArrayList<>();
+            when(jdbc.query(contains("FROM work_groups wg"), any(RowMapper.class), any(Object[].class)))
+                    .thenAnswer(inv -> {
+                        capturedWgParams.add(inv.getArguments());
+                        return List.of();
+                    });
+
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            RetrievalResult res = retrieval.retrieve(
+                    "Busco grupo de trabajo en Física para Informáticos", List.of(), AssistantFixtures.alumnoSinMaterias());
+            assertThat(res.resolvedSubjectName()).isEqualTo("Física para Informáticos");
+            assertThat(capturedWgParams).isNotEmpty();
+            // Parámetros del filtro de código deben incluir CB005 y nunca CB001
+            List<Object> flatParams = java.util.Arrays.asList(capturedWgParams.get(0));
+            assertThat(flatParams).contains("CB005").doesNotContain("CB001");
+
+            KeywordActionRouter routerWithJdbc = new KeywordActionRouter(routeResolver, jdbc);
+
+            // Aunque sources incluya una variante más corta ("Física") o de otra materia, gana "Física para Informáticos" del catálogo
+            AssistantSource shorterSubjectSource = new AssistantSource(
+                    "10", SourceType.RESOURCE, ResourceKind.WORK_GROUP,
+                    "Grupo de trabajo - Física", "Grupo general",
+                    "/conexiones/grupos-de-trabajo?subjectCode=CB001&subject=F%C3%ADsica",
+                    0.75, "CB001", "Física", "Grupo de trabajo", false);
+
+            List<PlatformAction> wgActions = routerWithJdbc.suggest(
+                    "¿Cómo busco grupo de trabajo en Física para Informáticos?",
+                    List.of(),
+                    AssistantFixtures.alumnoSinMaterias(),
+                    List.of(shorterSubjectSource));
+            assertThat(wgActions).anySatisfy(a -> {
+                assertThat(a.actionType()).isEqualTo(PlatformActionType.FIND_WORK_GROUP);
+                assertThat(a.label()).isEqualTo("Buscar grupo de trabajo en Física para Informáticos");
+                assertThat(a.route()).isEqualTo("/conexiones/grupos-de-trabajo?subjectCode=CB005&subject=F%C3%ADsica%20para%20Inform%C3%A1ticos");
+            });
+
+            List<PlatformAction> exActions = routerWithJdbc.suggest(
+                    "¿Dónde pido cambio de comisión en Física para Informáticos?",
+                    List.of(),
+                    AssistantFixtures.alumnoSinMaterias(),
+                    List.of(shorterSubjectSource));
+            assertThat(exActions).anySatisfy(a -> {
+                assertThat(a.actionType()).isEqualTo(PlatformActionType.COMMISSION_EXCHANGE);
+                assertThat(a.label()).isEqualTo("Cambio de comisión en Física para Informáticos");
+                assertThat(a.route()).isEqualTo("/conexiones/cambio-comision?subjectCode=CB005&subject=F%C3%ADsica%20para%20Inform%C3%A1ticos");
+            });
+
+            List<PlatformAction> analisisActions = routerWithJdbc.suggest(
+                    "Busco grupo de trabajo para Análisis Matemático II",
+                    List.of(),
+                    AssistantFixtures.alumnoSinMaterias(),
+                    List.of());
+            assertThat(analisisActions).anySatisfy(a -> {
+                assertThat(a.actionType()).isEqualTo(PlatformActionType.FIND_WORK_GROUP);
+                assertThat(a.label()).isEqualTo("Buscar grupo de trabajo en Análisis Matemático II");
+                assertThat(a.route()).isEqualTo("/conexiones/grupos-de-trabajo?subjectCode=61.03&subject=An%C3%A1lisis%20Matem%C3%A1tico%20II");
+            });
         }
     }
 }

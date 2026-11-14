@@ -21,9 +21,20 @@ public final class AssistantPrompts {
                     + "Para evitar inventar datos, no genero respuestas sin respaldo en publicaciones, materiales, materias o recursos de la plataforma. "
                     + "Podés reformular la búsqueda con el nombre o código de la materia, explorar los foros o aportar material si contás con apuntes sobre el tema.";
 
+    public static final String WORK_GROUPS_PROCEDURAL_GUIDE =
+            "Podés buscar compañeros o publicar tu búsqueda desde la sección **Conexiones → Grupos de Trabajo**, filtrando por materia y cátedra o creando una nueva propuesta.";
+
+    public static final String COMMISSION_EXCHANGE_PROCEDURAL_GUIDE =
+            "Podés buscar o publicar permutas desde la sección **Conexiones → Cambio de Comisión**, indicando tu materia, comisión actual y comisión deseada.";
+
     public static final String NO_OPEN_WORK_GROUPS_ANSWER =
             "Actualmente no hay grupos de trabajo abiertos buscando integrantes en tus materias en curso en **FIUBA Connect**.\n\n"
                     + "Podés publicar tu propia propuesta o revisar novedades en la sección de Grupos de Trabajo.";
+
+    public static final String NO_OPEN_WORK_GROUPS_NO_COURSES_ANSWER =
+            "Actualmente no hay grupos de trabajo abiertos en **FIUBA Connect**.\n\n"
+                    + "Todavía no tenés materias en curso cargadas en **Situación Académica** para filtrar automáticamente; "
+                    + "podés cargarlas allí o explorar y publicar una propuesta en la sección completa de **Grupos de Trabajo**.";
 
     public static final String NO_REVIEWS_ANSWER =
             "Todavía no hay reseñas escritas cargadas para esta consulta en **FIUBA Connect**.\n\n"
@@ -32,6 +43,11 @@ public final class AssistantPrompts {
     public static final String COMMISSION_EXCHANGE_GUIDANCE_ANSWER =
             "Actualmente no hay solicitudes activas de cambio de comisión para tus materias en curso en **FIUBA Connect**.\n\n"
                     + "Podés gestionar o publicar una solicitud de cambio o permuta directamente desde la sección **Cambio de comisión** para encontrar coincidencias 1 a 1 con otros estudiantes.";
+
+    public static final String COMMISSION_EXCHANGE_NO_COURSES_ANSWER =
+            "Actualmente no hay solicitudes activas de cambio de comisión en **FIUBA Connect**.\n\n"
+                    + "Todavía no tenés materias en curso cargadas en **Situación Académica** para filtrar automáticamente; "
+                    + "podés cargarlas allí o explorar y publicar una permuta en la sección completa de **Cambio de comisión**.";
 
     public static final String NO_UPCOMING_EVENTS_ANSWER =
             "No encontré eventos próximos programados dentro de los siguientes 7 días en **FIUBA Connect**.\n\n"
@@ -55,6 +71,60 @@ public final class AssistantPrompts {
     public static final String COMMISSION_EXCHANGE_NO_COURSES_SUFFIX =
             "\n\nAdemás, todavía no tenés materias en curso cargadas en **Situación Académica**; podés actualizarlas ahí para filtrar permutas según tus cursadas.";
 
+    /** Construye el mensaje de estado vacío para Grupos de Trabajo según materia explícita, cursadas y consulta procedural. */
+    public static String buildWorkGroupsEmptyAnswer(String resolvedSubjectName,
+                                                    boolean hasCurrentCourses,
+                                                    boolean procedural) {
+        String explicitTemplate = "Actualmente no hay grupos de trabajo abiertos buscando integrantes para **%s** en **FIUBA Connect**.\n\n"
+                + "Podés publicar tu propia propuesta o revisar novedades en la sección de Grupos de Trabajo.";
+        return buildEmptyGroupOrExchangeAnswer(
+                resolvedSubjectName,
+                hasCurrentCourses,
+                procedural,
+                WORK_GROUPS_PROCEDURAL_GUIDE,
+                explicitTemplate,
+                NO_OPEN_WORK_GROUPS_NO_COURSES_SUFFIX,
+                NO_OPEN_WORK_GROUPS_ANSWER,
+                NO_OPEN_WORK_GROUPS_NO_COURSES_ANSWER
+        );
+    }
+
+    /** Construye el mensaje de estado vacío para Cambio de Comisión según materia explícita, cursadas y consulta procedural. */
+    public static String buildCommissionExchangeEmptyAnswer(String resolvedSubjectName,
+                                                            boolean hasCurrentCourses,
+                                                            boolean procedural) {
+        String explicitTemplate = "Actualmente no hay solicitudes activas de cambio de comisión para **%s** en **FIUBA Connect**.\n\n"
+                + "Podés gestionar o publicar una solicitud de cambio o permuta directamente desde la sección **Cambio de comisión** para encontrar coincidencias 1 a 1 con otros estudiantes.";
+        return buildEmptyGroupOrExchangeAnswer(
+                resolvedSubjectName,
+                hasCurrentCourses,
+                procedural,
+                COMMISSION_EXCHANGE_PROCEDURAL_GUIDE,
+                explicitTemplate,
+                COMMISSION_EXCHANGE_NO_COURSES_SUFFIX,
+                COMMISSION_EXCHANGE_GUIDANCE_ANSWER,
+                COMMISSION_EXCHANGE_NO_COURSES_ANSWER
+        );
+    }
+
+    private static String buildEmptyGroupOrExchangeAnswer(String resolvedSubjectName,
+                                                          boolean hasCurrentCourses,
+                                                          boolean procedural,
+                                                          String proceduralGuide,
+                                                          String explicitSubjectTemplate,
+                                                          String noCoursesSuffix,
+                                                          String withCoursesAnswer,
+                                                          String noCoursesAnswer) {
+        String body;
+        if (resolvedSubjectName != null && !resolvedSubjectName.isBlank()) {
+            body = String.format(explicitSubjectTemplate, resolvedSubjectName.trim())
+                    + (hasCurrentCourses ? "" : noCoursesSuffix);
+        } else {
+            body = hasCurrentCourses ? withCoursesAnswer : noCoursesAnswer;
+        }
+        return procedural ? proceduralGuide + "\n\n" + body : body;
+    }
+
     public static final String SYSTEM_PROMPT = """
             Sos el Asistente Académico de FIUBA Connect (Facultad de Ingeniería de la UBA).
             Reglas obligatorias y estrictas:
@@ -64,9 +134,9 @@ public final class AssistantPrompts {
             4. Si el estudiante pregunta qué materias puede cursar o tiene habilitadas y figura la lista de "Materias habilitadas para cursar" en su perfil académico, respondé directamente enumerando esas materias habilitadas (y citando sus foros [n] cuando estén listados).
             5. PROHIBIDO inventar URLs, enlaces externos, códigos de materia, fechas, cátedras, nombres de docentes o apuntes que no figuren en los datos provistos.
             6. Si los datos no cubren un aspecto puntual de la pregunta, indicalo explícitamente en lugar de suponer o completar con conocimiento externo.
-            7. NUNCA derives al estudiante a sistemas o sitios externos (como SIU Guaraní u otras webs) para consultar cátedras o materias. Si no hay cátedras cargadas para una materia en los datos provistos, invitalo a revisar las opiniones comunitarias en Reviews de docentes y cátedras (/vida-universitaria/reviews) o en los Foros (/foros) dentro de FIUBA Connect.
+            7. NUNCA derives al estudiante a sistemas o sitios externos (como SIU Guaraní u otras webs) para consultar cátedras o materias. Si no hay cátedras cargadas para una materia en los datos provistos, invitalo a revisar las opiniones comunitarias en Reviews de docentes y cátedras o en los Foros dentro de FIUBA Connect.
             8. PROHIBIDO usar frases como "en los datos que me proporcionaste", "en los datos proporcionados" o "en la información suministrada". Hablá directamente de lo que hay en FIUBA Connect.
-            9. NO escribas rutas internas crudas entre paréntesis en el texto (como (/vida-universitaria/reviews) o (/foros)): la interfaz ya muestra botones de navegación debajo de la respuesta. Mencioná la sección solo por su nombre.
+            9. NO escribas rutas internas ni URLs relativas en el texto (ni entre paréntesis ni entre comillas): la interfaz ya muestra botones de navegación debajo de la respuesta. Mencioná la sección solo por su nombre.
             10. Si una cátedra (ej. Cátedra Martinelli) y su comisión asociada (ej. Comisión 01) aparecen en los datos, corresponden a la misma opción de cursada y nunca deben listarse como dos cátedras separadas.
             11. Respondé en español rioplatense, de forma clara, concisa y usando Markdown simple (negritas y listas).
             12. Si el estudiante pregunta únicamente qué cátedras, cursos o comisiones tiene una materia (sin pedir horarios, días, modalidad ni opiniones/puntaje), respondé EXCLUSIVAMENTE con una lista limpia de cátedras y sus comisiones (ej. "- Cátedra Re / Otero (Comisión 01) [1]"), sin horarios, sin lista completa de ayudantes ni reseñas de la guía comunitaria.
@@ -75,6 +145,10 @@ public final class AssistantPrompts {
             """;
 
     private static final Pattern EXTERNAL_URL = Pattern.compile("(?i)(https?://\\S+|www\\.\\S+)");
+    private static final Pattern INTERNAL_ROUTE = Pattern.compile(
+            "(?i)(?:\\s*\\(\\s*`?/(?:home|vida-universitaria|situacion-academica|agenda|conexiones|planificador|foros|notificaciones|perfil)(?:/[^\\s`)]*)?`?\\s*\\)"
+                    + "|`/(?:home|vida-universitaria|situacion-academica|agenda|conexiones|planificador|foros|notificaciones|perfil)(?:/[^\\s`]*)?`"
+                    + "|(?<=\\s|^)/(?:home|vida-universitaria|situacion-academica|agenda|conexiones|planificador|foros|notificaciones|perfil)(?:/[^\\s.,;:!?)]*)?)");
     private static final Pattern CITATION = Pattern.compile("\\[(\\d{1,3})\\]");
 
     public static String buildUserPrompt(String query, AcademicContext context, List<AssistantSource> sources) {
@@ -139,7 +213,8 @@ public final class AssistantPrompts {
             return null;
         }
         String withoutUrls = EXTERNAL_URL.matcher(rawAnswer).replaceAll("");
-        Matcher m = CITATION.matcher(withoutUrls);
+        String withoutRoutes = INTERNAL_ROUTE.matcher(withoutUrls).replaceAll("");
+        Matcher m = CITATION.matcher(withoutRoutes);
         StringBuffer out = new StringBuffer();
         while (m.find()) {
             int idx;
@@ -157,7 +232,10 @@ public final class AssistantPrompts {
         }
         m.appendTail(out);
 
-        String cleaned = out.toString().replaceAll("[ \\t]{2,}", " ").trim();
+        String cleaned = out.toString()
+                .replaceAll("[ \\t]{2,}", " ")
+                .replaceAll("\\s+([.,;:])", "$1")
+                .trim();
         return cleaned.length() < 12 ? null : cleaned;
     }
 }

@@ -36,22 +36,22 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         if (retrieval == null || !retrieval.hasSufficientContext()
                 || retrieval.sources() == null || retrieval.sources().isEmpty()) {
             String normQuery = AcademicReranker.normalize(query);
+            String resolvedSubjectName = retrieval != null ? retrieval.resolvedSubjectName() : null;
+            boolean hasCurrentCourses = context != null && context.hasCurrentCourses();
+            boolean procedural = JdbcRetrievalService.isProceduralUsageQuery(normQuery);
+
             JdbcRetrievalService.PlatformNavigationTarget navigation = JdbcRetrievalService.resolvePlatformNavigation(normQuery);
             if (navigation != null) {
                 return navigation.answer();
             }
             if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
-                return (context == null || !context.hasCurrentCourses())
-                        ? AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER + AssistantPrompts.NO_OPEN_WORK_GROUPS_NO_COURSES_SUFFIX
-                        : AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER;
+                return AssistantPrompts.buildWorkGroupsEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
             }
             if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
                 return AssistantPrompts.NO_REVIEWS_ANSWER;
             }
             if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
-                return (context == null || !context.hasCurrentCourses())
-                        ? AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER + AssistantPrompts.COMMISSION_EXCHANGE_NO_COURSES_SUFFIX
-                        : AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER;
+                return AssistantPrompts.buildCommissionExchangeEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
             }
             if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
                 return AssistantPrompts.NO_OPPORTUNITIES_ANSWER;

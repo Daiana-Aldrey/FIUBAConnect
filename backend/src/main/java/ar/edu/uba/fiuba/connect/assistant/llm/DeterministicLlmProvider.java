@@ -68,7 +68,7 @@ public class DeterministicLlmProvider implements LlmProvider {
         StringBuilder sb = new StringBuilder();
         if (schedulesOnly) {
             sb.append("Horarios por comisión en **FIUBA Connect**:\n\n");
-            appendSourceBullets(sb, sources);
+            appendSourceBullets(sb, sources, false);
             return sb.toString().trim();
         }
 
@@ -79,9 +79,10 @@ public class DeterministicLlmProvider implements LlmProvider {
         }
 
         String resolvedSubjectName = retrieval.hasResolvedSubjectName() ? retrieval.resolvedSubjectName().trim() : null;
+        boolean conciseMaterialList = JdbcRetrievalService.isClearMaterialSearchQuery(normQuery);
         sb.append(buildDomainIntro(normQuery, sources.size(), retrieval.appliedAcademicBoost(), resolvedSubjectName)).append("\n\n");
 
-        appendSourceBullets(sb, sources);
+        appendSourceBullets(sb, sources, conciseMaterialList);
         boolean hasWrittenReviews = sources.stream().anyMatch(s -> "Reseña".equalsIgnoreCase(s.badge()));
         boolean hasSectionsOrChairs = sources.stream().anyMatch(s ->
                 s.resourceKind() == ResourceKind.REVIEW || s.resourceKind() == ResourceKind.PROFESSORSHIP);
@@ -94,7 +95,7 @@ public class DeterministicLlmProvider implements LlmProvider {
                 && !retrieval.appliedAcademicBoost()) {
             sb.append("\nComo todavía no cargaste materias en curso en **Situación Académica**, te muestro opciones abiertas generales. "
                     + "Podés cargar tus cursadas para filtrar por tus materias o abrir las tarjetas de abajo.");
-        } else {
+        } else if (!conciseMaterialList) {
             sb.append("\nPodés abrir cualquiera de las tarjetas de abajo para ir directo al contenido en la plataforma.");
         }
         return sb.toString();
@@ -147,7 +148,7 @@ public class DeterministicLlmProvider implements LlmProvider {
             return "Fechas y eventos en **Agenda académica** de **FIUBA Connect**:";
         }
         if (JdbcRetrievalService.isClearMaterialSearchQuery(normQuery)) {
-            return "Materiales y exámenes disponibles en los foros de **FIUBA Connect**" + boostNote + ":";
+            return "Materiales y exámenes disponibles en los foros de **FIUBA Connect**:";
         }
         return "Encontré **" + count + (count == 1 ? " resultado relevante**" : " resultados relevantes**")
                 + " en **FIUBA Connect** para tu consulta" + boostNote + ":";
@@ -284,11 +285,15 @@ public class DeterministicLlmProvider implements LlmProvider {
         return -1;
     }
 
-    private static void appendSourceBullets(StringBuilder sb, List<AssistantSource> sources) {
+    private static void appendSourceBullets(StringBuilder sb, List<AssistantSource> sources, boolean conciseMaterialList) {
         for (int i = 0; i < sources.size(); i++) {
             AssistantSource s = sources.get(i);
             boolean chairOrSection = isChairOrSectionSource(s);
             sb.append("- [").append(i + 1).append("] **").append(s.title()).append("**");
+            if (conciseMaterialList && !chairOrSection) {
+                sb.append('\n');
+                continue;
+            }
             if (!chairOrSection) {
                 boolean hasMeta = (s.badge() != null && !s.badge().isBlank())
                         || (s.subjectName() != null && !s.subjectName().isBlank());

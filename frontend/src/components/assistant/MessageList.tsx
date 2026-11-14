@@ -76,11 +76,6 @@ function AssistantBubble({ message, onRetry, canRetry }: {
           </div>
         )}
         <MarkdownMessage content={message.content} sources={sources} />
-        {!insufficient && response?.appliedAcademicBoost && (
-          <p className="assistant-notice assistant-notice--boost">
-            <HomeIcon name="sparkle" size={14} />Prioricé contenido de tus materias en curso.
-          </p>
-        )}
         {!insufficient && !response?.appliedAcademicBoost && sources.some((s) => s.badge === 'Materia habilitada') && (
           <p className="assistant-notice assistant-notice--boost">
             <HomeIcon name="book" size={14} />Listé las materias que tenés habilitadas para cursar según tu avance.

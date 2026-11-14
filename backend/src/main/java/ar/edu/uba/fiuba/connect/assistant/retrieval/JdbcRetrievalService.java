@@ -153,39 +153,63 @@ public class JdbcRetrievalService implements RetrievalService {
 
         // Si la consulta es elíptica/referencial sin materia ni términos propios (ej. "Que modalidad tiene?", "Hay parciales resueltos?"),
         // heredamos la materia o términos temáticos del historial cuando el dominio corresponde a materias/cátedras/materiales.
+        boolean explicitFollowUp = plan.isFollowUp() || AcademicReranker.isReferential(normalizedQuery);
+        boolean currentIsExamMaterial = isExamMaterialQuery(normalizedQuery);
         boolean allowsImplicitHistorySubject = intent == QueryPlan.DomainIntent.SCHEDULES
                 || intent == QueryPlan.DomainIntent.PROFESSORSHIPS
                 || intent == QueryPlan.DomainIntent.REVIEWS
                 || intent == QueryPlan.DomainIntent.FORUMS_AND_MATERIALS;
         if (resolvedSubjects.isEmpty()
-                && (plan.isFollowUp() || AcademicReranker.isReferential(normalizedQuery)
-                        || (effectiveThematicTerms.isEmpty() && allowsImplicitHistorySubject))
+                && (explicitFollowUp || (effectiveThematicTerms.isEmpty() && allowsImplicitHistorySubject))
                 && history != null) {
+            int lastUserIdx = -1;
+            boolean blockedByTopicChange = false;
             for (int i = history.size() - 1; i >= 0; i--) {
                 ChatMessage msg = history.get(i);
                 if (msg == null || msg.role() != ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatRole.USER
                         || msg.content() == null || msg.content().isBlank()) {
                     continue;
                 }
+                lastUserIdx = i;
                 String prevNorm = AcademicReranker.normalize(msg.content());
                 Map<String, String> prevResolved = resolveSubjectsByName(prevNorm, subjectNames);
                 if (!prevResolved.isEmpty()) {
                     resolvedSubjects = prevResolved;
                     break;
                 }
-                if (effectiveThematicTerms.isEmpty()) {
+                boolean unrelatedTopicTurn = isPlatformNavigationQuery(prevNorm)
+                        || isCalendarIntentQuery(prevNorm)
+                        || isUpcomingEventsQuery(prevNorm)
+                        || isCommissionExchangeQuery(prevNorm)
+                        || isWorkGroupIntentQuery(prevNorm)
+                        || isPersonalNotificationQuery(prevNorm)
+                        || isPersonalConnectionQuery(prevNorm)
+                        || isAcademicProfileStatusQuery(prevNorm)
+                        || isOpportunityIntentQuery(prevNorm)
+                        || isPrerequisiteQuery(prevNorm)
+                        || isProceduralUsageQuery(prevNorm)
+                        || (!explicitFollowUp && currentIsExamMaterial && isExamMaterialQuery(prevNorm));
+                if (unrelatedTopicTurn) {
+                    // Stop at the most recent user turn when it belongs to an unrelated flow or a
+                    // previous generic exam query without a subject, so stale history never overrides
+                    // newly enrolled courses.
+                    blockedByTopicChange = true;
+                    break;
+                }
+                if (effectiveThematicTerms.isEmpty() && !currentIsExamMaterial) {
                     List<String> prevTerms = AcademicReranker.extractThematicTerms(
                             AcademicReranker.extractTerms(msg.content(), List.of()));
                     if (!prevTerms.isEmpty()) {
                         thematicTerms = prevTerms;
                         substantiveTerms = AcademicReranker.extractSubstantiveTerms(prevTerms);
                         effectiveThematicTerms = !substantiveTerms.isEmpty() ? substantiveTerms : prevTerms;
-                        break;
                     }
                 }
+                break;
             }
-            if (resolvedSubjects.isEmpty()) {
-                for (int i = history.size() - 1; i >= 0; i--) {
+            if (resolvedSubjects.isEmpty() && !blockedByTopicChange) {
+                int minAssistantIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
+                for (int i = history.size() - 1; i >= minAssistantIdx; i--) {
                     ChatMessage msg = history.get(i);
                     if (msg == null || msg.role() != ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatRole.ASSISTANT
                             || msg.content() == null || msg.content().isBlank()) {
@@ -660,6 +684,30 @@ public class JdbcRetrievalService implements RetrievalService {
 
     public record PlatformNavigationTarget(String answer, PlatformAction action) {}
 
+    private static PlatformNavigationTarget buildProfileNavigationTarget(String normalizedQuery) {
+        boolean mentionsPersonalInfo = normalizedQuery.matches(".*\\b(datos personales|mis datos|informacion personal|mi informacion|mi contexto|contexto personal|contexto|perfil|carrera|padron|telefono|nombre|apellido|redes?|bio|biografia|sobre mi)\\b.*");
+        boolean mentionsAvatar = normalizedQuery.matches(".*\\b(avatar|foto)\\b.*");
+        boolean mentionsInterests = normalizedQuery.matches(".*\\b(intereses?|preferencias?)\\b.*");
+
+        String answer;
+        if (mentionsInterests && !mentionsPersonalInfo && !mentionsAvatar) {
+            answer = "Podés editar tus intereses y preferencias desde la sección **Datos personales** de tu perfil en **FIUBA Connect**: "
+                    + "bajá hasta el bloque **Intereses y preferencias**, hacé clic en **Editar**, ajustá tus temas y presioná **Guardar cambios**.";
+        } else if (mentionsAvatar && !mentionsPersonalInfo && !mentionsInterests) {
+            answer = "Podés cambiar tu avatar o subir una foto propia desde la sección **Datos personales** de tu perfil en **FIUBA Connect**: "
+                    + "bajá hasta el bloque **Mi avatar**, hacé clic en **Editar**, elegí un estilo o subí una imagen desde tu dispositivo y presioná **Guardar cambios**.";
+        } else {
+            answer = "Podés editar tu información personal, avatar e intereses desde la sección **Datos personales** de tu perfil en **FIUBA Connect**:\n\n"
+                    + "- **Información personal y redes**: en el bloque superior hacé clic en **Editar** para actualizar nombre, apellido, padrón, carrera, teléfono, descripción (**Sobre mí**) y **Redes sociales**.\n"
+                    + "- **Intereses y preferencias**: bajá al bloque **Intereses y preferencias**, hacé clic en **Editar**, ajustá tus selecciones y presioná **Guardar cambios**.\n"
+                    + "- **Avatar o foto**: bajá al bloque **Mi avatar**, hacé clic en **Editar**, personalizá tu avatar o subí una foto desde tu dispositivo y presioná **Guardar cambios**.";
+        }
+        return new PlatformNavigationTarget(
+                answer,
+                new PlatformAction("Editar perfil y datos personales", "Actualizá tu información personal, avatar, intereses y redes.", "/perfil/datos-personales", PlatformActionType.EDIT_PROFILE)
+        );
+    }
+
     public static PlatformNavigationTarget resolvePlatformNavigation(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) {
             return null;
@@ -679,14 +727,13 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Ir a Notificaciones", "Configurá tus notificaciones y espacios seguidos.", FrontendSourceRouteResolver.notificationsRoute(true), PlatformActionType.VIEW_NOTIFICATIONS)
             );
         }
-        if (normalizedQuery.matches(".*\\b(editar|modificar|actualizar|cambiar|completar)\\b.*\\b(perfil|datos personales|foto|avatar|redes?|bio|biografia|carrera|padron)\\b.*")
-                || normalizedQuery.matches(".*\\b(datos personales|mi perfil)\\b.*\\b(donde|como|editar|modificar|actualizar|cambiar)\\b.*")) {
-            return new PlatformNavigationTarget(
-                    "Podés editar tus datos personales, carrera, foto de perfil y redes sociales desde la sección **Datos personales** de tu perfil en FIUBA Connect.",
-                    new PlatformAction("Editar perfil y datos personales", "Actualizá tu información personal, foto y redes.", "/perfil/datos-personales", PlatformActionType.EDIT_PROFILE)
-            );
+        if (!normalizedQuery.matches(".*\\b(notificacion\\w*|alertas?|avisos?)\\b.*")
+                && (normalizedQuery.matches(".*\\b(edito|editar|edita|modifico|modificar|modifica|actualizo|actualizar|actualiza|cambio|cambiar|cambia|completo|completar|personalizo|personalizar)\\b.*\\b(perfil|datos personales|mis datos|informacion personal|mi informacion|mi contexto|contexto personal|contexto|foto|avatar|intereses?|preferencias?|redes?|bio|biografia|carrera|padron|telefono|nombre|apellido)\\b.*")
+                || normalizedQuery.matches(".*\\b(datos personales|mis datos|informacion personal|mi informacion|mi contexto|contexto personal|mi perfil|avatar|intereses?)\\b.*\\b(donde|como|edito|editar|modifico|modificar|actualizo|actualizar|cambio|cambiar|veo|ver|consulto|consultar|subo|subir)\\b.*")
+                || normalizedQuery.matches("^(datos personales|mi perfil|mi informacion|mis datos|mi contexto|contexto personal|mi avatar|mis intereses|intereses y preferencias)$"))) {
+            return buildProfileNavigationTarget(normalizedQuery);
         }
-        boolean asksWhereOrHowToUse = normalizedQuery.matches(".*\\b(donde|en que seccion|que seccion|como hago|como puedo|como veo|como miro|como consulto|como reviso|como agrego|como sumo|como anoto|como armo|como busco|como encuentro|como subo|como cargo|como comparto|como aporto|como publico|como dejo|como escribo|como califico|como realizo|como gestiono|hay alguna seccion|tiene alguna seccion)\\b.*")
+        boolean asksWhereOrHowToUse = normalizedQuery.matches(".*\\b(donde|en que seccion|que seccion|pasos para|como (hago|puedo|veo|miro|consulto|reviso|agrego|sumo|anoto|armo|busco|encuentro|subo|cargo|comparto|aporto|publico|dejo|escribo|creo|edito|modifico|actualizo|cambio|personalizo|califico|realizo|gestiono|uso)|como se (crea|publica|sube|carga|comparte|edita|cambia|actualiza|hace|usa)|hay alguna seccion|tiene alguna seccion)\\b.*")
                 && !normalizedQuery.contains("donde se cursa")
                 && !normalizedQuery.contains("donde cursa");
         if (!asksWhereOrHowToUse) {
@@ -698,11 +745,8 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Ir a Notificaciones", "Configurá tus notificaciones y espacios seguidos.", FrontendSourceRouteResolver.notificationsRoute(true), PlatformActionType.VIEW_NOTIFICATIONS)
             );
         }
-        if (normalizedQuery.matches(".*\\b(mi perfil|perfil|datos personales|foto de perfil)\\b.*")) {
-            return new PlatformNavigationTarget(
-                    "Podés ver y editar tus datos personales, carrera, foto y redes desde la sección **Datos personales** de tu perfil en FIUBA Connect.",
-                    new PlatformAction("Editar perfil y datos personales", "Actualizá tu información personal, foto y redes.", "/perfil/datos-personales", PlatformActionType.EDIT_PROFILE)
-            );
+        if (normalizedQuery.matches(".*\\b(mi perfil|perfil|datos personales|mis datos|informacion personal|mi informacion|mi contexto|contexto personal|foto de perfil|avatar|intereses?|redes sociales)\\b.*")) {
+            return buildProfileNavigationTarget(normalizedQuery);
         }
         if (normalizedQuery.matches(".*\\b(conexiones?|solicitudes? de conexion|companeros? sugeridos?|matches?|red de contactos?)\\b.*")
                 && !isCommissionExchangeQuery(normalizedQuery)
@@ -744,11 +788,35 @@ public class JdbcRetrievalService implements RetrievalService {
                             PlatformActionType.VIEW_AGENDA)
             );
         }
-        if (normalizedQuery.matches(".*\\b(foros?|apuntes?|subir.*(material|apunte|parcial|resumen)|compartir.*(material|apunte|parcial|resumen)|publicar.*(consulta|pregunta|duda)|hacer una consulta)\\b.*")) {
-            return new PlatformNavigationTarget(
-                    "Podés explorar publicaciones por materia, hacer consultas y compartir apuntes o parciales desde la sección **Foros** de FIUBA Connect.",
-                    new PlatformAction("Explorar foros", "Recorré los foros de materias y cátedras.", "/foros", PlatformActionType.BROWSE_FORUMS)
-            );
+        if (!isWorkGroupIntentQuery(normalizedQuery) && !isCommissionExchangeQuery(normalizedQuery)) {
+            boolean asksHowToUploadMaterial = normalizedQuery.matches(".*\\b((subir|subo|sube|cargar|cargo|compartir|comparto|aportar|aporto|adjuntar|adjunto|publicar|publico|publica)\\b.*\\b(material|materiales|apunte|apuntes|parcial|parciales|final|finales|resumen|resumenes|guia|guias|archivo|archivos|pdf)\\b|\\b(material|materiales|apunte|apuntes)\\b.*\\b(subir|sube|cargar|carga|compartir|comparte|aportar|publicar|publica))\\b.*");
+            if (asksHowToUploadMaterial) {
+                return new PlatformNavigationTarget(
+                        "Para subir material en **FIUBA Connect**, seguí estos pasos:\n\n"
+                                + "1. Entrá a la sección **Foros** y seleccioná la materia correspondiente (o una de sus cátedras).\n"
+                                + "2. Hacé clic en **Nueva publicación**.\n"
+                                + "3. En **Etiquetas**, elegí **Material**, completá el **Título** y el **Cuerpo de la publicación**, y adjuntá tus archivos (PDF, imágenes, Word o ZIP de hasta 15 MB) o enlaces.\n"
+                                + "4. Presioná **Publicar**.",
+                        new PlatformAction("Subir material", "Compartí un apunte, resumen o ejercicio resuelto en el foro de la materia.", "/foros", PlatformActionType.UPLOAD_MATERIAL)
+                );
+            }
+            boolean asksHowToCreatePost = normalizedQuery.matches(".*\\b((creo|crear|crea|publico|publicar|publica|hago|hacer|hace|armo|armar|escribo|escribir|subo|subir)\\b.*\\b(publicacion|publicaciones|post|posts|consulta|consultas|pregunta|preguntas|duda|dudas|hilo|tema)\\b|\\bnueva publicacion\\b)\\b.*");
+            if (asksHowToCreatePost) {
+                return new PlatformNavigationTarget(
+                        "Para crear una publicación en **FIUBA Connect**, seguí estos pasos:\n\n"
+                                + "1. Entrá a la sección **Foros** y seleccioná la materia (o la cátedra) donde querés participar.\n"
+                                + "2. Hacé clic en **Nueva publicación**.\n"
+                                + "3. Completá el **Título**, elegí el tipo (**Consulta** o **Material**) y las etiquetas de tema, y redactá el **Cuerpo de la publicación** (opcionalmente podés adjuntar archivos o enlaces).\n"
+                                + "4. Presioná **Publicar**.",
+                        new PlatformAction("Crear publicación en Foros", "Entrá al foro de una materia y seleccioná Nueva publicación.", "/foros", PlatformActionType.ASK_QUESTION)
+                );
+            }
+            if (normalizedQuery.matches(".*\\b(foros?|apuntes?)\\b.*")) {
+                return new PlatformNavigationTarget(
+                        "Podés explorar publicaciones por materia, hacer consultas y compartir apuntes o parciales desde la sección **Foros** de FIUBA Connect.",
+                        new PlatformAction("Explorar foros", "Recorré los foros de materias y cátedras.", "/foros", PlatformActionType.BROWSE_FORUMS)
+                );
+            }
         }
         return null;
     }

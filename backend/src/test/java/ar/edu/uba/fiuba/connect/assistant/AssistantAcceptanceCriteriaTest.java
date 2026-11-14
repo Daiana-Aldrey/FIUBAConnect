@@ -2657,5 +2657,171 @@ class AssistantAcceptanceCriteriaTest {
                 assertThat(a.route()).isEqualTo("/conexiones/grupos-de-trabajo?subjectCode=61.03&subject=An%C3%A1lisis%20Matem%C3%A1tico%20II");
             });
         }
+
+        @Test
+        @DisplayName("Exámenes resueltos ignoran turnos previos no relacionados al inscribirse a una materia y muestran respuesta concisa")
+        @SuppressWarnings({"unchecked", "rawtypes"})
+        void solvedExamsIgnoreUnrelatedHistoryAfterEnrollingAndReturnConciseAnswer() throws Exception {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(contains("FROM academic_subjects"), any(RowMapper.class)))
+                    .thenReturn((List) List.of(
+                            java.util.Map.entry("CB002", "Álgebra Lineal"),
+                            java.util.Map.entry("CB051", "Modelación Numérica")
+                    ));
+            when(jdbc.query(contains("FROM posts p"), any(RowMapper.class), any(Object[].class)))
+                    .thenAnswer(inv -> {
+                        String joined = java.util.Arrays.deepToString(inv.getArguments());
+                        if (joined.contains("CB002")) {
+                            return List.of(
+                                    new CandidateDocument("701", SourceType.MATERIAL, null,
+                                            "4 parciales y 3 recuperatorios resueltos de Catedra Vargas / Torlasco (2025-2026)",
+                                            "buenas! subo los parciales que fuimos juntando en el grupo de whatsapp de la comision 01A.",
+                                            "CB002", "Álgebra Lineal", "Ejercicio resuelto", true, 5, 0.9),
+                                    new CandidateDocument("702", SourceType.MATERIAL, null,
+                                            "Resumen completo 2do parcial y coloquio (TL, autovalores, subespacios, SVD)",
+                                            "holaa, les paso el pdf con el resumen que arme cuando la curse el cuatri pasado.",
+                                            "CB002", "Álgebra Lineal", "Resumen", true, 3, 0.8)
+                            );
+                        }
+                        return List.of();
+                    });
+
+            AcademicContext cursandoAlgebra = new AcademicContext(
+                    10L, "INFORMATICA", "Ingeniería en Informática", "2020",
+                    Set.of("CB002"), Set.of(), Set.of("CB002"), true);
+            List<ChatMessage> historyWithUnrelatedTurns = List.of(
+                    new ChatMessage(ChatRole.USER, "Hay parciales resueltos?"),
+                    new ChatMessage(ChatRole.ASSISTANT, "Materiales y exámenes disponibles en los foros de FIUBA Connect:\n\n- [1] **Parcial resuelto de Modelación Numérica**"),
+                    new ChatMessage(ChatRole.USER, "Como realizo cambios de curso?"),
+                    new ChatMessage(ChatRole.ASSISTANT, "Podés buscar o publicar permutas desde Conexiones → Cambio de Comisión."),
+                    new ChatMessage(ChatRole.USER, "Como veo eventos importantes?"),
+                    new ChatMessage(ChatRole.ASSISTANT, "Podés consultar eventos importantes en Agenda académica.")
+            );
+
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            RetrievalResult res = retrieval.retrieve("Hay parciales resueltos?", historyWithUnrelatedTurns, cursandoAlgebra);
+
+            assertThat(res.hasSufficientContext()).isTrue();
+            assertThat(res.sources()).extracting(AssistantSource::title)
+                    .containsExactly(
+                            "4 parciales y 3 recuperatorios resueltos de Catedra Vargas / Torlasco (2025-2026)",
+                            "Resumen completo 2do parcial y coloquio (TL, autovalores, subespacios, SVD)");
+
+            GroundedAnswerGenerator generator = new GroundedAnswerGenerator(new DeterministicLlmProvider());
+            String answer = generator.generate(
+                    "Hay parciales resueltos?", historyWithUnrelatedTurns, cursandoAlgebra, res);
+
+            assertThat(answer).isEqualTo(
+                    "Materiales y exámenes disponibles en los foros de **FIUBA Connect**:\n\n"
+                    + "- [1] **4 parciales y 3 recuperatorios resueltos de Catedra Vargas / Torlasco (2025-2026)**\n"
+                    + "- [2] **Resumen completo 2do parcial y coloquio (TL, autovalores, subespacios, SVD)**\n");
+            assertThat(answer)
+                    .doesNotContain("priorizando contenido")
+                    .doesNotContain("grupo de whatsapp")
+                    .doesNotContain("tarjetas de abajo");
+        }
+
+        @Test
+        @DisplayName("Explica los pasos reales para crear una publicación o subir material en los foros sin disparar mensaje de falta de contenido")
+        void explainsForumPublicationAndUploadMaterialStepsWithoutNoContextWarning() {
+            FrontendSourceRouteResolver routes = new FrontendSourceRouteResolver();
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routes, new LlmQueryPlanner());
+            AssistantService service = new AssistantService(
+                    uid -> AcademicContext.empty(uid),
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+
+            List<ChatMessage> priorExamHistory = List.of(
+                    new ChatMessage(ChatRole.USER, "Hay parciales resueltos?"),
+                    new ChatMessage(ChatRole.ASSISTANT, "Materiales y exámenes disponibles en los foros de FIUBA Connect:\n\n- [1] **Parcial resuelto**")
+            );
+
+            for (String createPostQuery : List.of(
+                    "Como creo una publicacion?",
+                    "¿Cómo se crea una publicación en el foro?")) {
+                AssistantQueryResponse resp = service.query(
+                        1L, new AssistantQueryRequest(createPostQuery, priorExamHistory));
+                assertThat(resp.emptyResultConfirmed()).isTrue();
+                assertThat(resp.answer())
+                        .contains("Foros")
+                        .contains("Nueva publicación")
+                        .contains("Publicar")
+                        .doesNotContain("/foros")
+                        .doesNotContain("No encontré contenido");
+                assertThat(resp.suggestedActions())
+                        .anySatisfy(a -> {
+                            assertThat(a.actionType()).isEqualTo(PlatformActionType.ASK_QUESTION);
+                            assertThat(a.route()).isEqualTo("/foros");
+                        });
+            }
+
+            for (String uploadQuery : List.of(
+                    "Como subo material?",
+                    "¿Dónde comparto un apunte?")) {
+                AssistantQueryResponse resp = service.query(
+                        1L, new AssistantQueryRequest(uploadQuery, priorExamHistory));
+                assertThat(resp.emptyResultConfirmed()).isTrue();
+                assertThat(resp.answer())
+                        .contains("Foros")
+                        .contains("Nueva publicación")
+                        .contains("Material")
+                        .contains("Publicar")
+                        .doesNotContain("/foros")
+                        .doesNotContain("No encontré contenido");
+                assertThat(resp.suggestedActions())
+                        .anySatisfy(a -> {
+                            assertThat(a.actionType()).isEqualTo(PlatformActionType.UPLOAD_MATERIAL);
+                            assertThat(a.route()).isEqualTo("/foros");
+                        });
+            }
+        }
+
+        @Test
+        @DisplayName("Explica cómo editar información personal, avatar e intereses desde Datos personales sin exponer rutas")
+        void explainsEditingPersonalInfoAvatarAndInterestsInProfile() {
+            FrontendSourceRouteResolver routes = new FrontendSourceRouteResolver();
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routes, new LlmQueryPlanner());
+            AssistantService service = new AssistantService(
+                    uid -> AcademicContext.empty(uid),
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+
+            for (String query : List.of(
+                    "Como edito mi informacion personal?",
+                    "Como modifico mi informacion?",
+                    "Donde actualizo mi contexto?",
+                    "Como veo mi contexto?",
+                    "Mi contexto",
+                    "Datos personales",
+                    "Como edito informacion personal, avatar, intereses?",
+                    "Como cambio mi avatar?",
+                    "Como edito mis intereses?")) {
+                AssistantQueryResponse resp = service.query(1L, new AssistantQueryRequest(query, List.of()));
+                assertThat(resp.emptyResultConfirmed()).isTrue();
+                assertThat(resp.answer())
+                        .contains("Datos personales")
+                        .doesNotContain("/perfil/datos-personales")
+                        .doesNotContain("No encontré contenido");
+                assertThat(resp.suggestedActions())
+                        .anySatisfy(a -> {
+                            assertThat(a.actionType()).isEqualTo(PlatformActionType.EDIT_PROFILE);
+                            assertThat(a.route()).isEqualTo("/perfil/datos-personales");
+                        });
+            }
+
+            AssistantQueryResponse avatarResp = service.query(1L, new AssistantQueryRequest("Como cambio mi avatar?", List.of()));
+            assertThat(avatarResp.answer()).contains("Mi avatar");
+
+            AssistantQueryResponse interestsResp = service.query(1L, new AssistantQueryRequest("Como edito mis intereses?", List.of()));
+            assertThat(interestsResp.answer()).contains("Intereses y preferencias");
+        }
     }
 }

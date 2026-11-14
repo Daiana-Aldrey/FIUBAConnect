@@ -48,7 +48,8 @@ public class KeywordActionRouter implements ActionRouter {
                     + "|\\b" + MATERIAL_WORDS + "\\b.*\\b(subir|compartir|cargar|aportar|publicar)\\b");
     private static final Pattern ASK = p(
             "\\b(preguntar|pregunto|pregunta|hacer una consulta|hacer una pregunta|tengo una duda|tengo una consulta"
-                    + "|crear (una |un )?(publicacion|consulta|pregunta|post)|publicar (una |un )?(consulta|pregunta|duda|publicacion)"
+                    + "|(creo|crear|hago|hacer|armo|armar) (una |un )?(publicacion|consulta|pregunta|post)"
+                    + "|(publico|publicar|escribo|escribir) (una |un )?(consulta|pregunta|duda|publicacion|post)"
                     + "|nueva (consulta|publicacion|pregunta))\\b");
     private static final Pattern WORK_GROUP = p(
             "\\b(grupos? de trabajo|grupo para (el |la |un )?(tp|trabajo)|grupos? (de|del|para) (tp|tps)|companeros? (para|de) (el |la )?(tp|trabajo)"
@@ -85,7 +86,9 @@ public class KeywordActionRouter implements ActionRouter {
     private static final Pattern NOTIFICATIONS = p(
             "\\b(notificacion\\w*|avisos?|alertas?|preferencias? de notificacion\\w*|espacios? seguidos?|seguir (una |las? )?(materia|materias|catedra|catedras)|dejar de seguir|(que |cuales )?(materias?|catedras?|espacios?) (estoy siguiendo|sigo)|mis espacios seguidos)\\b");
     private static final Pattern PROFILE = p(
-            "\\b(mi perfil|datos personales|editar perfil|cambiar (mi )?(avatar|foto|carrera|nombre|telefono|bio|descripcion)|redes sociales|mis intereses)\\b");
+            "\\b(mi perfil|datos personales|mis datos|informacion personal|mi informacion|mi contexto|contexto personal"
+                    + "|(edito|editar|modifico|modificar|actualizo|actualizar|cambio|cambiar|completo|completar|veo|ver)\\b.*\\b(perfil|datos personales|mis datos|informacion personal|mi informacion|mi contexto|contexto personal|avatar|foto|intereses?|carrera|nombre|apellido|telefono|bio|biografia|descripcion|redes?)"
+                    + "|personaliz\\w*.*avatar|subir.*foto|redes sociales|(mis )?intereses)\\b");
     private static final Pattern FORUMS = p("\\b(foro|foros|ver publicaciones|explorar publicaciones)\\b");
     private static final Pattern MATERIAL_SEARCH = p(
             "\\b(parcial|parciales|parcialito|parcialitos|final|finales|examen|examenes|apunte|apuntes|resumen|resumenes|ejercicio|ejercicios|material|materiales|guia|guias)\\b");

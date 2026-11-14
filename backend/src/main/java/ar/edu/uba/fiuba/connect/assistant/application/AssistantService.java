@@ -17,6 +17,7 @@ import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.SourceRoute
 import ar.edu.uba.fiuba.connect.assistant.grounding.AssistantPrompts;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.AcademicReranker;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.JdbcRetrievalService;
+import ar.edu.uba.fiuba.connect.assistant.routing.FrontendSourceRouteResolver;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
@@ -83,7 +84,8 @@ public class AssistantService {
         boolean appliedBoost = hasSufficientContext && (rawRetrieval.appliedAcademicBoost()
                 || validSources.stream().anyMatch(AssistantSource::boostedByAcademicContext));
 
-        RetrievalResult safeRetrieval = new RetrievalResult(validSources, hasSufficientContext, appliedBoost);
+        String resolvedSubjectName = rawRetrieval != null ? rawRetrieval.resolvedSubjectName() : null;
+        RetrievalResult safeRetrieval = new RetrievalResult(validSources, hasSufficientContext, appliedBoost, resolvedSubjectName);
 
         String normQuery = AcademicReranker.normalize(cleanQuery);
         JdbcRetrievalService.PlatformNavigationTarget navigation = JdbcRetrievalService.resolvePlatformNavigation(normQuery);
@@ -99,18 +101,16 @@ public class AssistantService {
 
         String answer = answerGenerator.generate(cleanQuery, history, context, safeRetrieval);
         if (answer == null || answer.isBlank()) {
+            boolean procedural = JdbcRetrievalService.isProceduralUsageQuery(normQuery);
+            boolean hasCurrentCourses = context.hasCurrentCourses();
             if (navigation != null) {
                 answer = navigation.answer();
             } else if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
-                answer = !context.hasCurrentCourses()
-                        ? AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER + AssistantPrompts.NO_OPEN_WORK_GROUPS_NO_COURSES_SUFFIX
-                        : AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER;
+                answer = AssistantPrompts.buildWorkGroupsEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
             } else if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
                 answer = AssistantPrompts.NO_REVIEWS_ANSWER;
             } else if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
-                answer = !context.hasCurrentCourses()
-                        ? AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER + AssistantPrompts.COMMISSION_EXCHANGE_NO_COURSES_SUFFIX
-                        : AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER;
+                answer = AssistantPrompts.buildCommissionExchangeEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
             } else if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
                 answer = AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
             } else if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
@@ -166,10 +166,13 @@ public class AssistantService {
                         PlatformActionType.COMMISSION_EXCHANGE
                 ));
             } else if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
+                boolean opportunities = JdbcRetrievalService.isOpportunityIntentQuery(normQuery);
                 safeActions = List.of(new PlatformAction(
-                        "Ver agenda académica",
-                        "Consultá fechas, inscripciones y eventos del calendario.",
-                        "/agenda",
+                        opportunities ? "Ver oportunidades académicas" : "Ver agenda académica",
+                        opportunities
+                                ? "Explorá charlas, talleres, pasantías y actividades disponibles."
+                                : "Consultá fechas, inscripciones y eventos del calendario.",
+                        FrontendSourceRouteResolver.agendaRoute(opportunities, false),
                         PlatformActionType.VIEW_AGENDA
                 ));
             } else if (personalAcademicPlanRequired) {

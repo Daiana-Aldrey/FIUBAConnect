@@ -53,6 +53,19 @@ public final class AssistantPorts {
         /** @return ruta interna, o Optional.empty() si el id/tipo no es resoluble (la fuente se descarta). */
         Optional<String> resolve(SourceType type, ResourceKind resourceKind, String id);
 
+        /**
+         * Variante enriquecida con metadatos de la fuente (materia/badge) para armar deep-links internos
+         * cuando la pantalla destino admite preselección por query params.
+         */
+        default Optional<String> resolve(SourceType type,
+                                         ResourceKind resourceKind,
+                                         String id,
+                                         String subjectCode,
+                                         String subjectName,
+                                         String badge) {
+            return resolve(type, resourceKind, id);
+        }
+
         /** true si la ruta corresponde a una ruta registrada en frontend/src/App.tsx. */
         boolean isValidRoute(String route);
     }

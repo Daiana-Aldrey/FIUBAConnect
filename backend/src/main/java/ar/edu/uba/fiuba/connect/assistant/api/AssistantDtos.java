@@ -178,5 +178,18 @@ public final class AssistantDtos {
     public record RetrievalResult(
             List<AssistantSource> sources,  // ordenadas por relevanceScore desc, ya filtradas por umbral
             boolean hasSufficientContext,
-            boolean appliedAcademicBoost) {}
+            boolean appliedAcademicBoost,
+            String resolvedSubjectName) {
+
+        public RetrievalResult(
+                List<AssistantSource> sources,
+                boolean hasSufficientContext,
+                boolean appliedAcademicBoost) {
+            this(sources, hasSufficientContext, appliedAcademicBoost, null);
+        }
+
+        public boolean hasResolvedSubjectName() {
+            return resolvedSubjectName != null && !resolvedSubjectName.isBlank();
+        }
+    }
 }

@@ -8,10 +8,14 @@ import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.PlatformAction;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.PlatformActionType;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.ActionRouter;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.SourceRouteResolver;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.dao.DataAccessException;
+import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Component;
 
 import java.text.Normalizer;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -48,7 +52,7 @@ public class KeywordActionRouter implements ActionRouter {
                     + "|nueva (consulta|publicacion|pregunta))\\b");
     private static final Pattern WORK_GROUP = p(
             "\\b(grupos? de trabajo|grupo para (el |la |un )?(tp|trabajo)|grupos? (de|del|para) (tp|tps)|companeros? (para|de) (el |la )?(tp|trabajo)"
-                    + "|(buscar|busco|armar|formar|encontrar|necesito|quiero) (un )?grupo|con quien (hacer|hago|armar) (el |la )?(tp|trabajo)"
+                    + "|(buscar|busco|armar|armo|formar|formo|crear|creo|publicar|publico|encontrar|encuentro|necesito|quiero|sumarme|sumo|unirme|uno) (a )?(un )?grupo|con quien (hacer|hago|armar) (el |la )?(tp|trabajo)"
                     + "|hay grupos?|grupos? disponibles?|grupo disponible|unirme a un grupo|sumarme a un grupo|buscando gente|busco grupo|buscar grupo"
                     + "|grupo.*\\b(tp|tps|trabajo practico|trabajos practicos)\\b|\\b(tp|tps|trabajo practico)\\b.*grupo)\\b");
     private static final Pattern ACADEMIC_STATUS = p(
@@ -63,12 +67,19 @@ public class KeywordActionRouter implements ActionRouter {
             "\\b(fechas?|calendario|eventos?|agenda|inscripcion|inscripciones|oportunidad\\w*|talleres?|charlas?|actividades?|pasantias?|becas?|ferias?|cuando (es|son|empieza|empiezan|abre|abren|cierra|cierran|hay))\\b");
     private static final Pattern COMMISSION = p(
             "\\b(cambios? de (comision|comisiones|curso|cursos|turno|turnos)|cambiar(me|se)?( de)? (comision|comisiones|curso|cursos|turno|turnos)"
+                    + "|cambio (me |se )?de (comision|comisiones|curso|cursos|turno|turnos)"
                     + "|intercambi\\w*( de)? (comision|comisiones|curso|cursos)?|permuta\\w*|solicitud(es)? de cambio)\\b");
     private static final Pattern REVIEWS = p(
-            "\\b((opin\\w*|resen\\w*|review\\w*|calific\\w*|recomend\\w*|que tal|como es|como son)\\b.*\\b(docente|docentes|profe|profes|profesor|profesores|catedra|catedras|curso|cursos)"
-                    + "|(docente|docentes|profe|profes|profesor|profesores|catedra|catedras|curso|cursos)\\b.*\\b(opin\\w*|resen\\w*|review\\w*|calific\\w*|recomend\\w*|que tal|como es|como son)"
+            "\\b((opin\\w*|resen\\w*|review\\w*|calific\\w*|recomend\\w*|que tal|como es|como son)\\b.*\\b(docente|docentes|profe|profes|profesor|profesores|catedra|catedras|curso|cursos|comision|comisiones)"
+                    + "|(docente|docentes|profe|profes|profesor|profesores|catedra|catedras|curso|cursos|comision|comisiones)\\b.*\\b(opin\\w*|resen\\w*|review\\w*|calific\\w*|recomend\\w*|que tal|como es|como son)"
                     + "|opin\\w* (de|sobre) [a-z0-9]{2,}"
-                    + "|mejor (catedra|curso)|que (catedras?|cursos?) (elegir|me conviene|elijo|hay|recomendas?)|resenas?|reviews?|catedra|catedras|curso|cursos)\\b");
+                    + "|mejor (catedra|curso)|que (catedras?|cursos?) (elegir|me conviene|elijo|hay|recomendas?)|resenas?|reviews?|catedra|catedras|curso|cursos|modalidad|que horarios? (tiene|tienen)|horarios? (de|para) (la )?(catedra|materia|curso|comision))\\b");
+    private static final Pattern OPPORTUNITIES = p(
+            "\\b(oportunidad\\w*|talleres?|charlas?|actividades?|pasantias?|becas?|ferias?)\\b");
+    private static final Pattern PERSONAL_AGENDA = p(
+            "\\b(mi agenda|agenda personal|mis eventos|mis recordatorios|recordatorios?)\\b");
+    private static final Pattern NOTIFICATION_CONFIG = p(
+            "\\b(configur\\w*|preferencias?|administr\\w*|activ\\w*|desactiv\\w*|silenci\\w*|seguir|dejar de seguir|espacios? seguidos?|(las |que )?materias? que sigo|que materias?.*sigo)\\b");
     private static final Pattern CONNECTIONS = p(
             "\\b(conexiones?|conectar\\w*|solicitud\\w* de conexion|solicitud\\w* pendientes?|mis solicitudes|tengo solicitudes|matches? sugeridos?|companeros?|estudiantes?|buscar gente|conocer gente|red de contactos)\\b");
     private static final Pattern NOTIFICATIONS = p(
@@ -80,9 +91,16 @@ public class KeywordActionRouter implements ActionRouter {
             "\\b(parcial|parciales|parcialito|parcialitos|final|finales|examen|examenes|apunte|apuntes|resumen|resumenes|ejercicio|ejercicios|material|materiales|guia|guias)\\b");
 
     private final SourceRouteResolver routes;
+    private final JdbcTemplate jdbc;
 
     public KeywordActionRouter(SourceRouteResolver routes) {
+        this(routes, null);
+    }
+
+    @Autowired
+    public KeywordActionRouter(SourceRouteResolver routes, @Autowired(required = false) JdbcTemplate jdbc) {
         this.routes = routes;
+        this.jdbc = jdbc;
     }
 
     @Override
@@ -106,11 +124,11 @@ public class KeywordActionRouter implements ActionRouter {
         if (detected.isEmpty()) return List.of();
 
         String context1 = intentText + " " + String.join(" ", lastUserMessages(history));
-        AssistantSource subject = detectSubject(context1, safeSources);
+        SubjectRef subject = detectSubject(normQuery, context1, safeSources);
 
         Map<PlatformActionType, PlatformAction> actions = new LinkedHashMap<>();
         for (PlatformActionType type : detected) {
-            PlatformAction action = build(type, subject, context);
+            PlatformAction action = build(type, subject, context, context1);
             if (action != null && routes.isValidRoute(action.route())) {
                 actions.putIfAbsent(type, action);
             }
@@ -157,9 +175,12 @@ public class KeywordActionRouter implements ActionRouter {
         return normText.split("\\s+").length <= 3;
     }
 
-    private PlatformAction build(PlatformActionType type, AssistantSource subject, AcademicContext context) {
-        String subjectRoute = subject == null ? null : FrontendSourceRouteResolver.subjectRoute(subject.subjectCode());
-        String subjectName = subject == null || isBlank(subject.subjectName()) ? null : subject.subjectName();
+    private PlatformAction build(PlatformActionType type, SubjectRef subject, AcademicContext context, String normContext) {
+        String subjectRoute = (subject != null && !isBlank(subject.forumCode()))
+                ? FrontendSourceRouteResolver.subjectRoute(subject.forumCode())
+                : null;
+        String subjectCode = subject == null || isBlank(subject.academicCode()) ? null : subject.academicCode();
+        String subjectName = subject == null || isBlank(subject.name()) ? null : subject.name();
         return switch (type) {
             case UPLOAD_MATERIAL -> new PlatformAction(
                     subjectName == null ? "Subir material" : "Subir material a " + subjectName,
@@ -173,8 +194,10 @@ public class KeywordActionRouter implements ActionRouter {
                     subjectName == null ? "Explorar foros" : "Explorar foro de " + subjectName,
                     "Recorré los foros de materias y cátedras.",
                     subjectRoute != null ? subjectRoute : "/foros", type);
-            case FIND_WORK_GROUP -> new PlatformAction("Buscar grupo de trabajo",
-                    "Encontrá compañeros para armar un grupo de TP.", "/conexiones/grupos-de-trabajo", type);
+            case FIND_WORK_GROUP -> new PlatformAction(
+                    subjectName == null ? "Buscar grupo de trabajo" : "Buscar grupo de trabajo en " + subjectName,
+                    "Encontrá compañeros para armar un grupo de TP.",
+                    FrontendSourceRouteResolver.workGroupsRoute(subjectCode, subjectName), type);
             case VIEW_ACADEMIC_STATUS -> {
                 if (context != null && !context.complete()) {
                     yield new PlatformAction(
@@ -189,34 +212,175 @@ public class KeywordActionRouter implements ActionRouter {
             }
             case PLAN_SCHEDULE -> new PlatformAction("Armar mi cursada",
                     "Planificá horarios y comisiones del cuatrimestre.", "/planificador", type);
-            case VIEW_AGENDA -> new PlatformAction("Ver agenda académica",
-                    "Consultá fechas, inscripciones y eventos del calendario.", "/agenda", type);
-            case COMMISSION_EXCHANGE -> new PlatformAction("Cambio de comisión",
-                    "Buscá a alguien con quien intercambiar tu comisión.", "/conexiones/cambio-comision", type);
-            case VIEW_REVIEWS -> new PlatformAction("Ver reviews de docentes y cátedras",
-                    "Leé las opiniones de otros estudiantes sobre docentes y cátedras.", "/vida-universitaria/reviews", type);
+            case VIEW_AGENDA -> {
+                boolean personal = PERSONAL_AGENDA.matcher(normContext).find();
+                boolean opportunities = !personal && OPPORTUNITIES.matcher(normContext).find();
+                if (opportunities) {
+                    yield new PlatformAction("Ver oportunidades académicas",
+                            "Explorá charlas, talleres, pasantías y actividades disponibles.",
+                            FrontendSourceRouteResolver.agendaRoute(true, false), type);
+                }
+                if (personal) {
+                    yield new PlatformAction("Ver mi agenda personal",
+                            "Revisá tus eventos y recordatorios personales.",
+                            FrontendSourceRouteResolver.agendaRoute(false, true), type);
+                }
+                yield new PlatformAction("Ver agenda académica",
+                        "Consultá fechas, inscripciones y eventos del calendario.",
+                        FrontendSourceRouteResolver.agendaRoute(false, false), type);
+            }
+            case COMMISSION_EXCHANGE -> new PlatformAction(
+                    subjectName == null ? "Cambio de comisión" : "Cambio de comisión en " + subjectName,
+                    "Buscá a alguien con quien intercambiar tu comisión.",
+                    FrontendSourceRouteResolver.courseExchangeRoute(subjectCode, subjectName), type);
+            case VIEW_REVIEWS -> new PlatformAction(
+                    subjectName == null ? "Ver reviews de docentes y cátedras" : "Ver reviews de " + subjectName,
+                    "Leé las opiniones de otros estudiantes sobre docentes y cátedras.",
+                    FrontendSourceRouteResolver.reviewsRoute(subjectCode, subjectName, null), type);
             case VIEW_CONNECTIONS -> new PlatformAction("Ver conexiones",
                     "Conectá con otros estudiantes.", "/conexiones", type);
             case VIEW_NOTIFICATIONS -> new PlatformAction("Notificaciones y preferencias",
                     "Revisá tus avisos, configurá qué notificaciones recibir y administrá tus materias seguidas.",
-                    "/notificaciones", type);
+                    FrontendSourceRouteResolver.notificationsRoute(NOTIFICATION_CONFIG.matcher(normContext).find()),
+                    type);
             case EDIT_PROFILE -> new PlatformAction("Editar mi perfil",
                     "Actualizá tus datos personales, carrera, avatar y redes sociales.",
                     "/perfil/datos-personales", type);
         };
     }
 
-    /** Materia mencionada por nombre en la conversación; si no, la de la primera fuente que tenga materia. */
-    private static AssistantSource detectSubject(String normalizedText, List<AssistantSource> sources) {
+    private record SubjectRef(String academicCode, String forumCode, String name) {}
+
+    /**
+     * Materia mencionada por nombre/código en la consulta (priorizando siempre la coincidencia más específica/larga
+     * del catálogo sobre variantes más cortas o fuentes generales), luego en el historial, y como último fallback
+     * la primera fuente que tenga materia.
+     */
+    private SubjectRef detectSubject(String normQuery, String context1, List<AssistantSource> sources) {
+        SubjectRef explicitInQuery = findExplicitSubject(normQuery, sources);
+        if (explicitInQuery != null) {
+            return explicitInQuery;
+        }
+        if (context1 != null && !context1.equals(normQuery)) {
+            SubjectRef explicitInHistory = findExplicitSubject(context1, sources);
+            if (explicitInHistory != null) {
+                return explicitInHistory;
+            }
+        }
+        for (AssistantSource source : sources) {
+            if (source != null && !isBlank(source.subjectCode())) {
+                String academicCode = source.subjectCode().trim();
+                String name = isBlank(source.subjectName()) ? null : source.subjectName().trim();
+                return new SubjectRef(academicCode, resolveForumSubjectCode(academicCode), name);
+            }
+        }
+        return null;
+    }
+
+    private SubjectRef findExplicitSubject(String normalizedText, List<AssistantSource> sources) {
+        if (isBlank(normalizedText)) {
+            return null;
+        }
+        String padded = " " + normalizedText + " ";
+        AssistantSource sourceMatch = null;
+        int longestSourceMatch = -1;
         for (AssistantSource source : sources) {
             if (source == null || isBlank(source.subjectCode())) continue;
             String name = normalize(source.subjectName());
-            if (name.length() >= 3 && (" " + normalizedText + " ").contains(" " + name + " ")) return source;
+            String code = normalize(source.subjectCode());
+            int nameLen = (name.length() >= 3 && padded.contains(" " + name + " ")) ? name.length() : -1;
+            int codeLen = (code.length() >= 4 && padded.contains(" " + code + " ")) ? code.length() : -1;
+            int matchLen = Math.max(nameLen, codeLen);
+            if (matchLen > longestSourceMatch) {
+                sourceMatch = source;
+                longestSourceMatch = matchLen;
+            }
         }
-        for (AssistantSource source : sources) {
-            if (source != null && !isBlank(source.subjectCode())) return source;
+        SubjectRef catalogMatch = jdbc != null ? findSubjectInCatalog(padded) : null;
+        if (catalogMatch != null) {
+            int catalogLen = normalize(catalogMatch.name()).length();
+            if (sourceMatch == null || catalogLen > longestSourceMatch) {
+                return catalogMatch;
+            }
+        }
+        if (sourceMatch != null) {
+            String academicCode = sourceMatch.subjectCode().trim();
+            String name = isBlank(sourceMatch.subjectName()) ? null : sourceMatch.subjectName().trim();
+            return new SubjectRef(academicCode, resolveForumSubjectCode(academicCode), name);
         }
         return null;
+    }
+
+    private SubjectRef findSubjectInCatalog(String paddedNormalizedText) {
+        SubjectRef fromAcademic = matchCatalogTable(
+                "SELECT code, name FROM academic_subjects WHERE code IS NOT NULL AND name IS NOT NULL",
+                paddedNormalizedText,
+                true);
+        SubjectRef fromForum = matchCatalogTable(
+                "SELECT code, name FROM forum_subjects WHERE code IS NOT NULL AND name IS NOT NULL",
+                paddedNormalizedText,
+                false);
+        if (fromAcademic == null) return fromForum;
+        if (fromForum == null) return fromAcademic;
+        return normalize(fromForum.name()).length() > normalize(fromAcademic.name()).length()
+                ? fromForum
+                : fromAcademic;
+    }
+
+    private SubjectRef matchCatalogTable(String sql, String paddedNormalizedText, boolean mapForumCode) {
+        try {
+            List<?> rawRows = jdbc.query(sql, (rs, i) ->
+                    new SubjectRef(rs.getString("code"), rs.getString("code"), rs.getString("name")));
+            if (rawRows == null || rawRows.isEmpty()) return null;
+            List<SubjectRef> rows = new ArrayList<>();
+            for (Object item : rawRows) {
+                if (item instanceof SubjectRef sr) {
+                    rows.add(sr);
+                } else if (item instanceof Map.Entry<?, ?> entry && entry.getKey() != null && entry.getValue() != null) {
+                    String code = String.valueOf(entry.getKey());
+                    rows.add(new SubjectRef(code, code, String.valueOf(entry.getValue())));
+                }
+            }
+            SubjectRef best = rows.stream()
+                    .filter(r -> !isBlank(r.academicCode()) && !isBlank(r.name()))
+                    .map(r -> {
+                        String normName = normalize(r.name());
+                        String normCode = normalize(r.academicCode());
+                        int nameLen = (normName.length() >= 4 && paddedNormalizedText.contains(" " + normName + " "))
+                                ? normName.length() : -1;
+                        int codeLen = (normCode.length() >= 4 && paddedNormalizedText.contains(" " + normCode + " "))
+                                ? normCode.length() : -1;
+                        int matchLen = Math.max(nameLen, codeLen);
+                        return matchLen > 0 ? Map.entry(r, matchLen) : null;
+                    })
+                    .filter(java.util.Objects::nonNull)
+                    .max(Comparator.<Map.Entry<SubjectRef, Integer>>comparingInt(Map.Entry::getValue)
+                            .thenComparingInt(e -> normalize(e.getKey().name()).length()))
+                    .map(Map.Entry::getKey)
+                    .orElse(null);
+            if (best == null) return null;
+            String forumCode = mapForumCode ? resolveForumSubjectCode(best.academicCode().trim()) : best.academicCode().trim();
+            return new SubjectRef(best.academicCode().trim(), forumCode, best.name().trim());
+        } catch (DataAccessException ignored) {
+            return null;
+        }
+    }
+
+    private String resolveForumSubjectCode(String academicCode) {
+        if (isBlank(academicCode)) return null;
+        String trimmed = academicCode.trim();
+        if (jdbc == null) return trimmed;
+        try {
+            List<String> mapped = jdbc.queryForList(
+                    "SELECT forum_subject_code FROM forum_subject_codes WHERE academic_code = ? ORDER BY forum_subject_code LIMIT 1",
+                    String.class, trimmed);
+            if (!mapped.isEmpty() && !isBlank(mapped.get(0))) {
+                return mapped.get(0).trim();
+            }
+        } catch (DataAccessException ignored) {
+            // Fallback al código académico cuando el esquema reducido no incluye tabla de equivalencias.
+        }
+        return trimmed;
     }
 
     private static List<String> lastUserMessages(List<ChatMessage> history) {

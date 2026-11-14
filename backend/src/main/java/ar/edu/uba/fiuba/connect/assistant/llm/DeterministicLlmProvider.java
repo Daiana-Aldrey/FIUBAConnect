@@ -272,27 +272,74 @@ public class DeterministicLlmProvider implements LlmProvider {
     private static void appendSourceBullets(StringBuilder sb, List<AssistantSource> sources) {
         for (int i = 0; i < sources.size(); i++) {
             AssistantSource s = sources.get(i);
+            boolean chairOrSection = isChairOrSectionSource(s);
             sb.append("- [").append(i + 1).append("] **").append(s.title()).append("**");
-            boolean hasMeta = (s.badge() != null && !s.badge().isBlank())
-                    || (s.subjectName() != null && !s.subjectName().isBlank());
-            if (hasMeta) {
-                sb.append(" (");
-                if (s.badge() != null && !s.badge().isBlank()) {
-                    sb.append('*').append(s.badge()).append('*');
-                }
-                if (s.subjectName() != null && !s.subjectName().isBlank()) {
+            if (!chairOrSection) {
+                boolean hasMeta = (s.badge() != null && !s.badge().isBlank())
+                        || (s.subjectName() != null && !s.subjectName().isBlank());
+                if (hasMeta) {
+                    sb.append(" (");
                     if (s.badge() != null && !s.badge().isBlank()) {
-                        sb.append(" · ");
+                        sb.append('*').append(s.badge()).append('*');
                     }
-                    sb.append(s.subjectName());
+                    if (s.subjectName() != null && !s.subjectName().isBlank()) {
+                        if (s.badge() != null && !s.badge().isBlank()) {
+                            sb.append(" · ");
+                        }
+                        sb.append(s.subjectName());
+                    }
+                    sb.append(')');
                 }
-                sb.append(')');
             }
-            if (s.snippet() != null && !s.snippet().isBlank()) {
-                sb.append(": ").append(formatSnippetForMarkdown(s.snippet()));
+            String snippet = chairOrSection
+                    ? cleanChairOrSectionSnippet(s)
+                    : (s.snippet() == null ? "" : s.snippet().trim());
+            if (!snippet.isBlank()) {
+                sb.append(chairOrSection ? " - " : ": ").append(formatSnippetForMarkdown(snippet));
             }
             sb.append('\n');
         }
+    }
+
+    private static boolean isChairOrSectionSource(AssistantSource s) {
+        if (s == null) return false;
+        return s.resourceKind() == ResourceKind.PROFESSORSHIP
+                || "Cátedra".equalsIgnoreCase(s.badge())
+                || "Comisión".equalsIgnoreCase(s.badge());
+    }
+
+    private static String cleanChairOrSectionSnippet(AssistantSource s) {
+        if (s == null || s.snippet() == null || s.snippet().isBlank()) {
+            return "";
+        }
+        String snippet = s.snippet().trim();
+        if (snippet.regionMatches(true, 0, "Espacio de ", 0, "Espacio de ".length())) {
+            int paraIdx = snippet.indexOf(" para ");
+            int docIdx = snippet.indexOf("Docentes del foro:");
+            int searchFrom = (paraIdx >= 0 && (docIdx < 0 || paraIdx < docIdx)) ? paraIdx : 0;
+            int dotIdx = snippet.indexOf('.', searchFrom);
+            snippet = dotIdx >= 0 ? snippet.substring(dotIdx + 1).trim() : "";
+        }
+        if (snippet.regionMatches(true, 0, "Comisiones:", 0, "Comisiones:".length())) {
+            snippet = snippet.substring("Comisiones:".length()).trim();
+        }
+        int emDashIdx = snippet.indexOf(" — ");
+        if (emDashIdx > 0 && s.title() != null) {
+            String chairPrefix = snippet.substring(0, emDashIdx).trim();
+            if (!chairPrefix.isEmpty()
+                    && AcademicReranker.normalize(s.title()).startsWith(AcademicReranker.normalize(chairPrefix))) {
+                snippet = snippet.substring(emDashIdx + " — ".length()).trim();
+            }
+        }
+        if (s.title() != null && s.subjectName() != null && !s.subjectName().isBlank()) {
+            int dashIdx = s.title().indexOf(" - ");
+            String titleHeader = dashIdx > 0 ? s.title().substring(0, dashIdx).trim() : s.title().trim();
+            String redundantSectionIntro = titleHeader + " para " + s.subjectName().trim() + ".";
+            if (snippet.equalsIgnoreCase(redundantSectionIntro)) {
+                return "";
+            }
+        }
+        return snippet;
     }
 
     private static String formatSnippetForMarkdown(String snippet) {
@@ -307,23 +354,24 @@ public class DeterministicLlmProvider implements LlmProvider {
         if (!schedulesPart.contains("; ") && !schedulesPart.contains("·")) {
             return snippet;
         }
-        String prefix = snippet.substring(0, horIdx).trim();
+        String prefix = snippet.substring(0, horIdx).trim()
+                .replaceAll("\\.\\s+(Comisión\\b)", ".\n\n  $1");
         String suffix = endIdx >= 0 ? afterHorarios.substring(endIdx).trim() : "";
         if (suffix.startsWith(".")) {
             suffix = suffix.substring(1).trim();
         }
         StringBuilder out = new StringBuilder();
         if (!prefix.isEmpty()) {
-            out.append(prefix).append('\n');
+            out.append(prefix).append(' ');
         }
-        out.append("  **Horarios:**");
+        out.append("**Horarios:**");
         for (String item : schedulesPart.split(";\\s*")) {
             if (!item.isBlank()) {
                 out.append("\n  - ").append(item.trim());
             }
         }
         if (!suffix.isEmpty()) {
-            out.append("\n  ").append(formatSnippetForMarkdown(suffix));
+            out.append("\n\n  ").append(formatSnippetForMarkdown(suffix));
         }
         return out.toString();
     }

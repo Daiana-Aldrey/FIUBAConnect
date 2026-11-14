@@ -2170,5 +2170,99 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(ambiguousAns).isEqualTo("Síntesis del LLM sobre concurrencia [1].");
             verify(llm, org.mockito.Mockito.times(1)).complete(anyString(), anyList());
         }
+
+        @Test
+        @DisplayName("Formatea listado de cátedras sin metadatos redundantes ni 'Espacio de...' y separa múltiples comisiones en horarios")
+        @SuppressWarnings("unchecked")
+        void formatsChairsAndMultiSectionSchedulesCleanly() throws Exception {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(contains("FROM academic_subjects"), any(RowMapper.class)))
+                    .thenReturn((List) List.of(
+                            java.util.Map.entry("CB051", "Modelación Numérica"),
+                            java.util.Map.entry("CB002", "Álgebra Lineal")
+                    ));
+            when(jdbc.query(contains("FROM professorships pr"), any(RowMapper.class), any(Object[].class)))
+                    .thenAnswer(inv -> {
+                        String joined = java.util.Arrays.deepToString(inv.getRawArguments()).toLowerCase(java.util.Locale.ROOT);
+                        if (joined.contains("vargas")) {
+                            return List.of(new CandidateDocument("11", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
+                                    "Cátedra Vargas - Álgebra Lineal",
+                                    "Espacio de Cátedra Vargas para Álgebra Lineal.",
+                                    "CB002", "Álgebra Lineal", "Cátedra", false, 0, 0.85));
+                        }
+                        return List.of(
+                                new CandidateDocument("1", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
+                                        "Cátedra Balzarotti - Modelación Numérica",
+                                        "Espacio de Cátedra Balzarotti para Modelación Numérica.",
+                                        "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85),
+                                new CandidateDocument("3", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
+                                        "Cátedra Garcia - Modelación Numérica",
+                                        "Espacio de Cátedra Garcia para Modelación Numérica.",
+                                        "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85),
+                                new CandidateDocument("8", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
+                                        "Cátedra Tarela - Modelación Numérica",
+                                        "Espacio de Cátedra Tarela para Modelación Numérica.",
+                                        "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85)
+                        );
+                    });
+            when(jdbc.query(contains("FROM course_sections cs"), any(RowMapper.class), any(Object[].class)))
+                    .thenAnswer(inv -> {
+                        String joined = java.util.Arrays.deepToString(inv.getRawArguments()).toLowerCase(java.util.Locale.ROOT);
+                        if (joined.contains("vargas")) {
+                            return List.of(
+                                    new CandidateDocument("201", SourceType.RESOURCE, ResourceKind.REVIEW,
+                                            "Comisión 01B - Álgebra Lineal",
+                                            "Comisión 01B para Álgebra Lineal. Docentes: VARGAS, DANIEL. Horarios: Lunes · 09:00–11:00 · Teórica; Miércoles · 11:00–13:00 · Práctica.",
+                                            "CB002", "Álgebra Lineal", "Comisión", false, 0, 0.84),
+                                    new CandidateDocument("202", SourceType.RESOURCE, ResourceKind.REVIEW,
+                                            "Comisión 01A - Álgebra Lineal",
+                                            "Comisión 01A para Álgebra Lineal. Docentes: VARGAS, DANIEL. Horarios: Lunes · 09:00–11:00 · Teórica; Miércoles · 11:00–13:00 · Práctica.",
+                                            "CB002", "Álgebra Lineal", "Comisión", false, 0, 0.84)
+                            );
+                        }
+                        return List.of(
+                                new CandidateDocument("105", SourceType.RESOURCE, ResourceKind.REVIEW,
+                                        "Comisión 05 - Modelación Numérica",
+                                        "Comisión 05 para Modelación Numérica. Docentes: GARCIA, JUAN. Horarios: LUN 18:00-22:00 (Teórica).",
+                                        "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84),
+                                new CandidateDocument("109", SourceType.RESOURCE, ResourceKind.REVIEW,
+                                        "Comisión 09 - Modelación Numérica",
+                                        "Comisión 09 para Modelación Numérica. Docentes: TARELA, PABLO. Horarios: MAR 18:00-22:00 (Teórica).",
+                                        "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84),
+                                new CandidateDocument("102", SourceType.RESOURCE, ResourceKind.REVIEW,
+                                        "Comisión 02 - Modelación Numérica",
+                                        "Comisión 02 para Modelación Numérica. Docentes: TARELA, PABLO. Horarios: JUE 18:00-22:00 (Teórica).",
+                                        "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84)
+                        );
+                    });
+
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            AcademicContext ctx = AssistantFixtures.alumnoSinMaterias();
+
+            RetrievalResult chairResult = retrieval.retrieve(
+                    "Que catedras hay en modelacion numerica?", List.of(), ctx);
+            String chairAnswer = DeterministicLlmProvider.buildDeterministicAnswer(
+                    "Que catedras hay en modelacion numerica?", ctx, chairResult);
+
+            assertThat(chairAnswer)
+                    .contains("**Cátedra Garcia - Modelación Numérica** - Comisión 05.")
+                    .contains("**Cátedra Tarela - Modelación Numérica** - Comisión 09, Comisión 02.")
+                    .contains("**Cátedra Balzarotti - Modelación Numérica**")
+                    .doesNotContain("(*Cátedra*")
+                    .doesNotContain("Espacio de ")
+                    .doesNotContain("Comisiones:");
+
+            RetrievalResult schedResult = retrieval.retrieve(
+                    "Que horario tiene la catedra Vargas de algebra lineal?", List.of(), ctx);
+            String schedAnswer = DeterministicLlmProvider.buildDeterministicAnswer(
+                    "Que horario tiene la catedra Vargas de algebra lineal?", ctx, schedResult);
+
+            assertThat(schedAnswer)
+                    .contains("- [1] **Cátedra Vargas - Álgebra Lineal** - Comisión 01B. **Horarios:**")
+                    .contains("\n\n  Comisión 01A. **Horarios:**")
+                    .doesNotContain("(*Cátedra*")
+                    .doesNotContain("Cátedra Vargas —")
+                    .doesNotContain("Práctica Comisión 01A");
+        }
     }
 }

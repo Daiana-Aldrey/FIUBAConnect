@@ -1692,11 +1692,9 @@ public class JdbcRetrievalService implements RetrievalService {
             }
             List<CandidateDocument> strippedProfs = new ArrayList<>(safeProfs.size());
             for (CandidateDocument prof : safeProfs) {
-                strippedProfs.add(new CandidateDocument(
-                        prof.id(), prof.type(), prof.resourceKind(), prof.title(),
-                        stripForumProfessors(prof.bodyOrSnippet()),
-                        prof.subjectCode(), prof.subjectName(), prof.badge(),
-                        prof.outdated(), prof.netVotes(), prof.baseLexicalScore()));
+                strippedProfs.add(replaceSnippet(
+                        prof,
+                        stripChairSpaceIntro(stripForumProfessors(prof.bodyOrSnippet()))));
             }
             return strippedProfs;
         }
@@ -1785,10 +1783,7 @@ public class JdbcRetrievalService implements RetrievalService {
 
     private static CandidateDocument toConciseSectionCandidate(CandidateDocument section) {
         String header = extractSectionHeader(section);
-        String subjectName = section.subjectName() == null ? "" : section.subjectName().trim();
-        String concise = header.isBlank()
-                ? section.bodyOrSnippet()
-                : (subjectName.isBlank() ? header + "." : header + " para " + subjectName + ".");
+        String concise = header.isBlank() ? section.bodyOrSnippet() : "";
         return new CandidateDocument(
                 section.id(), section.type(), section.resourceKind(), section.title(),
                 concise, section.subjectCode(), section.subjectName(), section.badge(),
@@ -1836,12 +1831,14 @@ public class JdbcRetrievalService implements RetrievalService {
                                                                   boolean schedulesOnly) {
         Set<String> targetKeys = extractSubjectKeys(target, subjectAliases);
         Set<String> surnameTokens = extractChairSurnameTokens(target);
-        String baseSnippet = target.bodyOrSnippet() == null ? "" : target.bodyOrSnippet().trim();
+        String originalSnippet = target.bodyOrSnippet() == null ? "" : target.bodyOrSnippet().trim();
+        String baseSnippet = stripChairSpaceIntro(originalSnippet);
         if (conciseListing || schedulesOnly) {
             baseSnippet = stripForumProfessors(baseSnippet);
         }
+        boolean baseChanged = !baseSnippet.equals(originalSnippet);
         if (surnameTokens.isEmpty()) {
-            return (conciseListing || schedulesOnly) ? replaceSnippet(target, baseSnippet) : target;
+            return (conciseListing || schedulesOnly || baseChanged) ? replaceSnippet(target, baseSnippet) : target;
         }
         List<String> matchedDetails = new ArrayList<>();
         for (CandidateDocument section : sections) {
@@ -1865,7 +1862,7 @@ public class JdbcRetrievalService implements RetrievalService {
             }
         }
         if (matchedDetails.isEmpty()) {
-            return (conciseListing || schedulesOnly) ? replaceSnippet(target, baseSnippet) : target;
+            return (conciseListing || schedulesOnly || baseChanged) ? replaceSnippet(target, baseSnippet) : target;
         }
         if (schedulesOnly) {
             String chairLabel = extractChairNameFromTitle(target);
@@ -1873,7 +1870,7 @@ public class JdbcRetrievalService implements RetrievalService {
             return replaceSnippet(target, (prefix + String.join(" ", matchedDetails)).trim());
         }
         String suffix = conciseListing
-                ? "Comisiones: " + String.join(", ", matchedDetails) + "."
+                ? String.join(", ", matchedDetails) + "."
                 : String.join(" ", matchedDetails);
         String enrichedSnippet = baseSnippet.isEmpty() ? suffix : baseSnippet + " " + suffix;
         return replaceSnippet(target, enrichedSnippet.trim());
@@ -1959,6 +1956,22 @@ public class JdbcRetrievalService implements RetrievalService {
                 target.netVotes(),
                 target.baseLexicalScore()
         );
+    }
+
+    private static String stripChairSpaceIntro(String snippet) {
+        if (snippet == null) return "";
+        String trimmed = snippet.trim();
+        if (!trimmed.regionMatches(true, 0, "Espacio de ", 0, "Espacio de ".length())) {
+            return trimmed;
+        }
+        int paraIdx = trimmed.indexOf(" para ");
+        int docIdx = trimmed.indexOf("Docentes del foro:");
+        int searchFrom = (paraIdx >= 0 && (docIdx < 0 || paraIdx < docIdx)) ? paraIdx : 0;
+        int dotIdx = trimmed.indexOf('.', searchFrom);
+        if (dotIdx >= 0) {
+            return trimmed.substring(dotIdx + 1).trim();
+        }
+        return "";
     }
 
     private static String stripForumProfessors(String snippet) {

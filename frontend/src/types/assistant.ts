@@ -18,7 +18,9 @@ export type PlatformActionType =
   | 'VIEW_AGENDA'
   | 'COMMISSION_EXCHANGE'
   | 'VIEW_REVIEWS'
-  | 'VIEW_CONNECTIONS';
+  | 'VIEW_CONNECTIONS'
+  | 'VIEW_NOTIFICATIONS'
+  | 'EDIT_PROFILE';
 
 export interface EligibleSubject {
   code: string;
@@ -84,5 +86,5 @@ export interface AssistantQueryResponse {
 }
 
 export const MAX_HISTORY_MESSAGES = 6;
-export const MAX_HISTORY_MESSAGE_LENGTH = 2000;
+export const MAX_HISTORY_MESSAGE_LENGTH = 12000;
 export const MAX_QUERY_LENGTH = 500;

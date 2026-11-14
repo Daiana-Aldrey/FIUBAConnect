@@ -50,7 +50,9 @@ public final class AssistantDtos {
         VIEW_AGENDA,            // /agenda
         COMMISSION_EXCHANGE,    // /conexiones/cambio-comision
         VIEW_REVIEWS,           // /vida-universitaria/reviews
-        VIEW_CONNECTIONS        // /conexiones
+        VIEW_CONNECTIONS,       // /conexiones
+        VIEW_NOTIFICATIONS,     // /notificaciones
+        EDIT_PROFILE            // /perfil/datos-personales
     }
 
     // ---------------------------------------------------------------- records

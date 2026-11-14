@@ -41,7 +41,9 @@ public class FrontendSourceRouteResolver implements SourceRouteResolver {
             Pattern.compile("/foros/c/\\d{1,18}"),
             Pattern.compile("/foros/m/" + SUBJECT_SEGMENT),
             Pattern.compile("/foros/p/\\d{1,18}"),
-            Pattern.compile("/notificaciones"));
+            Pattern.compile("/notificaciones"),
+            Pattern.compile("/perfil/datos-personales"),
+            Pattern.compile("/perfil/\\d{1,18}"));
 
     @Override
     public Optional<String> resolve(SourceType type, ResourceKind resourceKind, String id) {

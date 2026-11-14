@@ -59,7 +59,7 @@ public class KeywordActionRouter implements ActionRouter {
             "\\b(horarios?|armar (mi |la |el |una )?(cursada|cuatrimestre|horario)|planific\\w*|planificador|inscribirme|inscribir"
                     + "|organizar (mi )?(cursada|cuatrimestre))\\b");
     private static final Pattern AGENDA = p(
-            "\\b(fechas?|calendario|eventos?|agenda|inscripcion|inscripciones|cuando (es|son|empieza|empiezan|abre|abren|cierra|cierran|hay))\\b");
+            "\\b(fechas?|calendario|eventos?|agenda|inscripcion|inscripciones|oportunidad\\w*|talleres?|charlas?|actividades?|pasantias?|becas?|ferias?|cuando (es|son|empieza|empiezan|abre|abren|cierra|cierran|hay))\\b");
     private static final Pattern COMMISSION = p(
             "\\b(cambios? de (comision|comisiones|curso|cursos|turno|turnos)|cambiar(me|se)?( de)? (comision|comisiones|curso|cursos|turno|turnos)"
                     + "|intercambi\\w*( de)? (comision|comisiones|curso|cursos)?|permuta\\w*|solicitud(es)? de cambio)\\b");
@@ -69,7 +69,11 @@ public class KeywordActionRouter implements ActionRouter {
                     + "|opin\\w* (de|sobre) [a-z0-9]{2,}"
                     + "|mejor (catedra|curso)|que (catedras?|cursos?) (elegir|me conviene|elijo|hay|recomendas?)|resenas?|reviews?|catedra|catedras|curso|cursos)\\b");
     private static final Pattern CONNECTIONS = p(
-            "\\b(conexiones|conectar|companeros?|estudiantes?|buscar gente|conocer gente|red de contactos)\\b");
+            "\\b(conexiones?|conectar\\w*|solicitud\\w* de conexion|matches? sugeridos?|companeros?|estudiantes?|buscar gente|conocer gente|red de contactos)\\b");
+    private static final Pattern NOTIFICATIONS = p(
+            "\\b(notificacion\\w*|avisos?|alertas?|preferencias? de notificacion\\w*|espacios? seguidos?|seguir (una |las? )?(materia|materias|catedra|catedras)|dejar de seguir)\\b");
+    private static final Pattern PROFILE = p(
+            "\\b(mi perfil|datos personales|editar perfil|cambiar (mi )?(avatar|foto|carrera|nombre|telefono|bio|descripcion)|redes sociales|mis intereses)\\b");
     private static final Pattern FORUMS = p("\\b(foro|foros|ver publicaciones|explorar publicaciones)\\b");
     private static final Pattern MATERIAL_SEARCH = p(
             "\\b(parcial|parciales|parcialito|parcialitos|final|finales|examen|examenes|apunte|apuntes|resumen|resumenes|ejercicio|ejercicios|material|materiales|guia|guias)\\b");
@@ -135,7 +139,9 @@ public class KeywordActionRouter implements ActionRouter {
         if (ACADEMIC_STATUS.matcher(text).find()) ordered.add(VIEW_ACADEMIC_STATUS);
         if (PLAN.matcher(text).find()) ordered.add(PLAN_SCHEDULE);
         if (AGENDA.matcher(text).find()) ordered.add(VIEW_AGENDA);
-        if (CONNECTIONS.matcher(text).find() && !ordered.contains(FIND_WORK_GROUP)) ordered.add(VIEW_CONNECTIONS);
+        if (NOTIFICATIONS.matcher(text).find()) ordered.add(VIEW_NOTIFICATIONS);
+        if (PROFILE.matcher(text).find()) ordered.add(EDIT_PROFILE);
+        if (CONNECTIONS.matcher(text).find() && !ordered.contains(FIND_WORK_GROUP) && !ordered.contains(VIEW_NOTIFICATIONS)) ordered.add(VIEW_CONNECTIONS);
         if (FORUMS.matcher(text).find() && !ordered.contains(BROWSE_FORUMS)) ordered.add(BROWSE_FORUMS);
         if (ordered.isEmpty() && MATERIAL_SEARCH.matcher(text).find()) ordered.add(BROWSE_FORUMS);
         // Set con orden de inserción para respetar prioridades (EnumSet ordena por declaración).
@@ -180,6 +186,12 @@ public class KeywordActionRouter implements ActionRouter {
                     "Leé las opiniones de otros estudiantes sobre docentes y cátedras.", "/vida-universitaria/reviews", type);
             case VIEW_CONNECTIONS -> new PlatformAction("Ver conexiones",
                     "Conectá con otros estudiantes.", "/conexiones", type);
+            case VIEW_NOTIFICATIONS -> new PlatformAction("Notificaciones y preferencias",
+                    "Revisá tus avisos, configurá qué notificaciones recibir y administrá tus materias seguidas.",
+                    "/notificaciones", type);
+            case EDIT_PROFILE -> new PlatformAction("Editar mi perfil",
+                    "Actualizá tus datos personales, carrera, avatar y redes sociales.",
+                    "/perfil/datos-personales", type);
         };
     }
 

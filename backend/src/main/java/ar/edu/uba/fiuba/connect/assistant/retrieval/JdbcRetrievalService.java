@@ -223,8 +223,9 @@ public class JdbcRetrievalService implements RetrievalService {
                 List<String> wgTerms = explicitSubject
                         ? (focusTerms != null ? focusTerms : (!planTerms.isEmpty() ? planTerms : thematicTerms))
                         : List.of();
+                AcademicContext filterContext = (explicitSubject || !safeContext.hasCurrentCourses()) ? null : safeContext;
                 candidates.addAll(fetchOpenWorkGroups(
-                        wgTerms, explicitSubject ? targetSubjects : Map.of(), explicitSubject ? null : safeContext));
+                        wgTerms, explicitSubject ? targetSubjects : Map.of(), filterContext));
                 return reranker.rankAndFilter(candidates, rankTerms, historyTerms, safeContext, routeResolver, ambiguous);
             }
             case COURSE_EXCHANGES -> {
@@ -232,8 +233,9 @@ public class JdbcRetrievalService implements RetrievalService {
                 List<String> exTerms = explicitSubject
                         ? (focusTerms != null ? focusTerms : (!planTerms.isEmpty() ? planTerms : thematicTerms))
                         : List.of();
+                AcademicContext filterContext = (explicitSubject || !safeContext.hasCurrentCourses()) ? null : safeContext;
                 candidates.addAll(fetchActiveCourseExchanges(
-                        exTerms, explicitSubject ? targetSubjects : Map.of(), explicitSubject ? null : safeContext));
+                        exTerms, explicitSubject ? targetSubjects : Map.of(), filterContext));
                 return reranker.rankAndFilter(candidates, rankTerms, historyTerms, safeContext, routeResolver,
                         ambiguous, EXTENDED_MAX_RESULTS);
             }
@@ -322,14 +324,22 @@ public class JdbcRetrievalService implements RetrievalService {
                 candidates.addAll(unified);
             }
             case AGENDA -> {
-                boolean upcomingWindowQuery = isUpcomingEventsQuery(normalizedQuery) || entityTerms.isEmpty();
-                candidates.addAll(fetchUpcomingAcademicEvents());
-                if (upcomingWindowQuery) {
-                    candidates.addAll(fetchUserEvents(safeContext.userId(), List.of(), true));
-                    rankTerms = List.of();
+                if (isOpportunityIntentQuery(normalizedQuery)) {
+                    List<String> oppTerms = AcademicReranker.extractSubstantiveTerms(effectiveThematicTerms);
+                    candidates.addAll(fetchOpportunities(oppTerms));
+                    if (oppTerms.isEmpty()) {
+                        rankTerms = List.of();
+                    }
                 } else {
-                    candidates.addAll(fetchAcademicEvents(entityTerms));
-                    candidates.addAll(fetchUserEvents(safeContext.userId(), entityTerms, false));
+                    boolean upcomingWindowQuery = isUpcomingEventsQuery(normalizedQuery) || entityTerms.isEmpty();
+                    candidates.addAll(fetchUpcomingAcademicEvents());
+                    if (upcomingWindowQuery) {
+                        candidates.addAll(fetchUserEvents(safeContext.userId(), List.of(), true));
+                        rankTerms = List.of();
+                    } else {
+                        candidates.addAll(fetchAcademicEvents(entityTerms));
+                        candidates.addAll(fetchUserEvents(safeContext.userId(), entityTerms, false));
+                    }
                 }
             }
             case FORUMS_AND_MATERIALS -> {
@@ -572,11 +582,45 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Armar mi cursada", "Planificá horarios y comisiones del cuatrimestre.", "/planificador", PlatformActionType.PLAN_SCHEDULE)
             );
         }
+        if (normalizedQuery.matches(".*\\b(configur\\w*|preferencias?|desactiv\\w*|activ\\w*|silenci\\w*|pausar).*\\b(notificacion\\w*|alertas?|avisos?|espacios? seguidos?)\\b.*")
+                || normalizedQuery.matches(".*\\b(notificacion\\w*|espacios? seguidos?)\\b.*\\b(configur\\w*|preferencias?|donde|como|activar|desactivar|silenciar)\\b.*")
+                || normalizedQuery.matches(".*\\b(dejar de )?seguir (una? )?(materia|catedra|foro)\\b.*\\b(donde|como)\\b.*")
+                || normalizedQuery.matches(".*\\b(donde|como)\\b.*\\b(dejar de )?seguir (una? )?(materia|catedra|foro)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés configurar tus notificaciones y administrar las materias y cátedras que seguís desde la sección **Notificaciones** de FIUBA Connect.",
+                    new PlatformAction("Ir a Notificaciones", "Configurá tus notificaciones y espacios seguidos.", "/notificaciones", PlatformActionType.VIEW_NOTIFICATIONS)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(editar|modificar|actualizar|cambiar|completar)\\b.*\\b(perfil|datos personales|foto|avatar|redes?|bio|biografia|carrera|padron)\\b.*")
+                || normalizedQuery.matches(".*\\b(datos personales|mi perfil)\\b.*\\b(donde|como|editar|modificar|actualizar|cambiar)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés editar tus datos personales, carrera, foto de perfil y redes sociales desde la sección **Datos personales** de tu perfil en FIUBA Connect.",
+                    new PlatformAction("Editar perfil y datos personales", "Actualizá tu información personal, foto y redes.", "/perfil/datos-personales", PlatformActionType.EDIT_PROFILE)
+            );
+        }
         boolean asksWhereOrHowToUse = normalizedQuery.matches(".*\\b(donde|en que seccion|que seccion|como hago|como puedo|como veo|como miro|como consulto|como reviso|como armo|como busco|como subo|como cargo|como comparto|como aporto|como publico|como dejo|como escribo|como califico|hay alguna seccion|tiene alguna seccion)\\b.*")
                 && !normalizedQuery.contains("donde se cursa")
                 && !normalizedQuery.contains("donde cursa");
         if (!asksWhereOrHowToUse) {
             return null;
+        }
+        if (normalizedQuery.matches(".*\\b(notificacion\\w*|alertas?|avisos?|espacios? seguidos?)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés ver tus avisos recientes, configurar tus notificaciones y administrar las materias o cátedras que seguís desde la sección **Notificaciones** de FIUBA Connect.",
+                    new PlatformAction("Ir a Notificaciones", "Configurá tus notificaciones y espacios seguidos.", "/notificaciones", PlatformActionType.VIEW_NOTIFICATIONS)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(mi perfil|perfil|datos personales|foto de perfil)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés ver y editar tus datos personales, carrera, foto y redes desde la sección **Datos personales** de tu perfil en FIUBA Connect.",
+                    new PlatformAction("Editar perfil y datos personales", "Actualizá tu información personal, foto y redes.", "/perfil/datos-personales", PlatformActionType.EDIT_PROFILE)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(conexiones?|solicitudes? de conexion|companeros? sugeridos?|matches?|red de contactos?)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés gestionar tus solicitudes de conexión, ver compañeros sugeridos y explorar tus contactos desde la sección **Conexiones** de FIUBA Connect.",
+                    new PlatformAction("Ir a Conexiones", "Gestioná tus solicitudes y descubrí nuevos compañeros.", "/conexiones", PlatformActionType.VIEW_CONNECTIONS)
+            );
         }
         if (normalizedQuery.matches(".*\\b(situacion academica|materias? aprobadas?|avance de (la )?carrera|historial academico|creditos aprobados?|correlativas)\\b.*")
                 && !normalizedQuery.matches(".*\\bque correlativas (necesito|tiene|requiere)\\b.*")) {
@@ -601,6 +645,12 @@ public class JdbcRetrievalService implements RetrievalService {
             return new PlatformNavigationTarget(
                     "Podés leer calificaciones de otros estudiantes y dejar tu opinión desde la sección **Reviews de docentes y cátedras** en Vida Universitaria de FIUBA Connect.",
                     new PlatformAction("Ver reviews de docentes y cátedras", "Leé las opiniones de otros estudiantes sobre docentes y cátedras.", "/vida-universitaria/reviews", PlatformActionType.VIEW_REVIEWS)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés consultar las oportunidades, charlas, talleres y actividades vigentes desde la solapa **Oportunidades** de la sección **Agenda académica** en FIUBA Connect.",
+                    new PlatformAction("Ver oportunidades en Agenda", "Explorá charlas, talleres y actividades vigentes.", "/agenda", PlatformActionType.VIEW_AGENDA)
             );
         }
         if (normalizedQuery.matches(".*\\b(agenda|calendario( academico)?|recordatorios?)\\b.*")) {
@@ -1998,28 +2048,13 @@ public class JdbcRetrievalService implements RetrievalService {
                 String endTime = safeTimeString(rs, "end_time");
                 String location = rs.getString("location");
                 String desc = rs.getString("description");
-                StringBuilder snippet = new StringBuilder();
-                if (!startDate.isEmpty()) {
-                    snippet.append("Fecha: ").append(startDate);
-                    if (!endDate.isEmpty() && !endDate.equals(startDate)) {
-                        snippet.append(" al ").append(endDate);
-                    }
-                    if (!startTime.isEmpty()) {
-                        snippet.append(" ").append(startTime);
-                        if (!endTime.isEmpty()) {
-                            snippet.append("–").append(endTime);
-                        }
-                    }
-                    snippet.append(". ");
-                }
-                if (location != null && !location.isBlank()) snippet.append(location).append(". ");
-                if (desc != null && !desc.isBlank()) snippet.append(desc);
+                String snippet = formatAcademicEventSnippet(startDate, endDate, startTime, endTime, location, desc);
                 return new CandidateDocument(
                         String.valueOf(rs.getLong("id")),
                         SourceType.RESOURCE,
                         ResourceKind.ACADEMIC_EVENT,
                         rs.getString("title"),
-                        snippet.toString(),
+                        snippet,
                         null,
                         null,
                         "Evento académico",
@@ -2033,6 +2068,100 @@ public class JdbcRetrievalService implements RetrievalService {
             return List.of();
         }
     }
+
+    private List<CandidateDocument> fetchOpportunities(List<String> terms) {
+        List<String> topicTerms = terms == null ? List.of() : terms.stream()
+                .filter(t -> t != null && !t.isBlank())
+                .map(AcademicReranker::normalize)
+                .filter(t -> !OPPORTUNITY_STOP_TERMS.contains(t))
+                .distinct()
+                .limit(6)
+                .toList();
+
+        List<String> clauses = new ArrayList<>();
+        List<Object> params = new ArrayList<>();
+        clauses.add("category IN ('CHARLAS', 'TALLERES', 'ACTIVIDADES')");
+        clauses.add("end_date >= CURRENT_DATE");
+
+        if (!topicTerms.isEmpty()) {
+            List<String> topicClauses = new ArrayList<>();
+            for (String term : topicTerms) {
+                String pattern = "%" + term + "%";
+                topicClauses.add("(LOWER(title) LIKE ? OR LOWER(COALESCE(description, '')) LIKE ? OR LOWER(COALESCE(location, '')) LIKE ?)");
+                params.add(pattern);
+                params.add(pattern);
+                params.add(pattern);
+            }
+            clauses.add("(" + String.join(" OR ", topicClauses) + ")");
+        }
+
+        String sql = "SELECT id, title, description, category, start_date, end_date, start_time, end_time, location "
+                + "FROM academic_events "
+                + "WHERE " + String.join(" AND ", clauses) + " "
+                + "ORDER BY start_date ASC, start_time ASC NULLS LAST LIMIT 10";
+        try {
+            return jdbc.query(sql, (rs, i) -> {
+                String startDate = rs.getDate("start_date") != null ? rs.getDate("start_date").toString() : "";
+                String endDate = safeDateString(rs, "end_date");
+                String startTime = safeTimeString(rs, "start_time");
+                String endTime = safeTimeString(rs, "end_time");
+                String location = rs.getString("location");
+                String desc = rs.getString("description");
+                String category = rs.getString("category");
+                String badge = switch (category == null ? "" : category.toUpperCase(java.util.Locale.ROOT)) {
+                    case "CHARLAS" -> "Oportunidad · Charla";
+                    case "TALLERES" -> "Oportunidad · Taller";
+                    case "ACTIVIDADES" -> "Oportunidad · Actividad";
+                    default -> "Oportunidad";
+                };
+                return new CandidateDocument(
+                        String.valueOf(rs.getLong("id")),
+                        SourceType.RESOURCE,
+                        ResourceKind.ACADEMIC_EVENT,
+                        rs.getString("title"),
+                        formatAcademicEventSnippet(startDate, endDate, startTime, endTime, location, desc),
+                        null,
+                        null,
+                        badge,
+                        false,
+                        0,
+                        0.85
+                );
+            }, params.toArray());
+        } catch (DataAccessException e) {
+            log.warn("Error consultando oportunidades y talleres para el asistente: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    private static String formatAcademicEventSnippet(
+            String startDate, String endDate, String startTime, String endTime, String location, String desc) {
+        StringBuilder snippet = new StringBuilder();
+        if (!startDate.isEmpty()) {
+            snippet.append("Fecha: ").append(startDate);
+            if (!endDate.isEmpty() && !endDate.equals(startDate)) {
+                snippet.append(" al ").append(endDate);
+            }
+            if (!startTime.isEmpty()) {
+                snippet.append(" ").append(startTime);
+                if (!endTime.isEmpty()) {
+                    snippet.append("–").append(endTime);
+                }
+            }
+            snippet.append(". ");
+        }
+        if (location != null && !location.isBlank()) snippet.append(location).append(". ");
+        if (desc != null && !desc.isBlank()) snippet.append(desc);
+        return snippet.toString();
+    }
+
+    private static final Set<String> OPPORTUNITY_STOP_TERMS = Set.of(
+            "oportunidad", "oportunidades", "charla", "charlas", "taller", "talleres",
+            "actividad", "actividades", "feria", "ferias", "seminario", "seminarios",
+            "jornada", "jornadas", "evento", "eventos", "agenda", "calendario",
+            "disponible", "disponibles", "vigente", "vigentes", "abierto", "abierta",
+            "abiertos", "abiertas", "proximo", "proxima", "proximos", "proximas"
+    );
 
     private static String safeDateString(java.sql.ResultSet rs, String column) {
         try {
@@ -2234,6 +2363,11 @@ public class JdbcRetrievalService implements RetrievalService {
         params.addAll(upperCodes);
     }
 
+    public static boolean isOpportunityIntentQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        return normalizedQuery.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*");
+    }
+
     public static boolean isCalendarIntentQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
         return normalizedQuery.contains("calendario")
@@ -2241,7 +2375,8 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("fecha")
                 || normalizedQuery.contains("evento")
                 || normalizedQuery.contains("inscripcion")
-                || normalizedQuery.contains("cuatrimestre");
+                || normalizedQuery.contains("cuatrimestre")
+                || isOpportunityIntentQuery(normalizedQuery);
     }
 
     public static boolean isWorkGroupIntentQuery(String normalizedQuery) {

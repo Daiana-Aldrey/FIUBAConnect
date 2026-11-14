@@ -37,6 +37,16 @@ public final class AssistantPrompts {
             "No encontré eventos próximos programados dentro de los siguientes 7 días en **FIUBA Connect**.\n\n"
                     + "Podés consultar el calendario completo o sumar recordatorios personales en la sección **Agenda académica**.";
 
+    public static final String NO_OPPORTUNITIES_ANSWER =
+            "Actualmente no encontré charlas, talleres ni actividades vigentes cargadas para esa búsqueda en **FIUBA Connect**.\n\n"
+                    + "Podés revisar todas las novedades y filtrar por categoría desde la solapa **Oportunidades** dentro de **Agenda académica**.";
+
+    public static final String NO_OPEN_WORK_GROUPS_NO_COURSES_SUFFIX =
+            "\n\nAdemás, todavía no tenés materias en curso cargadas en **Situación Académica**; podés actualizarlas ahí para ver grupos filtrados por tus cursadas.";
+
+    public static final String COMMISSION_EXCHANGE_NO_COURSES_SUFFIX =
+            "\n\nAdemás, todavía no tenés materias en curso cargadas en **Situación Académica**; podés actualizarlas ahí para filtrar permutas según tus cursadas.";
+
     public static final String SYSTEM_PROMPT = """
             Sos el Asistente Académico de FIUBA Connect (Facultad de Ingeniería de la UBA).
             Reglas obligatorias y estrictas:

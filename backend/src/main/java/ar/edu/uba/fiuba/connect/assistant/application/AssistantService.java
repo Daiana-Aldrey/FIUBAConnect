@@ -100,11 +100,17 @@ public class AssistantService {
             if (navigation != null) {
                 answer = navigation.answer();
             } else if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
-                answer = AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER;
+                answer = !context.hasCurrentCourses()
+                        ? AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER + AssistantPrompts.NO_OPEN_WORK_GROUPS_NO_COURSES_SUFFIX
+                        : AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER;
             } else if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
                 answer = AssistantPrompts.NO_REVIEWS_ANSWER;
             } else if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
-                answer = AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER;
+                answer = !context.hasCurrentCourses()
+                        ? AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER + AssistantPrompts.COMMISSION_EXCHANGE_NO_COURSES_SUFFIX
+                        : AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER;
+            } else if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
+                answer = AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
             } else if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
                 answer = AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
             } else {
@@ -161,6 +167,21 @@ public class AssistantService {
             } else {
                 safeActions = defaultNoContextActions();
             }
+        }
+
+        if (!hasSufficientContext && !context.hasCurrentCourses()
+                && (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)
+                || JdbcRetrievalService.isCommissionExchangeQuery(normQuery))
+                && routeResolver.isValidRoute("/situacion-academica")
+                && safeActions.stream().noneMatch(a -> a.actionType() == PlatformActionType.VIEW_ACADEMIC_STATUS)) {
+            List<PlatformAction> enriched = new ArrayList<>(safeActions);
+            enriched.add(new PlatformAction(
+                    "Cargar materias en curso",
+                    "Indicá tus materias en curso en Situación Académica para filtrar grupos y permutas.",
+                    "/situacion-academica",
+                    PlatformActionType.VIEW_ACADEMIC_STATUS
+            ));
+            safeActions = List.copyOf(enriched);
         }
 
         return new AssistantQueryResponse(

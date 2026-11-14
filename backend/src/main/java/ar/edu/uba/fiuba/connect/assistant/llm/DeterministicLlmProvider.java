@@ -76,6 +76,11 @@ public class DeterministicLlmProvider implements LlmProvider {
         if (reviewIntent && !hasWrittenReviews && hasSectionsOrChairs) {
             sb.append("\nTodavía no hay reseñas escritas cargadas para estas cátedras/comisiones en **FIUBA Connect**. "
                     + "Podés consultar la información o dejar la primera reseña en **Reviews de docentes y cátedras**.");
+        } else if ((JdbcRetrievalService.isWorkGroupIntentQuery(normQuery) || JdbcRetrievalService.isCommissionExchangeQuery(normQuery))
+                && (context == null || !context.hasCurrentCourses())
+                && !retrieval.appliedAcademicBoost()) {
+            sb.append("\nComo todavía no cargaste materias en curso en **Situación Académica**, te muestro opciones abiertas generales. "
+                    + "Podés cargar tus cursadas para filtrar por tus materias o abrir las tarjetas de abajo.");
         } else {
             sb.append("\nPodés abrir cualquiera de las tarjetas de abajo para ir directo al contenido en la plataforma.");
         }

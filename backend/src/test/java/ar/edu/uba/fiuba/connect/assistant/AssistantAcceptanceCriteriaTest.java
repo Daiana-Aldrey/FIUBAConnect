@@ -704,17 +704,16 @@ class AssistantAcceptanceCriteriaTest {
         }
 
         @Test
-        @DisplayName("Cuando no hay grupos de trabajo abiertos responde que no hay grupos disponibles (no 'no tengo información') y sugiere conexiones")
+        @DisplayName("Cuando no hay grupos de trabajo abiertos responde que no hay grupos disponibles (no 'no tengo información') y avisa si faltan materias en curso")
         void returnsNoOpenWorkGroupsAnswerWhenNoOpenWorkGroupsExist() {
-            AcademicContextResolver contextResolver = id -> AssistantFixtures.alumnoSinMaterias();
             RetrievalService retrieval = (q, h, ctx) -> new RetrievalResult(List.of(), false, false);
             AnswerGenerator generator = new GroundedAnswerGenerator(null);
 
-            AssistantService service = new AssistantService(
-                    contextResolver, retrieval, generator, actionRouter, routeResolver);
+            AssistantService serviceWithCourses = new AssistantService(
+                    id -> AssistantFixtures.alumnoCursandoSoYAyp2(), retrieval, generator, actionRouter, routeResolver);
 
             for (String query : List.of("Hay grupos disponibles?", "¿Hay grupos de trabajo buscando gente?")) {
-                AssistantQueryResponse response = service.query(1L, new AssistantQueryRequest(query, List.of()));
+                AssistantQueryResponse response = serviceWithCourses.query(1L, new AssistantQueryRequest(query, List.of()));
 
                 assertThat(response.hasSufficientContext()).isFalse();
                 assertThat(response.sources()).isEmpty();
@@ -732,6 +731,19 @@ class AssistantAcceptanceCriteriaTest {
                         .extracting(PlatformAction::route)
                         .contains("/conexiones/grupos-de-trabajo");
             }
+
+            AssistantService serviceWithoutCourses = new AssistantService(
+                    id -> AssistantFixtures.alumnoSinMaterias(), retrieval, generator, actionRouter, routeResolver);
+            AssistantQueryResponse noCoursesResp = serviceWithoutCourses.query(
+                    1L, new AssistantQueryRequest("¿Hay grupos de trabajo buscando gente?", List.of()));
+
+            assertThat(noCoursesResp.hasSufficientContext()).isFalse();
+            assertThat(noCoursesResp.answer())
+                    .startsWith(AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER)
+                    .contains("Situación Académica");
+            assertThat(noCoursesResp.suggestedActions())
+                    .extracting(PlatformAction::actionType)
+                    .contains(PlatformActionType.FIND_WORK_GROUP, PlatformActionType.VIEW_ACADEMIC_STATUS);
         }
     }
 
@@ -1330,24 +1342,32 @@ class AssistantAcceptanceCriteriaTest {
         }
 
         @Test
-        @DisplayName("WORK_GROUPS y COURSE_EXCHANGES filtran por materias en curso y confirman resultado vacío")
+        @DisplayName("WORK_GROUPS y COURSE_EXCHANGES filtran por materias en curso si están cargadas, muestran opciones abiertas generales si no y avisan si sigue vacío")
         @SuppressWarnings("unchecked")
         void workGroupsAndCourseExchangesFilterByInProgressSubjects() {
             JdbcTemplate jdbc = mock(JdbcTemplate.class);
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
 
+            List<String> executedSqls = new java.util.ArrayList<>();
+            when(jdbc.query(contains("FROM exchange_requests er"), any(RowMapper.class), any(Object[].class)))
+                    .thenAnswer(inv -> {
+                        String sql = inv.getArgument(0);
+                        executedSqls.add(sql);
+                        if (sql.contains("upper(asub.code) IN")) {
+                            return List.of(
+                                    new CandidateDocument("77", SourceType.RESOURCE, ResourceKind.COURSE_EXCHANGE,
+                                            "Cambio de comisión - Sistemas Operativos (01 → 02)",
+                                            "Solicitud activa en Sistemas Operativos: ofrece Comisión 01 y busca Comisión 02.",
+                                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cambio de comisión", false, 0, 0.85)
+                            );
+                        }
+                        return List.of();
+                    });
+
             RetrievalResult emptyWg = retrieval.retrieve(
                     "¿Hay grupos disponibles?", List.of(), AssistantFixtures.alumnoSinMaterias());
             assertThat(emptyWg.hasSufficientContext()).isFalse();
             assertThat(emptyWg.sources()).isEmpty();
-
-            when(jdbc.query(contains("FROM exchange_requests er"), any(RowMapper.class), any(Object[].class)))
-                    .thenReturn(List.of(
-                            new CandidateDocument("77", SourceType.RESOURCE, ResourceKind.COURSE_EXCHANGE,
-                                    "Cambio de comisión - Sistemas Operativos (01 → 02)",
-                                    "Solicitud activa en Sistemas Operativos: ofrece Comisión 01 y busca Comisión 02.",
-                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cambio de comisión", false, 0, 0.85)
-                    ));
 
             RetrievalResult activeExchange = retrieval.retrieve(
                     "¿Qué cambios de comisión hay disponibles?", List.of(), AssistantFixtures.alumnoCursandoSoYAyp2());
@@ -1355,6 +1375,7 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(activeExchange.sources()).hasSize(1);
             assertThat(activeExchange.sources().get(0).resourceKind()).isEqualTo(ResourceKind.COURSE_EXCHANGE);
             assertThat(activeExchange.sources().get(0).route()).isEqualTo("/conexiones/cambio-comision");
+            assertThat(executedSqls).anyMatch(sql -> sql.contains("FROM exchange_requests er") && sql.contains("upper(asub.code) IN"));
 
             RetrievalResult emptyExchange = retrieval.retrieve(
                     "¿Hay cambios de curso disponibles?", List.of(), AssistantFixtures.alumnoSinMaterias());
@@ -1368,10 +1389,35 @@ class AssistantAcceptanceCriteriaTest {
                     routeResolver);
             AssistantQueryResponse response = service.query(1L, new AssistantQueryRequest("¿Hay cambios de curso disponibles?", List.of()));
             assertThat(response.emptyResultConfirmed()).isTrue();
-            assertThat(response.answer()).isEqualTo(AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER);
+            assertThat(response.answer())
+                    .startsWith(AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER)
+                    .contains("Situación Académica");
             assertThat(response.suggestedActions())
                     .extracting(PlatformAction::actionType)
-                    .contains(PlatformActionType.COMMISSION_EXCHANGE);
+                    .contains(PlatformActionType.COMMISSION_EXCHANGE, PlatformActionType.VIEW_ACADEMIC_STATUS);
+
+            // Si un alumno sin materias cargadas pregunta genéricamente y existen grupos abiertos generales, los muestra
+            when(jdbc.query(contains("FROM work_groups wg"), any(RowMapper.class), any(Object[].class)))
+                    .thenAnswer(inv -> {
+                        String sql = inv.getArgument(0);
+                        if (!sql.contains("upper(asub.code) IN")) {
+                            return List.of(new CandidateDocument("91", SourceType.RESOURCE, ResourceKind.WORK_GROUP,
+                                    "Grupo TP Algoritmos (Algo II)",
+                                    "Grupo en Algoritmos II buscando 1 integrante(s) más (Comisión 01). Buscamos sumar alguien para TP1.",
+                                    AssistantFixtures.AYP2_CODE, "Algoritmos y Programación II", "Grupo de trabajo", false, 0, 0.85));
+                        }
+                        return List.of();
+                    });
+
+            RetrievalResult generalWg = retrieval.retrieve(
+                    "¿Hay grupos de trabajo?", List.of(), AssistantFixtures.alumnoSinMaterias());
+            assertThat(generalWg.hasSufficientContext()).isTrue();
+            assertThat(generalWg.sources()).hasSize(1);
+            assertThat(generalWg.sources().get(0).route()).isEqualTo("/conexiones/grupos-de-trabajo");
+
+            String generalWgAnswer = DeterministicLlmProvider.buildDeterministicAnswer(
+                    "¿Hay grupos de trabajo?", AssistantFixtures.alumnoSinMaterias(), generalWg);
+            assertThat(generalWgAnswer).contains("Grupo TP Algoritmos").contains("Situación Académica");
         }
 
         @Test
@@ -1744,6 +1790,124 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(academicStatusResp.suggestedActions())
                     .extracting(PlatformAction::route)
                     .contains("/situacion-academica");
+        }
+
+        @Test
+        @DisplayName("Navegación de plataforma cubre Notificaciones (configuración), Perfil personal y Conexiones con whitelist de rutas")
+        void platformNavigationCoversNotificationsProfileAndConnectionsAndRouteWhitelist() {
+            FrontendSourceRouteResolver routes = new FrontendSourceRouteResolver();
+            assertThat(routes.isValidRoute("/notificaciones")).isTrue();
+            assertThat(routes.isValidRoute("/perfil/datos-personales")).isTrue();
+            assertThat(routes.isValidRoute("/perfil/42")).isTrue();
+            assertThat(routes.isValidRoute("/conexiones")).isTrue();
+
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            LlmQueryPlanner planner = new LlmQueryPlanner();
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, new AcademicReranker(), routes, planner);
+            AssistantService service = new AssistantService(
+                    uid -> AcademicContext.empty(uid),
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+
+            for (String notifQuery : List.of(
+                    "¿Dónde configuro mis notificaciones?",
+                    "¿Cómo desactivo notificaciones o administro las materias que sigo?")) {
+                AssistantQueryResponse notifResp = service.query(1L, new AssistantQueryRequest(notifQuery, List.of()));
+                assertThat(notifResp.emptyResultConfirmed()).isTrue();
+                assertThat(notifResp.answer())
+                        .contains("Notificaciones")
+                        .contains("configurar")
+                        .doesNotContain("No encontré contenido");
+                assertThat(notifResp.suggestedActions())
+                        .anySatisfy(a -> {
+                            assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_NOTIFICATIONS);
+                            assertThat(a.route()).isEqualTo("/notificaciones");
+                        });
+            }
+
+            AssistantQueryResponse profileResp = service.query(
+                    1L, new AssistantQueryRequest("¿Dónde puedo editar mis datos personales y foto de perfil?", List.of()));
+            assertThat(profileResp.emptyResultConfirmed()).isTrue();
+            assertThat(profileResp.answer()).contains("Datos personales").doesNotContain("No encontré contenido");
+            assertThat(profileResp.suggestedActions())
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.EDIT_PROFILE);
+                        assertThat(a.route()).isEqualTo("/perfil/datos-personales");
+                    });
+
+            AssistantQueryResponse connResp = service.query(
+                    1L, new AssistantQueryRequest("¿Dónde veo mis solicitudes de conexión?", List.of()));
+            assertThat(connResp.emptyResultConfirmed()).isTrue();
+            assertThat(connResp.answer()).contains("Conexiones").doesNotContain("No encontré contenido");
+            assertThat(connResp.suggestedActions())
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_CONNECTIONS);
+                        assertThat(a.route()).isEqualTo("/conexiones");
+                    });
+        }
+
+        @Test
+        @DisplayName("Oportunidades, charlas y talleres consultan academic_events ('CHARLAS','TALLERES','ACTIVIDADES') y manejan estado vacío")
+        @SuppressWarnings("unchecked")
+        void opportunitiesQueryFetchesCharlasTalleresActividadesAndHandlesEmpty() {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            AcademicReranker reranker = new AcademicReranker();
+            FrontendSourceRouteResolver routes = new FrontendSourceRouteResolver();
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routes);
+
+            List<String> opportunitySqls = new java.util.ArrayList<>();
+            when(jdbc.query(contains("FROM academic_events"), any(RowMapper.class), any(Object[].class)))
+                    .thenAnswer(inv -> {
+                        String sql = inv.getArgument(0);
+                        opportunitySqls.add(sql);
+                        return List.of(new CandidateDocument(
+                                "55",
+                                SourceType.RESOURCE,
+                                ResourceKind.ACADEMIC_EVENT,
+                                "Taller de CV Técnico",
+                                "Fecha: 2026-12-01. Paseo Colón. Revisión práctica de CV.",
+                                null,
+                                null,
+                                "Oportunidad · Taller",
+                                false,
+                                0,
+                                0.85
+                        ));
+                    });
+
+            AssistantService serviceWithData = new AssistantService(
+                    uid -> AcademicContext.empty(uid),
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+
+            AssistantQueryResponse withData = serviceWithData.query(
+                    1L, new AssistantQueryRequest("¿Qué talleres o charlas hay?", List.of()));
+            assertThat(opportunitySqls).anyMatch(sql -> sql.contains("'CHARLAS', 'TALLERES', 'ACTIVIDADES'"));
+            assertThat(withData.hasSufficientContext()).isTrue();
+            assertThat(withData.sources()).hasSize(1);
+            assertThat(withData.sources().get(0).route()).isEqualTo("/agenda");
+            assertThat(withData.sources().get(0).badge()).isEqualTo("Oportunidad · Taller");
+            assertThat(withData.suggestedActions())
+                    .extracting(PlatformAction::actionType)
+                    .contains(PlatformActionType.VIEW_AGENDA);
+
+            when(jdbc.query(contains("FROM academic_events"), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of());
+
+            AssistantQueryResponse emptyOpp = serviceWithData.query(
+                    1L, new AssistantQueryRequest("¿Hay oportunidades o charlas disponibles?", List.of()));
+            assertThat(emptyOpp.hasSufficientContext()).isFalse();
+            assertThat(emptyOpp.emptyResultConfirmed()).isTrue();
+            assertThat(emptyOpp.answer()).isEqualTo(AssistantPrompts.NO_OPPORTUNITIES_ANSWER);
+            assertThat(emptyOpp.suggestedActions())
+                    .extracting(PlatformAction::actionType)
+                    .contains(PlatformActionType.VIEW_AGENDA);
         }
     }
 }

@@ -41,13 +41,20 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
                 return navigation.answer();
             }
             if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
-                return AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER;
+                return (context == null || !context.hasCurrentCourses())
+                        ? AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER + AssistantPrompts.NO_OPEN_WORK_GROUPS_NO_COURSES_SUFFIX
+                        : AssistantPrompts.NO_OPEN_WORK_GROUPS_ANSWER;
             }
             if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
                 return AssistantPrompts.NO_REVIEWS_ANSWER;
             }
             if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
-                return AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER;
+                return (context == null || !context.hasCurrentCourses())
+                        ? AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER + AssistantPrompts.COMMISSION_EXCHANGE_NO_COURSES_SUFFIX
+                        : AssistantPrompts.COMMISSION_EXCHANGE_GUIDANCE_ANSWER;
+            }
+            if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
+                return AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
             }
             if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
                 return AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;

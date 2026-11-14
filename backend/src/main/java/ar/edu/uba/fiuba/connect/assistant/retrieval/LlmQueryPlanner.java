@@ -47,9 +47,9 @@ public class LlmQueryPlanner {
             - WORK_GROUPS: grupos de trabajo, TP, buscar compañeros o integrantes.
             - COURSE_EXCHANGES: cambio de comisión, cambio de curso, permuta o intercambio de horario/comisión entre estudiantes.
             - ELIGIBILITY_AND_PREREQUISITES: qué materias puedo cursar, habilitadas, correlativas, requisitos previos, créditos.
-            - AGENDA: fechas académicas, inscripciones, calendario, eventos, agenda personal.
+            - AGENDA: fechas académicas, inscripciones, calendario, eventos, agenda personal, oportunidades, charlas, talleres, actividades, pasantías o becas.
             - FORUMS_AND_MATERIALS: apuntes, parciales, finales, resúmenes, guías de ejercicios o dudas/consultas del foro.
-            - PLATFORM_NAVIGATION: preguntas sobre dónde o en qué sección de FIUBA Connect realizar acciones propias de la plataforma (ej. "¿Dónde puedo planificar mi cursada?", "¿Dónde veo mi situación académica?", "¿Dónde subo apuntes o consulto en el foro?", "¿Dónde dejo reviews?", "¿Dónde armo un grupo de trabajo o pido cambio de comisión?", "¿Dónde veo la agenda?").
+            - PLATFORM_NAVIGATION: preguntas sobre dónde o en qué sección de FIUBA Connect realizar acciones propias de la plataforma (ej. "¿Dónde puedo planificar mi cursada?", "¿Dónde veo mi situación académica?", "¿Dónde subo apuntes o consulto en el foro?", "¿Dónde dejo reviews?", "¿Dónde armo un grupo de trabajo o pido cambio de comisión?", "¿Dónde veo la agenda o las oportunidades/talleres?", "¿Dónde configuro mis notificaciones o sigo materias?", "¿Dónde veo mis conexiones o solicitudes?", "¿Dónde edito mi perfil, carrera, avatar o redes sociales?").
 
             Si la pregunta actual es elíptica o repregunta sin nombrar materia ni cátedra (ej. "¿Qué modalidad tiene?", "¿Y horarios?", "¿Qué sede tiene?", "¿Hay parciales resueltos?", "¿Y de esa materia?") y la conversación previa venía tratando una materia o cátedra,
             marcá "isFollowUp": true y completá "subjectQuery" y/o "chairOrProfessorQuery" heredándolos del historial.

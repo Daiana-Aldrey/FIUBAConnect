@@ -41,6 +41,9 @@ public class JdbcRetrievalService implements RetrievalService {
     private static final int EXTENDED_MAX_RESULTS = 12;
     private static final int COMMUNITY_GUIDE_MAX_TEXT_LENGTH = 650;
     private static final double COMMUNITY_GUIDE_EXACT_CHAIR_SCORE = 0.96;
+    private static final String POST_NET_VOTES_SQL =
+            "(SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type IN ('POST_QUESTION', 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'LIKE') "
+            + "- (SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type IN ('POST_QUESTION', 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'DISLIKE') AS net_votes ";
 
     private final JdbcTemplate jdbc;
     private final AcademicReranker reranker;
@@ -766,8 +769,7 @@ public class JdbcRetrievalService implements RetrievalService {
         }
 
         String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, p.outdated, "
-                + "(SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') "
-                + "- (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS net_votes "
+                + POST_NET_VOTES_SQL
                 + "FROM posts p "
                 + "JOIN forum_subjects fs ON fs.code = p.subject_code "
                 + "WHERE " + String.join(" OR ", clauses) + " "
@@ -785,7 +787,7 @@ public class JdbcRetrievalService implements RetrievalService {
     private List<CandidateDocument> fetchExamMaterialsForSubjects(java.util.Collection<String> subjectCodes,
                                                                   String normalizedQuery) {
         List<Object> params = new ArrayList<>();
-        StringBuilder where = new StringBuilder("p.type = 'MATERIAL' AND ").append(buildExamMaterialClause(normalizedQuery));
+        StringBuilder where = new StringBuilder("(p.type = 'MATERIAL' OR p.type IS NULL) AND ").append(buildExamMaterialClause(normalizedQuery));
         if (subjectCodes != null && !subjectCodes.isEmpty()) {
             Set<String> upperCodes = new LinkedHashSet<>();
             for (String code : subjectCodes) {
@@ -829,7 +831,7 @@ public class JdbcRetrievalService implements RetrievalService {
             params.add(like);
         }
 
-        String where = "p.type = 'MATERIAL' AND " + buildExamMaterialClause(normalizedQuery)
+        String where = "(p.type = 'MATERIAL' OR p.type IS NULL) AND " + buildExamMaterialClause(normalizedQuery)
                 + " AND (" + String.join(" OR ", clauses) + ")";
         return queryExamMaterials(where, params, normalizedQuery);
     }
@@ -837,8 +839,7 @@ public class JdbcRetrievalService implements RetrievalService {
     private List<CandidateDocument> queryExamMaterials(String whereClause, List<Object> params, String normalizedQuery) {
         boolean prefersSolved = normalizedQuery != null && normalizedQuery.contains("resuelt");
         String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, p.outdated, "
-                + "(SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'LIKE') "
-                + "- (SELECT COUNT(*) FROM material_ratings mr WHERE mr.post_id = p.id AND mr.vote_type = 'DISLIKE') AS net_votes "
+                + POST_NET_VOTES_SQL
                 + "FROM posts p "
                 + "JOIN forum_subjects fs ON fs.code = p.subject_code "
                 + "WHERE " + whereClause + " "

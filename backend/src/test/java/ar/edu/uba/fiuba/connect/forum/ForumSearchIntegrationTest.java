@@ -445,6 +445,9 @@ class ForumSearchIntegrationTest {
     }
 
     private void vote(long post, long voter, String vote) {
-        db.update("INSERT INTO material_ratings (post_id, user_id, vote_type) VALUES (?, ?, ?)", post, voter, vote);
+        String type = db.queryForObject("SELECT type FROM posts WHERE id = ?", String.class, post);
+        String contentType = "MATERIAL".equals(type) ? "POST_MATERIAL" : "POST_QUESTION";
+        db.update("INSERT INTO content_ratings (content_type, content_id, user_id, vote_type) VALUES (?, ?, ?, ?)",
+                contentType, post, voter, vote);
     }
 }

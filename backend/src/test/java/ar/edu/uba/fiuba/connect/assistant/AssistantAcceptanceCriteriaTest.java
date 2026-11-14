@@ -1507,7 +1507,7 @@ class AssistantAcceptanceCriteriaTest {
                     when(rs.getString("name")).thenReturn("Modelación Numérica");
                     return List.of(mapper.mapRow(rs, 0));
                 }
-                if (sql.contains("FROM posts p") && sql.contains("MATERIAL")) {
+                if (sql.contains("FROM posts p") && sql.contains("EXAMEN_RESUELTO")) {
                     capturedExamSqls.add(sql);
                     capturedExamArgs.add(java.util.Arrays.copyOfRange(inv.getArguments(), 2, inv.getArguments().length));
                     java.sql.ResultSet rs = mock(java.sql.ResultSet.class);

@@ -87,12 +87,14 @@ public class AssistantService {
 
         String normQuery = AcademicReranker.normalize(cleanQuery);
         JdbcRetrievalService.PlatformNavigationTarget navigation = JdbcRetrievalService.resolvePlatformNavigation(normQuery);
+        boolean personalAcademicPlanRequired = JdbcRetrievalService.isPersonalAcademicPlanRequiredQuery(normQuery);
         boolean emptyResultConfirmed = !hasSufficientContext && (
                 navigation != null
                         || JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)
                         || JdbcRetrievalService.isReviewIntentQuery(normQuery)
                         || JdbcRetrievalService.isCommissionExchangeQuery(normQuery)
                         || JdbcRetrievalService.isCalendarIntentQuery(normQuery)
+                        || personalAcademicPlanRequired
         );
 
         String answer = answerGenerator.generate(cleanQuery, history, context, safeRetrieval);
@@ -113,6 +115,12 @@ public class AssistantService {
                 answer = AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
             } else if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
                 answer = AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
+            } else if (personalAcademicPlanRequired) {
+                answer = (context.complete() && AcademicReranker.isCourseEligibilityQuery(normQuery)
+                        && !JdbcRetrievalService.isPrerequisiteQuery(normQuery)
+                        && !context.hasEligibleSubjects())
+                        ? AssistantPrompts.NO_ELIGIBLE_SUBJECTS_ANSWER
+                        : AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER;
             } else {
                 answer = AssistantPrompts.NO_CONTEXT_ANSWER;
             }
@@ -163,6 +171,15 @@ public class AssistantService {
                         "Consultá fechas, inscripciones y eventos del calendario.",
                         "/agenda",
                         PlatformActionType.VIEW_AGENDA
+                ));
+            } else if (personalAcademicPlanRequired) {
+                safeActions = List.of(new PlatformAction(
+                        !context.complete() ? "Cargar plan y situación académica" : "Ver situación académica",
+                        !context.complete()
+                                ? "Seleccioná tu carrera, plan y materias aprobadas para ver qué podés cursar."
+                                : "Cargá tu carrera, materias aprobadas y cursadas en Situación Académica.",
+                        "/situacion-academica",
+                        PlatformActionType.VIEW_ACADEMIC_STATUS
                 ));
             } else {
                 safeActions = defaultNoContextActions();

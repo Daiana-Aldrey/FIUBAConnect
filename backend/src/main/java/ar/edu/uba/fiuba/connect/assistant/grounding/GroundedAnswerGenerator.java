@@ -59,10 +59,19 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
             if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
                 return AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
             }
+            if (JdbcRetrievalService.isPersonalAcademicPlanRequiredQuery(normQuery)) {
+                if (context != null && context.complete()
+                        && AcademicReranker.isCourseEligibilityQuery(normQuery)
+                        && !JdbcRetrievalService.isPrerequisiteQuery(normQuery)
+                        && !context.hasEligibleSubjects()) {
+                    return AssistantPrompts.NO_ELIGIBLE_SUBJECTS_ANSWER;
+                }
+                return AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER;
+            }
             return AssistantPrompts.NO_CONTEXT_ANSWER;
         }
 
-        if (llmProvider != null && llmProvider.isAvailable()) {
+        if (llmProvider != null && llmProvider.isAvailable() && shouldUseLlmForAnswer(query)) {
             List<ChatMessage> conversation = new ArrayList<>();
             if (history != null) {
                 for (ChatMessage msg : history) {
@@ -84,5 +93,31 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         }
 
         return DeterministicLlmProvider.buildDeterministicAnswer(query, context, retrieval);
+    }
+
+    /**
+     * Usa respuesta determinística por defecto para minimizar costo/latencia y cuota de API.
+     * Solo invoca al LLM cuando la consulta es muy ambigua y no corresponde a un dominio estructurado claro.
+     */
+    static boolean shouldUseLlmForAnswer(String query) {
+        String norm = AcademicReranker.normalize(query);
+        if (norm.isBlank()) {
+            return false;
+        }
+        boolean clearStructuredDomain = JdbcRetrievalService.isPlatformNavigationQuery(norm)
+                || JdbcRetrievalService.isPersonalNotificationQuery(norm)
+                || JdbcRetrievalService.isPersonalConnectionQuery(norm)
+                || JdbcRetrievalService.isAcademicProfileStatusQuery(norm)
+                || AcademicReranker.isCourseEligibilityQuery(norm)
+                || JdbcRetrievalService.isPrerequisiteQuery(norm)
+                || JdbcRetrievalService.isWorkGroupIntentQuery(norm)
+                || JdbcRetrievalService.isCommissionExchangeQuery(norm)
+                || JdbcRetrievalService.isCalendarIntentQuery(norm)
+                || JdbcRetrievalService.isStrictSchedulesOnlyQuery(norm)
+                || JdbcRetrievalService.isSchedulesOrModalityQuery(norm)
+                || JdbcRetrievalService.isReviewIntentQuery(norm)
+                || JdbcRetrievalService.mentionsProfessorshipOrCommission(norm)
+                || JdbcRetrievalService.isClearMaterialSearchQuery(norm);
+        return !clearStructuredDomain;
     }
 }

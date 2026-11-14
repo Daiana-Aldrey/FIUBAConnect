@@ -35,7 +35,7 @@ public final class AssistantDtos {
     public enum SourceType { SUBJECT, MATERIAL, POST, RESOURCE }
 
     /** Subtipo de RESOURCE; determina la ruta. Null para los demás SourceType. */
-    public enum ResourceKind { PROFESSORSHIP, ACADEMIC_EVENT, WORK_GROUP, REVIEW, COURSE_EXCHANGE }
+    public enum ResourceKind { PROFESSORSHIP, ACADEMIC_EVENT, WORK_GROUP, REVIEW, COURSE_EXCHANGE, ACADEMIC_STATUS, NOTIFICATION, CONNECTION }
 
     public enum ChatRole { USER, ASSISTANT }
 

@@ -52,9 +52,10 @@ public class KeywordActionRouter implements ActionRouter {
                     + "|hay grupos?|grupos? disponibles?|grupo disponible|unirme a un grupo|sumarme a un grupo|buscando gente|busco grupo|buscar grupo"
                     + "|grupo.*\\b(tp|tps|trabajo practico|trabajos practicos)\\b|\\b(tp|tps|trabajo practico)\\b.*grupo)\\b");
     private static final Pattern ACADEMIC_STATUS = p(
-            "\\b(correlativ\\w*|que puedo cursar|que materias? puedo|que me conviene cursar|que me conviene|materias? aprobadas?"
-                    + "|que me falta|cuanto me falta|situacion academica|avance de (la )?carrera|creditos|habilitad\\w*|puedo cursar"
-                    + "|que cursar|mi carrera)\\b");
+            "\\b(correlativ\\w*|que puedo cursar|que materias? puedo|que me conviene cursar|que me conviene|materias? aprob\\w*|aprobe"
+                    + "|estoy cursando|tengo en curso|materias? en curso|que curso|que me falta|cuanto me falta"
+                    + "|situacion academica|avance( de (la )?carrera)?|creditos?|habilitad\\w*|puedo cursar"
+                    + "|que cursar|mi carrera|mi promedio|finales pendientes|mi plan( de estudios)?|cargar( mi)? plan|que materias? me quedan|me puedo anotar|puedo anotarme)\\b");
     private static final Pattern PLAN = p(
             "\\b(horarios?|armar (mi |la |el |una )?(cursada|cuatrimestre|horario)|planific\\w*|planificador|inscribirme|inscribir"
                     + "|organizar (mi )?(cursada|cuatrimestre))\\b");
@@ -69,9 +70,9 @@ public class KeywordActionRouter implements ActionRouter {
                     + "|opin\\w* (de|sobre) [a-z0-9]{2,}"
                     + "|mejor (catedra|curso)|que (catedras?|cursos?) (elegir|me conviene|elijo|hay|recomendas?)|resenas?|reviews?|catedra|catedras|curso|cursos)\\b");
     private static final Pattern CONNECTIONS = p(
-            "\\b(conexiones?|conectar\\w*|solicitud\\w* de conexion|matches? sugeridos?|companeros?|estudiantes?|buscar gente|conocer gente|red de contactos)\\b");
+            "\\b(conexiones?|conectar\\w*|solicitud\\w* de conexion|solicitud\\w* pendientes?|mis solicitudes|tengo solicitudes|matches? sugeridos?|companeros?|estudiantes?|buscar gente|conocer gente|red de contactos)\\b");
     private static final Pattern NOTIFICATIONS = p(
-            "\\b(notificacion\\w*|avisos?|alertas?|preferencias? de notificacion\\w*|espacios? seguidos?|seguir (una |las? )?(materia|materias|catedra|catedras)|dejar de seguir)\\b");
+            "\\b(notificacion\\w*|avisos?|alertas?|preferencias? de notificacion\\w*|espacios? seguidos?|seguir (una |las? )?(materia|materias|catedra|catedras)|dejar de seguir|(que |cuales )?(materias?|catedras?|espacios?) (estoy siguiendo|sigo)|mis espacios seguidos)\\b");
     private static final Pattern PROFILE = p(
             "\\b(mi perfil|datos personales|editar perfil|cambiar (mi )?(avatar|foto|carrera|nombre|telefono|bio|descripcion)|redes sociales|mis intereses)\\b");
     private static final Pattern FORUMS = p("\\b(foro|foros|ver publicaciones|explorar publicaciones)\\b");
@@ -109,7 +110,7 @@ public class KeywordActionRouter implements ActionRouter {
 
         Map<PlatformActionType, PlatformAction> actions = new LinkedHashMap<>();
         for (PlatformActionType type : detected) {
-            PlatformAction action = build(type, subject);
+            PlatformAction action = build(type, subject, context);
             if (action != null && routes.isValidRoute(action.route())) {
                 actions.putIfAbsent(type, action);
             }
@@ -156,7 +157,7 @@ public class KeywordActionRouter implements ActionRouter {
         return normText.split("\\s+").length <= 3;
     }
 
-    private PlatformAction build(PlatformActionType type, AssistantSource subject) {
+    private PlatformAction build(PlatformActionType type, AssistantSource subject, AcademicContext context) {
         String subjectRoute = subject == null ? null : FrontendSourceRouteResolver.subjectRoute(subject.subjectCode());
         String subjectName = subject == null || isBlank(subject.subjectName()) ? null : subject.subjectName();
         return switch (type) {
@@ -174,8 +175,18 @@ public class KeywordActionRouter implements ActionRouter {
                     subjectRoute != null ? subjectRoute : "/foros", type);
             case FIND_WORK_GROUP -> new PlatformAction("Buscar grupo de trabajo",
                     "Encontrá compañeros para armar un grupo de TP.", "/conexiones/grupos-de-trabajo", type);
-            case VIEW_ACADEMIC_STATUS -> new PlatformAction("Ver situación académica",
-                    "Revisá tus materias aprobadas, correlativas y cuáles podés cursar.", "/situacion-academica", type);
+            case VIEW_ACADEMIC_STATUS -> {
+                if (context != null && !context.complete()) {
+                    yield new PlatformAction(
+                            "Cargar plan y situación académica",
+                            "Seleccioná tu carrera, plan y materias aprobadas para ver qué podés cursar.",
+                            "/situacion-academica",
+                            type
+                    );
+                }
+                yield new PlatformAction("Ver situación académica",
+                        "Revisá tus materias aprobadas, correlativas y cuáles podés cursar.", "/situacion-academica", type);
+            }
             case PLAN_SCHEDULE -> new PlatformAction("Armar mi cursada",
                     "Planificá horarios y comisiones del cuatrimestre.", "/planificador", type);
             case VIEW_AGENDA -> new PlatformAction("Ver agenda académica",

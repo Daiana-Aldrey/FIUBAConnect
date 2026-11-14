@@ -4,7 +4,15 @@
 
 export type SourceType = 'SUBJECT' | 'MATERIAL' | 'POST' | 'RESOURCE';
 
-export type ResourceKind = 'PROFESSORSHIP' | 'ACADEMIC_EVENT' | 'WORK_GROUP' | 'REVIEW' | 'COURSE_EXCHANGE';
+export type ResourceKind =
+  | 'PROFESSORSHIP'
+  | 'ACADEMIC_EVENT'
+  | 'WORK_GROUP'
+  | 'REVIEW'
+  | 'COURSE_EXCHANGE'
+  | 'ACADEMIC_STATUS'
+  | 'NOTIFICATION'
+  | 'CONNECTION';
 
 export type ChatRole = 'USER' | 'ASSISTANT';
 

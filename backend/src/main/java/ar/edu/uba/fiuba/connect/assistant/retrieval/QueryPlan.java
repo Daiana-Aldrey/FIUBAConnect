@@ -19,7 +19,9 @@ public record QueryPlan(
         AGENDA,
         FORUMS_AND_MATERIALS,
         COURSE_EXCHANGES,
-        PLATFORM_NAVIGATION
+        PLATFORM_NAVIGATION,
+        PERSONAL_NOTIFICATIONS,
+        PERSONAL_CONNECTIONS
     }
 
     public static QueryPlan defaultPlan() {

@@ -41,6 +41,14 @@ public final class AssistantPrompts {
             "Actualmente no encontré charlas, talleres ni actividades vigentes cargadas para esa búsqueda en **FIUBA Connect**.\n\n"
                     + "Podés revisar todas las novedades y filtrar por categoría desde la solapa **Oportunidades** dentro de **Agenda académica**.";
 
+    public static final String NO_ACADEMIC_PROFILE_ANSWER =
+            "Todavía no cargaste tu carrera ni tu plan de estudios en **Situación Académica** en **FIUBA Connect**.\n\n"
+                    + "Cargá tu plan y tus materias aprobadas o en curso en esa sección para consultar qué materias podés cursar, tus créditos, avance y correlativas.";
+
+    public static final String NO_ELIGIBLE_SUBJECTS_ANSWER =
+            "Revisé tu historial en **Situación Académica**, pero no encontré materias pendientes habilitadas para cursar en este momento según tu plan y correlativas cargadas.\n\n"
+                    + "Podés verificar o actualizar tus materias aprobadas y en curso en **Situación Académica**.";
+
     public static final String NO_OPEN_WORK_GROUPS_NO_COURSES_SUFFIX =
             "\n\nAdemás, todavía no tenés materias en curso cargadas en **Situación Académica**; podés actualizarlas ahí para ver grupos filtrados por tus cursadas.";
 
@@ -86,9 +94,7 @@ public final class AssistantPrompts {
                 sb.append("- Materias aprobadas (códigos): ")
                         .append(String.join(", ", context.materiasAprobadas())).append('\n');
             }
-            if (context.creditosAprobados() > 0) {
-                sb.append("- Créditos aprobados: ").append(context.creditosAprobados()).append('\n');
-            }
+            sb.append("- Créditos aprobados: ").append(context.creditosAprobados()).append('\n');
             if (context.hasEligibleSubjects()) {
                 String eligibleText = context.materiasHabilitadas().stream()
                         .map(AssistantPrompts::formatEligibleSubject)

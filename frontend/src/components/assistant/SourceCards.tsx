@@ -15,8 +15,10 @@ function iconFor(source: AssistantSource): HomeIconName {
   if (source.type === 'MATERIAL') return 'file';
   if (source.type === 'POST') return 'message';
   if (source.resourceKind === 'ACADEMIC_EVENT') return 'calendar';
-  if (source.resourceKind === 'WORK_GROUP') return 'people';
+  if (source.resourceKind === 'WORK_GROUP' || source.resourceKind === 'CONNECTION') return 'people';
   if (source.resourceKind === 'REVIEW') return 'bookmark';
+  if (source.resourceKind === 'ACADEMIC_STATUS') return 'book';
+  if (source.resourceKind === 'NOTIFICATION') return 'bell';
   return 'campus';
 }
 

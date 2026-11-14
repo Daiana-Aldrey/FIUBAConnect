@@ -47,6 +47,13 @@ public class DeterministicLlmProvider implements LlmProvider {
 
         List<AssistantSource> sources = retrieval.sources();
         String normQuery = AcademicReranker.normalize(query);
+        if (JdbcRetrievalService.isAcademicProfileStatusQuery(normQuery) && context != null && context.complete()) {
+            return buildAcademicProfileStatusAnswer(normQuery, context, sources);
+        }
+        if (JdbcRetrievalService.isPersonalNotificationQuery(normQuery)
+                || JdbcRetrievalService.isPersonalConnectionQuery(normQuery)) {
+            return buildPersonalStatusAnswer(normQuery, sources);
+        }
         boolean eligibilityQuery = AcademicReranker.isCourseEligibilityQuery(normQuery);
         if (eligibilityQuery && context != null && context.complete() && context.hasEligibleSubjects()) {
             return buildEligibleSubjectsAnswer(context, sources);
@@ -60,23 +67,20 @@ public class DeterministicLlmProvider implements LlmProvider {
             return sb.toString().trim();
         }
 
-        sb.append("Encontré **").append(sources.size())
-                .append(sources.size() == 1 ? " resultado relevante**" : " resultados relevantes**")
-                .append(" en **FIUBA Connect** para tu consulta");
-        if (retrieval.appliedAcademicBoost()) {
-            sb.append(" (priorizando contenido de tus materias en curso)");
-        }
-        sb.append(":\n\n");
+        boolean reviewIntent = JdbcRetrievalService.isReviewIntentQuery(normQuery);
+        boolean workGroupIntent = JdbcRetrievalService.isWorkGroupIntentQuery(normQuery);
+        boolean exchangeIntent = JdbcRetrievalService.isCommissionExchangeQuery(normQuery);
+
+        sb.append(buildDomainIntro(normQuery, sources.size(), retrieval.appliedAcademicBoost())).append("\n\n");
 
         appendSourceBullets(sb, sources);
-        boolean reviewIntent = JdbcRetrievalService.isReviewIntentQuery(normQuery);
         boolean hasWrittenReviews = sources.stream().anyMatch(s -> "Reseña".equalsIgnoreCase(s.badge()));
         boolean hasSectionsOrChairs = sources.stream().anyMatch(s ->
                 s.resourceKind() == ResourceKind.REVIEW || s.resourceKind() == ResourceKind.PROFESSORSHIP);
         if (reviewIntent && !hasWrittenReviews && hasSectionsOrChairs) {
             sb.append("\nTodavía no hay reseñas escritas cargadas para estas cátedras/comisiones en **FIUBA Connect**. "
                     + "Podés consultar la información o dejar la primera reseña en **Reviews de docentes y cátedras**.");
-        } else if ((JdbcRetrievalService.isWorkGroupIntentQuery(normQuery) || JdbcRetrievalService.isCommissionExchangeQuery(normQuery))
+        } else if ((workGroupIntent || exchangeIntent)
                 && (context == null || !context.hasCurrentCourses())
                 && !retrieval.appliedAcademicBoost()) {
             sb.append("\nComo todavía no cargaste materias en curso en **Situación Académica**, te muestro opciones abiertas generales. "
@@ -85,6 +89,53 @@ public class DeterministicLlmProvider implements LlmProvider {
             sb.append("\nPodés abrir cualquiera de las tarjetas de abajo para ir directo al contenido en la plataforma.");
         }
         return sb.toString();
+    }
+
+    private static String buildDomainIntro(String normQuery, int count, boolean appliedAcademicBoost) {
+        String boostNote = appliedAcademicBoost ? " (priorizando contenido de tus materias en curso)" : "";
+        if (JdbcRetrievalService.isSchedulesOrModalityQuery(normQuery)) {
+            return "Información de cursada (horarios, modalidad y sede) en **FIUBA Connect**:";
+        }
+        boolean explicitReviewWords = normQuery.contains("resena")
+                || normQuery.contains("review")
+                || normQuery.contains("opinion")
+                || normQuery.contains("opina")
+                || normQuery.contains("calificacion")
+                || normQuery.contains("puntaje")
+                || normQuery.contains("rating")
+                || normQuery.contains("estrellas")
+                || normQuery.contains("recomenda")
+                || normQuery.contains("recomienda")
+                || normQuery.contains("recomiendo");
+        if (explicitReviewWords) {
+            return "Reseñas y opiniones de la comunidad en **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.mentionsProfessorshipOrCommission(normQuery)) {
+            return "Cátedras y comisiones registradas en **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
+            return "Reseñas y opiniones de la comunidad en **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.isPrerequisiteQuery(normQuery)) {
+            return "Correlativas y requisitos registrados en **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
+            return "Grupos de trabajo abiertos en **FIUBA Connect**" + boostNote + ":";
+        }
+        if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
+            return "Solicitudes activas de cambio de comisión en **FIUBA Connect**" + boostNote + ":";
+        }
+        if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
+            return "Oportunidades, charlas y talleres vigentes en **Agenda académica** de **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
+            return "Fechas y eventos en **Agenda académica** de **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.isClearMaterialSearchQuery(normQuery)) {
+            return "Materiales y exámenes disponibles en los foros de **FIUBA Connect**" + boostNote + ":";
+        }
+        return "Encontré **" + count + (count == 1 ? " resultado relevante**" : " resultados relevantes**")
+                + " en **FIUBA Connect** para tu consulta" + boostNote + ":";
     }
 
     private static String buildEligibleSubjectsAnswer(AcademicContext context, List<AssistantSource> sources) {
@@ -121,6 +172,90 @@ public class DeterministicLlmProvider implements LlmProvider {
 
         sb.append("\nPodés abrir las tarjetas de abajo para ir al foro o cátedra de cada materia o revisar el detalle completo en **Situación Académica**.");
         return sb.toString();
+    }
+
+    private static String buildAcademicProfileStatusAnswer(String normQuery,
+                                                           AcademicContext context,
+                                                           List<AssistantSource> sources) {
+        AssistantSource profileSource = sources.get(0);
+        String snippet = profileSource.snippet() == null ? "" : profileSource.snippet();
+        StringBuilder sb = new StringBuilder();
+        String careerLabel = context.careerName() != null ? context.careerName() : "tu carrera";
+        if (context.planCode() != null) {
+            careerLabel += " (Plan " + context.planCode() + ")";
+        }
+
+        if (normQuery.contains("credito")) {
+            int approvedCount = context.materiasAprobadas() == null ? 0 : context.materiasAprobadas().size();
+            int currentCount = context.materiasCursando() == null ? 0 : context.materiasCursando().size();
+            sb.append("Según tu historial en **Situación Académica** para **").append(careerLabel).append("**, tenés **")
+                    .append(context.creditosAprobados()).append(" créditos aprobados** [1].\n\n")
+                    .append("- Materias aprobadas registradas: **").append(approvedCount).append("**\n")
+                    .append("- Materias en curso: **").append(currentCount).append("**");
+        } else if (normQuery.contains("aprob")) {
+            if (context.materiasAprobadas() == null || context.materiasAprobadas().isEmpty()) {
+                sb.append("Todavía no tenés materias aprobadas registradas en **").append(careerLabel).append("** (**0 créditos aprobados**) [1].");
+            } else {
+                String list = extractSectionValue(snippet, "Materias aprobadas");
+                if (list.isBlank()) {
+                    list = String.join(", ", context.materiasAprobadas());
+                }
+                sb.append("Tenés **").append(context.materiasAprobadas().size())
+                        .append(context.materiasAprobadas().size() == 1 ? " materia aprobada**" : " materias aprobadas**")
+                        .append(" y **").append(context.creditosAprobados()).append(" créditos aprobados** en **")
+                        .append(careerLabel).append("** [1]:\n\n- ").append(list);
+            }
+        } else if (normQuery.contains("cursando") || normQuery.contains("en curso") || normQuery.contains("que curso")) {
+            if (!context.hasCurrentCourses()) {
+                sb.append("Todavía no tenés materias en curso cargadas en **").append(careerLabel).append("** [1].");
+            } else {
+                String list = extractSectionValue(snippet, "Materias en curso");
+                if (list.isBlank()) {
+                    list = String.join(", ", context.materiasCursando());
+                }
+                sb.append("Actualmente estás cursando **").append(context.materiasCursando().size())
+                        .append(context.materiasCursando().size() == 1 ? " materia**" : " materias**")
+                        .append(" en **").append(careerLabel).append("** [1]:\n\n- ").append(list);
+            }
+        } else {
+            sb.append("Resumen de tu **Situación Académica** en **").append(careerLabel).append("** [1]:\n\n")
+                    .append("- ").append(snippet);
+        }
+
+        sb.append("\n\nPodés ver o actualizar el detalle completo desde la tarjeta de **Situación Académica** abajo.");
+        return sb.toString();
+    }
+
+    private static String buildPersonalStatusAnswer(String normQuery, List<AssistantSource> sources) {
+        AssistantSource primary = sources.get(0);
+        StringBuilder sb = new StringBuilder();
+        sb.append("**").append(primary.title()).append("** [1]");
+        if (primary.snippet() != null && !primary.snippet().isBlank()) {
+            sb.append(":\n\n- ").append(primary.snippet());
+        }
+        if (JdbcRetrievalService.isPersonalNotificationQuery(normQuery)) {
+            sb.append("\n\nPodés abrir **Notificaciones** abajo para revisar el detalle, configurar tus preferencias o administrar tus espacios seguidos.");
+        } else {
+            sb.append("\n\nPodés abrir **Conexiones** abajo para aceptar o rechazar solicitudes y gestionar tus contactos.");
+        }
+        return sb.toString();
+    }
+
+    private static String extractSectionValue(String snippet, String prefix) {
+        if (snippet == null || snippet.isBlank()) return "";
+        int idx = snippet.indexOf(prefix);
+        if (idx < 0) return "";
+        int colonIdx = snippet.indexOf(':', idx);
+        if (colonIdx < 0) return "";
+        String after = snippet.substring(colonIdx + 1).trim();
+        int stopIdx = earliestIndex(after, ". Materias en curso", ". Materias habilitadas", ". Créditos aprobados");
+        if (stopIdx >= 0) {
+            after = after.substring(0, stopIdx).trim();
+        }
+        if (after.endsWith(".")) {
+            after = after.substring(0, after.length() - 1).trim();
+        }
+        return after;
     }
 
     private static int findSourceIndex(List<AssistantSource> sources, EligibleSubject subject) {

@@ -34,7 +34,7 @@ public class LlmQueryPlanner {
             Sos un planificador de búsqueda para FIUBA Connect. Tu única tarea es clasificar la consulta del estudiante
             y devolver EXCLUSIVAMENTE un JSON válido (sin markdown, sin texto extra) con esta estructura exacta:
             {
-              "intent": "PROFESSORSHIPS | REVIEWS | WORK_GROUPS | ELIGIBILITY_AND_PREREQUISITES | SCHEDULES | AGENDA | FORUMS_AND_MATERIALS | COURSE_EXCHANGES | PLATFORM_NAVIGATION",
+              "intent": "PROFESSORSHIPS | REVIEWS | WORK_GROUPS | ELIGIBILITY_AND_PREREQUISITES | SCHEDULES | AGENDA | FORUMS_AND_MATERIALS | COURSE_EXCHANGES | PLATFORM_NAVIGATION | PERSONAL_NOTIFICATIONS | PERSONAL_CONNECTIONS",
               "subjectQuery": "nombre o código de la materia mencionada o heredada del historial, o null",
               "chairOrProfessorQuery": "apellido/nombre de cátedra o docente mencionado o heredado, o null",
               "isFollowUp": true o false
@@ -46,8 +46,10 @@ public class LlmQueryPlanner {
             - REVIEWS: reseñas, opiniones, puntaje, calificación de la comunidad, qué dicen o recomiendan de un docente o cátedra.
             - WORK_GROUPS: grupos de trabajo, TP, buscar compañeros o integrantes.
             - COURSE_EXCHANGES: cambio de comisión, cambio de curso, permuta o intercambio de horario/comisión entre estudiantes.
-            - ELIGIBILITY_AND_PREREQUISITES: qué materias puedo cursar, habilitadas, correlativas, requisitos previos, créditos.
+            - ELIGIBILITY_AND_PREREQUISITES: qué materias puedo cursar, habilitadas, correlativas, requisitos previos, créditos aprobados, materias aprobadas, materias en curso o avance académico.
             - AGENDA: fechas académicas, inscripciones, calendario, eventos, agenda personal, oportunidades, charlas, talleres, actividades, pasantías o becas.
+            - PERSONAL_NOTIFICATIONS: estado personal en tiempo real de notificaciones no leídas o materias/cátedras seguidas por el usuario ("¿Cuántas notificaciones sin leer tengo?", "¿Qué materias sigo?").
+            - PERSONAL_CONNECTIONS: estado personal en tiempo real de solicitudes de conexión pendientes o conexiones del usuario ("¿Tengo solicitudes de conexión pendientes?", "¿Cuántas conexiones tengo?").
             - FORUMS_AND_MATERIALS: apuntes, parciales, finales, resúmenes, guías de ejercicios o dudas/consultas del foro.
             - PLATFORM_NAVIGATION: preguntas sobre dónde o en qué sección de FIUBA Connect realizar acciones propias de la plataforma (ej. "¿Dónde puedo planificar mi cursada?", "¿Dónde veo mi situación académica?", "¿Dónde subo apuntes o consulto en el foro?", "¿Dónde dejo reviews?", "¿Dónde armo un grupo de trabajo o pido cambio de comisión?", "¿Dónde veo la agenda o las oportunidades/talleres?", "¿Dónde configuro mis notificaciones o sigo materias?", "¿Dónde veo mis conexiones o solicitudes?", "¿Dónde edito mi perfil, carrera, avatar o redes sociales?").
 
@@ -71,13 +73,28 @@ public class LlmQueryPlanner {
         if (query == null || query.isBlank()) {
             return QueryPlan.defaultPlan();
         }
-        if (llmProvider != null && llmProvider.isAvailable()) {
+        QueryPlan heuristic = planHeuristic(query, history);
+        if (llmProvider != null && llmProvider.isAvailable() && shouldUseLlmPlanner(query, heuristic)) {
             Optional<QueryPlan> llmPlan = planWithLlm(query, history, context);
             if (llmPlan.isPresent()) {
                 return llmPlan.get();
             }
         }
-        return planHeuristic(query, history);
+        return heuristic;
+    }
+
+    /**
+     * Ahorra llamadas al LLM en consultas claras resueltas por heurística (navegación, horarios, reviews,
+     * grupos, permutas, agenda, estado personal, elegibilidad/créditos o exámenes/apuntes claros);
+     * delega a Gemini solo en consultas muy ambiguas o de seguimiento/elípticas.
+     */
+    static boolean shouldUseLlmPlanner(String query, QueryPlan heuristic) {
+        if (heuristic == null) return true;
+        if (heuristic.isFollowUp()) return true;
+        if (heuristic.intent() == DomainIntent.FORUMS_AND_MATERIALS) {
+            return !JdbcRetrievalService.isClearMaterialSearchQuery(AcademicReranker.normalize(query));
+        }
+        return false;
     }
 
     private Optional<QueryPlan> planWithLlm(String query, List<ChatMessage> history, AcademicContext context) {
@@ -157,7 +174,7 @@ public class LlmQueryPlanner {
                 AcademicReranker.extractThematicTerms(
                         AcademicReranker.extractTerms(query, List.of())));
         boolean isFollowUp = AcademicReranker.isReferential(norm)
-                || (currentThematic.isEmpty() && hasPreviousUserMessage(history));
+                || (allowsImplicitHistoryFollowUp(intent) && currentThematic.isEmpty() && hasPreviousUserMessage(history));
 
         String subjectOrEntity = currentThematic.isEmpty() ? null : String.join(" ", currentThematic);
         if (subjectOrEntity == null && isFollowUp) {
@@ -180,13 +197,21 @@ public class LlmQueryPlanner {
         if (JdbcRetrievalService.isPlatformNavigationQuery(norm)) {
             return DomainIntent.PLATFORM_NAVIGATION;
         }
+        if (JdbcRetrievalService.isPersonalNotificationQuery(norm)) {
+            return DomainIntent.PERSONAL_NOTIFICATIONS;
+        }
+        if (JdbcRetrievalService.isPersonalConnectionQuery(norm)) {
+            return DomainIntent.PERSONAL_CONNECTIONS;
+        }
         if (JdbcRetrievalService.isWorkGroupIntentQuery(norm)) {
             return DomainIntent.WORK_GROUPS;
         }
         if (JdbcRetrievalService.isCommissionExchangeQuery(norm)) {
             return DomainIntent.COURSE_EXCHANGES;
         }
-        if (AcademicReranker.isCourseEligibilityQuery(norm) || JdbcRetrievalService.isPrerequisiteQuery(norm)) {
+        if (AcademicReranker.isCourseEligibilityQuery(norm)
+                || JdbcRetrievalService.isPrerequisiteQuery(norm)
+                || JdbcRetrievalService.isAcademicProfileStatusQuery(norm)) {
             return DomainIntent.ELIGIBILITY_AND_PREREQUISITES;
         }
         if (JdbcRetrievalService.isCalendarIntentQuery(norm)) {
@@ -233,6 +258,13 @@ public class LlmQueryPlanner {
                 || norm.contains("recomiendan")
                 || norm.contains("recomendar")
                 || norm.contains("que dicen");
+    }
+
+    private static boolean allowsImplicitHistoryFollowUp(DomainIntent intent) {
+        return intent == DomainIntent.PROFESSORSHIPS
+                || intent == DomainIntent.SCHEDULES
+                || intent == DomainIntent.REVIEWS
+                || intent == DomainIntent.FORUMS_AND_MATERIALS;
     }
 
     private static boolean hasPreviousUserMessage(List<ChatMessage> history) {

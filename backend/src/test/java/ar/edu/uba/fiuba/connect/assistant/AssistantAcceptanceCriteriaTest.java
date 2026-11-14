@@ -672,7 +672,11 @@ class AssistantAcceptanceCriteriaTest {
 
             GroundedAnswerGenerator generator = new GroundedAnswerGenerator(hallucinatingLlm);
             RetrievalResult retrieval = AssistantFixtures.retrieval(List.of(AssistantFixtures.materialParcialSO()), true);
-            String sanitized = generator.generate("parcial SO", List.of(), AssistantFixtures.alumnoCursandoSoYAyp2(), retrieval);
+            String sanitized = generator.generate(
+                    "¿Cómo conviene resolver problemas de concurrencia en SO?",
+                    List.of(),
+                    AssistantFixtures.alumnoCursandoSoYAyp2(),
+                    retrieval);
 
             assertThat(sanitized).contains("[1]");
             assertThat(sanitized).doesNotContain("https://");
@@ -1908,6 +1912,263 @@ class AssistantAcceptanceCriteriaTest {
             assertThat(emptyOpp.suggestedActions())
                     .extracting(PlatformAction::actionType)
                     .contains(PlatformActionType.VIEW_AGENDA);
+        }
+
+        @Test
+        @DisplayName("LlmQueryPlanner ahorra requests usando heurística en consultas claras y llama al LLM solo en ambiguas o follow-ups")
+        void llmQueryPlannerSkipsLlmForClearQueriesAndCallsItOnlyForAmbiguousOrFollowUp() {
+            LlmProvider activeLlm = mock(LlmProvider.class);
+            when(activeLlm.isAvailable()).thenReturn(true);
+            when(activeLlm.complete(anyString(), anyList())).thenReturn(Optional.of("""
+                    {"intent": "FORUMS_AND_MATERIALS", "subjectQuery": null, "chairOrProfessorQuery": null, "isFollowUp": false}
+                    """));
+
+            LlmQueryPlanner planner = new LlmQueryPlanner(activeLlm);
+            AcademicContext ctx = AssistantFixtures.alumnoSinMaterias();
+
+            assertThat(planner.plan("¿Qué horarios tiene Vargas?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.SCHEDULES);
+            assertThat(planner.plan("¿Dónde puedo planificar mi cursada?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.PLATFORM_NAVIGATION);
+            assertThat(planner.plan("¿Hay grupos de trabajo?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.WORK_GROUPS);
+            assertThat(planner.plan("¿Qué reseñas tiene García?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.REVIEWS);
+            assertThat(planner.plan("¿Qué próximos eventos hay?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.AGENDA);
+            assertThat(planner.plan("¿Cuántos créditos aprobados tengo?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.ELIGIBILITY_AND_PREREQUISITES);
+            assertThat(planner.plan("¿Cuántas notificaciones sin leer tengo?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.PERSONAL_NOTIFICATIONS);
+            assertThat(planner.plan("¿Tengo solicitudes de conexión pendientes?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.PERSONAL_CONNECTIONS);
+            assertThat(planner.plan("¿Hay parciales resueltos de Algoritmos II?", List.of(), ctx).intent())
+                    .isEqualTo(DomainIntent.FORUMS_AND_MATERIALS);
+
+            verify(activeLlm, never()).complete(anyString(), anyList());
+
+            // Consulta ambigua (fallback general) SÍ llama al planner LLM
+            planner.plan("¿Cómo conviene estudiar punteros en C?", List.of(), ctx);
+            verify(activeLlm, org.mockito.Mockito.times(1)).complete(anyString(), anyList());
+
+            // Consulta de seguimiento (follow-up elíptico con historial) SÍ llama al planner LLM
+            planner.plan("¿Y qué modalidad tiene?",
+                    List.of(new ChatMessage(ChatRole.USER, "¿Qué cursos tiene Ciencia de Datos?")), ctx);
+            verify(activeLlm, org.mockito.Mockito.times(2)).complete(anyString(), anyList());
+        }
+
+        @Test
+        @DisplayName("Consultas de perfil académico (créditos, aprobadas, cursando) funcionan sin LLM y avisan si falta historial")
+        @SuppressWarnings("unchecked")
+        void academicProfileQueriesWorkWithoutLlmAndHandleIncompleteProfile() {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(contains("FROM academic_subjects"), any(RowMapper.class)))
+                    .thenReturn((List) List.of(
+                            java.util.Map.entry("86.37", "Organización del Computador"),
+                            java.util.Map.entry("61.03", "Análisis Matemático II"),
+                            java.util.Map.entry("75.08", "Sistemas Operativos")
+                    ));
+
+            FrontendSourceRouteResolver routes = new FrontendSourceRouteResolver();
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, new AcademicReranker(), routes);
+            AcademicContext completeCtx = new AcademicContext(
+                    1L, "INFORMATICA", "Ingeniería en Informática", "2020",
+                    Set.of("75.08"), Set.of("86.37", "61.03"), Set.of("75.08"),
+                    List.of(new EligibleSubject("75.15", "Base de Datos", "75.15")),
+                    true, 24);
+
+            AssistantService serviceComplete = new AssistantService(
+                    uid -> completeCtx,
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+
+            AssistantQueryResponse creditsResp = serviceComplete.query(
+                    1L, new AssistantQueryRequest("¿Cuántos créditos aprobados tengo?", List.of()));
+            assertThat(creditsResp.hasSufficientContext()).isTrue();
+            assertThat(creditsResp.sources()).hasSize(1);
+            assertThat(creditsResp.sources().get(0).resourceKind()).isEqualTo(ResourceKind.ACADEMIC_STATUS);
+            assertThat(creditsResp.sources().get(0).route()).isEqualTo("/situacion-academica");
+            assertThat(creditsResp.answer()).contains("24 créditos aprobados").contains("[1]");
+            assertThat(creditsResp.suggestedActions())
+                    .extracting(PlatformAction::actionType)
+                    .contains(PlatformActionType.VIEW_ACADEMIC_STATUS);
+
+            AssistantQueryResponse approvedResp = serviceComplete.query(
+                    1L, new AssistantQueryRequest("¿Qué materias aprobé?", List.of()));
+            assertThat(approvedResp.hasSufficientContext()).isTrue();
+            assertThat(approvedResp.answer())
+                    .contains("2 materias aprobadas")
+                    .contains("Organización del Computador (86.37)")
+                    .contains("Análisis Matemático II (61.03)")
+                    .contains("24 créditos aprobados");
+
+            AssistantQueryResponse currentResp = serviceComplete.query(
+                    1L, new AssistantQueryRequest("¿Qué materias estoy cursando?", List.of()));
+            assertThat(currentResp.hasSufficientContext()).isTrue();
+            assertThat(currentResp.answer()).contains("Sistemas Operativos (75.08)");
+
+            AssistantService serviceIncomplete = new AssistantService(
+                    uid -> AcademicContext.empty(uid),
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+            AssistantQueryResponse incompleteResp = serviceIncomplete.query(
+                    3L, new AssistantQueryRequest("¿Cuántos créditos aprobados tengo?", List.of()));
+            assertThat(incompleteResp.hasSufficientContext()).isFalse();
+            assertThat(incompleteResp.emptyResultConfirmed()).isTrue();
+            assertThat(incompleteResp.answer()).isEqualTo(AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER);
+            assertThat(incompleteResp.suggestedActions())
+                    .extracting(PlatformAction::route)
+                    .contains("/situacion-academica");
+
+            for (String planNeededQuery : List.of(
+                    "Que puedo cursar el proximo cuatri?",
+                    "¿Qué materias me faltan?",
+                    "¿Qué correlativas me faltan?")) {
+                AssistantQueryResponse enrollResp = serviceIncomplete.query(
+                        3L, new AssistantQueryRequest(planNeededQuery, List.of()));
+                assertThat(enrollResp.hasSufficientContext()).isFalse();
+                assertThat(enrollResp.emptyResultConfirmed()).isTrue();
+                assertThat(enrollResp.academicProfileComplete()).isFalse();
+                assertThat(enrollResp.answer()).isEqualTo(AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER);
+                assertThat(enrollResp.suggestedActions())
+                        .anySatisfy(a -> {
+                            assertThat(a.route()).isEqualTo("/situacion-academica");
+                            assertThat(a.label()).contains("Cargar plan");
+                        });
+            }
+
+            AssistantQueryResponse loadPlanNav = serviceIncomplete.query(
+                    3L, new AssistantQueryRequest("¿Dónde cargo mi plan?", List.of()));
+            assertThat(loadPlanNav.emptyResultConfirmed()).isTrue();
+            assertThat(loadPlanNav.suggestedActions())
+                    .extracting(PlatformAction::route)
+                    .contains("/situacion-academica");
+
+            AcademicContext completeWithoutEligible = new AcademicContext(
+                    4L, "INF", "Ingeniería en Informática", "2020",
+                    Set.of(), Set.of("86.37", "61.03"), Set.of(), List.of(), true, 120);
+            AssistantService serviceCompleteNoEligible = new AssistantService(
+                    uid -> completeWithoutEligible,
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+            AssistantQueryResponse noEligibleResp = serviceCompleteNoEligible.query(
+                    4L, new AssistantQueryRequest("¿Qué puedo cursar?", List.of()));
+            assertThat(noEligibleResp.hasSufficientContext()).isFalse();
+            assertThat(noEligibleResp.emptyResultConfirmed()).isTrue();
+            assertThat(noEligibleResp.answer()).isEqualTo(AssistantPrompts.NO_ELIGIBLE_SUBJECTS_ANSWER);
+        }
+
+        @Test
+        @DisplayName("Lectura directa en BD de estado personal de Notificaciones y Conexiones sin romper navegación")
+        @SuppressWarnings("unchecked")
+        void personalNotificationsAndConnectionsReadLiveCountsFromDb() {
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.queryForObject(contains("FROM notifications WHERE user_id = ? AND read_at IS NULL"),
+                    eq(Integer.class), eq(7L))).thenReturn(3);
+            when(jdbc.query(contains("SELECT title FROM notifications"), any(RowMapper.class), eq(7L)))
+                    .thenReturn((List) List.of("Nuevo parcial en Sistemas Operativos", "Recordatorio de final"));
+            when(jdbc.query(contains("FROM followed_subjects"), any(RowMapper.class), eq(7L)))
+                    .thenReturn((List) List.of("Sistemas Operativos (75.08)"));
+            when(jdbc.query(contains("FROM followed_professorships"), any(RowMapper.class), eq(7L)))
+                    .thenReturn((List) List.of("Cátedra Méndez (Sistemas Operativos)"));
+
+            when(jdbc.query(contains("FROM connection_requests cr"), any(RowMapper.class), eq(7L)))
+                    .thenReturn((List) List.of("Sofía Gómez", "Lucas Pérez"));
+            when(jdbc.queryForObject(contains("FROM connection_requests WHERE from_user_id = ?"),
+                    eq(Integer.class), eq(7L))).thenReturn(1);
+            when(jdbc.queryForObject(contains("FROM user_connections"),
+                    eq(Integer.class), eq(7L), eq(7L))).thenReturn(12);
+
+            FrontendSourceRouteResolver routes = new FrontendSourceRouteResolver();
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, new AcademicReranker(), routes);
+            AssistantService service = new AssistantService(
+                    uid -> AcademicContext.empty(uid),
+                    retrieval,
+                    new GroundedAnswerGenerator(new DeterministicLlmProvider()),
+                    new KeywordActionRouter(routes),
+                    routes
+            );
+
+            AssistantQueryResponse notifResp = service.query(
+                    7L, new AssistantQueryRequest("¿Cuántas notificaciones sin leer tengo?", List.of()));
+            assertThat(notifResp.hasSufficientContext()).isTrue();
+            assertThat(notifResp.sources()).hasSize(1);
+            assertThat(notifResp.sources().get(0).resourceKind()).isEqualTo(ResourceKind.NOTIFICATION);
+            assertThat(notifResp.sources().get(0).route()).isEqualTo("/notificaciones");
+            assertThat(notifResp.answer())
+                    .contains("3 sin leer")
+                    .contains("Sistemas Operativos (75.08)")
+                    .contains("Cátedra Méndez");
+            assertThat(notifResp.suggestedActions())
+                    .extracting(PlatformAction::actionType)
+                    .contains(PlatformActionType.VIEW_NOTIFICATIONS);
+
+            AssistantQueryResponse connResp = service.query(
+                    7L, new AssistantQueryRequest("¿Tengo solicitudes de conexión pendientes?", List.of()));
+            assertThat(connResp.hasSufficientContext()).isTrue();
+            assertThat(connResp.sources()).hasSize(1);
+            assertThat(connResp.sources().get(0).resourceKind()).isEqualTo(ResourceKind.CONNECTION);
+            assertThat(connResp.sources().get(0).route()).isEqualTo("/conexiones");
+            assertThat(connResp.answer())
+                    .contains("12")
+                    .contains("2 solicitudes pendientes")
+                    .contains("Sofía Gómez")
+                    .contains("Lucas Pérez");
+            assertThat(connResp.suggestedActions())
+                    .extracting(PlatformAction::actionType)
+                    .contains(PlatformActionType.VIEW_CONNECTIONS);
+        }
+
+        @Test
+        @DisplayName("GroundedAnswerGenerator usa respuesta determinística por defecto y llama al LLM solo si la consulta es muy ambigua")
+        void groundedAnswerGeneratorUsesDeterministicByDefaultAndLlmOnlyForAmbiguousQueries() {
+            LlmProvider llm = mock(LlmProvider.class);
+            when(llm.isAvailable()).thenReturn(true);
+            when(llm.complete(anyString(), anyList()))
+                    .thenReturn(Optional.of("Síntesis del LLM sobre concurrencia [1]."));
+
+            GroundedAnswerGenerator generator = new GroundedAnswerGenerator(llm);
+            AcademicContext ctx = AssistantFixtures.alumnoCursandoSoYAyp2();
+
+            RetrievalResult materialRes = AssistantFixtures.retrieval(List.of(AssistantFixtures.materialParcialSO()), true);
+            String examAns = generator.generate("¿Hay parciales resueltos de Sistemas Operativos?", List.of(), ctx, materialRes);
+            assertThat(examAns).contains("Materiales y exámenes disponibles").contains("[1]");
+
+            RetrievalResult reviewRes = AssistantFixtures.retrieval(List.of(AssistantFixtures.reviewCatedra()), false);
+            String reviewAns = generator.generate("¿Qué reseñas tiene la cátedra Fontela?", List.of(), ctx, reviewRes);
+            assertThat(reviewAns).contains("Reseñas y opiniones de la comunidad").contains("[1]");
+
+            RetrievalResult chairRes = AssistantFixtures.retrieval(List.of(AssistantFixtures.catedra()), false);
+            String chairAns = generator.generate("¿Qué cátedras tiene Algoritmos II?", List.of(), ctx, chairRes);
+            assertThat(chairAns).contains("Cátedras y comisiones registradas").contains("[1]");
+
+            String schedAns = generator.generate("¿Qué horarios tiene la cátedra Wachenchauzer?", List.of(), ctx, chairRes);
+            assertThat(schedAns).contains("Horarios por comisión en **FIUBA Connect**");
+
+            RetrievalResult wgRes = AssistantFixtures.retrieval(List.of(AssistantFixtures.grupoDeTrabajo()), false);
+            String wgAns = generator.generate("¿Hay grupos de trabajo buscando gente?", List.of(), ctx, wgRes);
+            assertThat(wgAns).contains("Grupos de trabajo abiertos").contains("[1]");
+
+            RetrievalResult oppRes = AssistantFixtures.retrieval(List.of(AssistantFixtures.eventoAcademico()), false);
+            String oppAns = generator.generate("¿Qué talleres o charlas hay?", List.of(), ctx, oppRes);
+            assertThat(oppAns).contains("Oportunidades, charlas y talleres vigentes").contains("[1]");
+
+            verify(llm, never()).complete(anyString(), anyList());
+
+            RetrievalResult forumRes = AssistantFixtures.retrieval(List.of(AssistantFixtures.consultaForo()), true);
+            String ambiguousAns = generator.generate(
+                    "¿Cómo conviene organizar el estudio de semáforos y concurrencia?", List.of(), ctx, forumRes);
+            assertThat(ambiguousAns).isEqualTo("Síntesis del LLM sobre concurrencia [1].");
+            verify(llm, org.mockito.Mockito.times(1)).complete(anyString(), anyList());
         }
     }
 }

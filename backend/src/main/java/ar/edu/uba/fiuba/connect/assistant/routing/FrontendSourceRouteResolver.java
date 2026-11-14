@@ -81,6 +81,9 @@ public class FrontendSourceRouteResolver implements SourceRouteResolver {
             case WORK_GROUP -> "/conexiones/grupos-de-trabajo";
             case REVIEW -> "/vida-universitaria/reviews";
             case COURSE_EXCHANGE -> "/conexiones/cambio-comision";
+            case ACADEMIC_STATUS -> "/situacion-academica";
+            case NOTIFICATION -> "/notificaciones";
+            case CONNECTION -> "/conexiones";
         };
     }
 

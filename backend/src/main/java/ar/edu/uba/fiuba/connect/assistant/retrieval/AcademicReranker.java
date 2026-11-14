@@ -486,13 +486,18 @@ public class AcademicReranker {
                 || normalizedQuery.contains("puede cursar")
                 || normalizedQuery.contains("que cursar")
                 || normalizedQuery.contains("que materias cursar")
+                || normalizedQuery.contains("que materias puedo")
                 || normalizedQuery.contains("que me conviene cursar")
                 || normalizedQuery.contains("que me conviene")
+                || normalizedQuery.contains("que me queda por cursar")
+                || normalizedQuery.contains("que me falta cursar")
                 || normalizedQuery.contains("habilitada")
                 || normalizedQuery.contains("correlativa")
                 || normalizedQuery.contains("para cursar")
                 || normalizedQuery.contains("disponibles para cursar")
-                || normalizedQuery.contains("en que me puedo anotar");
+                || normalizedQuery.contains("en que me puedo anotar")
+                || normalizedQuery.contains("me puedo anotar")
+                || normalizedQuery.contains("puedo anotarme");
     }
 
     /** Detecta consultas generales/ambiguas donde el perfil académico del estudiante desempata (CA 4). */

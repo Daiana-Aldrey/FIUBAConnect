@@ -99,6 +99,11 @@ public class JdbcRetrievalService implements RetrievalService {
 
         boolean eligibilityQuery = intent == QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES
                 || AcademicReranker.isCourseEligibilityQuery(normalizedQuery);
+        boolean academicProfileStatusQuery = isAcademicProfileStatusQuery(normalizedQuery);
+        boolean personalNotificationQuery = intent == QueryPlan.DomainIntent.PERSONAL_NOTIFICATIONS
+                || isPersonalNotificationQuery(normalizedQuery);
+        boolean personalConnectionQuery = intent == QueryPlan.DomainIntent.PERSONAL_CONNECTIONS
+                || isPersonalConnectionQuery(normalizedQuery);
         boolean calendarIntent = intent == QueryPlan.DomainIntent.AGENDA || isCalendarIntentQuery(normalizedQuery);
         boolean workGroupIntent = intent == QueryPlan.DomainIntent.WORK_GROUPS || isWorkGroupIntentQuery(normalizedQuery);
         boolean reviewIntent = intent == QueryPlan.DomainIntent.REVIEWS || isReviewIntentQuery(normalizedQuery);
@@ -119,6 +124,9 @@ public class JdbcRetrievalService implements RetrievalService {
 
         boolean canFallbackToProfile = (ambiguous && safeContext.hasCurrentCourses())
                 || (eligibilityQuery && safeContext.complete() && safeContext.hasEligibleSubjects())
+                || academicProfileStatusQuery
+                || personalNotificationQuery
+                || personalConnectionQuery
                 || calendarIntent
                 || workGroupIntent
                 || reviewIntent
@@ -136,7 +144,7 @@ public class JdbcRetrievalService implements RetrievalService {
 
         // Cruce nombre de materia <-> código (academic_subjects): "ciencia de datos" -> TA047.
         Map<String, String> subjectNames = (intent == QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES
-                && plan.subjectQuery() == null && !prerequisiteQuery) ? Map.of() : loadSubjectNames();
+                && plan.subjectQuery() == null && !prerequisiteQuery && !academicProfileStatusQuery) ? Map.of() : loadSubjectNames();
         Map<String, String> resolvedSubjects = resolveSubjectsByName(normalizedQuery, subjectNames);
         if (resolvedSubjects.isEmpty() && plan.subjectQuery() != null) {
             resolvedSubjects = resolveSubjectsByName(AcademicReranker.normalize(plan.subjectQuery()), subjectNames);
@@ -239,23 +247,45 @@ public class JdbcRetrievalService implements RetrievalService {
                 return reranker.rankAndFilter(candidates, rankTerms, historyTerms, safeContext, routeResolver,
                         ambiguous, EXTENDED_MAX_RESULTS);
             }
+            case PERSONAL_NOTIFICATIONS -> {
+                candidates.addAll(fetchPersonalNotificationsSummary(safeContext.userId()));
+                rankTerms = List.of();
+            }
+            case PERSONAL_CONNECTIONS -> {
+                candidates.addAll(fetchPersonalConnectionsSummary(safeContext.userId()));
+                rankTerms = List.of();
+            }
             case ELIGIBILITY_AND_PREREQUISITES -> {
-                if (safeContext.complete() && safeContext.hasEligibleSubjects()) {
-                    candidates.addAll(buildEligibleSubjectCandidates(safeContext));
-                    if (asksForProfessorships) {
-                        candidates.addAll(unifyProfessorshipsAndSections(
-                                fetchProfessorshipsForEligibleSubjects(safeContext.materiasHabilitadas()),
-                                fetchCourseSectionsForEligibleSubjects(safeContext.materiasHabilitadas())));
+                if (academicProfileStatusQuery) {
+                    if (safeContext.complete()) {
+                        candidates.addAll(buildAcademicProfileStatusCandidates(safeContext, subjectNames));
+                        rankTerms = List.of();
                     }
-                }
-                candidates.addAll(fetchSubjects(!substantiveTerms.isEmpty() ? substantiveTerms : entityTerms, safeContext, true));
-                if (asksForProfessorships) {
-                    ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
-                            normalizedQuery, safeContext, false, 0.75, 0.74);
-                    candidates.addAll(bundle.unified());
-                }
-                if (prerequisiteQuery || plan.subjectQuery() != null) {
-                    candidates.addAll(fetchSubjectPrerequisites(entityTerms, safeContext));
+                } else if (isPersonalAcademicPlanRequiredQuery(normalizedQuery) && !safeContext.complete()) {
+                    // Sin plan ni situación académica cargados no se puede calcular qué materias puede cursar.
+                    return new RetrievalResult(List.of(), false, false);
+                } else if (isPersonalAcademicPlanRequiredQuery(normalizedQuery)
+                        && !safeContext.hasEligibleSubjects()
+                        && resolvedSubjects.isEmpty()) {
+                    return new RetrievalResult(List.of(), false, false);
+                } else {
+                    if (safeContext.complete() && safeContext.hasEligibleSubjects()) {
+                        candidates.addAll(buildEligibleSubjectCandidates(safeContext));
+                        if (asksForProfessorships) {
+                            candidates.addAll(unifyProfessorshipsAndSections(
+                                    fetchProfessorshipsForEligibleSubjects(safeContext.materiasHabilitadas()),
+                                    fetchCourseSectionsForEligibleSubjects(safeContext.materiasHabilitadas())));
+                        }
+                    }
+                    candidates.addAll(fetchSubjects(!substantiveTerms.isEmpty() ? substantiveTerms : entityTerms, safeContext, true));
+                    if (asksForProfessorships) {
+                        ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
+                                normalizedQuery, safeContext, false, 0.75, 0.74);
+                        candidates.addAll(bundle.unified());
+                    }
+                    if (prerequisiteQuery || plan.subjectQuery() != null) {
+                        candidates.addAll(fetchSubjectPrerequisites(entityTerms, safeContext));
+                    }
                 }
             }
             case PROFESSORSHIPS -> {
@@ -622,7 +652,7 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Ir a Conexiones", "Gestioná tus solicitudes y descubrí nuevos compañeros.", "/conexiones", PlatformActionType.VIEW_CONNECTIONS)
             );
         }
-        if (normalizedQuery.matches(".*\\b(situacion academica|materias? aprobadas?|avance de (la )?carrera|historial academico|creditos aprobados?|correlativas)\\b.*")
+        if (normalizedQuery.matches(".*\\b(situacion academica|(mi )?plan( de estudios)?|materias? aprobadas?|avance de (la )?carrera|historial academico|creditos aprobados?|correlativas)\\b.*")
                 && !normalizedQuery.matches(".*\\bque correlativas (necesito|tiene|requiere)\\b.*")) {
             return new PlatformNavigationTarget(
                     "Podés revisar tu avance de carrera, materias aprobadas, créditos y correlativas desde la sección **Situación Académica** de FIUBA Connect.",
@@ -714,7 +744,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.matches(".*\\b(tp|tps)\\b.*");
     }
 
-    static boolean isExamMaterialQuery(String normalizedQuery) {
+    public static boolean isExamMaterialQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
         boolean mentionsExam = normalizedQuery.contains("parcial")
                 || normalizedQuery.contains("final")
@@ -728,6 +758,29 @@ public class JdbcRetrievalService implements RetrievalService {
                 && !isCommissionExchangeQuery(normalizedQuery)
                 && !mentionsProfessorshipOrCommission(normalizedQuery)
                 && !normalizedQuery.matches(".*\\b(grupo|grupos|evento|eventos|fecha|fechas|horario|horarios|sede|modalidad)\\b.*");
+    }
+
+    public static boolean isClearMaterialSearchQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        if (isExamMaterialQuery(normalizedQuery)) return true;
+        return normalizedQuery.matches(".*\\b(apunte|apuntes|resumen|resumenes|ejercicio resuelto|ejercicios resueltos|guia resuelta|bibliografia|material de)\\b.*")
+                && !isWorkGroupIntentQuery(normalizedQuery)
+                && !isCalendarIntentQuery(normalizedQuery)
+                && !isReviewIntentQuery(normalizedQuery)
+                && !isCommissionExchangeQuery(normalizedQuery);
+    }
+
+    public static boolean isSchedulesOrModalityQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        return normalizedQuery.contains("horario")
+                || normalizedQuery.contains("sede")
+                || normalizedQuery.contains("modalidad")
+                || normalizedQuery.contains("turno")
+                || normalizedQuery.contains("virtual")
+                || normalizedQuery.contains("presencial")
+                || normalizedQuery.contains("donde se cursa")
+                || normalizedQuery.contains("donde cursa")
+                || normalizedQuery.matches(".*\\b(dia|dias)\\b.*");
     }
 
     static boolean isUpcomingEventsQuery(String normalizedQuery) {
@@ -778,6 +831,189 @@ public class JdbcRetrievalService implements RetrievalService {
             ));
         }
         return eligibleCandidates;
+    }
+
+    private static List<CandidateDocument> buildAcademicProfileStatusCandidates(AcademicContext context,
+                                                                                Map<String, String> subjectNames) {
+        if (context == null || !context.complete()) {
+            return List.of();
+        }
+        StringBuilder title = new StringBuilder("Tu situación académica");
+        if (context.careerName() != null && !context.careerName().isBlank()) {
+            title.append(" — ").append(context.careerName());
+            if (context.planCode() != null && !context.planCode().isBlank()) {
+                title.append(" (Plan ").append(context.planCode()).append(")");
+            }
+        }
+
+        Set<String> approved = context.materiasAprobadas() == null ? Set.of() : context.materiasAprobadas();
+        Set<String> current = context.materiasCursando() == null ? Set.of() : context.materiasCursando();
+        int eligibleCount = context.materiasHabilitadas() == null ? 0 : context.materiasHabilitadas().size();
+
+        StringBuilder snippet = new StringBuilder();
+        snippet.append("Créditos aprobados: ").append(context.creditosAprobados()).append(". ");
+        snippet.append("Materias aprobadas (").append(approved.size()).append("): ")
+                .append(approved.isEmpty() ? "ninguna cargada" : formatSubjectCodesWithNames(approved, subjectNames))
+                .append(". ");
+        snippet.append("Materias en curso (").append(current.size()).append("): ")
+                .append(current.isEmpty() ? "ninguna cargada" : formatSubjectCodesWithNames(current, subjectNames))
+                .append(". ");
+        snippet.append("Materias habilitadas para cursar: ").append(eligibleCount).append(".");
+
+        return List.of(new CandidateDocument(
+                String.valueOf(context.userId() != null ? context.userId() : 1L),
+                SourceType.RESOURCE,
+                ResourceKind.ACADEMIC_STATUS,
+                title.toString(),
+                snippet.toString(),
+                null,
+                null,
+                "Situación académica",
+                false,
+                0,
+                0.95
+        ));
+    }
+
+    private static String formatSubjectCodesWithNames(Set<String> codes, Map<String, String> subjectNames) {
+        List<String> formatted = new ArrayList<>();
+        for (String code : codes) {
+            if (code == null || code.isBlank()) continue;
+            String name = subjectNames == null ? null : subjectNames.get(code);
+            formatted.add((name != null && !name.isBlank()) ? name + " (" + code + ")" : code);
+        }
+        return String.join(", ", formatted);
+    }
+
+    private List<CandidateDocument> fetchPersonalNotificationsSummary(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        int unreadCount = queryIntOrZero("SELECT COUNT(*) FROM notifications WHERE user_id = ? AND read_at IS NULL", userId);
+        List<String> unreadTitles = queryStringList(
+                "SELECT title FROM notifications WHERE user_id = ? AND read_at IS NULL ORDER BY created_at DESC LIMIT 5",
+                rs -> rs.getString("title"),
+                userId);
+        List<String> followedSubjects = queryStringList(
+                "SELECT fsub.name, fs.subject_code FROM followed_subjects fs "
+                        + "JOIN forum_subjects fsub ON fsub.code = fs.subject_code "
+                        + "WHERE fs.user_id = ? ORDER BY fsub.name",
+                rs -> rs.getString("name") + " (" + rs.getString("subject_code") + ")",
+                userId);
+        List<String> followedChairs = queryStringList(
+                "SELECT pr.name, fsub.name AS subject_name FROM followed_professorships fp "
+                        + "JOIN professorships pr ON pr.id = fp.professorship_id "
+                        + "LEFT JOIN forum_subjects fsub ON fsub.code = pr.subject_code "
+                        + "WHERE fp.user_id = ? ORDER BY pr.name",
+                rs -> {
+                    String chair = rs.getString("name");
+                    String sub = rs.getString("subject_name");
+                    return (sub != null && !sub.isBlank()) ? chair + " (" + sub + ")" : chair;
+                },
+                userId);
+
+        StringBuilder snippet = new StringBuilder();
+        snippet.append("Notificaciones sin leer: ").append(unreadCount).append(". ");
+        if (!unreadTitles.isEmpty()) {
+            snippet.append("Últimos avisos sin leer: ").append(String.join("; ", unreadTitles)).append(". ");
+        }
+        snippet.append("Materias seguidas (").append(followedSubjects.size()).append("): ")
+                .append(followedSubjects.isEmpty() ? "ninguna" : String.join(", ", followedSubjects)).append(". ");
+        snippet.append("Cátedras seguidas (").append(followedChairs.size()).append("): ")
+                .append(followedChairs.isEmpty() ? "ninguna" : String.join(", ", followedChairs)).append(".");
+
+        String title = unreadCount == 0
+                ? "Tus notificaciones (0 sin leer)"
+                : "Tus notificaciones (" + unreadCount + " sin leer)";
+        return List.of(new CandidateDocument(
+                String.valueOf(userId),
+                SourceType.RESOURCE,
+                ResourceKind.NOTIFICATION,
+                title,
+                snippet.toString(),
+                null,
+                null,
+                "Notificaciones",
+                false,
+                0,
+                0.95
+        ));
+    }
+
+    private List<CandidateDocument> fetchPersonalConnectionsSummary(Long userId) {
+        if (userId == null) {
+            return List.of();
+        }
+        List<String> pendingSenders = queryStringList(
+                "SELECT pd.first_name, pd.last_name FROM connection_requests cr "
+                        + "LEFT JOIN personal_data pd ON pd.user_id = cr.from_user_id "
+                        + "WHERE cr.to_user_id = ? AND cr.status = 'PENDING' "
+                        + "ORDER BY cr.created_at DESC LIMIT 10",
+                rs -> {
+                    String first = rs.getString("first_name");
+                    String last = rs.getString("last_name");
+                    String full = ((first == null ? "" : first.trim()) + " " + (last == null ? "" : last.trim())).trim();
+                    return full.isEmpty() ? "Estudiante" : full;
+                },
+                userId);
+        int sentPendingCount = queryIntOrZero(
+                "SELECT COUNT(*) FROM connection_requests WHERE from_user_id = ? AND status = 'PENDING'",
+                userId);
+        int acceptedCount = queryIntOrZero(
+                "SELECT COUNT(*) FROM user_connections WHERE user_a_id = ? OR user_b_id = ?",
+                userId, userId);
+
+        StringBuilder snippet = new StringBuilder();
+        snippet.append("Conexiones activas: ").append(acceptedCount).append(". ");
+        snippet.append("Solicitudes recibidas pendientes: ").append(pendingSenders.size());
+        if (!pendingSenders.isEmpty()) {
+            snippet.append(" (de: ").append(String.join(", ", pendingSenders)).append(")");
+        }
+        snippet.append(". ");
+        snippet.append("Solicitudes enviadas pendientes: ").append(sentPendingCount).append(".");
+
+        String title = "Tus conexiones (" + acceptedCount + " · " + pendingSenders.size()
+                + (pendingSenders.size() == 1 ? " solicitud pendiente)" : " solicitudes pendientes)");
+        return List.of(new CandidateDocument(
+                String.valueOf(userId),
+                SourceType.RESOURCE,
+                ResourceKind.CONNECTION,
+                title,
+                snippet.toString(),
+                null,
+                null,
+                "Conexiones",
+                false,
+                0,
+                0.95
+        ));
+    }
+
+    private int queryIntOrZero(String sql, Object... args) {
+        try {
+            Integer val = jdbc.queryForObject(sql, Integer.class, args);
+            return val == null ? 0 : val;
+        } catch (DataAccessException e) {
+            log.warn("Error consultando conteo personal para el asistente: {}", e.getMessage());
+            return 0;
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlStringExtractor {
+        String extract(java.sql.ResultSet rs) throws java.sql.SQLException;
+    }
+
+    private List<String> queryStringList(String sql, SqlStringExtractor extractor, Object... args) {
+        try {
+            List<String> rows = jdbc.query(sql, (rs, i) -> extractor.extract(rs), args);
+            return rows == null ? List.of() : rows.stream()
+                    .filter(s -> s != null && !s.isBlank())
+                    .toList();
+        } catch (DataAccessException e) {
+            log.warn("Error consultando detalle personal para el asistente: {}", e.getMessage());
+            return List.of();
+        }
     }
 
     private List<CandidateDocument> fetchPostsAndMaterials(List<String> terms,
@@ -1976,7 +2212,7 @@ public class JdbcRetrievalService implements RetrievalService {
         }
     }
 
-    static boolean mentionsProfessorshipOrCommission(String normalizedQuery) {
+    public static boolean mentionsProfessorshipOrCommission(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
         return normalizedQuery.contains("catedra")
                 || normalizedQuery.contains("curso")
@@ -2397,6 +2633,52 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("unirme a un grupo")
                 || normalizedQuery.contains("sumarme a un grupo")
                 || normalizedQuery.contains("buscando gente");
+    }
+
+    public static boolean isAcademicProfileStatusQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isPlatformNavigationQuery(normalizedQuery)) {
+            return false;
+        }
+        return normalizedQuery.matches(".*\\b(cuantos? creditos?|creditos? aprobados?|que creditos|mis creditos|creditos tengo|creditos llevo|creditos me faltan)\\b.*")
+                || normalizedQuery.matches(".*\\b((que|cuales|cuantas) materias? (aprobe|tengo aprobadas?|aprobadas?|estoy cursando|curso|tengo en curso|me faltan|me quedan)|mis materias aprobadas|mis materias en curso|que estoy cursando|materias? aprobe|materias? cursando|cuanto me falta( para recibirme)?|que me falta para recibirme)\\b.*")
+                || normalizedQuery.matches(".*\\b(cual es mi situacion academica|como viene mi carrera|mi avance( de (la )?carrera)?|resumen de mi carrera|cuantas materias aprobe|(cual es|que materias tiene) mi plan( de estudios)?)\\b.*");
+    }
+
+    /**
+     * Indica si la consulta depende del plan de estudios / situación académica personal
+     * (avance, créditos, aprobadas, materias habilitadas o qué cursar), excluyendo consultas generales
+     * de correlativas de una materia puntual.
+     */
+    public static boolean isPersonalAcademicPlanRequiredQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isPlatformNavigationQuery(normalizedQuery)) {
+            return false;
+        }
+        if (isAcademicProfileStatusQuery(normalizedQuery)) {
+            return true;
+        }
+        if (normalizedQuery.matches(".*\\b(que|cuales|cuantas) correlativas me (faltan|quedan)\\b.*")) {
+            return true;
+        }
+        return AcademicReranker.isCourseEligibilityQuery(normalizedQuery)
+                && !isPrerequisiteQuery(normalizedQuery);
+    }
+
+    public static boolean isPersonalNotificationQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isPlatformNavigationQuery(normalizedQuery)) {
+            return false;
+        }
+        return normalizedQuery.matches(".*\\b(cuantas? notificaciones?|tengo notificaciones?|notificaciones? sin leer|notificaciones? nuevas?|mis notificaciones?|que notificaciones? tengo|que avisos tengo)\\b.*")
+                || normalizedQuery.matches(".*\\b((que|cuales) (materias?|catedras?|espacios?) (sigo|estoy siguiendo)|mis espacios seguidos|que sigo en el foro)\\b.*");
+    }
+
+    public static boolean isPersonalConnectionQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()
+                || isPlatformNavigationQuery(normalizedQuery)
+                || isWorkGroupIntentQuery(normalizedQuery)
+                || isCommissionExchangeQuery(normalizedQuery)) {
+            return false;
+        }
+        return normalizedQuery.matches(".*\\b(tengo solicitudes?|cuantas? solicitudes?|solicitudes? de conexion( pendientes?)?|solicitudes? pendientes?|quien me mando solicitud|mis solicitudes( de conexion)?|cuantas? conexiones?|tengo conexiones?|mis conexiones?|quienes son mis conexiones?)\\b.*");
     }
 
     public static boolean isPrerequisiteQuery(String normalizedQuery) {

@@ -1,6 +1,7 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { AssistantSource } from '../../types/assistant';
+import { InlineArrowIcon } from './inlineArrow';
 import { isInternalRoute } from './safeRoute';
 
 /**
@@ -9,12 +10,15 @@ import { isInternalRoute } from './safeRoute';
  * *itálica*, `código` y referencias [n] que enlazan a la fuente citada.
  */
 
-const INLINE = /(`[^`\n]+`|\*\*[^*\n]+?\*\*|__[^_\n]+?__|\*[^*\s][^*\n]*?\*|\[\d{1,2}\])/g;
+const INLINE = /(`[^`\n]+`|\*\*[^*\n]+?\*\*|__[^_\n]+?__|\*[^*\s][^*\n]*?\*|\[\d{1,2}\]|→)/g;
 
 function renderInline(text: string, sources: AssistantSource[], keyPrefix: string): ReactNode[] {
   return text.split(INLINE).map((part, i) => {
     if (!part) return null;
     const key = `${keyPrefix}-${i}`;
+    if (part === '→') {
+      return <InlineArrowIcon key={key} />;
+    }
     if (part.length > 2 && part.startsWith('`') && part.endsWith('`')) {
       return <code key={key}>{part.slice(1, -1)}</code>;
     }

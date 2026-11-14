@@ -207,6 +207,12 @@
   background: var(--app-soft-green);
   font-size: 12.5px;
 }
+.assistant-inline-arrow {
+  display: inline-flex;
+  align-items: center;
+  vertical-align: -0.15em;
+  margin: 0 2px;
+}
 .assistant-ref {
   display: inline-block;
   padding: 0 4px;

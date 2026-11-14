@@ -1,6 +1,7 @@
 import { Link } from 'react-router-dom';
 import HomeIcon, { type HomeIconName } from '../HomeIcon';
 import type { AssistantSource, PlatformAction } from '../../types/assistant';
+import { renderTextWithArrows } from './inlineArrow';
 import { isInternalRoute } from './safeRoute';
 
 const TYPE_LABEL: Record<AssistantSource['type'], string> = {
@@ -45,8 +46,8 @@ export function SourceCard({ source, index }: { source: AssistantSource; index: 
               </span>
             ) : null}
           </span>
-          <strong className="assistant-source__title">{source.title}</strong>
-          {source.snippet && <span className="assistant-source__snippet">{source.snippet}</span>}
+          <strong className="assistant-source__title">{renderTextWithArrows(source.title, `t-${index}`)}</strong>
+          {source.snippet && <span className="assistant-source__snippet">{renderTextWithArrows(source.snippet, `s-${index}`)}</span>}
         </span>
         <span className="assistant-source__go"><HomeIcon name="chevron" size={16} /></span>
       </Link>

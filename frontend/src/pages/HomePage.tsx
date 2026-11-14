@@ -3,7 +3,18 @@ import HomeIcon, { type HomeIconName } from '../components/HomeIcon';
 import { Link } from 'react-router-dom';
 import { fetchAgenda, type AgendaEvent } from '../api/agenda';
 import { fetchAcademicStatus, type AcademicStatus } from '../api/academic';
+import ActivityItem from '../components/activity/ActivityItem';
 import '../styles/home.css';
+
+interface ActivityItemDto {
+  id: number;
+  actionType: string;
+  targetType: string;
+  targetId: number;
+  subjectCode: string | null;
+  metadata: Record<string, any>;
+  createdAt: string;
+}
 
 const academicActions: { title: string; description: string; icon: HomeIconName; tone: string }[] = [
   { title: 'Situación académica', description: 'Consultá tus materias, cursadas, notas y correlatividades.', icon: 'grid', tone: 'purple' },
@@ -62,6 +73,8 @@ export default function HomePage() {
   const [agenda, setAgenda] = useState<AgendaEvent[]>([]);
   const [agendaError, setAgendaError] = useState(false);
   const [academicStatus, setAcademicStatus] = useState<AcademicStatus | null>(null);
+  const [activityItems, setActivityItems] = useState<ActivityItemDto[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
 
   const upcomingEvents = useMemo(() => {
     const todayValue = localDate(today);
@@ -79,6 +92,26 @@ export default function HomePage() {
     void fetchAcademicStatus()
       .then(setAcademicStatus)
       .catch(() => setAcademicStatus(null));
+
+    async function loadActivity() {
+      setActivityLoading(true);
+      try {
+        const res = await fetch(`/api/activity?page=0&size=10`, {
+          credentials: 'include',
+          headers: { Accept: 'application/json' }
+        });
+        if (!res.ok) throw new Error('No se pudo cargar la actividad');
+        const data = await res.json();
+        setActivityItems(data.items || []);
+      } catch (e) {
+        console.error('Error cargando actividad en home:', e);
+        setActivityItems([]);
+      } finally {
+        setActivityLoading(false);
+      }
+    }
+
+    void loadActivity();
   }, []);
 
   const percentage = academicStatus?.creditProgress?.percentage ?? 0;
@@ -165,11 +198,23 @@ export default function HomePage() {
               <div><p className="home-eyebrow">Para vos</p><h2 id="activity-title">Actividad reciente</h2></div>
               <button className="home-icon-button" type="button" disabled aria-label="Filtrar actividad (próximamente)" title="Próximamente"><HomeIcon name="filter" size={18} /></button>
             </header>
-            <div className="home-empty">
-              <span className="home-icon-tile home-icon-tile--green"><HomeIcon name="message" size={24} /></span>
-              <h3>Conectate con tu comunidad</h3>
-              <p>Acá vas a encontrar las novedades de tus materias, los foros y tus conexiones.</p>
-            </div>
+            {activityLoading ? (
+              <div className="home-empty" style={{ textAlign: 'center', padding: 12 }}>
+                <p style={{ fontSize: '0.8rem', color: 'var(--color-muted)' }}>Cargando actividad…</p>
+              </div>
+            ) : activityItems.length === 0 ? (
+              <div className="home-empty">
+                <span className="home-icon-tile home-icon-tile--green"><HomeIcon name="message" size={24} /></span>
+                <h3>Todavía no hay actividad</h3>
+                <p>Tus publicaciones, comentarios, solicitudes de conexión y más aparecerán aquí.</p>
+              </div>
+            ) : (
+              <div className="foros-list" style={{ gap: 4 }}>
+                {activityItems.map((item) => (
+                  <ActivityItem key={item.id} item={item} />
+                ))}
+              </div>
+            )}
           </section>
         </div>
 

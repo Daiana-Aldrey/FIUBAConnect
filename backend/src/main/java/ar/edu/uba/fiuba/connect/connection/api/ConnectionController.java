@@ -1,14 +1,20 @@
 package ar.edu.uba.fiuba.connect.connection.api;
 
+import ar.edu.uba.fiuba.connect.activity.application.ActivityService;
 import ar.edu.uba.fiuba.connect.connection.application.ConnectionService;
 import ar.edu.uba.fiuba.connect.connection.application.UserSearchService;
+import ar.edu.uba.fiuba.connect.user.domain.User;
+import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.server.ResponseStatusException;
 
 import java.util.List;
+import java.util.Map;
 
 @RestController
 @RequestMapping("/connections")
@@ -17,10 +23,20 @@ public class ConnectionController {
 
     private final ConnectionService connectionService;
     private final UserSearchService userSearchService;
+    private final ActivityService activityService;
+    private final UserRepository userRepository;
 
-    public ConnectionController(ConnectionService connectionService, UserSearchService userSearchService) {
+    public ConnectionController(ConnectionService connectionService, UserSearchService userSearchService, ActivityService activityService, UserRepository userRepository) {
         this.connectionService = connectionService;
         this.userSearchService = userSearchService;
+        this.activityService = activityService;
+        this.userRepository = userRepository;
+    }
+
+    private Long currentUserId(OidcUser user) {
+        return userRepository.findByGoogleId(user.getSubject())
+                .map(User::getId)
+                .orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND, "Usuario no encontrado"));
     }
 
     @PostMapping("/requests")
@@ -28,7 +44,9 @@ public class ConnectionController {
     public ConnectionService.ConnectionRequestDTO createRequest(
             @AuthenticationPrincipal OidcUser user,
             @RequestBody CreateRequestRequest body) {
-        return connectionService.createRequest(user.getSubject(), body.targetUserId());
+        ConnectionService.ConnectionRequestDTO dto = connectionService.createRequest(user.getSubject(), body.targetUserId());
+        activityService.logActivity(currentUserId(user), "CONNECTION_REQUEST_SENT", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", body.targetUserId()));
+        return dto;
     }
 
     @GetMapping("/requests/sent")
@@ -54,7 +72,9 @@ public class ConnectionController {
     public ConnectionService.ConnectionRequestDTO acceptRequest(
             @AuthenticationPrincipal OidcUser user,
             @PathVariable Long id) {
-        return connectionService.acceptRequest(user.getSubject(), id);
+        ConnectionService.ConnectionRequestDTO dto = connectionService.acceptRequest(user.getSubject(), id);
+        activityService.logActivity(currentUserId(user), "CONNECTION_ACCEPTED", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", dto.toUserId()));
+        return dto;
     }
 
     @PutMapping("/requests/{id}/reject")
@@ -62,7 +82,9 @@ public class ConnectionController {
     public ConnectionService.ConnectionRequestDTO rejectRequest(
             @AuthenticationPrincipal OidcUser user,
             @PathVariable Long id) {
-        return connectionService.rejectRequest(user.getSubject(), id);
+        ConnectionService.ConnectionRequestDTO dto = connectionService.rejectRequest(user.getSubject(), id);
+        activityService.logActivity(currentUserId(user), "CONNECTION_REJECTED", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", dto.toUserId()));
+        return dto;
     }
 
     @DeleteMapping("/requests/{id}")

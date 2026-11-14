@@ -22,6 +22,7 @@ import ForumThreadPage from './pages/ForumThreadPage';
 import SubjectForumPage from './pages/SubjectForumPage';
 import PostDetailPage from './pages/PostDetailPage';
 import NotificationsPage from './pages/NotificationsPage';
+import ActivityPage from './pages/ActivityPage';
 import PublicProfilePage from './pages/PublicProfilePage';
 import ChatPage from './pages/ChatPage';
 
@@ -75,6 +76,7 @@ export default function App() {
           <Route path="/foros/p/:postId" element={<PostDetailPage />} />
           <Route path="/notificaciones" element={<NotificationsPage />} />
           <Route path="/foros/notificaciones" element={<NotificationsPage />} />
+          <Route path="/actividad" element={<ActivityPage />} />
           <Route path="/perfil/datos-personales" element={<PersonalDataPage />} />
         </Route>
       </Route>

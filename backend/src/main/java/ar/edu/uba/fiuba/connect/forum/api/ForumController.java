@@ -11,6 +11,7 @@ import ar.edu.uba.fiuba.connect.forum.infrastructure.PostRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipProfessorRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ProfessorshipRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.TopicRepository;
+import ar.edu.uba.fiuba.connect.activity.application.ActivityService;
 import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
 import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
 import ar.edu.uba.fiuba.connect.storage.ImageOptimizerService;
@@ -55,6 +56,7 @@ public class ForumController {
     private final NotificationService notificationService;
     private final PostRepository postRepository;
     private final UserRepository userRepository;
+    private final ActivityService activityService;
 
     public ForumController(ForumSubjectRepository forumSubjectRepository,
                            ForumSubjectCodeRepository forumSubjectCodeRepository,
@@ -67,7 +69,8 @@ public class ForumController {
                            ImageOptimizerService imageOptimizerService,
                            NotificationService notificationService,
                            PostRepository postRepository,
-                           UserRepository userRepository) {
+                           UserRepository userRepository,
+                           ActivityService activityService) {
         this.forumSubjectRepository = forumSubjectRepository;
         this.forumSubjectCodeRepository = forumSubjectCodeRepository;
         this.professorshipRepository = professorshipRepository;
@@ -80,6 +83,7 @@ public class ForumController {
         this.notificationService = notificationService;
         this.postRepository = postRepository;
         this.userRepository = userRepository;
+        this.activityService = activityService;
     }
 
     private void requireOnboarding(OidcUser user) {
@@ -511,6 +515,9 @@ public class ForumController {
 
         AuthorDto author = new AuthorDto(authorId, authorName, avatar);
         CommentDto dto = new CommentDto(commentId, author, body, createdAt, true, 0, 0, null);
+
+        activityService.logActivity(userId, "COMMENT_CREATED", "COMMENT", commentId, null, Map.of("target_title", "Comentario en publicación #" + id, "post_id", id));
+
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
@@ -571,6 +578,7 @@ public class ForumController {
         String insertSql = "INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, material_kind, created_at) VALUES (?, 'QUESTION', ?, ?, ?, ?, ?, NULL, now()) RETURNING id";
         Long postId = jdbcTemplate.queryForObject(insertSql, Long.class, userId, subjectCode, professorshipId, topicId, title.trim(), body.trim());
         postRepository.findById(postId).ifPresent(notificationService::notifyFollowersOfPost);
+        activityService.logActivity(userId, "POST_CREATED", "POST", postId, subjectCode, Map.of("target_title", title.trim()));
         String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT cr.vote_type FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         var rows = jdbcTemplate.queryForList(detailSql, userId, postId);
         Map<String, Object> r = rows.get(0);
@@ -664,6 +672,7 @@ public class ForumController {
         String insertSql = "INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, material_kind, created_at) VALUES (?, 'MATERIAL', ?, ?, ?, ?, ?, ?, now()) RETURNING id";
         Long postId = jdbcTemplate.queryForObject(insertSql, Long.class, userId, subjectCode, professorshipId, topicId, title.trim(), body.trim(), materialKind);
         postRepository.findById(postId).ifPresent(notificationService::notifyFollowersOfPost);
+        activityService.logActivity(userId, "POST_CREATED", "POST", postId, subjectCode, Map.of("target_title", title.trim()));
 
         String detailSql = "SELECT p.id, p.type, p.title, p.body, p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, (SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, (SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'LIKE') AS likes_count, (SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'DISLIKE') AS dislikes_count, (SELECT cr.vote_type FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.user_id = ?) AS vote_by_me FROM posts p JOIN forum_subjects fs ON fs.code = p.subject_code LEFT JOIN professorships pr ON pr.id = p.professorship_id AND pr.subject_code = p.subject_code LEFT JOIN topics t ON t.id = p.topic_id AND t.subject_code = p.subject_code JOIN users u ON u.id = p.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id WHERE p.id = ?";
         var rows = jdbcTemplate.queryForList(detailSql, userId, postId);
@@ -782,6 +791,8 @@ public class ForumController {
 
         postRepository.findById(postId).ifPresent(notificationService::notifyFollowersOfPost);
 
+        activityService.logActivity(userId, "POST_CREATED", "POST", postId, subjectCode, Map.of("target_title", title.trim()));
+
         return ResponseEntity.status(HttpStatus.CREATED).body(Map.of("id", postId));
     }
 
@@ -827,7 +838,7 @@ public class ForumController {
     public RatingResponse ratePost(@PathVariable Long id, @RequestBody VoteRequest request, @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
         Long userId = appUser.getId();
-        var rows = jdbcTemplate.queryForList("SELECT type, author_id FROM posts WHERE id = ?", id);
+        var rows = jdbcTemplate.queryForList("SELECT type, title, author_id FROM posts WHERE id = ?", id);
         if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
         Map<String,Object> r = rows.get(0);
         Long authorId = ((Number) r.get("author_id")).longValue();
@@ -836,6 +847,7 @@ public class ForumController {
         }
         String contentType = ((String) r.get("type")) != null ? "POST_" + ((String) r.get("type")).toUpperCase() : "POST_QUESTION";
         jdbcTemplate.update("INSERT INTO content_ratings (content_type, content_id, user_id, vote_type, created_at) VALUES (?, ?, ?, ?, now()) ON CONFLICT (content_type, content_id, user_id) DO UPDATE SET vote_type = EXCLUDED.vote_type", contentType, id, userId, request.vote());
+        activityService.logActivity(userId, "POST_RATED", "POST", id, null, Map.of("target_title", (String) r.get("title")));
         return voteCounts(id, request.vote());
     }
 

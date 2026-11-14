@@ -1,7 +1,7 @@
 import PublishAction from '../components/PublishAction';
 import GroupCourseFields, { ResourceNotice } from '../features/groups/GroupCourseFields';
-import { useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
 import { useApiResource } from '../hooks/useApiResource';
 import PublishGroupForm, { type GroupDraft } from '../features/groups/PublishGroupForm';
@@ -11,9 +11,15 @@ import '../styles/connections.css';
 import '../features/groups/groups.css';
 
 export default function WorkGroupsPage() {
+  const [searchParams] = useSearchParams();
   const [subjectId, setSubject] = useState('');
   const [sectionId, setSection] = useState('');
-  const [mineOnly, setMineOnly] = useState(false);
+  const [mineOnly, setMineOnly] = useState(() => searchParams.get('mine') === 'true');
+  useEffect(() => {
+    if (searchParams.get('mine') === 'true') {
+      setMineOnly(true);
+    }
+  }, [searchParams]);
   const [publishing, setPublishing] = useState(false);
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);

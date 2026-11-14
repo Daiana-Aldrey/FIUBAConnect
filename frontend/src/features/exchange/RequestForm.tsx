@@ -1,5 +1,7 @@
 import SubjectSelect from '../../components/SubjectSelect';
-import { useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { useSearchParams } from 'react-router-dom';
+import { findMatchingSubject } from '../../utils/subjectQueryMatch';
 import type { ExchangeRequest, NewExchangeRequest, Subject } from './model';
 
 interface Props {
@@ -10,10 +12,24 @@ interface Props {
   busy: boolean;
 }
 export default function RequestForm({ subjects, requests, onPublish, available, busy }: Props) {
+  const [searchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
+  const appliedKeyRef = useRef<string | null>(null);
   const [subjectId, setSubjectId] = useState('');
   const [currentId, setCurrentId] = useState('');
   const [desiredId, setDesiredId] = useState('');
   const [error, setError] = useState('');
+  useEffect(() => {
+    if (subjectId || !subjects.length || appliedKeyRef.current === searchKey) return;
+    const match = findMatchingSubject(subjects, searchParams);
+    appliedKeyRef.current = searchKey;
+    if (match) {
+      setSubjectId(match.id);
+      setCurrentId('');
+      setDesiredId('');
+      setError('');
+    }
+  }, [subjects, subjectId, searchKey, searchParams]);
   const commissions = subjects.find(subject => subject.id === subjectId)?.commissions ?? [];
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

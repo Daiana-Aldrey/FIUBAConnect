@@ -23,12 +23,22 @@ export default function AgendaPage() {
   const [active, setActive] = useState(new Date(today.getFullYear(), today.getMonth(), 1));
   const [academic, setAcademic] = useState<AgendaEvent[]>([]);
   const [mine, setMine] = useState<AgendaEvent[]>([]);
-  const [pageView, setPageView] = useState<PageView>('calendar');
   const [searchParams] = useSearchParams();
+  const [pageView, setPageView] = useState<PageView>(() =>
+    searchParams.get('tab') === 'opportunities' || searchParams.get('view') === 'opportunities'
+      ? 'opportunities'
+      : 'calendar',
+  );
   const [view, setView] = useState<View>(() => (searchParams.get('view') === 'mine' ? 'mine' : 'institutional'));
 
   useEffect(() => {
+    const qTab = searchParams.get('tab');
     const qView = searchParams.get('view');
+    if (qTab === 'opportunities' || qView === 'opportunities') {
+      setPageView('opportunities');
+    } else if (qTab === 'calendar') {
+      setPageView('calendar');
+    }
     if (qView === 'mine' || qView === 'institutional') {
       setView(qView);
     }

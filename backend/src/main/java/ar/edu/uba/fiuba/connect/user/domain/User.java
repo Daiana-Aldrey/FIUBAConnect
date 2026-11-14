@@ -44,7 +44,7 @@ public class User {
     public static User register(String googleId, String email, String givenName, String familyName) {
         User user = new User();
         user.googleId = googleId;
-        user.personalData = PersonalData.create(user, email);
+        user.personalData = PersonalData.create(user, email, givenName, familyName);
         user.createdAt = now();
         user.updatedAt = user.createdAt;
         return user;

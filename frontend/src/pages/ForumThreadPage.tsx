@@ -403,7 +403,9 @@ export default function ForumThreadPage() {
                             ? 'Consulta'
                             : `Material${p.material_kind ? ` · ${p.material_kind}` : ''}`}
                         </span>
-                        <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        {p.topic && (
+                          <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        )}
                         {!p.professorship && (
                           <span className="foros-badge foros-badge--topic">Material general</span>
                         )}
@@ -416,7 +418,7 @@ export default function ForumThreadPage() {
                       {p.excerpt && <span className="foros-excerpt">{p.excerpt}</span>}
 
                       <span className="foros-meta">
-                        <span>Por <Link to={`/perfil/${p.author.id}`} className="foros-author-link">{p.author.name}</Link></span>
+                        <span>Por <span className="foros-author-link">{p.author.name}</span></span>
                         <span>·</span>
                         <span>{formatDate(p.created_at)}</span>
                         <span>·</span>

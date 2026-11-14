@@ -4,10 +4,12 @@ import net.coobird.thumbnailator.Thumbnails;
 import org.springframework.stereotype.Service;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.awt.image.BufferedImage;
 import java.io.ByteArrayInputStream;
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
+import javax.imageio.ImageIO;
 
 @Service
 public class ImageOptimizerService {
@@ -24,8 +26,20 @@ public class ImageOptimizerService {
 
     private ProcessedFile processImage(MultipartFile file, int maxWidth, int maxHeight, float quality) throws IOException {
         String contentType = file.getContentType();
+        boolean isDeclaredImage = contentType != null && contentType.startsWith("image/");
 
-        if (contentType == null || !contentType.startsWith("image/")) {
+        // Si declara ser imagen, validar que realmente lo sea (magic bytes + decodificación)
+        // para evitar que un archivo .html o .svg malicioso se disfracé de imagen.
+        if (isDeclaredImage) {
+            try (var inputStream = file.getInputStream()) {
+                BufferedImage img = ImageIO.read(inputStream);
+                if (img == null) {
+                    throw new IOException("El archivo no es una imagen válida");
+                }
+            }
+        }
+
+        if (!isDeclaredImage) {
             return new ProcessedFile(
                     file.getInputStream(),
                     file.getSize(),

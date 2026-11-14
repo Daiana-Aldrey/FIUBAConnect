@@ -410,7 +410,9 @@ export default function SubjectForumPage() {
                             {p.professorship.name}
                           </span>
                         )}
-                        <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        {p.topic && (
+                          <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
+                        )}
                         {p.outdated && (
                           <span className="foros-badge">Contenido desactualizado</span>
                         )}
@@ -420,7 +422,7 @@ export default function SubjectForumPage() {
                       {p.excerpt && <span className="foros-excerpt">{p.excerpt}</span>}
 
                       <span className="foros-meta">
-                        <span>Por <Link to={`/perfil/${p.author.id}`} className="foros-author-link">{p.author.name}</Link></span>
+                        <span>Por <span className="foros-author-link">{p.author.name}</span></span>
                         <span>·</span>
                         <span>{formatDate(p.created_at)}</span>
                         <span>·</span>

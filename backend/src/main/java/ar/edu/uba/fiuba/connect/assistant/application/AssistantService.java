@@ -14,7 +14,7 @@ import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.ActionRoute
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.AnswerGenerator;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.RetrievalService;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.SourceRouteResolver;
-import ar.edu.uba.fiuba.connect.assistant.grounding.AssistantPrompts;
+import ar.edu.uba.fiuba.connect.assistant.grounding.GroundedAnswerGenerator;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.AcademicReranker;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.JdbcRetrievalService;
 import ar.edu.uba.fiuba.connect.assistant.routing.FrontendSourceRouteResolver;
@@ -101,29 +101,7 @@ public class AssistantService {
 
         String answer = answerGenerator.generate(cleanQuery, history, context, safeRetrieval);
         if (answer == null || answer.isBlank()) {
-            boolean procedural = JdbcRetrievalService.isProceduralUsageQuery(normQuery);
-            boolean hasCurrentCourses = context.hasCurrentCourses();
-            if (navigation != null) {
-                answer = navigation.answer();
-            } else if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
-                answer = AssistantPrompts.buildWorkGroupsEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
-            } else if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
-                answer = AssistantPrompts.NO_REVIEWS_ANSWER;
-            } else if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
-                answer = AssistantPrompts.buildCommissionExchangeEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
-            } else if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
-                answer = AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
-            } else if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
-                answer = AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
-            } else if (personalAcademicPlanRequired) {
-                answer = (context.complete() && AcademicReranker.isCourseEligibilityQuery(normQuery)
-                        && !JdbcRetrievalService.isPrerequisiteQuery(normQuery)
-                        && !context.hasEligibleSubjects())
-                        ? AssistantPrompts.NO_ELIGIBLE_SUBJECTS_ANSWER
-                        : AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER;
-            } else {
-                answer = AssistantPrompts.NO_CONTEXT_ANSWER;
-            }
+            answer = GroundedAnswerGenerator.resolveEmptyContextAnswer(normQuery, context, resolvedSubjectName, navigation);
         }
 
         List<PlatformAction> suggested = actionRouter.suggest(cleanQuery, history, context, validSources);

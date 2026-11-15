@@ -118,18 +118,7 @@ public class DeterministicLlmProvider implements LlmProvider {
         if (JdbcRetrievalService.isSchedulesOrModalityQuery(normQuery)) {
             return "Información de cursada (horarios, modalidad y sede) en **FIUBA Connect**:";
         }
-        boolean explicitReviewWords = normQuery.contains("resena")
-                || normQuery.contains("review")
-                || normQuery.contains("opinion")
-                || normQuery.contains("opina")
-                || normQuery.contains("calificacion")
-                || normQuery.contains("puntaje")
-                || normQuery.contains("rating")
-                || normQuery.contains("estrellas")
-                || normQuery.contains("recomenda")
-                || normQuery.contains("recomienda")
-                || normQuery.contains("recomiendo");
-        if (explicitReviewWords) {
+        if (JdbcRetrievalService.hasExplicitReviewWords(normQuery)) {
             return "Reseñas y opiniones de la comunidad en **FIUBA Connect**:";
         }
         if (JdbcRetrievalService.mentionsProfessorshipOrCommission(normQuery)) {
@@ -332,14 +321,7 @@ public class DeterministicLlmProvider implements LlmProvider {
         if (s == null || s.snippet() == null || s.snippet().isBlank()) {
             return "";
         }
-        String snippet = s.snippet().trim();
-        if (snippet.regionMatches(true, 0, "Espacio de ", 0, "Espacio de ".length())) {
-            int paraIdx = snippet.indexOf(" para ");
-            int docIdx = snippet.indexOf("Docentes del foro:");
-            int searchFrom = (paraIdx >= 0 && (docIdx < 0 || paraIdx < docIdx)) ? paraIdx : 0;
-            int dotIdx = snippet.indexOf('.', searchFrom);
-            snippet = dotIdx >= 0 ? snippet.substring(dotIdx + 1).trim() : "";
-        }
+        String snippet = JdbcRetrievalService.stripChairSpaceIntro(s.snippet());
         if (snippet.regionMatches(true, 0, "Comisiones:", 0, "Comisiones:".length())) {
             snippet = snippet.substring("Comisiones:".length()).trim();
         }

@@ -72,7 +72,7 @@ export function SuggestedActions({ actions, emphasis = false }: { actions: Platf
   const visible = actions.filter((a) => isInternalRoute(a.route));
   if (visible.length === 0) return null;
   return (
-    <div className={`assistant-actions${emphasis ? ' assistant-actions--emphasis' : ''}`}>
+    <div className="assistant-actions">
       <p className="assistant-actions__title">{emphasis ? 'Mientras tanto, podés:' : 'Podés seguir por acá:'}</p>
       <div className="assistant-actions__list">
         {visible.map((action) => (

@@ -217,7 +217,7 @@ public class LlmQueryPlanner {
         if (JdbcRetrievalService.isCalendarIntentQuery(norm)) {
             return DomainIntent.AGENDA;
         }
-        if (asksSchedulesOrModality(norm)) {
+        if (JdbcRetrievalService.isSchedulesOrModalityQuery(norm)) {
             return DomainIntent.SCHEDULES;
         }
         if (asksExplicitReviews(norm)) {
@@ -229,35 +229,8 @@ public class LlmQueryPlanner {
         return DomainIntent.FORUMS_AND_MATERIALS;
     }
 
-    private static boolean asksSchedulesOrModality(String norm) {
-        return norm.contains("horario")
-                || norm.contains("sede")
-                || norm.contains("modalidad")
-                || norm.contains("turno")
-                || norm.contains("virtual")
-                || norm.contains("presencial")
-                || norm.contains("donde se cursa")
-                || norm.contains("donde cursa")
-                || norm.matches(".*\\b(dia|dias)\\b.*");
-    }
-
     private static boolean asksExplicitReviews(String norm) {
-        return norm.contains("review")
-                || norm.contains("resena")
-                || norm.contains("opinion")
-                || norm.contains("opinas")
-                || norm.contains("opinan")
-                || norm.contains("opinar")
-                || norm.contains("calificacion")
-                || norm.contains("puntaje")
-                || norm.contains("rating")
-                || norm.contains("estrellas")
-                || norm.contains("recomendas")
-                || norm.contains("recomenda")
-                || norm.contains("recomiendas")
-                || norm.contains("recomiendan")
-                || norm.contains("recomendar")
-                || norm.contains("que dicen");
+        return JdbcRetrievalService.hasExplicitReviewWords(norm) || norm.contains("que dicen");
     }
 
     private static boolean allowsImplicitHistoryFollowUp(DomainIntent intent) {

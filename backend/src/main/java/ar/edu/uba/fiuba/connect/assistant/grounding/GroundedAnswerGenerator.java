@@ -37,38 +37,12 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
                 || retrieval.sources() == null || retrieval.sources().isEmpty()) {
             String normQuery = AcademicReranker.normalize(query);
             String resolvedSubjectName = retrieval != null ? retrieval.resolvedSubjectName() : null;
-            boolean hasCurrentCourses = context != null && context.hasCurrentCourses();
-            boolean procedural = JdbcRetrievalService.isProceduralUsageQuery(normQuery);
-
-            JdbcRetrievalService.PlatformNavigationTarget navigation = JdbcRetrievalService.resolvePlatformNavigation(normQuery);
-            if (navigation != null) {
-                return navigation.answer();
-            }
-            if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
-                return AssistantPrompts.buildWorkGroupsEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
-            }
-            if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
-                return AssistantPrompts.NO_REVIEWS_ANSWER;
-            }
-            if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
-                return AssistantPrompts.buildCommissionExchangeEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
-            }
-            if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
-                return AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
-            }
-            if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
-                return AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
-            }
-            if (JdbcRetrievalService.isPersonalAcademicPlanRequiredQuery(normQuery)) {
-                if (context != null && context.complete()
-                        && AcademicReranker.isCourseEligibilityQuery(normQuery)
-                        && !JdbcRetrievalService.isPrerequisiteQuery(normQuery)
-                        && !context.hasEligibleSubjects()) {
-                    return AssistantPrompts.NO_ELIGIBLE_SUBJECTS_ANSWER;
-                }
-                return AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER;
-            }
-            return AssistantPrompts.NO_CONTEXT_ANSWER;
+            return resolveEmptyContextAnswer(
+                    normQuery,
+                    context,
+                    resolvedSubjectName,
+                    JdbcRetrievalService.resolvePlatformNavigation(normQuery)
+            );
         }
 
         if (llmProvider != null && llmProvider.isAvailable() && shouldUseLlmForAnswer(query)) {
@@ -93,6 +67,46 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         }
 
         return DeterministicLlmProvider.buildDeterministicAnswer(query, context, retrieval);
+    }
+
+    /**
+     * Resuelve la respuesta controlada cuando no hubo contexto recuperado o la respuesta quedó vacía.
+     */
+    public static String resolveEmptyContextAnswer(String normQuery,
+                                                   AcademicContext context,
+                                                   String resolvedSubjectName,
+                                                   JdbcRetrievalService.PlatformNavigationTarget navigation) {
+        boolean hasCurrentCourses = context != null && context.hasCurrentCourses();
+        boolean procedural = JdbcRetrievalService.isProceduralUsageQuery(normQuery);
+
+        if (navigation != null) {
+            return navigation.answer();
+        }
+        if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
+            return AssistantPrompts.buildWorkGroupsEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
+        }
+        if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
+            return AssistantPrompts.NO_REVIEWS_ANSWER;
+        }
+        if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
+            return AssistantPrompts.buildCommissionExchangeEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
+        }
+        if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
+            return AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
+        }
+        if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
+            return AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
+        }
+        if (JdbcRetrievalService.isPersonalAcademicPlanRequiredQuery(normQuery)) {
+            if (context != null && context.complete()
+                    && AcademicReranker.isCourseEligibilityQuery(normQuery)
+                    && !JdbcRetrievalService.isPrerequisiteQuery(normQuery)
+                    && !context.hasEligibleSubjects()) {
+                return AssistantPrompts.NO_ELIGIBLE_SUBJECTS_ANSWER;
+            }
+            return AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER;
+        }
+        return AssistantPrompts.NO_CONTEXT_ANSWER;
     }
 
     /**

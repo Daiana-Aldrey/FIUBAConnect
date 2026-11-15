@@ -919,18 +919,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("hay"));
     }
 
-    private static boolean mentionsChairOrModality(String text) {
-        String norm = AcademicReranker.normalize(text);
-        return norm.contains("catedra")
-                || norm.contains("comision")
-                || norm.contains("modalidad")
-                || norm.contains("virtual")
-                || norm.contains("presencial")
-                || norm.contains("horario")
-                || norm.contains("docente")
-                || norm.contains("profesor");
-    }
-
     private static List<CandidateDocument> buildEligibleSubjectCandidates(AcademicContext context) {
         List<CandidateDocument> eligibleCandidates = new ArrayList<>();
         for (EligibleSubject subject : context.materiasHabilitadas()) {
@@ -1198,21 +1186,11 @@ public class JdbcRetrievalService implements RetrievalService {
         List<Object> params = new ArrayList<>();
         StringBuilder where = new StringBuilder("(p.type = 'MATERIAL' OR p.type IS NULL) AND ").append(buildExamMaterialClause(normalizedQuery));
         if (subjectCodes != null && !subjectCodes.isEmpty()) {
-            Set<String> upperCodes = new LinkedHashSet<>();
-            for (String code : subjectCodes) {
-                if (code != null && !code.isBlank()) {
-                    upperCodes.add(code.trim().toUpperCase(java.util.Locale.ROOT));
-                }
-            }
-            if (upperCodes.isEmpty()) {
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "p.subject_code", true, subjectCodes);
+            if (codeFilter == null) {
                 return List.of();
             }
-            String ph = String.join(",", upperCodes.stream().map(c -> "?").toList());
-            where.append(" AND (upper(p.subject_code) IN (").append(ph).append(")")
-                    .append(" OR EXISTS (SELECT 1 FROM forum_subject_codes fsc WHERE fsc.forum_subject_code = p.subject_code AND upper(fsc.code) IN (")
-                    .append(ph).append(")))");
-            params.addAll(upperCodes);
-            params.addAll(upperCodes);
+            where.append(" AND ").append(codeFilter);
         }
         return queryExamMaterials(where.toString(), params, normalizedQuery);
     }
@@ -1370,19 +1348,6 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     private List<CandidateDocument> fetchProfessorships(List<String> terms,
-                                                        AcademicContext context,
-                                                        boolean ambiguous) {
-        return fetchProfessorships(terms, context, ambiguous, 0.75);
-    }
-
-    private List<CandidateDocument> fetchProfessorships(List<String> terms,
-                                                        AcademicContext context,
-                                                        boolean ambiguous,
-                                                        double baseScore) {
-        return fetchProfessorships(terms, Map.of(), List.of(), context, ambiguous, baseScore);
-    }
-
-    private List<CandidateDocument> fetchProfessorships(List<String> terms,
                                                         Map<String, String> targetSubjects,
                                                         List<String> chairTerms,
                                                         AcademicContext context,
@@ -1423,16 +1388,9 @@ public class JdbcRetrievalService implements RetrievalService {
 
         String whereClause = "(" + String.join(" OR ", clauses) + ")";
         if (filterByChair && targetSubjects != null && !targetSubjects.isEmpty()) {
-            Set<String> upperCodes = new LinkedHashSet<>();
-            targetSubjects.keySet().forEach(k -> {
-                if (k != null && !k.isBlank()) upperCodes.add(k.trim().toUpperCase(java.util.Locale.ROOT));
-            });
-            if (!upperCodes.isEmpty()) {
-                String ph = String.join(",", upperCodes.stream().map(c -> "?").toList());
-                whereClause += " AND (upper(pr.subject_code) IN (" + ph + ")"
-                        + " OR EXISTS (SELECT 1 FROM forum_subject_codes fsc WHERE fsc.forum_subject_code = pr.subject_code AND upper(fsc.code) IN (" + ph + ")))";
-                params.addAll(upperCodes);
-                params.addAll(upperCodes);
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "pr.subject_code", true, targetSubjects.keySet());
+            if (codeFilter != null) {
+                whereClause += " AND " + codeFilter;
             }
         }
 
@@ -1546,14 +1504,6 @@ public class JdbcRetrievalService implements RetrievalService {
         }
     }
 
-    private List<CandidateDocument> fetchCourseSections(List<String> terms, AcademicContext context) {
-        return fetchCourseSections(terms, context, 0.74);
-    }
-
-    private List<CandidateDocument> fetchCourseSections(List<String> terms, AcademicContext context, double baseScore) {
-        return fetchCourseSections(terms, Map.of(), List.of(), context, baseScore);
-    }
-
     private List<CandidateDocument> fetchCourseSections(List<String> terms,
                                                         Map<String, String> targetSubjects,
                                                         List<String> chairTerms,
@@ -1613,16 +1563,9 @@ public class JdbcRetrievalService implements RetrievalService {
 
         String whereClause = "(" + String.join(" OR ", clauses) + ")";
         if (filterByChair && targetSubjects != null && !targetSubjects.isEmpty()) {
-            Set<String> upperCodes = new LinkedHashSet<>();
-            targetSubjects.keySet().forEach(k -> {
-                if (k != null && !k.isBlank()) upperCodes.add(k.trim().toUpperCase(java.util.Locale.ROOT));
-            });
-            if (!upperCodes.isEmpty()) {
-                String ph = String.join(",", upperCodes.stream().map(c -> "?").toList());
-                whereClause += " AND (upper(asub.code) IN (" + ph + ")"
-                        + " OR EXISTS (SELECT 1 FROM forum_subject_codes fsc WHERE fsc.code = asub.code AND upper(fsc.forum_subject_code) IN (" + ph + ")))";
-                params.addAll(upperCodes);
-                params.addAll(upperCodes);
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "asub.code", false, targetSubjects.keySet());
+            if (codeFilter != null) {
+                whereClause += " AND " + codeFilter;
             }
         }
 
@@ -1782,12 +1725,6 @@ public class JdbcRetrievalService implements RetrievalService {
     private List<CandidateDocument> unifyProfessorshipsAndSections(List<CandidateDocument> professorships,
                                                                    List<CandidateDocument> sections) {
         return unifyProfessorshipsAndSections(professorships, sections, false, false);
-    }
-
-    private List<CandidateDocument> unifyProfessorshipsAndSections(List<CandidateDocument> professorships,
-                                                                   List<CandidateDocument> sections,
-                                                                   boolean conciseListing) {
-        return unifyProfessorshipsAndSections(professorships, sections, conciseListing, false);
     }
 
     private List<CandidateDocument> unifyProfessorshipsAndSections(List<CandidateDocument> professorships,
@@ -2107,7 +2044,7 @@ public class JdbcRetrievalService implements RetrievalService {
         );
     }
 
-    private static String stripChairSpaceIntro(String snippet) {
+    public static String stripChairSpaceIntro(String snippet) {
         if (snippet == null) return "";
         String trimmed = snippet.trim();
         if (!trimmed.regionMatches(true, 0, "Espacio de ", 0, "Espacio de ".length())) {
@@ -2402,7 +2339,7 @@ public class JdbcRetrievalService implements RetrievalService {
             params.add(like);
         }
 
-        String sql = "SELECT id, title, description, category, start_date, location "
+        String sql = "SELECT id, title, description, start_date "
                 + "FROM academic_events "
                 + "WHERE " + String.join(" OR ", clauses) + " "
                 + "ORDER BY start_date ASC LIMIT " + CANDIDATE_LIMIT_PER_KIND;
@@ -2593,24 +2530,14 @@ public class JdbcRetrievalService implements RetrievalService {
         try {
             return jdbc.query(sql, (rs, i) -> {
                 String title = rs.getString("title");
-                String startDate = rs.getDate("start_date") != null ? rs.getDate("start_date").toString() : "";
-                String endDate = rs.getDate("end_date") != null ? rs.getDate("end_date").toString() : "";
-                java.sql.Time startTime = rs.getTime("start_time");
+                String startDate = safeDateString(rs, "start_date");
+                String endDate = safeDateString(rs, "end_date");
+                String startTime = safeTimeString(rs, "start_time");
                 String desc = rs.getString("description");
                 String cat = rs.getString("category");
-                StringBuilder snippet = new StringBuilder();
-                if (!startDate.isEmpty()) {
-                    snippet.append("Fecha: ").append(startDate);
-                    if (!endDate.isEmpty() && !endDate.equals(startDate)) {
-                        snippet.append(" al ").append(endDate);
-                    }
-                    if (startTime != null) {
-                        snippet.append(" ").append(startTime.toString(), 0, Math.min(5, startTime.toString().length()));
-                    }
-                    snippet.append(". ");
-                }
-                if (cat != null && !cat.isBlank()) snippet.append("[").append(cat).append("] ");
-                if (desc != null && !desc.isBlank()) snippet.append(desc);
+                String body = (cat != null && !cat.isBlank() ? "[" + cat + "] " : "")
+                        + (desc != null && !desc.isBlank() ? desc : "");
+                String snippet = formatAcademicEventSnippet(startDate, endDate, startTime, "", null, body);
                 String hay = AcademicReranker.normalize(
                         (title == null ? "" : title) + " " + (desc == null ? "" : desc) + " " + (cat == null ? "" : cat));
                 boolean matchesTerm = terms == null || terms.isEmpty() || terms.stream().anyMatch(hay::contains);
@@ -2619,7 +2546,7 @@ public class JdbcRetrievalService implements RetrievalService {
                         SourceType.RESOURCE,
                         ResourceKind.ACADEMIC_EVENT,
                         title,
-                        snippet.toString(),
+                        snippet,
                         null,
                         null,
                         "Agenda personal",
@@ -2745,20 +2672,38 @@ public class JdbcRetrievalService implements RetrievalService {
         }
     }
 
-    private static void appendSubjectCodeFilter(List<String> clauses, List<Object> params, java.util.Collection<String> rawCodes) {
-        if (rawCodes == null || rawCodes.isEmpty()) return;
+    private static Set<String> extractUpperSubjectCodes(java.util.Collection<String> rawCodes) {
         Set<String> upperCodes = new LinkedHashSet<>();
+        if (rawCodes == null) return upperCodes;
         for (String code : rawCodes) {
             if (code != null && !code.isBlank()) {
                 upperCodes.add(code.trim().toUpperCase(java.util.Locale.ROOT));
             }
         }
-        if (upperCodes.isEmpty()) return;
+        return upperCodes;
+    }
+
+    /** Construye filtro IN sobre el código de materia y su alias en forum_subject_codes. */
+    private static String buildSubjectAndForumCodeCondition(List<Object> params,
+                                                            String subjectColumn,
+                                                            boolean columnIsForumCode,
+                                                            java.util.Collection<String> rawCodes) {
+        Set<String> upperCodes = extractUpperSubjectCodes(rawCodes);
+        if (upperCodes.isEmpty()) return null;
         String ph = String.join(",", upperCodes.stream().map(c -> "?").toList());
-        clauses.add("(upper(asub.code) IN (" + ph + ")"
-                + " OR EXISTS (SELECT 1 FROM forum_subject_codes fsc WHERE fsc.code = asub.code AND upper(fsc.forum_subject_code) IN (" + ph + ")))");
         params.addAll(upperCodes);
         params.addAll(upperCodes);
+        String fscClause = columnIsForumCode
+                ? "fsc.forum_subject_code = " + subjectColumn + " AND upper(fsc.code) IN (" + ph + ")"
+                : "fsc.code = " + subjectColumn + " AND upper(fsc.forum_subject_code) IN (" + ph + ")";
+        return "(upper(" + subjectColumn + ") IN (" + ph + ") OR EXISTS (SELECT 1 FROM forum_subject_codes fsc WHERE " + fscClause + "))";
+    }
+
+    private static void appendSubjectCodeFilter(List<String> clauses, List<Object> params, java.util.Collection<String> rawCodes) {
+        String condition = buildSubjectAndForumCodeCondition(params, "asub.code", false, rawCodes);
+        if (condition != null) {
+            clauses.add(condition);
+        }
     }
 
     public static boolean isOpportunityIntentQuery(String normalizedQuery) {
@@ -2964,9 +2909,10 @@ public class JdbcRetrievalService implements RetrievalService {
         }
     }
 
-    public static boolean isReviewIntentQuery(String normalizedQuery) {
+    public static boolean hasExplicitReviewWords(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
         return normalizedQuery.contains("opinion")
+                || normalizedQuery.contains("opina")
                 || normalizedQuery.contains("opinas")
                 || normalizedQuery.contains("opinan")
                 || normalizedQuery.contains("opinar")
@@ -2976,15 +2922,20 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("puntaje")
                 || normalizedQuery.contains("rating")
                 || normalizedQuery.contains("estrellas")
-                || normalizedQuery.contains("catedra")
-                || normalizedQuery.contains("docente")
-                || normalizedQuery.contains("profesor")
                 || normalizedQuery.contains("recomendas")
                 || normalizedQuery.contains("recomenda")
                 || normalizedQuery.contains("recomiendas")
                 || normalizedQuery.contains("recomiendan")
                 || normalizedQuery.contains("recomiendo")
                 || normalizedQuery.contains("recomendar");
+    }
+
+    public static boolean isReviewIntentQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        return hasExplicitReviewWords(normalizedQuery)
+                || normalizedQuery.contains("catedra")
+                || normalizedQuery.contains("docente")
+                || normalizedQuery.contains("profesor");
     }
 
     private List<CandidateDocument> fetchWorkGroups(List<String> terms, AcademicContext context) {
@@ -3059,10 +3010,6 @@ public class JdbcRetrievalService implements RetrievalService {
         );
     }
 
-    private List<CandidateDocument> fetchReviews(List<String> terms, AcademicContext context) {
-        return fetchReviews(terms, context, 0.75);
-    }
-
     private List<CandidateDocument> fetchReviewsForSubjectAndChair(List<String> terms,
                                                                    Map<String, String> targetSubjects,
                                                                    List<String> chairTerms,
@@ -3092,7 +3039,7 @@ public class JdbcRetrievalService implements RetrievalService {
         }
         if (clauses.isEmpty()) return List.of();
 
-        String sql = "SELECT sr.id, sr.rating, sr.explanations, sr.workload, sr.material, sr.organization, "
+        String sql = "SELECT sr.id, sr.rating, "
                 + "sr.comment, cs.course_code, asub.code AS subject_code, asub.name AS subject_name, "
                 + "ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id = cs.id ORDER BY sp.professor) AS professors "
                 + "FROM section_reviews sr "
@@ -3131,7 +3078,7 @@ public class JdbcRetrievalService implements RetrievalService {
 
         if (clauses.isEmpty()) return List.of();
 
-        String sql = "SELECT sr.id, sr.rating, sr.explanations, sr.workload, sr.material, sr.organization, "
+        String sql = "SELECT sr.id, sr.rating, "
                 + "sr.comment, cs.course_code, asub.code AS subject_code, asub.name AS subject_name, "
                 + "ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id = cs.id ORDER BY sp.professor) AS professors "
                 + "FROM section_reviews sr "
@@ -3151,7 +3098,7 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     private List<CandidateDocument> fetchTopReviews(AcademicContext context) {
-        String sql = "SELECT sr.id, sr.rating, sr.explanations, sr.workload, sr.material, sr.organization, "
+        String sql = "SELECT sr.id, sr.rating, "
                 + "sr.comment, cs.course_code, asub.code AS subject_code, asub.name AS subject_name, "
                 + "ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id = cs.id ORDER BY sp.professor) AS professors "
                 + "FROM section_reviews sr "

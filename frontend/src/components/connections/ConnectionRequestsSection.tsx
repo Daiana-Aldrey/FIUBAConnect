@@ -258,9 +258,11 @@ export default function ConnectionRequestsSection({
                     <div className="connections-avatar">
                       {conn.userName.charAt(0).toUpperCase()}
                     </div>
-                    <div>
+                    <div className="connections-user-info">
                       <Link to={`/perfil/${conn.userId}`} className="connections-user-link">{conn.userName}</Link>
-                      <span className="connections-meta">Conectado desde {formatDate(conn.createdAt).split(' ')[0]}</span>
+                      <span className="connections-meta">Conectado desde el {new Intl.DateTimeFormat('es-AR', {
+                        day: 'numeric', month: 'long', year: 'numeric',
+                      }).format(new Date(conn.createdAt))}</span>
                     </div>
                   </div>
                   <span className="connections-status connections-status--connected">Conectados</span>

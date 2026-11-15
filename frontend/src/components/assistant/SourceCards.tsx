@@ -1,5 +1,5 @@
 import { Link } from 'react-router-dom';
-import HomeIcon, { type HomeIconName } from '../HomeIcon';
+import { HomeIcon, type HomeIconName } from '../Icons';
 import type { AssistantSource, PlatformAction } from '../../types/assistant';
 import { renderTextWithArrows } from './inlineArrow';
 import { isInternalRoute } from './safeRoute';

@@ -12,12 +12,6 @@ java {
     toolchain {
         languageVersion = JavaLanguageVersion.of(21)
     }
-
-    sourceSets {
-        main {
-            resources.srcDir("src/seeds")
-        }
-    }
 }
 
 dependencies {
@@ -36,19 +30,17 @@ dependencies {
     // --- Almacenamiento / MinIO & Optimización de Imágenes ---
     implementation(libs.aws.s3)
     implementation(libs.thumbnailator)
+    // Plugin de ImageIO para decodificar WebP: lo usa la validación de avatares/adjuntos.
     implementation(libs.imageio.webp)
 
     // --- Seguridad / Auth (Google OAuth2 + validación de dominio GSuite) ---
     implementation(libs.spring.boot.starter.security)
     implementation(libs.spring.boot.starter.oauth2.client)
-    implementation(libs.spring.boot.starter.oauth2.resource.server)
 
     // --- Utilidades ---
     compileOnly(libs.lombok)
     annotationProcessor(libs.lombok)
     implementation(libs.jsoup)
-    implementation(libs.mapstruct)
-    annotationProcessor(libs.mapstruct.processor)
     annotationProcessor(libs.spring.boot.configuration.processor)
     developmentOnly(libs.spring.boot.devtools)
 
@@ -66,7 +58,6 @@ dependencies {
 tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.compilerArgs.add("-parameters")
-    options.compilerArgs.add("--enable-preview")
 }
 
 tasks.withType<Test>().configureEach {

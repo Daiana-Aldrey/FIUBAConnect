@@ -1,4 +1,4 @@
-import { readCsrfToken } from '../../api/csrf';
+import { http } from '../../api/http';
 import { useEffect, useState, type MouseEvent, useRef } from 'react';
 import { ThumbsDownIcon, ThumbsUpIcon } from '../Icons';
 
@@ -40,16 +40,16 @@ export default function RatingButtons({
   const currentVoteRef = useRef<Vote>(initialVoteByMe);
 
   const baseUrl = `/api/forums/ratings`;
+  const hasInitialData = initialSummary !== undefined;
 
+  // Solo se consulta al servidor si el padre no mandó los datos (listados y detalle ya los traen).
   useEffect(() => {
+    if (hasInitialData) return;
     let cancelled = false;
     Promise.all([
-      fetch(`${baseUrl}/${contentType}/${contentId}/summary`, { credentials: 'include' }),
-      fetch(`${baseUrl}/${contentType}/${contentId}/my-vote`, { credentials: 'include' }),
-    ]).then(async ([summaryResponse, voteResponse]) => {
-      if (!summaryResponse.ok || !voteResponse.ok) return;
-      const remoteSummary = await summaryResponse.json();
-      const remoteVote = await voteResponse.json();
+      http.get<RatingSummary>(`${baseUrl}/${contentType}/${contentId}/summary`),
+      http.get<{ voteType: Vote }>(`${baseUrl}/${contentType}/${contentId}/my-vote`),
+    ]).then(([remoteSummary, remoteVote]) => {
       if (cancelled) return;
       const nextVote = remoteVote.voteType ?? null;
       setSummary({
@@ -62,7 +62,7 @@ export default function RatingButtons({
       currentVoteRef.current = nextVote;
     }).catch(() => undefined);
     return () => { cancelled = true; };
-  }, [contentType, contentId]);
+  }, [contentType, contentId, hasInitialData]);
 
   const vote = async (nextVote: Exclude<Vote, null>) => {
     if (saving || disabled) return;
@@ -72,69 +72,24 @@ export default function RatingButtons({
     const currentVote = currentVoteRef.current;
     const selectedVote = currentVote === nextVote ? null : nextVote;
     try {
-      const token = readCsrfToken();
-      if (selectedVote) {
-        // POST para crear/actualizar voto
-        const response = await fetch(baseUrl, {
-          method: 'POST',
-          credentials: 'include',
-          headers: {
-            ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-            'Content-Type': 'application/json',
-          },
-          body: JSON.stringify({ contentType, contentId, voteType: selectedVote }),
-        });
-        if (!response.ok) {
-          const err = await response.json().catch(() => ({ message: 'Error al votar' }));
-          throw new Error(err.message || 'Error al votar');
-        }
-        const result = await response.json();
-        setSummary({
-          likes: result.likes,
-          dislikes: result.dislikes,
-          total: result.total,
-          noRatings: result.noRatings,
-        });
-        const newVote = result.voteType || null;
-        setVoteByMe(newVote);
-        currentVoteRef.current = newVote;
-        onChange?.({
-          likes: result.likes,
-          dislikes: result.dislikes,
-          total: result.total,
-          noRatings: result.noRatings,
-        }, newVote);
-      } else {
-        // DELETE para retirar voto
-        const response = await fetch(`${baseUrl}/${contentType}/${contentId}`, {
-          method: 'DELETE',
-          credentials: 'include',
-          headers: {
-            ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-          },
-        });
-        if (!response.ok) {
-          const err = await response.json().catch(() => ({ message: 'Error al retirar voto' }));
-          throw new Error(err.message || 'Error al retirar voto');
-        }
-        const result = await response.json();
-        setSummary({
-          likes: result.likes,
-          dislikes: result.dislikes,
-          total: result.total,
-          noRatings: result.noRatings,
-        });
-        setVoteByMe(null);
-        currentVoteRef.current = null;
-        onChange?.({
-          likes: result.likes,
-          dislikes: result.dislikes,
-          total: result.total,
-          noRatings: result.noRatings,
-        }, null);
-      }
-    } catch (e: any) {
-      setError(e.message);
+      const result = selectedVote
+        ? await http.post<RatingSummary & { voteType: Vote }>(baseUrl, { contentType, contentId, voteType: selectedVote },
+            { fallbackError: 'Error al votar' })
+        : await http.delete<RatingSummary & { voteType: Vote }>(`${baseUrl}/${contentType}/${contentId}`,
+            { fallbackError: 'Error al retirar voto' });
+      const nextSummary = {
+        likes: result.likes,
+        dislikes: result.dislikes,
+        total: result.total,
+        noRatings: result.noRatings,
+      };
+      const newVote = selectedVote ? (result.voteType || null) : null;
+      setSummary(nextSummary);
+      setVoteByMe(newVote);
+      currentVoteRef.current = newVote;
+      onChange?.(nextSummary, newVote);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : 'Error al votar');
     } finally {
       setSaving(false);
     }

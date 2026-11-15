@@ -163,13 +163,11 @@ export async function uploadAvatar(file: File): Promise<{ message: string; avata
 }
 
 /**
- * Las fotos subidas se guardan como "/uploads/avatars/..." (relativo al backend, que vive en /api)
- * o como claves de MinIO ("avatars/user_123.jpg") cuando se sube una foto propia.
- * Esto las convierte en una URL que el navegador puede cargar.
+ * Las fotos propias se guardan como claves de MinIO ("avatars/user_123.jpg") y se sirven
+ * autenticadas desde /api/storage. Los avatares de DiceBear ya son URLs absolutas.
  */
 export function resolveAvatarUrl(avatarUrl: string | null | undefined): string | null {
   if (!avatarUrl || avatarUrl.includes('seed=placeholder')) return null;
-  if (avatarUrl.startsWith('/uploads/')) return `/api${avatarUrl}`;
   if (avatarUrl.startsWith('avatars/')) return `/api/storage/${avatarUrl}`;
   return avatarUrl;
 }

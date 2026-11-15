@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react"
 import { Link } from "react-router-dom"
 import { fetchCurrentUser } from "../api/auth"
-import { addAgendaEvent, deleteAgendaEvent, type AgendaEvent } from "../api/agenda"
+import { replaceSchedulePlan } from "../api/agenda"
 import { useAutoDismiss } from "../hooks/useAutoDismiss"
 import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
@@ -173,7 +173,6 @@ export default function Planificador() {
         schedule: section.scheduleSummary,
         schedules: section.schedules,
         colorCode: section.colorCode,
-        rating: "4.8",
       }))
     )
 
@@ -525,23 +524,10 @@ export default function Planificador() {
         color: resolvedColor,
       }))
     })
-    const createdEvents: AgendaEvent[] = []
 
     try {
-      const batchSize = 10
-      for (let i = 0; i < agendaEvents.length; i += batchSize) {
-        const batch = agendaEvents.slice(i, i + batchSize)
-        const batchCreated = await Promise.all(batch.map((event) => addAgendaEvent(event)))
-        createdEvents.push(...batchCreated)
-      }
-
-      const previousIds = JSON.parse(localStorage.getItem("official_plan_agenda_ids") || "[]") as number[]
-      for (let i = 0; i < previousIds.length; i += batchSize) {
-        const batchIds = previousIds.slice(i, i + batchSize)
-        await Promise.all(batchIds.map((id) => deleteAgendaEvent(id).catch(() => undefined)))
-      }
-
-      localStorage.setItem("official_plan_agenda_ids", JSON.stringify(createdEvents.map((event) => event.id)))
+      const createdEvents = await replaceSchedulePlan(agendaEvents)
+      localStorage.removeItem("official_plan_agenda_ids")
       localStorage.setItem("agenda_events", JSON.stringify(createdEvents))
       localStorage.setItem("official_plan_name", currentPlan.name)
       window.dispatchEvent(new CustomEvent("agenda-updated", { detail: createdEvents }))
@@ -549,7 +535,6 @@ export default function Planificador() {
       setSaved(true)
       showToast("¡Plan guardado en tu agenda por todo el cuatrimestre!")
     } catch (error) {
-      await Promise.all(createdEvents.map((event) => deleteAgendaEvent(event.id).catch(() => undefined)))
       showToast(
         error instanceof Error ? error.message : "No se pudo guardar el plan en tu agenda.",
         "error",
@@ -690,28 +675,6 @@ export default function Planificador() {
         </div>
 
         <div className="action-group">
-          <button type="button" className="action-btn-disabled" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <circle cx="18" cy="5" r="3" />
-              <circle cx="6" cy="12" r="3" />
-              <circle cx="18" cy="19" r="3" />
-              <line x1="8.59" y1="13.51" x2="15.42" y2="17.49" />
-              <line x1="15.41" y1="6.51" x2="8.59" y2="10.49" />
-            </svg>
-            <span>Compartir</span>
-            <span className="soon-badge">Próximamente</span>
-          </button>
-
-          <button type="button" className="action-btn-disabled" disabled>
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="#9ca3af" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-              <polyline points="7 10 12 15 17 10" />
-              <line x1="12" y1="15" x2="12" y2="3" />
-            </svg>
-            <span>Exportar</span>
-            <span className="soon-badge">Próximamente</span>
-          </button>
-
           <button
             type="button"
             className="button save-plan-btn"

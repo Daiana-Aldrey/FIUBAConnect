@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useLocation } from 'react-router-dom';
-import HomeIcon from '../HomeIcon';
+import { HomeIcon } from '../Icons';
 import ChatInput, { type ChatInputHandle } from './ChatInput';
 import { EmptyState, MessageList } from './MessageList';
 import { useAssistantChat } from './useAssistantChat';

@@ -60,6 +60,12 @@ public class CalendarController {
         return ResponseEntity.status(HttpStatus.CREATED).body(service.addToAgenda(user.getSubject(), request));
     }
 
+    @PutMapping("/agenda/schedule-plan")
+    public List<CalendarDtos.EventResponse> replaceSchedulePlan(
+            @AuthenticationPrincipal OidcUser user, @Valid @RequestBody CalendarDtos.SchedulePlanRequest request) {
+        return service.replaceSchedulePlan(user.getSubject(), request);
+    }
+
     @DeleteMapping("/agenda/{id}")
     public ResponseEntity<Void> delete(@AuthenticationPrincipal OidcUser user, @PathVariable Long id) {
         service.deleteFromAgenda(user.getSubject(), id);

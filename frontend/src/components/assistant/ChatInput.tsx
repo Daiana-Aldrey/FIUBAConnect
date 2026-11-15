@@ -1,5 +1,5 @@
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import HomeIcon from '../HomeIcon';
+import { HomeIcon } from '../Icons';
 import { MAX_QUERY_LENGTH } from '../../types/assistant';
 
 export interface ChatInputHandle { focus: () => void }

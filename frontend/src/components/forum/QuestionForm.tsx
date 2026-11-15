@@ -1,8 +1,7 @@
-import { readCsrfToken } from '../../api/csrf';
-import { useEffect, useState, type FormEvent } from 'react';
+import { http } from '../../api/http';
+import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useAutoDismiss } from '../../hooks/useAutoDismiss';
-import HomeIcon from '../HomeIcon';
-import { ChevronDownIcon } from '../Icons';
+import { HomeIcon, ChevronDownIcon } from '../Icons';
 import '../../styles/interests.css';
 import '../../styles/foros.css';
 
@@ -16,6 +15,16 @@ interface TagOption {
   slug: string;
   display_name: string;
   usage_count: number;
+}
+
+const MAX_TAGS = 8;
+const MAX_LINKS = 5;
+const ACCEPTED_FILES = '.pdf,.png,.jpg,.jpeg,.webp,.gif,.txt,.md,.csv,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,.zip';
+
+/** Misma normalización que el backend: sin tildes, minúsculas, alfanumérico + guiones. */
+export function tagSlug(value: string) {
+  return value.trim().replace(/^#+/, '').normalize('NFD').replace(/\p{M}/gu, '')
+    .toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
 }
 
 interface QuestionFormProps {
@@ -46,6 +55,8 @@ export default function QuestionForm({
   const [topicTags, setTopicTags] = useState<TagOption[]>([]);
   const [existingTags, setExistingTags] = useState<TagOption[]>([]);
   const [links, setLinks] = useState<string[]>(['']);
+  const [tagInput, setTagInput] = useState('');
+  const [tagSuggestions, setTagSuggestions] = useState<TagOption[]>([]);
   const [submitting, setSubmitting] = useState(false);
 
   const [feedback, setFeedback] = useAutoDismiss<string | null>(null);
@@ -69,13 +80,7 @@ export default function QuestionForm({
     setProfessorships([]);
     setLoadingProfessorships(true);
     setProfessorshipsError(false);
-    fetch(`/api/forums/subjects/${encodeURIComponent(preselectedSubjectCode)}/professorships`, {
-      credentials: 'include',
-    })
-      .then(res => {
-        if (!res.ok) throw new Error('No se pudieron cargar las cátedras');
-        return res.json() as Promise<ProfessorshipOption[]>;
-      })
+    http.get<ProfessorshipOption[]>(`/api/forums/subjects/${encodeURIComponent(preselectedSubjectCode)}/professorships`)
       .then(data => {
         if (!cancelled) setProfessorships(Array.isArray(data) ? data : []);
       })
@@ -98,39 +103,20 @@ export default function QuestionForm({
     let cancelled = false;
 
     // Temas de la materia
-    fetch(`/api/forums/subjects/${encodeURIComponent(preselectedSubjectCode)}/topics`, {
-      credentials: 'include',
-    })
-      .then(res => {
-        if (!res.ok) return [];
-        return res.json() as Promise<{ id: number; name: string }[]>;
-      })
+    http.get<{ id: number; name: string }[]>(`/api/forums/subjects/${encodeURIComponent(preselectedSubjectCode)}/topics`)
       .then(data => {
         if (!cancelled) {
-          setTopicTags(
-            (Array.isArray(data) ? data : []).map(t => ({
-              id: t.id,
-              slug: t.name.toLowerCase().replace(/\s+/g, '-'),
-              display_name: t.name,
-              usage_count: 0,
-            }))
-          );
+          setTopicTags(data.map(t => ({ id: t.id, slug: tagSlug(t.name), display_name: t.name, usage_count: 0 })));
         }
       })
       .catch(() => {
         if (!cancelled) setTopicTags([]);
       });
 
-    // Tags existentes de la materia
-    fetch(`/api/forums/tags?subject_code=${encodeURIComponent(preselectedSubjectCode)}`, {
-      credentials: 'include',
-    })
-      .then(res => {
-        if (!res.ok) return [];
-        return res.json() as Promise<TagOption[]>;
-      })
+    // Tags más usados de la materia
+    http.get<TagOption[]>(`/api/forums/tags?subject_code=${encodeURIComponent(preselectedSubjectCode)}&limit=15`)
       .then(data => {
-        if (!cancelled) setExistingTags(Array.isArray(data) ? data : []);
+        if (!cancelled) setExistingTags(data);
       })
       .catch(() => {
         if (!cancelled) setExistingTags([]);
@@ -140,6 +126,25 @@ export default function QuestionForm({
       cancelled = true;
     };
   }, [preselectedSubjectCode]);
+
+  // Autocompletado de tags globales mientras se escribe
+  useEffect(() => {
+    const slug = tagSlug(tagInput);
+    if (!slug) {
+      setTagSuggestions([]);
+      return;
+    }
+    const controller = new AbortController();
+    const timer = window.setTimeout(() => {
+      http.get<TagOption[]>(`/api/forums/tags?q=${encodeURIComponent(slug)}&limit=6`, { signal: controller.signal })
+        .then(setTagSuggestions)
+        .catch(() => undefined);
+    }, 200);
+    return () => {
+      window.clearTimeout(timer);
+      controller.abort();
+    };
+  }, [tagInput]);
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     setFormError('');
@@ -171,13 +176,33 @@ export default function QuestionForm({
     content.trim().length > 0 &&
     !descriptionTooLong;
 
-  const toggleTag = (tag: string) => {
-    setSelectedTags(prev =>
-      prev.includes(tag) ? prev.filter(t => t !== tag) : [...prev, tag],
-    );
+  const isTagSelected = (tag: string) => selectedTags.some(t => tagSlug(t) === tagSlug(tag));
+
+  const addTag = (raw: string) => {
+    const display = raw.trim().replace(/^#+/, '').trim();
+    if (!tagSlug(display) || isTagSelected(display)) return;
+    if (selectedTags.length >= MAX_TAGS) {
+      setFormError(`Podés agregar hasta ${MAX_TAGS} etiquetas.`);
+      return;
+    }
+    setSelectedTags(prev => [...prev, display]);
   };
 
-  const isTagSelected = (tag: string) => selectedTags.includes(tag);
+  const removeTag = (tag: string) => {
+    setSelectedTags(prev => prev.filter(t => tagSlug(t) !== tagSlug(tag)));
+  };
+
+  const toggleTag = (tag: string) => (isTagSelected(tag) ? removeTag(tag) : addTag(tag));
+
+  const handleTagKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    if (e.key === 'Enter' || e.key === ',' || (e.key === ' ' && tagInput.trim().startsWith('#'))) {
+      e.preventDefault();
+      addTag(tagInput);
+      setTagInput('');
+    } else if (e.key === 'Backspace' && !tagInput && selectedTags.length > 0) {
+      removeTag(selectedTags[selectedTags.length - 1]);
+    }
+  };
 
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -201,57 +226,26 @@ export default function QuestionForm({
         professorship_id: professorshipId ? Number(professorshipId) : null,
         title: title.trim(),
         body: content.trim(),
-        tags: selectedTags,
+        tags: tagInput.trim() && !isTagSelected(tagInput) ? [...selectedTags, tagInput.trim()] : selectedTags,
         links: links.map(l => l.trim()).filter(Boolean),
       };
 
-      const res = await fetch('/api/forums/posts', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(readCsrfToken() ? { 'X-XSRF-TOKEN': readCsrfToken()! } : {}),
-        },
-        credentials: 'include',
-        body: JSON.stringify(payload),
+      const createdPost = await http.post<{ id: number }>('/api/forums/posts', payload, {
+        fallbackError: 'No pudimos publicar tu mensaje. Intentá nuevamente.',
       });
 
-      if (!res.ok) {
-        const error = await res.json().catch(() => null);
-        const details = error?.errors
-          ?.map((item: { message?: string }) => item.message)
-          .filter(Boolean)
-          .join(' ');
-        throw new Error(details || 'No pudimos publicar tu mensaje. Intentá nuevamente.');
-      }
-
-      const createdPost = await res.json();
-
-      if (files.length > 0) {
-        for (const file of files) {
-          const formData = new FormData();
-          formData.append('file', file);
-
-          const fileRes = await fetch(`/api/forums/posts/${createdPost.id}/files`, {
-            method: 'POST',
-            headers: {
-              ...(readCsrfToken() ? { 'X-XSRF-TOKEN': readCsrfToken()! } : {}),
-            },
-            credentials: 'include',
-            body: formData,
-          });
-
-          if (!fileRes.ok) {
-            const errData = await fileRes.json().catch(() => null);
-            const msg = errData?.message || `Error al subir el archivo adjunto: ${file.name}`;
-            console.error('Error al subir el archivo adjunto:', file.name, errData);
-            throw new Error(msg);
-          }
-        }
+      for (const file of files) {
+        const formData = new FormData();
+        formData.append('file', file);
+        await http.post(`/api/forums/posts/${createdPost.id}/files`, formData, {
+          fallbackError: `Error al subir el archivo adjunto: ${file.name}`,
+        });
       }
 
       setTitle('');
       setContent('');
       setSelectedTags([]);
+      setTagInput('');
       setLinks(['']);
       setFiles([]);
       setFeedback('¡Publicación compartida con la comunidad!');
@@ -285,7 +279,42 @@ export default function QuestionForm({
 
       {/* Tags (tipo de publicación, temas de la materia y tags existentes) */}
       <div className="foros-field">
-        <span className="field-label">Etiquetas</span>
+        <span className="field-label">
+          Etiquetas <span className="opcional-tag">{selectedTags.length}/{MAX_TAGS}</span>
+        </span>
+        <div className="foros-tag-input" onClick={() => document.getElementById('foros-tag-input')?.focus()}>
+          {selectedTags.map(tag => (
+            <span key={tagSlug(tag)} className="foros-tag-chip foros-tag-chip--selected">
+              #{tag}
+              <button type="button" className="foros-tag-chip__remove" aria-label={`Quitar #${tag}`}
+                onClick={() => removeTag(tag)}>
+                <HomeIcon name="x" size={12} />
+              </button>
+            </span>
+          ))}
+          <input
+            id="foros-tag-input"
+            type="text"
+            className="foros-tag-input__field"
+            placeholder={selectedTags.length ? 'Agregar otra…' : 'Escribí un #tag y apretá Enter (ej. #parcial1, #valgrind)'}
+            value={tagInput}
+            maxLength={60}
+            disabled={selectedTags.length >= MAX_TAGS}
+            onChange={e => setTagInput(e.target.value)}
+            onKeyDown={handleTagKeyDown}
+            aria-label="Agregar etiqueta"
+          />
+        </div>
+        {tagSuggestions.length > 0 && (
+          <div className="foros-tag-chips" role="listbox" aria-label="Sugerencias de etiquetas">
+            {tagSuggestions.filter(t => !isTagSelected(t.display_name)).map(tag => (
+              <button key={tag.id} type="button" className="foros-tag-chip"
+                onClick={() => { addTag(tag.display_name); setTagInput(''); }}>
+                #{tag.display_name} <small>· {tag.usage_count}</small>
+              </button>
+            ))}
+          </div>
+        )}
         <div className="foros-tag-groups">
           {/* Tipo de publicación */}
           <div className="foros-tag-group">
@@ -326,7 +355,7 @@ export default function QuestionForm({
           {/* Tags existentes de la materia */}
           {existingTags.length > 0 && (
             <div className="foros-tag-group">
-              <span className="foros-tag-group-label">Tags existentes</span>
+              <span className="foros-tag-group-label">Populares en la materia</span>
               <div className="foros-tag-chips">
                 {existingTags.map(tag => (
                   <button
@@ -410,20 +439,50 @@ export default function QuestionForm({
         )}
       </label>
 
+      {/* Links (opcional) */}
+      <div className="foros-field">
+        <span className="field-label">
+          Links{!links.some(l => l.trim()) && <span className="opcional-tag">Opcional</span>}
+        </span>
+        {links.map((link, idx) => (
+          <div key={idx} className="foros-link-row">
+            <input
+              type="url"
+              className="foros-input"
+              placeholder="https://…"
+              value={link}
+              maxLength={500}
+              onChange={e => setLinks(prev => prev.map((l, i) => (i === idx ? e.target.value : l)))}
+            />
+            {links.length > 1 && (
+              <button type="button" className="foros-btn-remove" aria-label="Quitar link"
+                onClick={() => setLinks(prev => prev.filter((_, i) => i !== idx))}>
+                <HomeIcon name="x" size={14} />
+              </button>
+            )}
+          </div>
+        ))}
+        {links.length < MAX_LINKS && (
+          <button type="button" className="home-text-button" onClick={() => setLinks(prev => [...prev, ''])}>
+            + Agregar otro link
+          </button>
+        )}
+      </div>
+
       {/* Archivos adjuntos (opcional) */}
       <div className="foros-field">
         <span className="field-label">
           Archivos adjuntos{files.length === 0 && <span className="opcional-tag">Opcional</span>}
         </span>
         <p className="field-hint" style={{ fontSize: '0.825rem', color: 'var(--color-muted)', margin: '0 0 8px 0' }}>
-          PDFs, imágenes, Word, ZIP u otros (máx. 15 MB por archivo).
+          Imágenes, PDF, Office/OpenDocument, TXT, MD, CSV o ZIP (máx. 15 MB por archivo).
         </p>
         <div className="foros-file-dropzone">
           <input
             type="file"
             id="file-upload-question-form"
             multiple
-            accept=".pdf,.png,.jpg,.jpeg,.webp,.doc,.docx,.zip"
+            accept={ACCEPTED_FILES}
             onChange={handleFileChange}
             style={{ display: 'none' }}
           />

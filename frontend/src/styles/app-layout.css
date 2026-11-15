@@ -33,11 +33,11 @@
 .app-brand { display: flex; gap: 12px; align-items: center; margin: 0 10px 40px; text-decoration: none; color: var(--color-primary-text); }
 .app-brand__mark { display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--color-aside-muted); border-radius: 10px; font-size: 21px; font-weight: 800; }
 .app-brand__name { display: grid; gap: 3px; }
-.app-brand__name strong { font-size: 14px; letter-spacing: .6px; }
-.app-brand__name > span { font-size: 8px; text-transform: uppercase; letter-spacing: 2.3px; }
-.app-sidebar__label { margin: 0 10px 14px; color: var(--color-aside-text); font-size: 9px; font-weight: 500; text-transform: uppercase; letter-spacing: 1.5px; }
+.app-brand__name strong { font-size: 15px; letter-spacing: .6px; }
+.app-brand__name > span { font-size: 12px; text-transform: uppercase; letter-spacing: 2.3px; }
+.app-sidebar__label { margin: 0 10px 14px; color: var(--color-aside-text); font-size: 12px; font-weight: 500; text-transform: uppercase; letter-spacing: 1.5px; }
 .app-nav { display: grid; gap: 5px; }
-.app-nav__item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 12px; border: 0; border-radius: 8px; color: var(--color-aside-text); background: transparent; font-size: 13px; text-align: left; text-decoration: none; }
+.app-nav__item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 13px 12px; border: 0; border-radius: 8px; color: var(--color-aside-text); background: transparent; font-size: 14px; text-align: left; text-decoration: none; }
 .app-nav__item--active { color: white; background: color-mix(in srgb, var(--color-aside) 75%, var(--color-badge-bg)); font-weight: 700; }
 .app-nav__item--active:hover { background: color-mix(in srgb, var(--color-aside) 60%, var(--color-badge-bg)); }
 
@@ -82,17 +82,15 @@
 .app-sidebar__account div > span { 
   display: block; 
   margin-top: 4px; 
-  font-size: 10px; 
+  font-size: 12px; 
 }
 
 .app-workspace { min-width: 0; }
 .app-topbar { min-height: 66px; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--app-border); background: var(--app-surface); }
-.app-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--color-muted); font-size: 11px; }
+.app-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--color-muted); font-size: 12px; }
 .app-breadcrumb strong { color: var(--color-text); font-weight: 600; }
 .app-topbar__actions { display: flex; align-items: center; gap: 16px; }
-.app-search { display: flex; align-items: center; gap: 8px; padding: 8px 10px; border: 1px solid var(--app-border); border-radius: 8px; background: transparent; color: var(--color-muted); font-size: 11px; }
-.app-search small { font-size: 9px; padding: 2px 4px; background: var(--app-bg); border-radius: 3px; }
-.app-year { border: 1px solid var(--app-border); border-radius: 20px; padding: 8px 14px; font-size: 11px; font-weight: 600; }
+.app-year { border: 1px solid var(--app-border); border-radius: 20px; padding: 8px 14px; font-size: 12px; font-weight: 600; }
 
 .app-content { width: min(100%, 1280px); margin: 0 auto; padding: 36px 32px 80px; }
 .app-assistant {
@@ -136,15 +134,12 @@
   .app-nav__item svg { width: 17px; height: 17px; }
   .app-topbar { padding: 12px 16px; gap: 12px; }
   .app-topbar__actions { gap: 10px; }
-  .app-search span, .app-search small { display: none; }
-  .app-search { padding: 7px; }
   .app-year { display: none; }
-  .app-breadcrumb { font-size: 10px; gap: 8px; }
+  .app-breadcrumb { font-size: 12px; gap: 8px; }
   .app-content { padding: 28px 16px 88px; }
-  .app-assistant { width: 44px; height: 44px; bottom: 16px; right: 16px; }
 }
 
 .app-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; padding: 0; border: 1px solid var(--app-border); border-radius: 50%; color: var(--color-muted); background: transparent; }
-.app-logout { padding: 8px 14px; border: 1px solid var(--app-border); border-radius: 20px; background: transparent; color: var(--color-text); font-size: 11px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+.app-logout { padding: 8px 14px; border: 1px solid var(--app-border); border-radius: 20px; background: transparent; color: var(--color-text); font-size: 12px; font-weight: 600; cursor: pointer; white-space: nowrap; }
 .app-logout:hover:not(:disabled) { border-color: var(--color-muted); }
 .app-logout:disabled { opacity: 0.6; cursor: default; }

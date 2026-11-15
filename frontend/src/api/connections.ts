@@ -1,4 +1,4 @@
-import { readCsrfToken } from './csrf';
+import { http } from './http';
 
 export interface ConnectionRequestDTO {
   id: number;
@@ -37,6 +37,8 @@ export interface SuggestedMatchDTO {
   campus?: string | null;
   shift?: string | null;
   matchScore?: number;
+  /** Las sugerencias ya excluyen conectados, bloqueados y pendientes. */
+  connectionStatus?: 'NONE' | 'COOLDOWN';
 }
 
 export interface PublicProfileDTO {
@@ -50,23 +52,44 @@ export interface PublicProfileDTO {
   interests: string[];
 }
 
-async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const token = readCsrfToken();
-  const response = await fetch(url, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      'Accept': 'application/json',
-      ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...options.headers,
-    },
+export interface UserSearchResultDTO {
+  userId: number;
+  name: string;
+  careerCode: string | null;
+  careerName: string | null;
+  campus: string | null;
+  shift: string | null;
+  avatarUrl: string | null;
+  connectionStatus: Exclude<ConnectionStatusDTO['status'], 'SELF'>;
+  requestId: number | null;
+  /** Motivo de afinidad; solo viene cuando mode es SUGGESTED. */
+  matchReason: string | null;
+}
+
+export interface UserSearchPageDTO {
+  results: UserSearchResultDTO[];
+  page: number;
+  pageSize: number;
+  total: number;
+  totalPages: number;
+  /** SEARCH: coincidencias por nombre. SUGGESTED: no hubo coincidencias y se sugieren perfiles por afinidad. */
+  mode: 'SEARCH' | 'SUGGESTED';
+}
+
+export interface UserSearchParams {
+  career?: string;
+  /** Página (empieza en 0), de 10 perfiles cada una. */
+  page?: number;
+  signal?: AbortSignal;
+}
+
+function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const { method = 'GET', body, headers, ...rest } = options;
+  const jsonHeaders: Record<string, string> = typeof body === 'string' ? { 'Content-Type': 'application/json' } : {};
+  return http.request<T>(method.toUpperCase(), url, body ?? undefined, {
+    ...rest,
+    headers: { ...jsonHeaders, ...(headers as Record<string, string> | undefined) },
   });
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({ message: 'Error' }));
-    throw new Error(err.message || `Error ${response.status}`);
-  }
-  return response.json() as Promise<T>;
 }
 
 export const connectionsApi = {
@@ -102,6 +125,12 @@ export const connectionsApi = {
 
   getSuggestedMatches: (limit = 20) =>
     apiFetch<SuggestedMatchDTO[]>(`/api/connections/suggested?limit=${limit}`),
+
+  searchUsers: (query: string, { career, page = 0, signal }: UserSearchParams = {}) => {
+    const params = new URLSearchParams({ q: query, page: String(page) });
+    if (career) params.set('career', career);
+    return apiFetch<UserSearchPageDTO>(`/api/connections/search?${params.toString()}`, { signal });
+  },
 
   getPublicProfile: (userId: number) =>
     apiFetch<PublicProfileDTO>(`/api/connections/profile/${userId}`),

@@ -36,10 +36,7 @@ class NotificationControllerTest {
         forumAccessService = mock(ForumAccessService.class);
         Environment environment = mock(Environment.class);
         when(environment.acceptsProfiles(any(Profiles.class))).thenReturn(true);
-        controller = new NotificationController(
-                notificationService,
-                forumAccessService,
-                environment);
+        controller = new NotificationController(notificationService, forumAccessService, environment);
 
         oidcUser = mock(OidcUser.class);
         when(oidcUser.getSubject()).thenReturn("google-sub-123");

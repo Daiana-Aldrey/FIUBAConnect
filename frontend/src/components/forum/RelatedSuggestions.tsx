@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import HomeIcon from '../HomeIcon';
+import { HomeIcon } from '../Icons';
 
 type Author = { id: number; name: string; avatar_url?: string | null };
 

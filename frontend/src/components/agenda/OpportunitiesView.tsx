@@ -1,6 +1,6 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { fetchOpportunities, type AgendaEvent, type OpportunityCategory } from '../../api/agenda';
-import HomeIcon from '../HomeIcon';
+import { HomeIcon } from '../Icons';
 
 const categories: { value: OpportunityCategory | null; label: string }[] = [
   { value: null, label: 'Todas' },

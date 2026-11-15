@@ -1,4 +1,4 @@
-import { csrfHeaders } from './csrf';
+import { http } from './http';
 export interface AgendaEvent {
   id: number;
   title: string;
@@ -17,17 +17,8 @@ export interface AgendaEvent {
 
 export type OpportunityCategory = 'CHARLAS' | 'TALLERES' | 'ACTIVIDADES';
 
-async function request<T>(url: string, init?: RequestInit): Promise<T> {
-  const response = await fetch(url, { credentials: 'include', ...init });
-  if (!response.ok) {
-    const body = await response.json().catch(() => null);
-    throw new Error(body?.errors?.[0]?.message || `No se pudo completar la operación (HTTP ${response.status}).`);
-  }
-  return response.status === 204 ? (undefined as T) : response.json();
-}
-
 export function fetchAcademicEvents(year: number): Promise<AgendaEvent[]> {
-  return request(`/api/academic-events?year=${year}`);
+  return http.get(`/api/academic-events?year=${year}`);
 }
 
 /** Charlas, talleres y actividades activas, en orden cronológico. */
@@ -36,29 +27,29 @@ export function fetchOpportunities(query: string, category: OpportunityCategory 
   if (query.trim()) params.set('q', query.trim());
   if (category) params.set('category', category);
   const suffix = params.toString() ? `?${params}` : '';
-  return request(`/api/academic-events/opportunities${suffix}`, { signal });
+  return http.get(`/api/academic-events/opportunities${suffix}`, { signal });
 }
 
 export function fetchAgenda(): Promise<AgendaEvent[]> {
-  return request('/api/agenda');
+  return http.get('/api/agenda');
 }
 
 export function addAgendaEvent(data: Partial<AgendaEvent>): Promise<AgendaEvent> {
-  return request('/api/agenda', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-    body: JSON.stringify(data),
-  });
+  return http.post('/api/agenda', data);
 }
 
 export function updateAgendaEvent(id: number, data: Partial<AgendaEvent>): Promise<AgendaEvent> {
-  return request(`/api/agenda/${id}`, {
-    method: 'PATCH',
-    headers: { 'Content-Type': 'application/json', ...csrfHeaders() },
-    body: JSON.stringify(data),
-  });
+  return http.patch(`/api/agenda/${id}`, data);
+}
+
+/**
+ * Reemplaza en una sola transacción todos los bloques de cursada (categoría CURSADA) del usuario
+ * por los del plan elegido en el Planificador.
+ */
+export function replaceSchedulePlan(events: Partial<AgendaEvent>[]): Promise<AgendaEvent[]> {
+  return http.put('/api/agenda/schedule-plan', { events });
 }
 
 export function deleteAgendaEvent(id: number): Promise<void> {
-  return request(`/api/agenda/${id}`, { method: 'DELETE', headers: csrfHeaders() });
+  return http.delete(`/api/agenda/${id}`);
 }

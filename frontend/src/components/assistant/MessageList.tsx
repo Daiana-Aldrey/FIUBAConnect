@@ -1,6 +1,6 @@
 import { forwardRef, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
-import HomeIcon from '../HomeIcon';
+import { HomeIcon } from '../Icons';
 import MarkdownMessage from './MarkdownMessage';
 import { SourceList, SuggestedActions } from './SourceCards';
 import type { ChatEntry } from './useAssistantChat';

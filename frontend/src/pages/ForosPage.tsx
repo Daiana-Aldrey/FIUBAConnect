@@ -1,9 +1,9 @@
 // src/pages/ForosPage.tsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
+import ForumFeed from '../components/forum/ForumFeed';
 import { csrfHeaders } from '../api/csrf';
-import HomeIcon from '../components/HomeIcon';
-import { ChevronDownIcon, SearchIcon } from '../components/Icons';
+import { HomeIcon, ChevronDownIcon, SearchIcon } from '../components/Icons';
 import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
@@ -122,7 +122,12 @@ function ForumCard({
   );
 }
 
+type ForosTab = 'para-vos' | 'explorar';
+
 export default function ForosPage() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab: ForosTab = searchParams.get('tab') === 'explorar' ? 'explorar' : 'para-vos';
+  const selectTab = (next: ForosTab) => setSearchParams(next === 'para-vos' ? {} : { tab: next }, { replace: true });
   const [data, setData] = useState<SubjectForumsResponse | null>(null);
   const [followed, setFollowed] = useState<FollowedSpace[]>([]);
   const [followingCode, setFollowingCode] = useState<string | null>(null);
@@ -284,10 +289,27 @@ export default function ForosPage() {
         <div>
           <p className="eyebrow">COMUNIDAD ACADÉMICA</p>
           <h1>Foros</h1>
-          <p>Cada materia tiene su foro general y, dentro, los subforos de sus cátedras.</p>
+          <p>Consultas y materiales de tus materias, recomendados según lo que cursás y te interesa.</p>
         </div>
       </section>
 
+      <div className="foros-tabs" role="tablist" aria-label="Secciones de foros">
+        <button type="button" role="tab" id="tab-para-vos" aria-selected={tab === 'para-vos'} aria-controls="panel-para-vos"
+          className={`foros-tabs__tab${tab === 'para-vos' ? ' foros-tabs__tab--active' : ''}`} onClick={() => selectTab('para-vos')}>
+          <HomeIcon name="sparkle" size={16} /> Para vos
+        </button>
+        <button type="button" role="tab" id="tab-explorar" aria-selected={tab === 'explorar'} aria-controls="panel-explorar"
+          className={`foros-tabs__tab${tab === 'explorar' ? ' foros-tabs__tab--active' : ''}`} onClick={() => selectTab('explorar')}>
+          <HomeIcon name="grid" size={16} /> Explorar materias
+        </button>
+      </div>
+
+      {tab === 'para-vos' ? (
+        <section className="home-panel" role="tabpanel" id="panel-para-vos" aria-labelledby="tab-para-vos">
+          <ForumFeed />
+        </section>
+      ) : (
+      <div role="tabpanel" id="panel-explorar" aria-labelledby="tab-explorar">
       <div className="foros-status-slot" aria-live="polite">
         {/* Renderizar solo si realmente hay un error */}
         {error && (
@@ -479,6 +501,8 @@ export default function ForosPage() {
             );
           })}
         </>
+      )}
+      </div>
       )}
     </div>
   );

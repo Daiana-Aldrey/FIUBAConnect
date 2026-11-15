@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import HomeIcon from '../HomeIcon';
+import { HomeIcon } from '../Icons';
 
 export function InlineArrowIcon() {
   return (

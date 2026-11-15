@@ -1,7 +1,7 @@
 import { type CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { addAgendaEvent, deleteAgendaEvent, fetchAcademicEvents, fetchAgenda, updateAgendaEvent, type AgendaEvent } from '../api/agenda';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import OpportunitiesView from '../components/agenda/OpportunitiesView';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/agenda.css';

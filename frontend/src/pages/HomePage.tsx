@@ -102,7 +102,7 @@ export default function HomePage() {
     async function loadActivity() {
       setActivityLoading(true);
       try {
-        const data = await http.get<{ items?: ActivityItemDto[] }>('/api/activity?page=0&size=5');
+        const data = await http.get<{ items?: ActivityItemDto[] }>('/api/activity?page=0&size=3');
         setActivityItems(data.items || []);
       } catch {
         setActivityItems([]);

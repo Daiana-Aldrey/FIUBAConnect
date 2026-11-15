@@ -424,3 +424,7 @@
   color: var(--color-muted);
   font-size: 0.8125rem;
 }
+
+.home-feed .home-panel__header {
+  margin-bottom: 20px;
+}

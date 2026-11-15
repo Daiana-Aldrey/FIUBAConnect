@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { HomeIcon } from '../components/Icons';
 import ActivityItem from '../components/activity/ActivityItem';
 import '../styles/home.css';
+import '../styles/activity-page.css';
 
 interface ActivityItemDto {
   id: number;
@@ -45,22 +46,19 @@ export default function ActivityPage() {
 
   if (loading) {
     return (
-      <main className="personal-page">
+      <section className="activity-page" aria-label="Mi actividad">
         <p style={{ fontSize: '0.85rem' }}>Cargando actividad…</p>
-      </main>
+      </section>
     );
   }
 
   return (
-    <main className="personal-page" style={{ padding: 12 }}>
-      <section className="home-panel personal-form academic-panel" style={{ padding: 10 }}>
-        <div className="home-panel__header" style={{ marginBottom: 10, display: 'flex', alignItems: 'center', gap: 8 }}>
-          <div>
-            <p className="home-eyebrow" style={{ margin: 0, fontSize: '0.75rem' }}>MI ACTIVIDAD</p>
-            <h2 style={{ fontSize: '1rem', margin: '2px 0 0 0' }}>Tu actividad reciente</h2>
-          </div>
-        </div>
-
+    <section className="activity-page" aria-labelledby="activity-page-title">
+      <header className="activity-page__header">
+        <h1 id="activity-page-title">Mi actividad</h1>
+        <p>Tus publicaciones, comentarios y conexiones recientes.</p>
+      </header>
+      <div className="activity-page__panel">
         {items.length === 0 ? (
           <div className="home-empty home-empty--compact" style={{ textAlign: 'center', padding: 16 }}>
             <span className="home-icon-tile home-icon-tile--purple">
@@ -70,7 +68,7 @@ export default function ActivityPage() {
             <p style={{ fontSize: '0.8rem', margin: 0 }}>Tus publicaciones, comentarios, solicitudes de conexión y más aparecerán aquí.</p>
           </div>
         ) : (
-          <div className="foros-list" style={{ gap: 4 }}>
+          <div className="activity-page__list">
             {items.map((item) => (
               <ActivityItem key={item.id} item={item} />
             ))}
@@ -78,7 +76,7 @@ export default function ActivityPage() {
         )}
 
         {items.length > 0 && (
-          <footer className="foros-pagination" style={{ marginTop: 10, display: 'flex', justifyContent: 'center', gap: 8, fontSize: '0.75rem' }}>
+          <footer className="activity-page__pagination">
             <button
               type="button"
               className="btn btn--secondary"
@@ -100,8 +98,8 @@ export default function ActivityPage() {
             </button>
           </footer>
         )}
-      </section>
-    </main>
+      </div>
+    </section>
   );
 }
 

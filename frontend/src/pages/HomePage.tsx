@@ -272,7 +272,7 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="foros-list" style={{ gap: 4 }}>
-                {activityItems.map(item => <ActivityItem key={item.id} item={item} />)}
+                {activityItems.map(item => <ActivityItem key={item.id} item={item} compact />)}
               </div>
             )}
           </section>

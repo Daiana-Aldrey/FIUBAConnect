@@ -2,6 +2,7 @@ import { Outlet, useLocation } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar';
 import LogoutButton from '../components/LogoutButton';
 import HeaderNotificationsMenu from '../components/HeaderNotificationsMenu';
+import AssistantWidget from '../components/assistant/AssistantWidget';
 import '../styles/app-layout.css';
 
 /** Marco de las pantallas internas. Login y registro conservan OnboardingLayout. */
@@ -42,6 +43,7 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
           <Outlet />
         </main>
       </div>
+      <AssistantWidget />
     </div>
   );
 }

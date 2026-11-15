@@ -2,9 +2,10 @@ import PublishAction from '../components/PublishAction';
 import CommunityGuideCard from '../features/reviews/CommunityGuideCard';
 import SubjectSelect from '../components/SubjectSelect';
 import { professorSurname } from '../features/reviews/professorSurname';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect, useRef, useState } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
+import { findMatchingSubject } from '../utils/subjectQueryMatch';
 import ReviewOverview from '../features/reviews/ReviewOverview';
 import DeleteReviewDialog from '../features/reviews/DeleteReviewDialog';
 import EditReviewForm from '../features/reviews/EditReviewForm';
@@ -22,12 +23,39 @@ export default function ReviewsPage() {
   const [editSaved, setEditSaved] = useState(false);
   const [composing, setComposing] = useState(false);
   const [published, setPublished] = useState(false);
+  const [searchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
+  const appliedSubjectKeyRef = useRef<string | null>(null);
+  const appliedSectionKeyRef = useRef<string | null>(null);
   const [subjectId, setSubjectId] = useState('');
   const [sectionId, setSectionId] = useState('');
   const [sort, setSort] = useState<'recent' | 'rating'>('recent');
   const [page, setPage] = useState(0);
   const subjects = useReviewsResource<ReviewSubject[]>('/api/reviews/subjects');
   const sections = useReviewsResource<ReviewSection[]>(subjectId ? `/api/reviews/subjects/${encodeURIComponent(subjectId)}/sections` : null);
+
+  useEffect(() => {
+    if (!subjects.data?.length || appliedSubjectKeyRef.current === searchKey) return;
+    const match = findMatchingSubject(subjects.data, searchParams);
+    appliedSubjectKeyRef.current = searchKey;
+    if (match) {
+      setSubjectId(String(match.id));
+      setSectionId('');
+      setPage(0);
+      setSort('recent');
+    }
+  }, [subjects.data, searchKey, searchParams]);
+
+  useEffect(() => {
+    const qSectionId = searchParams.get('sectionId')?.trim();
+    if (!qSectionId || !subjectId || !sections.data?.length || appliedSectionKeyRef.current === `${searchKey}:${subjectId}`) return;
+    const match = sections.data.find((section) => String(section.id) === qSectionId);
+    appliedSectionKeyRef.current = `${searchKey}:${subjectId}`;
+    if (match) {
+      setSectionId(String(match.id));
+      setPage(0);
+    }
+  }, [sections.data, subjectId, searchKey, searchParams]);
   const query = new URLSearchParams({ subjectId, sectionId, sort, page: String(page) });
   const result = useReviewsResource<ReviewsResult>(subjectId && sectionId ? `/api/reviews?${query}` : null);
   const error = subjects.error || sections.error || result.error;

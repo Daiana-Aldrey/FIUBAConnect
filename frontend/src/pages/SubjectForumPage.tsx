@@ -114,7 +114,7 @@ export default function SubjectForumPage() {
         <div className="action-group">
           <button
             type="button"
-            className={`button ${isFollowing ? '' : 'button-secondary'} foros-follow-btn`}
+            className={`button ${isFollowing ? 'button-secondary' : 'save-plan-btn'} foros-follow-btn`}
             onClick={toggleFollowSubject}
             title={isFollowing ? 'Dejar de seguir materia' : 'Recibir notificaciones de esta materia'}
           >

@@ -195,6 +195,29 @@ public class ConnectionService {
         return toDTO(request);
     }
 
+    // ========== DESCONECTAR ==========
+
+    /**
+     * Quita la conexión establecida entre ambos usuarios. Es simétrico: lo puede hacer cualquiera de los dos.
+     * La solicitud original queda aceptada (no bloquea una nueva) y el historial de chat se conserva en solo lectura.
+     */
+    public void disconnect(String userGoogleId, Long otherUserId) {
+        User user = requireActiveUser(userGoogleId);
+        if (otherUserId == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "Falta el usuario a desconectar");
+        }
+        if (user.getId().equals(otherUserId)) {
+            throw new ResponseStatusException(BAD_REQUEST, "No puedes desconectarte de ti mismo");
+        }
+        User other = userRepository.findById(otherUserId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Usuario no encontrado"));
+
+        UserConnection connection = connectionRepository.findConnectionBetween(user, other)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "No estás conectado con este usuario"));
+        connectionRepository.delete(connection);
+        connectionRepository.flush();
+    }
+
     // ========== LISTADOS ==========
 
     @Transactional(readOnly = true)

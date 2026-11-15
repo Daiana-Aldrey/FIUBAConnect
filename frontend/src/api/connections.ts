@@ -120,6 +120,10 @@ export const connectionsApi = {
   getConnections: () =>
     apiFetch<UserConnectionDTO[]>('/api/connections/connections'),
 
+  /** Deja de estar conectado con el usuario (lo puede hacer cualquiera de los dos). */
+  disconnect: (otherUserId: number) =>
+    apiFetch<void>(`/api/connections/connections/${otherUserId}`, { method: 'DELETE' }),
+
   getConnectionStatus: (otherUserId: number) =>
     apiFetch<ConnectionStatusDTO>(`/api/connections/status/${otherUserId}`),
 

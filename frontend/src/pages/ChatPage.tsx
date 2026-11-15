@@ -211,13 +211,6 @@ export default function ChatPage() {
     return parts[0][0].toUpperCase();
   }
 
-  function getBadgeClass(badge: string, status: string) {
-    if (status === 'INACTIVE') return 'chat-badge--inactive';
-    if (badge.includes('MATCH')) return 'chat-badge--active-match';
-    if (badge.includes('GRUPO')) return 'chat-badge--active-group';
-    return 'chat-badge--active-match';
-  }
-
   return (
     <div className="chat-page" aria-label="Mensajería de conexiones">
       {/* PANEL IZQUIERDO: Conexiones & Chats */}
@@ -251,7 +244,6 @@ export default function ChatPage() {
           ) : (
             filteredConversations.map((conv) => {
               const isSelected = conv.id === selectedId;
-              const badgeClass = getBadgeClass(conv.contextBadge, conv.connectionStatus);
 
               return (
                 <div
@@ -290,12 +282,11 @@ export default function ChatPage() {
                     {conv.lastMessage?.content || 'Sin mensajes previos'}
                   </p>
 
-                  <div className="chat-conversation-item__footer">
-                    <span className={`chat-badge ${badgeClass}`}>{conv.contextBadge}</span>
-                    {conv.unreadCount > 0 && (
+                  {conv.unreadCount > 0 && (
+                    <div className="chat-conversation-item__footer">
                       <span className="chat-unread-pill">{conv.unreadCount}</span>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -325,18 +316,11 @@ export default function ChatPage() {
                 <div>
                   <h1 className="chat-window__name">{currentConversation.otherUser.name}</h1>
                   <div className="chat-window__subtitle">
-                    {currentConversation.otherUser.subtitle || 'Conexión académica'}
+                    {currentConversation.otherUser.careerName || 'Conexión académica'}
                   </div>
                 </div>
               </Link>
 
-              {currentConversation.connectionStatus !== 'ACTIVE' && (
-                <div>
-                  <span className="chat-window__status-pill chat-window__status-pill--inactive">
-                    ⚠ CONEXIÓN INACTIVA
-                  </span>
-                </div>
-              )}
             </header>
 
             {/* Historial de Mensajes */}

@@ -48,9 +48,9 @@ public class ChatDemoSeed implements CommandLineRunner {
         removeConnection(myUserId, lautaroId);
 
         // Crear o actualizar conversaciones
-        long convNicolas = getOrCreateConversation(myUserId, nicolasId, "MATCH 1X1", "¡Genial! Entonces presentamos el formulario de permuta hoy.");
-        long convMartina = getOrCreateConversation(myUserId, martinaId, "GRUPO TP", "Subí el diagrama de clases al repo del TP Grupal.");
-        long convLautaro = getOrCreateConversation(myUserId, lautaroId, "CONEXIÓN INACTIVA", "Historial conservado en modo solo lectura.");
+        long convNicolas = getOrCreateConversation(myUserId, nicolasId, "CONEXIÓN DIRECTA", "¡Genial! Entonces presentamos el formulario de permuta hoy.");
+        long convMartina = getOrCreateConversation(myUserId, martinaId, "CONEXIÓN DIRECTA", "Subí el diagrama de clases al repo del TP Grupal.");
+        long convLautaro = getOrCreateConversation(myUserId, lautaroId, "CONEXIÓN DIRECTA", "Historial conservado en modo solo lectura.");
 
         // Mensajes para Nicolás F. (reproduciendo el diálogo exacto de la UI)
         seedNicolasMessages(convNicolas, myUserId, nicolasId);

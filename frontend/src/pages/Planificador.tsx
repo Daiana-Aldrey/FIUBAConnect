@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useState, useEffect, useCallback } from "react"
 import { Link } from "react-router-dom"
 import { fetchCurrentUser } from "../api/auth"
@@ -669,9 +670,7 @@ export default function Planificador() {
     <>
       <section className="page-title compact">
         <div>
-          <p className="eyebrow">1ER CUATRIMESTRE 2026</p>
-          <h1>Planificador inteligente</h1>
-          <p>Alternativas compatibles con tus horarios y preferencias.</p>
+          <PageHeading eyebrow="1ER CUATRIMESTRE 2026" title="Planificador inteligente" description="Alternativas compatibles con tus horarios y preferencias." />
         </div>
 
         <div className="action-group">

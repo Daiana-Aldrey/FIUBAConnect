@@ -1,12 +1,11 @@
+import PageHeading from '../components/PageHeading';
 import { Link } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
 import '../styles/connections.css';
 
 export default function UniversityLifePage() {
   return <section className="connections-page" aria-labelledby="university-title">
-    <p className="connections-eyebrow">Comunidad FIUBA</p>
-    <h1 id="university-title">Vida universitaria</h1>
-    <p className="connections-intro">Información y experiencias para acompañar tu paso por la facultad.</p>
+    <PageHeading id="university-title" eyebrow="Comunidad FIUBA" title="Vida universitaria" description="Información y experiencias para acompañar tu paso por la facultad." />
     <div className="connections-options">
       <Link className="connections-card" to="/vida-universitaria/reviews">
         <span className="connections-icon"><HomeIcon name="message" size={24} /></span>

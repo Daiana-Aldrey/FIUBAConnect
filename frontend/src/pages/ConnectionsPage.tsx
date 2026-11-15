@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -14,15 +15,13 @@ export default function ConnectionsPage() {
 
   return (
     <section className="connections-page" aria-labelledby="connections-title">
-      <p className="connections-eyebrow">Tu comunidad</p>
       <header className="connections-page-heading">
-        <h1 id="connections-title">Conexiones</h1>
+        <PageHeading id="connections-title" eyebrow="Tu comunidad" title="Conexiones" description="Buscá estudiantes, gestioná tus solicitudes de conexión y descubrí nuevos matches." />
         <Link className="btn btn--primary connections-messages-link" to="/conexiones/chat">
           <HomeIcon name="message" size={20} />
           Mis mensajes
         </Link>
       </header>
-      <p className="connections-intro">Buscá estudiantes, gestioná tus solicitudes de conexión y descubrí nuevos matches.</p>
 
       <UserSearchSection onRequestChanged={() => setConnectionsRefreshKey(key => key + 1)} />
 

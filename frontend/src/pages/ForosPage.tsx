@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 // src/pages/ForosPage.tsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -287,9 +288,7 @@ export default function ForosPage() {
       )}
       <section className="page-title compact">
         <div>
-          <p className="eyebrow">COMUNIDAD ACADÉMICA</p>
-          <h1>Foros</h1>
-          <p>Consultas y materiales de tus materias, recomendados según lo que cursás y te interesa.</p>
+          <PageHeading eyebrow="COMUNIDAD ACADÉMICA" title="Foros" description="Consultas y materiales de tus materias, recomendados según lo que cursás y te interesa." />
         </div>
       </section>
 

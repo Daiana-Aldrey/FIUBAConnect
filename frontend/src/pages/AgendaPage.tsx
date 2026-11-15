@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { type CSSProperties, FormEvent, useEffect, useMemo, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { addAgendaEvent, deleteAgendaEvent, fetchAcademicEvents, fetchAgenda, updateAgendaEvent, type AgendaEvent } from '../api/agenda';
@@ -130,7 +131,7 @@ export default function AgendaPage() {
         )
       )}
       <header className="agenda-heading">
-        <div><p className="home-eyebrow">Organizá tu cursada</p><h1>Agenda</h1><p>Consultá las fechas académicas, charlas, talleres y actividades, y sumá tus propios recordatorios.</p></div>
+        <div><PageHeading eyebrow="Organizá tu cursada" title="Agenda" description="Consultá las fechas académicas, charlas, talleres y actividades, y sumá tus propios recordatorios." /></div>
         <button className="btn btn--primary" type="button" onClick={() => setModal('personal')}><HomeIcon name="plus" size={16} /> Evento personal</button>
       </header>
       <div className="agenda-tabs agenda-view-switch" role="tablist" aria-label="Vista de la agenda">

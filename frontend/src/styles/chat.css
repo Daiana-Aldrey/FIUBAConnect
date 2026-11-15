@@ -1,9 +1,16 @@
-.chat-page {
+.messages-page {
   display: grid;
-  grid-template-columns: 340px 1fr;
+  gap: 24px;
+  min-width: 0;
+}
+
+.chat-page {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 340px minmax(0, 1fr);
   gap: 20px;
-  height: calc(100vh - 120px);
-  min-height: 600px;
+  height: calc(100dvh - 240px);
+  min-height: 440px;
   max-height: 880px;
   margin: 0 auto;
 }

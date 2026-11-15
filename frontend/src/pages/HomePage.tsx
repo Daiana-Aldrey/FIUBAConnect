@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useMemo, useState } from 'react';
 import { HomeIcon, type HomeIconName } from '../components/Icons';
 import { Link } from 'react-router-dom';
@@ -128,9 +129,7 @@ export default function HomePage() {
   return (
     <div className="home-page">
       <header className="home-heading">
-        <p className="home-eyebrow">Mi espacio</p>
-        <h1>Hola, qué bueno verte.</h1>
-        <p>Todo lo que necesitás para organizar tu semana en un solo lugar.</p>
+        <PageHeading eyebrow="Mi espacio" title="Hola, qué bueno verte." description="Todo lo que necesitás para organizar tu semana en un solo lugar." />
       </header>
 
       <section className="home-academic" aria-labelledby="academic-title">

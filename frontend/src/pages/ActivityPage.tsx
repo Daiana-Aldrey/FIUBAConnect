@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useState } from 'react';
 import { HomeIcon } from '../components/Icons';
 import ActivityItem from '../components/activity/ActivityItem';
@@ -55,8 +56,7 @@ export default function ActivityPage() {
   return (
     <section className="activity-page" aria-labelledby="activity-page-title">
       <header className="activity-page__header">
-        <h1 id="activity-page-title">Mi actividad</h1>
-        <p>Tus publicaciones, comentarios y conexiones recientes.</p>
+        <PageHeading id="activity-page-title" eyebrow="Tu recorrido en FIUBA Connect" title="Mi actividad" description="Tus publicaciones, comentarios y conexiones recientes." />
       </header>
       <div className="activity-page__panel">
         {items.length === 0 ? (

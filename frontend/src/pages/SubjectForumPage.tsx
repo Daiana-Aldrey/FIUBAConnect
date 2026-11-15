@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 // src/pages/SubjectForumPage.tsx
 import { useEffect, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
@@ -107,8 +108,7 @@ export default function SubjectForumPage() {
           <Link to="/foros" className="foros-breadcrumb">
             <HomeIcon name="arrow-left" size={14} /> Todos los foros
           </Link>
-          <p className="eyebrow">FORO GENERAL · {subjectCode}</p>
-          <h1>{subjectName}</h1>
+          <PageHeading eyebrow={<> FORO GENERAL · {subjectCode} </>} title={subjectName} />
         </div>
 
         <div className="action-group">

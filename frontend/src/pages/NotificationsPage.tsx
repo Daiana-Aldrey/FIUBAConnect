@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { csrfHeaders } from '../api/csrf';
@@ -336,15 +337,9 @@ export default function NotificationsPage() {
   return (
     <div className="notifications-page">
       <header className="notifications-header">
-        <p className="notifications-eyebrow">Centro de alertas e interacciones</p>
-        <h1>
-          Notificaciones
-          {unreadCount > 0 && <span className="notifications-badge">{unreadCount}</span>}
-        </h1>
-        <p className="notifications-lead">
-          Enterate de solicitudes, matches, mensajes, fechas académicas e interacciones
-          en tiempo real.
-        </p>
+        <PageHeading eyebrow="Centro de alertas e interacciones" title={<> Notificaciones
+          {unreadCount > 0 && <span className="notifications-badge">{unreadCount}</span>} </>} description={<> Enterate de solicitudes, matches, mensajes, fechas académicas e interacciones
+          en tiempo real. </>} />
       </header>
 
       <div className="notifications-toolbar">

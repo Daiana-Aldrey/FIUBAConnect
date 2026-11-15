@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { http } from '../api/http';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -350,7 +351,7 @@ export default function PostDetailPage() {
                 )}
               </div>
 
-              <h1 className="foros-thread-title">{post.title}</h1>
+              <PageHeading title={post.title} />
               {tagList}
 
               <div className="foros-author" style={{ marginTop: 4 }}>
@@ -554,7 +555,7 @@ export default function PostDetailPage() {
               <HomeIcon name={post.type !== 'MATERIAL' ? 'message' : 'file'} size={22} />
             </span>
             <div>
-              <h1>{post.title}</h1>
+              <PageHeading title={post.title} />
               {tagList}
               <span className="foros-reader-subtitle">
                 Publicado el {formatDateTime(post.created_at)} por <Link to={`/perfil/${post.author.id}`} className="foros-author-link">{post.author.name}</Link>

@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import PersonalDataSummary from '../components/PersonalDataSummary';
@@ -184,11 +185,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
 
   const content = (
     <>
-      <p className="home-eyebrow">MI PERFIL</p>
-      <h1 className="personal-title">Datos personales</h1>
-      <p className="personal-description">
-        Completá o actualizá tu información para mantener tu perfil al día.
-      </p>
+      <PageHeading eyebrow="MI PERFIL" title="Datos personales" description="Completá o actualizá tu información para mantener tu perfil al día." />
 
       {loading && <p>Cargando tus datos personales...</p>}
       {error && <p className="inline-error-message" role="alert" style={{ marginBottom: 16 }}>{error}</p>}

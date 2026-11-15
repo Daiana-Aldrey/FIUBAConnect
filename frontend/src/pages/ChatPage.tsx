@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -212,7 +213,10 @@ export default function ChatPage() {
   }
 
   return (
-    <div className="chat-page" aria-label="Mensajería de conexiones">
+    <section className="messages-page" aria-labelledby="messages-title">
+      <PageHeading id="messages-title" eyebrow="Tu comunidad" title="Mis mensajes"
+        description="Conversá con tus conexiones y coordiná tu cursada." />
+      <div className="chat-page" aria-label="Mensajería de conexiones">
       {/* PANEL IZQUIERDO: Conexiones & Chats */}
       <aside className="chat-sidebar" aria-labelledby="chat-sidebar-title">
         <div className="chat-sidebar__header">
@@ -446,6 +450,7 @@ export default function ChatPage() {
           </div>
         )}
       </main>
-    </div>
+      </div>
+    </section>
   );
 }

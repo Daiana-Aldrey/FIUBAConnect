@@ -1,6 +1,6 @@
 import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
-import HomeIcon, { type HomeIconName } from './HomeIcon';
+import { HomeIcon, type HomeIconName } from './Icons';
 import { csrfHeaders } from '../api/csrf';
 import '../styles/notifications.css';
 

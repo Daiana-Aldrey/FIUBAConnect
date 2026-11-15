@@ -39,6 +39,11 @@ public class StorageController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruta de archivo no especificada");
         }
 
+        // Los archivos de la biblioteca son privados y se sirven por /library/items/{id}/file
+        if (key.replaceFirst("^/+", "").startsWith("library/") || key.contains("..")) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El archivo solicitado no existe");
+        }
+
         try {
             HeadObjectResponse metadata = storageService.getObjectMetadata(key);
             ResponseInputStream<GetObjectResponse> s3Stream = storageService.getObject(key);
@@ -51,11 +56,23 @@ public class StorageController {
                 contentType = "application/octet-stream";
             }
 
-            return ResponseEntity.ok()
+            // Sanitizar el nombre de archivo para evitar Header Injection (CRLF en el nombre)
+            String safeFileName = fileName.replaceAll("[\\r\\n]+", "_");
+
+            // Imágenes (siempre re-encodeadas a JPEG al subirlas) y PDFs (validados por magic bytes)
+            // se sirven inline para que el visor de la publicación pueda previsualizarlos.
+            // Todo lo demás se fuerza como descarga dentro de un sandbox.
+            boolean previewable = contentType.startsWith("image/jpeg") || contentType.equals("application/pdf");
+            ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
                     .contentLength(metadata.contentLength())
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + fileName + "\"")
-                    .body(resource);
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            (previewable ? "inline" : "attachment") + "; filename=\"" + safeFileName + "\"")
+                    .header("X-Content-Type-Options", "nosniff");
+            if (!previewable) {
+                response.header("Content-Security-Policy", "default-src 'none'; sandbox");
+            }
+            return response.body(resource);
 
         } catch (NoSuchKeyException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El archivo solicitado no existe");

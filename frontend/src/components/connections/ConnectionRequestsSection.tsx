@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import HomeIcon from '../../components/HomeIcon';
+import { HomeIcon } from '../../components/Icons';
 import { connectionsApi, type ConnectionRequestDTO, type UserConnectionDTO } from '../../api/connections';
 import { Link } from 'react-router-dom';
 import '../../styles/connections.css';
@@ -264,6 +264,15 @@ export default function ConnectionRequestsSection({
                     </div>
                   </div>
                   <span className="connections-status connections-status--connected">Conectados</span>
+                </div>
+                <div className="connections-card-actions" style={{ marginTop: 12 }}>
+                  <Link
+                    to="/conexiones/chat"
+                    className="btn btn--primary"
+                    style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                  >
+                    <HomeIcon name="message" size={16} /> Abrir chat
+                  </Link>
                 </div>
               </article>
             ))

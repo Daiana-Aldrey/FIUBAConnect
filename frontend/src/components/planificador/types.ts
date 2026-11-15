@@ -10,7 +10,6 @@ export interface Chair {
   schedule: string
   schedules?: SchedulerSectionSchedule[]
   colorCode?: string
-  rating: string
 }
 
 export interface SubjectGroup {

@@ -407,3 +407,35 @@
 .profile-avatar-actions {
   margin-top: 28px;
 }
+
+/* Sprint 5 — pestañas del perfil (evitan el triple scroll vertical) */
+.personal-tabs {
+  display: flex;
+  gap: 4px;
+  margin-bottom: 16px;
+  border-bottom: 1px solid var(--app-border);
+  overflow-x: auto;
+}
+
+.personal-tabs__tab {
+  flex-shrink: 0;
+  padding: 10px 16px;
+  border: 0;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  background: transparent;
+  color: var(--color-muted);
+  font: inherit;
+  font-size: 0.9375rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.personal-tabs__tab:hover {
+  color: var(--color-text);
+}
+
+.personal-tabs__tab--active {
+  border-bottom-color: #1e5348;
+  color: #1e5348;
+}

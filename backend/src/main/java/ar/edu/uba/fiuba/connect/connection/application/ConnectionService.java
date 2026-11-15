@@ -446,13 +446,31 @@ public class ConnectionService {
         }, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), limit);
 
         if (matches.isEmpty()) {
-            return getSuggestionsForUsersWithoutSubjects(user, limit);
+            matches = getSuggestionsForUsersWithoutSubjects(user, limit);
         }
-
-        return matches;
+        return withCooldownStatus(user, matches);
     }
 
-    private static String buildMatchReason(int commonSubjects, int commonInterests, boolean sameCampus, boolean sameShift) {
+    /**
+     * Marca en una sola consulta las sugerencias bloqueadas por un rechazo reciente,
+     * para que el frontend no tenga que pedir el estado de conexión de cada perfil (N+1).
+     */
+    private List<SuggestedMatchDTO> withCooldownStatus(User user, List<SuggestedMatchDTO> matches) {
+        if (matches.isEmpty() || rejectionCooldownHours <= 0) return matches;
+        List<Long> ids = matches.stream().map(SuggestedMatchDTO::userId).toList();
+        String placeholders = String.join(",", java.util.Collections.nCopies(ids.size(), "?"));
+        List<Object> params = new java.util.ArrayList<>();
+        params.add(user.getId());
+        params.add(OffsetDateTime.now().minusHours(rejectionCooldownHours));
+        params.addAll(ids);
+        java.util.Set<Long> cooling = new java.util.HashSet<>(jdbcTemplate.queryForList(
+                "SELECT target_id FROM connection_rejection_cooldowns WHERE requester_id = ? AND rejected_at > ? AND target_id IN (" + placeholders + ")",
+                Long.class, params.toArray()));
+        if (cooling.isEmpty()) return matches;
+        return matches.stream().map(m -> cooling.contains(m.userId()) ? m.withConnectionStatus("COOLDOWN") : m).toList();
+    }
+
+    static String buildMatchReason(int commonSubjects, int commonInterests, boolean sameCampus, boolean sameShift) {
         if (commonSubjects > 0 && commonInterests > 0) {
             String sLabel = commonSubjects == 1 ? "1 materia" : commonSubjects + " materias";
             String iLabel = commonInterests == 1 ? "1 interés" : commonInterests + " intereses";
@@ -660,10 +678,19 @@ public class ConnectionService {
             boolean sameShift,
             String campus,
             String shift,
-            int matchScore
+            int matchScore,
+            String connectionStatus  // NONE o COOLDOWN: las sugerencias ya excluyen conectados, bloqueados y pendientes
     ) {
+        public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests, boolean sameCampus, boolean sameShift, String campus, String shift, int matchScore) {
+            this(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, matchScore, "NONE");
+        }
+
         public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests, boolean sameCampus, boolean sameShift, String campus, String shift) {
             this(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, 0);
+        }
+
+        SuggestedMatchDTO withConnectionStatus(String status) {
+            return new SuggestedMatchDTO(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, matchScore, status);
         }
 
         public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests) {

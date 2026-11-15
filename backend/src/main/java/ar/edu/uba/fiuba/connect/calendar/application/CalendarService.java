@@ -133,6 +133,36 @@ public class CalendarService {
         return response;
     }
 
+    /** Categoría de los bloques de cursada que administra el Planificador. */
+    public static final String SCHEDULE_PLAN_CATEGORY = "CURSADA";
+
+    /**
+     * Reemplaza en una sola transacción todos los bloques de cursada del usuario por los del plan elegido.
+     * Si algún bloque es inválido no se toca nada (antes eran ~80 POST + DELETE sueltos desde el navegador).
+     */
+    @Transactional
+    public List<CalendarDtos.EventResponse> replaceSchedulePlan(String googleId, CalendarDtos.SchedulePlanRequest request) {
+        User user = user(googleId);
+        if (request == null || request.events() == null) {
+            throw new CalendarException("events", "El plan es obligatorio");
+        }
+        List<UserEvent> toSave = new java.util.ArrayList<>();
+        for (CalendarDtos.AgendaRequest e : request.events()) {
+            if (e.title() == null || e.title().isBlank() || e.startDate() == null) {
+                throw new CalendarException("events", "Cada bloque del plan necesita título y fecha");
+            }
+            LocalDate endDate = e.endDate() == null ? e.startDate() : e.endDate();
+            validateDates(e.startDate(), endDate, e.startTime(), e.endTime());
+            String title = e.title().trim();
+            toSave.add(UserEvent.create(user, null, title.length() > 200 ? title.substring(0, 200) : title,
+                    validatedDescription(e.description(), null), e.startDate(), endDate, e.startTime(), e.endTime(),
+                    SCHEDULE_PLAN_CATEGORY,
+                    e.color() == null || e.color().isBlank() ? DEFAULT_COLOR : e.color().trim()));
+        }
+        events.deletePersonalByCategory(user.getId(), SCHEDULE_PLAN_CATEGORY);
+        return events.saveAll(toSave).stream().map(this::eventResponse).toList();
+    }
+
     @Transactional
     public void deleteFromAgenda(String googleId, Long id) {
         User user = user(googleId);

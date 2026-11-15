@@ -62,7 +62,7 @@ body {
   border: 1px solid;
   border-radius: 8px;
   box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 500;
   line-height: 1.45;
   animation: toastSlideIn 0.3s ease-out;
@@ -75,7 +75,7 @@ body {
 
 .toast-notification.personal-feedback {
   margin: 0;
-  font-size: 14px;
+  font-size: 15px;
 }
 
 @keyframes toastSlideIn {
@@ -120,7 +120,7 @@ body {
   padding: 8px 10px;
   border: 1px solid;
   border-radius: 6px;
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.4;
   width: 100%;
   box-sizing: border-box;
@@ -250,7 +250,7 @@ body {
 }
 
 .aside__text {
-  font-size: 14px;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--color-aside-muted);
   margin: 0;
@@ -258,7 +258,7 @@ body {
 }
 
 .aside__footer {
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.06em;
   color: var(--color-aside-muted);
   margin-top: auto;
@@ -300,7 +300,7 @@ body {
   border-radius: 50%;
   display: grid;
   place-items: center;
-  font-size: 14px;
+  font-size: 15px;
   border: 2px solid var(--color-aside-muted);
   color: var(--color-aside-muted);
 }
@@ -321,7 +321,7 @@ body {
 
 .stepper__subtitle {
   display: block;
-  font-size: 13px;
+  font-size: 14px;
   margin-top: 4px;
   color: var(--color-aside-muted);
 }
@@ -333,7 +333,7 @@ body {
 /* ---------- Encabezados del Contenido ---------- */
 .eyebrow {
   font-weight: 700;
-  font-size: 13px;
+  font-size: 14px;
   letter-spacing: 0.08em;
   text-transform: uppercase;
   color: var(--color-muted);
@@ -432,13 +432,13 @@ body {
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  font-size: 14px;
+  font-size: 15px;
   font-weight: 600;
 }
 
 
 .choice-chips button.chip-accessory .chip-counter {
-  font-size: 11px !important;
+  font-size: 12px !important;
   font-weight: 500 !important;
   opacity: 0.9;
   margin-top: 2px !important;

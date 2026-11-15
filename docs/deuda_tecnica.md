@@ -2,8 +2,11 @@
 
 ## CSRF en el frontend de Foros
 
-**Estado:** resuelto en las mutaciones actuales de Foros; queda como deuda de
-arquitectura hasta centralizar el cliente HTTP.
+**Estado:** cliente HTTP compartido creado en `frontend/src/api/http.ts` (Sprint 5).
+Ya lo usan Foros (listados, detalle, formulario, votos, feed), Agenda, Conexiones,
+Planificador e Inicio. Quedan pendientes: migrar el resto de las pantallas que
+todavía llaman a `fetch` directo y agregar pruebas automatizadas (el frontend
+aún no tiene runner de tests).
 
 Spring Security protege las operaciones que modifican datos con un token CSRF.
 El backend expone el token en la cookie `XSRF-TOKEN` y espera que el frontend lo
@@ -25,5 +28,6 @@ Crear un cliente HTTP compartido para `/api` que:
 4. evite duplicar `document.cookie` en componentes y páginas;
 5. tenga pruebas para una lectura y para cada tipo de mutación.
 
-Mientras no exista ese cliente, toda nueva mutación debe tomar el token de
-`XSRF-TOKEN` y enviarlo como `X-XSRF-TOKEN`.
+Toda mutación nueva debe usar `http.post/put/patch/delete` de `api/http.ts`, que
+agrega `credentials: 'include'` y `X-XSRF-TOKEN` automáticamente y traduce los
+errores (401/403/404/validación) a `HttpError`.

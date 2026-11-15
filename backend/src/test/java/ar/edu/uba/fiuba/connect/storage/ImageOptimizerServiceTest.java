@@ -10,7 +10,10 @@ import java.io.ByteArrayOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import org.springframework.web.server.ResponseStatusException;
 
 class ImageOptimizerServiceTest {
 
@@ -46,5 +49,35 @@ class ImageOptimizerServiceTest {
         assertEquals("application/pdf", processed.contentType());
         assertEquals("pdf", processed.extension());
         assertEquals(pdfBytes.length, processed.sizeBytes());
+    }
+
+    @Test
+    void rejectsHtmlDisguisedAsImage() {
+        MockMultipartFile file = new MockMultipartFile("file", "foto.png", "image/png", "<html><script>alert(1)</script></html>".getBytes());
+        assertThrows(ResponseStatusException.class, () -> new ImageOptimizerService().processPostFile(file));
+    }
+
+    @Test
+    void rejectsExtensionsOutsideAllowlist() {
+        MockMultipartFile file = new MockMultipartFile("file", "pagina.html", "text/plain", "<html></html>".getBytes());
+        assertThrows(ResponseStatusException.class, () -> new ImageOptimizerService().processPostFile(file));
+    }
+
+    @Test
+    void rejectsFakePdf() {
+        MockMultipartFile file = new MockMultipartFile("file", "apunte.pdf", "application/pdf", "<svg onload=alert(1)>".getBytes());
+        assertThrows(ResponseStatusException.class, () -> new ImageOptimizerService().processPostFile(file));
+    }
+
+    @Test
+    void avatarMustBeAnImage() {
+        MockMultipartFile file = new MockMultipartFile("file", "avatar.pdf", "application/pdf", "%PDF-1.4".getBytes());
+        assertThrows(ResponseStatusException.class, () -> new ImageOptimizerService().processAvatar(file));
+    }
+
+    @Test
+    void storedContentTypeComesFromExtensionNotClientHeader() throws Exception {
+        MockMultipartFile file = new MockMultipartFile("file", "notas.txt", "text/html", "hola".getBytes());
+        assertEquals("text/plain", new ImageOptimizerService().processPostFile(file).contentType());
     }
 }

@@ -6,6 +6,8 @@ import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -22,10 +24,12 @@ public class NotificationController {
 
     private final NotificationService notificationService;
     private final ForumAccessService access;
+    private final Environment environment;
 
-    public NotificationController(NotificationService notificationService, ForumAccessService access) {
+    public NotificationController(NotificationService notificationService, ForumAccessService access, Environment environment) {
         this.notificationService = notificationService;
         this.access = access;
+        this.environment = environment;
     }
 
     private User requireUser(OidcUser user) {
@@ -224,6 +228,9 @@ public class NotificationController {
             @AuthenticationPrincipal OidcUser user,
             @RequestBody NotificationDtos.TriggerNotificationRequest req
     ) {
+        if (!environment.acceptsProfiles(Profiles.of("dev"))) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Endpoint no disponible");
+        }
         User appUser = requireUser(user);
         NotificationType type = NotificationType.fromString(req.type());
         if (type == null) {

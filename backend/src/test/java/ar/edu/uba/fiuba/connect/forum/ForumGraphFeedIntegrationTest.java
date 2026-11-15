@@ -1,0 +1,198 @@
+package ar.edu.uba.fiuba.connect.forum;
+
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.context.DynamicPropertyRegistry;
+import org.springframework.test.context.DynamicPropertySource;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
+import org.springframework.transaction.annotation.Transactional;
+import org.testcontainers.containers.PostgreSQLContainer;
+import org.testcontainers.junit.jupiter.Container;
+import org.testcontainers.junit.jupiter.Testcontainers;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.hamcrest.Matchers.hasItem;
+import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
+
+/** Tags arbitrarios, aristas del grafo y feed personalizado "Para vos". */
+@Testcontainers
+@SpringBootTest
+@AutoConfigureMockMvc
+@ActiveProfiles("test")
+@Transactional
+class ForumGraphFeedIntegrationTest {
+    @Container static PostgreSQLContainer<?> postgres = new PostgreSQLContainer<>("postgres:17-alpine");
+    @DynamicPropertySource static void database(DynamicPropertyRegistry registry) {
+        registry.add("spring.datasource.url", postgres::getJdbcUrl);
+        registry.add("spring.datasource.username", postgres::getUsername);
+        registry.add("spring.datasource.password", postgres::getPassword);
+    }
+
+    @Autowired JdbcTemplate db;
+    @Autowired MockMvc mvc;
+    final ObjectMapper json = new ObjectMapper();
+
+    long viewer, author;
+
+    @BeforeEach void seed() {
+        // La base de test trae los seeds de V8/V9; se descartan (rollback al terminar) para aislar el ranking.
+        db.update("DELETE FROM posts");
+        viewer = user("feed-viewer");
+        author = user("feed-author");
+        db.update("INSERT INTO forum_subjects (code, name) VALUES ('FEED', 'Algoritmos'), ('FEED-OTRA', 'Química')");
+    }
+
+    @Test void feedRequiresSession() throws Exception {
+        mvc.perform(get("/forums/feed")).andExpect(status().isUnauthorized());
+    }
+
+    @Test void createsPostWithNormalizedDistinctTags() throws Exception {
+        long id = create("author", "FEED", "Duda con punteros", "#Parcial 1", "parcial-1", "Válgrind");
+
+        mvc.perform(get("/forums/posts/{id}", id).with(login("feed-viewer")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.tags.length()").value(2))
+            .andExpect(jsonPath("$.tags[*].slug", hasItem("parcial-1")))
+            .andExpect(jsonPath("$.tags[*].slug", hasItem("valgrind")));
+
+        mvc.perform(get("/forums/posts").param("subject_code", "FEED").param("tag", "#valgrind").with(login("feed-viewer")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].tags.length()").value(2));
+
+        mvc.perform(get("/forums/tags").param("q", "val").with(login("feed-viewer")))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].slug").value("valgrind"));
+    }
+
+    @Test void rejectsMoreThanEightTags() throws Exception {
+        mvc.perform(post("/forums/posts").with(login("feed-author")).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"subject_code\":\"FEED\",\"title\":\"T\",\"body\":\"B\",\"tags\":[\"a\",\"b\",\"c\",\"d\",\"e\",\"f\",\"g\",\"h\",\"i\"]}"))
+            .andExpect(status().isBadRequest());
+    }
+
+    @Test void unifiedPostsCanBeRatedAndVotesFeedTagAffinity() throws Exception {
+        long id = create("author", "FEED", "Apunte de grafos", "grafos");
+
+        mvc.perform(post("/forums/ratings").with(login("feed-viewer")).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"contentType\":\"POST_QUESTION\",\"contentId\":" + id + ",\"voteType\":\"LIKE\"}"))
+            .andExpect(status().isOk());
+
+        Double weight = db.queryForObject("SELECT a.weight FROM user_tag_affinity a JOIN tags t ON t.id = a.tag_id "
+                + "WHERE a.user_id = ? AND t.slug = 'grafos'", Double.class, viewer);
+        assertThat(weight).isEqualTo(3.0);
+
+        // Retirar el voto quita la arista y la afinidad que aportaba.
+        mvc.perform(post("/forums/ratings").with(login("feed-viewer")).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"contentType\":\"POST_QUESTION\",\"contentId\":" + id + ",\"voteType\":\"LIKE\"}"))
+            .andExpect(status().isOk());
+        Double after = db.queryForObject("SELECT a.weight FROM user_tag_affinity a JOIN tags t ON t.id = a.tag_id "
+                + "WHERE a.user_id = ? AND t.slug = 'grafos'", Double.class, viewer);
+        assertThat(after).isEqualTo(0.0);
+    }
+
+    @Test void savingToLibraryFeedsTagAffinityAndUnsavingRemovesIt() throws Exception {
+        long id = create("author", "FEED", "Resumen de grafos", "grafos");
+        String affinity = "SELECT a.weight FROM user_tag_affinity a JOIN tags t ON t.id = a.tag_id WHERE a.user_id = ? AND t.slug = 'grafos'";
+
+        mvc.perform(post("/library/posts/{id}", id).with(login("feed-viewer")).with(csrf()))
+            .andExpect(status().isOk());
+        assertThat(db.queryForObject(affinity, Double.class, viewer)).isEqualTo(3.5);
+
+        mvc.perform(org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete("/library/posts/{id}", id)
+                .with(login("feed-viewer")).with(csrf()))
+            .andExpect(status().isNoContent());
+        assertThat(db.queryForObject(affinity, Double.class, viewer)).isEqualTo(0.0);
+    }
+
+    @Test void feedPrioritizesFollowedSubjectsAndExplainsWhy() throws Exception {
+        create("author", "FEED-OTRA", "Estequiometría");
+        long followed = create("author", "FEED", "Dijkstra con heap");
+        db.update("INSERT INTO followed_subjects (user_id, subject_code) VALUES (?, 'FEED')", viewer);
+
+        JsonNode first = feed("feed-viewer").at("/items/0");
+        assertThat(first.at("/post/id").asLong()).isEqualTo(followed);
+        assertThat(first.at("/reason_kind").asText()).isEqualTo("SUBJECT");
+        assertThat(first.at("/recommendation_reason").asText()).isEqualTo("Porque seguís Algoritmos");
+    }
+
+    @Test void feedUsesTagAffinityAcrossSubjects() throws Exception {
+        create("author", "FEED-OTRA", "Sin relación", "titulacion");
+        long related = create("author", "FEED-OTRA", "Otra duda de valgrind", "valgrind");
+        db.update("INSERT INTO tags (slug, display_name) VALUES ('valgrind', 'Valgrind') ON CONFLICT DO NOTHING");
+        db.update("INSERT INTO user_tag_affinity (user_id, tag_id, weight) SELECT ?, id, 20 FROM tags WHERE slug = 'valgrind'", viewer);
+
+        java.util.List<JsonNode> items = ownItems(feed("feed-viewer"));
+        assertThat(items.get(0).at("/post/id").asLong()).isEqualTo(related);
+        assertThat(items.get(0).at("/recommendation_reason").asText()).isEqualTo("Por tu interés en #valgrind");
+    }
+
+    @Test void feedExcludesOwnPostsAndPenalizesSeenOnes() throws Exception {
+        create("viewer", "FEED", "Mi propia consulta");
+        long seen = create("author", "FEED", "Ya la leí");
+        long fresh = create("author", "FEED", "Nueva");
+
+        mvc.perform(get("/forums/posts/{id}", seen).with(login("feed-viewer"))).andExpect(status().isOk());
+
+        java.util.List<JsonNode> items = ownItems(feed("feed-viewer"));
+        assertThat(items).hasSize(2);
+        assertThat(items.get(0).at("/post/id").asLong()).isEqualTo(fresh);
+        assertThat(items.get(1).at("/post/id").asLong()).isEqualTo(seen);
+    }
+
+    private JsonNode feed(String googleId) throws Exception {
+        String body = mvc.perform(get("/forums/feed").param("size", "30").with(login(googleId)))
+            .andExpect(status().isOk())
+            .andReturn().getResponse().getContentAsString();
+        return json.readTree(body);
+    }
+
+    private long create(String who, String subject, String title, String... tags) throws Exception {
+        StringBuilder tagJson = new StringBuilder("[");
+        for (int i = 0; i < tags.length; i++) {
+            tagJson.append(i > 0 ? "," : "").append('"').append(tags[i]).append('"');
+        }
+        tagJson.append(']');
+        String body = mvc.perform(post("/forums/posts").with(login("feed-" + who)).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"subject_code\":\"" + subject + "\",\"title\":\"" + title + "\",\"body\":\"Cuerpo\",\"tags\":" + tagJson + "}"))
+            .andExpect(status().isCreated())
+            .andReturn().getResponse().getContentAsString();
+        return json.readTree(body).get("id").asLong();
+    }
+
+    private RequestPostProcessor login(String googleId) {
+        return oidcLogin().idToken(token -> token.subject(googleId));
+    }
+
+    /** Igual que User.register: todo usuario real tiene su fila en personal_data (el mapeo JPA la exige). */
+    private long user(String googleId) {
+        long id = db.queryForObject("INSERT INTO users (google_id, onboarding_completed) VALUES (?, true) RETURNING id", Long.class, googleId);
+        db.update("INSERT INTO personal_data (user_id, institutional_email, first_name, last_name) VALUES (?, ?, 'Test', ?)",
+                id, googleId + "@fi.uba.ar", googleId);
+        return id;
+    }
+
+    /** La base de test trae los seeds de V8/V9: las aserciones de ranking miran solo las materias de este test. */
+    private static java.util.List<JsonNode> ownItems(JsonNode feed) {
+        java.util.List<JsonNode> items = new java.util.ArrayList<>();
+        feed.get("items").forEach(item -> {
+            String code = item.at("/post/subject/code").asText();
+            if (code.equals("FEED") || code.equals("FEED-OTRA")) items.add(item);
+        });
+        return items;
+    }
+}

@@ -1,8 +1,8 @@
 import { Outlet, useLocation } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar';
-import HomeIcon from '../components/HomeIcon';
 import LogoutButton from '../components/LogoutButton';
 import HeaderNotificationsMenu from '../components/HeaderNotificationsMenu';
+import AssistantWidget from '../components/assistant/AssistantWidget';
 import '../styles/app-layout.css';
 
 /** Marco de las pantallas internas. Login y registro conservan OnboardingLayout. */
@@ -15,7 +15,13 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
     : pathname === '/conexiones' ? 'Conexiones'
     : pathname === '/planificador' ? 'Planificador'
     : pathname === '/agenda' ? 'Agenda'
-    : pathname === '/foros' ? 'Foros'
+    : pathname.startsWith('/foros') ? 'Foros'
+    : pathname === '/actividad' ? 'Mi actividad'
+    : pathname === '/biblioteca' ? 'Mi biblioteca'
+    : pathname.startsWith('/notificaciones') ? 'Notificaciones'
+    : pathname.startsWith('/perfil') ? 'Perfil'
+    : pathname.startsWith('/conexiones/chat') ? 'Mensajes'
+    : pathname === '/situacion-academica' ? 'Situación académica'
     : title;
 
   return (
@@ -28,9 +34,6 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
             <span>FIUBA Connect</span><span aria-hidden="true">/</span><strong>{pageTitle}</strong>
           </nav>
           <div className="app-topbar__actions">
-            <button className="app-search" type="button" disabled aria-label="Buscar (próximamente)" title="Próximamente">
-              <HomeIcon name="search" size={16} /><span>Buscar</span><small>Pronto</small>
-            </button>
             <span className="app-year">{new Date().getFullYear()}</span>
             <HeaderNotificationsMenu />
             <LogoutButton className="app-logout" />
@@ -40,9 +43,7 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
           <Outlet />
         </main>
       </div>
-      <button className="app-assistant" type="button" disabled aria-label="Asistente (próximamente)" title="Próximamente">
-        <HomeIcon name="sparkle" size={23} />
-      </button>
+      <AssistantWidget />
     </div>
   );
 }

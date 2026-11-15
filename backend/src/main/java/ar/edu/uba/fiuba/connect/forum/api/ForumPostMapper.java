@@ -42,6 +42,6 @@ public final class ForumPostMapper {
             int likesCount = rs.getInt("likes_count");
             int dislikesCount = rs.getInt("dislikes_count");
             String voteByMe = rs.getString("vote_by_me");
-            return new PostSummaryDto(id, typeVal, title, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, rs.getBoolean("outdated"));
+            return new PostSummaryDto(id, typeVal, title, excerpt, author, createdAt, sub, profDto, topicDto, materialKind, commentsCount, likesCount, dislikesCount, voteByMe, rs.getBoolean("outdated"), List.of());
     }
 }

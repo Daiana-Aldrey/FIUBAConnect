@@ -411,11 +411,11 @@ class ForumSearchIntegrationTest {
             .andExpect(jsonPath("$.items[0].id").value(material))
             .andExpect(jsonPath("$.items[0].outdated").value(true));
 
-        mvc.perform(get("/forums/posts/{id}/related", question).with(login()))
+        mvc.perform(get("/forums/posts/{id}/suggestions", question).with(login()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.length()").value(1))
-            .andExpect(jsonPath("$[0].id").value(material))
-            .andExpect(jsonPath("$[0].outdated").value(true));
+            .andExpect(jsonPath("$.materials.length()").value(1))
+            .andExpect(jsonPath("$.materials[0].id").value(material))
+            .andExpect(jsonPath("$.materials[0].outdated").value(true));
     }
 
     private RequestPostProcessor login() {
@@ -445,6 +445,7 @@ class ForumSearchIntegrationTest {
     }
 
     private void vote(long post, long voter, String vote) {
-        db.update("INSERT INTO material_ratings (post_id, user_id, vote_type) VALUES (?, ?, ?)", post, voter, vote);
+        db.update("INSERT INTO content_ratings (content_type, content_id, user_id, vote_type) "
+            + "SELECT CASE WHEN type = 'MATERIAL' THEN 'POST_MATERIAL' ELSE 'POST_QUESTION' END, id, ?, ? FROM posts WHERE id = ?", voter, vote, post);
     }
 }

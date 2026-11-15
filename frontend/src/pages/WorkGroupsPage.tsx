@@ -57,7 +57,7 @@ export default function WorkGroupsPage() {
   }
   const filtersLocked = busy || publishing;
   return <section className="connections-page wg-page">
-    <Link to="/conexiones" className="connections-back"><HomeIcon name="chevron-left" size={16} />Conexiones</Link>
+    <Link to="/vida-universitaria" className="connections-back"><HomeIcon name="chevron-left" size={16} />Vida universitaria</Link>
     <header className="wg-heading"><div><h1>Grupos de trabajo</h1>
       <p className="connections-intro">Encontrá un grupo para tu cursada o publicá tu propuesta.</p></div>
       <PublishAction disabled={busy} onClick={() => { clearFeedback(); setPublishing(true); }}>Publicar un grupo</PublishAction>

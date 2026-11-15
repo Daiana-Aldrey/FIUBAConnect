@@ -38,7 +38,7 @@ export default function ExchangePage({ gateway }: { gateway?: ExchangeGateway })
     detailRef.current?.focus();
   }
   return <div className="exchange-page">
-    <Link className="connections-back" to="/conexiones"><HomeIcon name="chevron-left" size={16} />Conexiones</Link>
+    <Link className="connections-back" to="/vida-universitaria"><HomeIcon name="chevron-left" size={16} />Vida universitaria</Link>
     <header className="exchange-heading"><p className="exchange-eyebrow">Intercambio 1x1</p><h1>Cambio de comisión</h1><p>Encontrá a alguien que busque el cambio inverso al tuyo.</p></header>
     {phase === 'unavailable' && <p className="exchange-availability">La publicación de solicitudes todavía no está disponible. Las materias y comisiones aparecerán acá cuando se habilite.</p>}
     {phase === 'loading' && <p role="status" className="exchange-availability">Cargando materias y solicitudes…</p>}

@@ -67,9 +67,11 @@ export default function App() {
           <Route path="/chat/:conversationId" element={<ChatPage />} />
           <Route path="/mensajes" element={<Navigate to="/conexiones/chat" replace />} />
           <Route path="/mensajes/:conversationId" element={<ChatPage />} />
-          <Route path="/conexiones/grupos-de-trabajo" element={<WorkGroupsPage />} />
+          <Route path="/conexiones/grupos-de-trabajo" element={<Navigate to="/vida-universitaria/grupos-de-trabajo" replace />} />
+          <Route path="/vida-universitaria/grupos-de-trabajo" element={<WorkGroupsPage />} />
           <Route path="/perfil/:userId" element={<PublicProfilePage />} />
-          <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
+          <Route path="/conexiones/cambio-comision" element={<Navigate to="/vida-universitaria/cambio-comision" replace />} />
+          <Route path="/vida-universitaria/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
           <Route path="/planificador" element={<Planificador />} />
           <Route path="/asistente" element={<Navigate to="/home" replace />} />
           <Route path="/foros" element={<ForosPage />} />

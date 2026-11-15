@@ -1,4 +1,5 @@
 import { readCsrfToken } from './csrf';
+import { ASSISTANT_CHAT_STORAGE_KEY } from '../types/assistant';
 /** Datos que devuelve GET /api/auth/me cuando hay sesión. */
 export interface CurrentUser {
   googleId: string;
@@ -56,6 +57,7 @@ export function clearUserLocalStorage(): void {
   try {
     localStorage.removeItem('user_avatar');
     localStorage.removeItem('user_avatar_type');
+    sessionStorage.removeItem(ASSISTANT_CHAT_STORAGE_KEY);
   } catch {
     // Ignorar errores si localStorage no está disponible
   }

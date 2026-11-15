@@ -96,3 +96,4 @@ export interface AssistantQueryResponse {
 export const MAX_HISTORY_MESSAGES = 6;
 export const MAX_HISTORY_MESSAGE_LENGTH = 12000;
 export const MAX_QUERY_LENGTH = 500;
+export const ASSISTANT_CHAT_STORAGE_KEY = 'fiuba-connect.assistant.chat.v1';

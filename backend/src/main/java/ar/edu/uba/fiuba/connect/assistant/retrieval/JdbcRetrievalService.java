@@ -972,7 +972,7 @@ public class JdbcRetrievalService implements RetrievalService {
         snippet.append("Materias habilitadas para cursar: ").append(eligibleCount).append(".");
 
         return List.of(new CandidateDocument(
-                String.valueOf(context.userId() != null ? context.userId() : 1L),
+                String.valueOf(context.userId() != null ? context.userId() : 0L),
                 SourceType.RESOURCE,
                 ResourceKind.ACADEMIC_STATUS,
                 title.toString(),

@@ -16,6 +16,7 @@ export default function AssistantWidget() {
   const fabRef = useRef<HTMLButtonElement>(null);
   const trashBtnRef = useRef<HTMLButtonElement>(null);
   const cancelClearBtnRef = useRef<HTMLButtonElement>(null);
+  const confirmClearBtnRef = useRef<HTMLButtonElement>(null);
   const scrollContainerRef = useRef<HTMLDivElement>(null);
   const { pathname, search } = useLocation();
   const routeKey = `${pathname}${search}`;
@@ -49,6 +50,14 @@ export default function AssistantWidget() {
       ? requestAnimationFrame(() => cancelClearBtnRef.current?.focus())
       : undefined;
     const onKeyDown = (event: KeyboardEvent) => {
+      if (showConfirmClear && event.key === 'Tab') {
+        event.preventDefault();
+        const next = document.activeElement === cancelClearBtnRef.current
+          ? confirmClearBtnRef.current
+          : cancelClearBtnRef.current;
+        next?.focus();
+        return;
+      }
       if (event.key !== 'Escape') return;
       if (showConfirmClear) {
         setShowConfirmClear(false);
@@ -235,6 +244,7 @@ export default function AssistantWidget() {
                 Cancelar
               </button>
               <button
+                ref={confirmClearBtnRef}
                 type="button"
                 className="assistant-modal-confirm-btn"
                 onClick={confirmClearChat}

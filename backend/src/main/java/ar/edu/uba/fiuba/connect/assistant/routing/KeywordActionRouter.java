@@ -1,5 +1,6 @@
 package ar.edu.uba.fiuba.connect.assistant.routing;
 
+import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.AcademicContext;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.AssistantSource;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatMessage;
@@ -375,7 +376,7 @@ public class KeywordActionRouter implements ActionRouter {
         if (jdbc == null) return trimmed;
         try {
             List<String> mapped = jdbc.queryForList(
-                    "SELECT forum_subject_code FROM forum_subject_codes WHERE academic_code = ? ORDER BY forum_subject_code LIMIT 1",
+                    "SELECT forum_subject_code FROM forum_subject_codes WHERE code = ? ORDER BY forum_subject_code LIMIT 1",
                     String.class, trimmed);
             if (!mapped.isEmpty() && !isBlank(mapped.get(0))) {
                 return mapped.get(0).trim();
@@ -392,7 +393,11 @@ public class KeywordActionRouter implements ActionRouter {
         for (int i = history.size() - 1; i >= 0 && out.size() < HISTORY_USER_MESSAGES; i--) {
             ChatMessage message = history.get(i);
             if (message != null && message.role() == ChatRole.USER && !isBlank(message.content())) {
-                out.add(normalize(message.content()));
+                String content = message.content().trim();
+                if (content.length() > AssistantDtos.MAX_QUERY_LENGTH) {
+                    content = content.substring(0, AssistantDtos.MAX_QUERY_LENGTH);
+                }
+                out.add(normalize(content));
             }
         }
         return out;

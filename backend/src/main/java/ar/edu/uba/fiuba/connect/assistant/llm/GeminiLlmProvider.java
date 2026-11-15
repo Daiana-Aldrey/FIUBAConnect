@@ -92,7 +92,8 @@ public class GeminiLlmProvider implements LlmProvider {
             );
 
             Map<String, Object> response = restClient.post()
-                    .uri(BASE_URL + "/{model}:generateContent?key={key}", model, apiKey)
+                    .uri(BASE_URL + "/{model}:generateContent", model)
+                    .header("x-goog-api-key", apiKey)
                     .contentType(MediaType.APPLICATION_JSON)
                     .body(body)
                     .retrieve()

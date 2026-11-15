@@ -62,7 +62,13 @@ export function SourceList({ sources }: { sources: AssistantSource[] }) {
     <section className="assistant-sources" aria-label="Fuentes en FIUBA Connect">
       <h3 className="assistant-sources__title">Fuentes en FIUBA Connect</h3>
       <ol className="assistant-sources__list">
-        {sources.map((source, i) => <SourceCard key={source.id || i} source={source} index={i + 1} />)}
+        {sources.map((source, i) => (
+          <SourceCard
+            key={`${source.type}-${source.resourceKind ?? 'NONE'}-${source.id || 'idx'}-${i}`}
+            source={source}
+            index={i + 1}
+          />
+        ))}
       </ol>
     </section>
   );

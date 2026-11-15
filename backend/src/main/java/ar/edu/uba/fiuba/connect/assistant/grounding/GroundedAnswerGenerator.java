@@ -50,7 +50,10 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
             if (history != null) {
                 for (ChatMessage msg : history) {
                     if (msg != null && msg.role() != null && msg.content() != null && !msg.content().isBlank()) {
-                        conversation.add(msg);
+                        String sanitizedContent = AssistantPrompts.stripPromptTags(msg.content());
+                        if (!sanitizedContent.isBlank()) {
+                            conversation.add(new ChatMessage(msg.role(), sanitizedContent));
+                        }
                     }
                 }
             }

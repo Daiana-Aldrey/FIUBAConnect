@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AssistantApiError, queryAssistant } from '../../api/assistant';
 import {
+  ASSISTANT_CHAT_STORAGE_KEY,
   MAX_HISTORY_MESSAGES,
   MAX_QUERY_LENGTH,
   type AssistantQueryResponse,
@@ -24,11 +25,9 @@ export interface AssistantChatMessage {
 
 export type ChatEntry = UserChatMessage | AssistantChatMessage;
 
-const STORAGE_KEY = 'fiuba-connect.assistant.chat.v1';
-
 function loadStored(): ChatEntry[] {
   try {
-    const raw = sessionStorage.getItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(ASSISTANT_CHAT_STORAGE_KEY);
     const parsed: unknown = raw ? JSON.parse(raw) : [];
     return Array.isArray(parsed) ? (parsed as ChatEntry[]) : [];
   } catch {
@@ -50,9 +49,9 @@ export function useAssistantChat() {
   useEffect(() => {
     try {
       if (messages.length === 0) {
-        sessionStorage.removeItem(STORAGE_KEY);
+        sessionStorage.removeItem(ASSISTANT_CHAT_STORAGE_KEY);
       } else {
-        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+        sessionStorage.setItem(ASSISTANT_CHAT_STORAGE_KEY, JSON.stringify(messages));
       }
     } catch {
       /* sessionStorage lleno o bloqueado: el chat sigue funcionando en memoria */
@@ -117,8 +116,8 @@ export function useAssistantChat() {
     setPending(false);
     setMessages([]);
     try {
-      sessionStorage.removeItem(STORAGE_KEY);
-      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(ASSISTANT_CHAT_STORAGE_KEY);
+      localStorage.removeItem(ASSISTANT_CHAT_STORAGE_KEY);
     } catch {
       /* ignorar si el almacenamiento está bloqueado */
     }

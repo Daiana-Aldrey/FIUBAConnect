@@ -9,6 +9,7 @@ const sections: { label: string; icon: HomeIconName; to?: string }[] = [
   { label: 'Mensajes', icon: 'message', to: '/conexiones/chat' },
   { label: 'Notificaciones', icon: 'bell', to: '/notificaciones' },
   { label: 'Mi actividad', icon: 'clock', to: '/actividad' },
+  { label: 'Mi biblioteca', icon: 'bookmark', to: '/biblioteca' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
   { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria' },
 ];

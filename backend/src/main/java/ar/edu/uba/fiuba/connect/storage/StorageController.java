@@ -39,6 +39,11 @@ public class StorageController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Ruta de archivo no especificada");
         }
 
+        // Los archivos de la biblioteca son privados y se sirven por /library/items/{id}/file
+        if (key.replaceFirst("^/+", "").startsWith("library/") || key.contains("..")) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El archivo solicitado no existe");
+        }
+
         try {
             HeadObjectResponse metadata = storageService.getObjectMetadata(key);
             ResponseInputStream<GetObjectResponse> s3Stream = storageService.getObject(key);

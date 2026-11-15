@@ -16,6 +16,7 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
     : pathname === '/planificador' ? 'Planificador'
     : pathname === '/agenda' ? 'Agenda'
     : pathname === '/foros' ? 'Foros'
+    : pathname === '/biblioteca' ? 'Mi biblioteca'
     : title;
 
   return (

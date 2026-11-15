@@ -5,6 +5,7 @@ import HomeIcon from '../components/HomeIcon';
 import RatingButtons from '../components/forum/RatingButtons';
 import ReportContent, { type ReportTarget } from '../components/forum/ReportContent';
 import RelatedSuggestions from '../components/forum/RelatedSuggestions';
+import SaveToLibraryButton from '../components/library/SaveToLibraryButton';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
 import '../styles/planificador.css';
@@ -333,6 +334,7 @@ export default function PostDetailPage() {
 
             <footer className="foros-thread-actions">
               {reportPostButton}
+              <SaveToLibraryButton postId={post.id} />
               {post.can_mark_outdated && (
                 <button
                   type="button"
@@ -522,6 +524,7 @@ export default function PostDetailPage() {
 
         <div className="foros-reader-topbar__right">
           {reportPostButton}
+          <SaveToLibraryButton postId={post.id} />
           {activeFile && (
             <a
               href={activeFileUrl}

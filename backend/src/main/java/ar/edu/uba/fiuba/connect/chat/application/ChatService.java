@@ -34,6 +34,7 @@ import java.util.Optional;
 public class ChatService {
 
     public static final int MAX_MESSAGE_LENGTH = 2000;
+    public static final String DIRECT_CONTEXT_LABEL = "CONEXIÓN DIRECTA";
 
     private final ConversationRepository conversationRepository;
     private final MessageRepository messageRepository;
@@ -66,22 +67,21 @@ public class ChatService {
 
     public List<ChatDtos.ConversationSummaryDto> getConversations(String userGoogleId) {
         User currentUser = requireActiveUser(userGoogleId);
-        List<Conversation> conversations = conversationRepository.findByUser(currentUser);
-        if (conversations.isEmpty()) {
-            ensureDemoConversations(currentUser);
-            conversations = conversationRepository.findByUser(currentUser);
-        }
-        return conversations.stream()
+        return conversationRepository.findByUser(currentUser).stream()
                 .map(conv -> toSummaryDto(conv, currentUser))
                 .toList();
     }
 
-    public ChatDtos.ConversationSummaryDto getOrCreateConversation(
-            String userGoogleId,
-            Long targetUserId,
-            String contextLabel
-    ) {
+    /**
+     * Devuelve la conversación 1 a 1 entre el usuario actual y el destino.
+     * Si no existe, la crea, pero sólo si ambos están conectados y no hay bloqueos.
+     * El origen del chat se deriva de los datos (intercambio 1x1, grupo de trabajo) y no de un label enviado por el cliente.
+     */
+    public ChatDtos.ConversationSummaryDto getOrCreateConversation(String userGoogleId, Long targetUserId) {
         User currentUser = requireActiveUser(userGoogleId);
+        if (targetUserId == null) {
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Falta el usuario destino");
+        }
         if (currentUser.getId().equals(targetUserId)) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "No puedes iniciar una conversación contigo mismo");
         }
@@ -94,24 +94,17 @@ public class ChatService {
             return toSummaryDto(existing.get(), currentUser);
         }
 
-        // Si no existe, validar conexión activa obligatoria
+        // Crear sólo si hay conexión activa entre ambos
         validateActiveConnection(currentUser, targetUser);
 
-        String effectiveContextLabel = (contextLabel != null && !contextLabel.isBlank())
-                ? contextLabel.trim()
-                : "MATCH 1X1";
+        // Insert idempotente: si otra request creó la conversación en el medio, no falla la transacción.
+        long userAId = Math.min(currentUser.getId(), targetUser.getId());
+        long userBId = Math.max(currentUser.getId(), targetUser.getId());
+        conversationRepository.insertIfAbsent(userAId, userBId, DIRECT_CONTEXT_LABEL);
 
-        Conversation newConv = Conversation.between(currentUser, targetUser, effectiveContextLabel);
-        try {
-            newConv = conversationRepository.saveAndFlush(newConv);
-        } catch (org.springframework.dao.DataIntegrityViolationException e) {
-            existing = conversationRepository.findConversationBetween(currentUser, targetUser);
-            if (existing.isPresent()) {
-                return toSummaryDto(existing.get(), currentUser);
-            }
-            throw e;
-        }
-        return toSummaryDto(newConv, currentUser);
+        Conversation conv = conversationRepository.findConversationBetween(currentUser, targetUser)
+                .orElseThrow(() -> new IllegalStateException("La conversación no quedó persistida entre los usuarios " + userAId + " y " + userBId));
+        return toSummaryDto(conv, currentUser);
     }
 
     @Transactional(readOnly = true)
@@ -280,8 +273,7 @@ public class ChatService {
         User other = conv.getOtherUser(currentUser);
         boolean active = isConnectionActive(currentUser, other);
 
-        ConnectionOrigin origin = resolveConnectionOrigin(currentUser, other, conv.getContextLabel());
-        ChatDtos.OtherUserDto otherDto = buildOtherUserDto(other, origin.subtitleDetail());
+        ChatDtos.OtherUserDto otherDto = buildOtherUserDto(other);
 
         ChatDtos.LastMessageDto lastMsgDto = null;
         if (conv.getLastMessageText() != null) {
@@ -294,92 +286,17 @@ public class ChatService {
 
         int unreadCount = messageRepository.countUnreadInConversation(conv.getId(), currentUser.getId());
 
-        String badge;
-        if (active) {
-            badge = "CONEXIÓN ACTIVA - " + origin.badgeLabel();
-        } else {
-            badge = "CONEXIÓN INACTIVA";
-        }
-
         return new ChatDtos.ConversationSummaryDto(
                 conv.getId(),
                 otherDto,
                 lastMsgDto,
                 unreadCount,
                 active ? "ACTIVE" : "INACTIVE",
-                badge,
                 active
         );
     }
 
-    private record ConnectionOrigin(String badgeLabel, String subtitleDetail) {}
-
-    private ConnectionOrigin resolveConnectionOrigin(User userA, User userB, String storedLabel) {
-        if (userA == null || userB == null) {
-            return new ConnectionOrigin("DIRECTA", "Conexión directa");
-        }
-
-        try {
-            // 1. Verificar si existe un match de intercambio de comisión (Match 1x1)
-            String matchSql = """
-                SELECT COALESCE(s.name, 'Materia')
-                FROM exchange_matches em
-                JOIN exchange_requests ra ON em.request_a_id = ra.id
-                JOIN exchange_requests rb ON em.request_b_id = rb.id
-                JOIN academic_subjects s ON ra.subject_id = s.id
-                WHERE (ra.user_id = ? AND rb.user_id = ?)
-                   OR (ra.user_id = ? AND rb.user_id = ?)
-                LIMIT 1
-                """;
-            List<String> matchSubjects = jdbcTemplate.queryForList(
-                    matchSql,
-                    String.class,
-                    userA.getId(), userB.getId(), userB.getId(), userA.getId()
-            );
-            if (!matchSubjects.isEmpty()) {
-                String subject = matchSubjects.get(0);
-                return new ConnectionOrigin("MATCH 1X1", "Match 1x1 en " + subject);
-            }
-
-            // 2. Verificar si pertenecen al mismo grupo de trabajo aceptado
-            String groupSql = """
-                SELECT 1
-                FROM work_groups wg
-                JOIN work_group_join_requests jr ON jr.group_id = wg.id
-                WHERE jr.status = 'ACCEPTED'
-                  AND ((wg.owner_id = ? AND jr.applicant_id = ?)
-                    OR (wg.owner_id = ? AND jr.applicant_id = ?))
-                LIMIT 1
-                """;
-            List<Integer> groups = jdbcTemplate.queryForList(
-                    groupSql,
-                    Integer.class,
-                    userA.getId(), userB.getId(), userB.getId(), userA.getId()
-            );
-            if (!groups.isEmpty()) {
-                return new ConnectionOrigin("GRUPO TP", "Grupo de Trabajo");
-            }
-        } catch (Exception ignored) {
-            // Fallback si la consulta falla o en tests unitarios
-        }
-
-        // 3. Si tiene etiqueta almacenada explícita en la conversación
-        if (storedLabel != null && !storedLabel.isBlank()) {
-            String clean = storedLabel.trim().toUpperCase();
-            if (clean.contains("MATCH")) {
-                return new ConnectionOrigin("MATCH 1X1", storedLabel);
-            }
-            if (clean.contains("GRUPO")) {
-                return new ConnectionOrigin("GRUPO TP", storedLabel);
-            }
-            return new ConnectionOrigin(storedLabel, storedLabel);
-        }
-
-        // 4. Default: Conexión directa
-        return new ConnectionOrigin("DIRECTA", "Conexión directa");
-    }
-
-    private ChatDtos.OtherUserDto buildOtherUserDto(User user, String contextLabel) {
+    private ChatDtos.OtherUserDto buildOtherUserDto(User user) {
         Optional<PersonalData> pdOpt = personalDataRepository.findByUserId(user.getId());
         String name = "Estudiante";
         String avatar = null;
@@ -407,20 +324,12 @@ public class ChatService {
             }
         }
 
-        String subtitle = careerName;
-        if (contextLabel != null && !contextLabel.isBlank()) {
-            subtitle = subtitle.isEmpty()
-                    ? "Conectados por " + contextLabel
-                    : subtitle + " · Conectados por " + contextLabel;
-        }
-
         return new ChatDtos.OtherUserDto(
                 user.getId(),
                 name,
                 avatar,
                 careerCode,
-                careerName,
-                subtitle
+                careerName
         );
     }
 
@@ -450,162 +359,5 @@ public class ChatService {
                 isMine,
                 deliveryStatus
         );
-    }
-
-    private void ensureDemoConversations(User currentUser) {
-        try {
-            long nicolasId = getOrCreateDemoUser("seed-chat-nicolas", "Nicolás", "F.", "036", "Ingeniería en Informática");
-            long martinaId = getOrCreateDemoUser("seed-chat-martina", "Martina", "G.", "036", "Ingeniería en Informática");
-            long lautaroId = getOrCreateDemoUser("seed-chat-lautaro", "Lautaro", "R.", "035", "Ingeniería Electrónica");
-
-            long myId = currentUser.getId();
-
-            ensureConnection(myId, nicolasId);
-            ensureConnection(myId, martinaId);
-            removeConnection(myId, lautaroId);
-
-            long convNicolas = getOrCreateConversationRow(myId, nicolasId, "MATCH 1X1", "¡Genial! Entonces presentamos el formulario de permuta hoy.");
-            long convMartina = getOrCreateConversationRow(myId, martinaId, "GRUPO TP", "Subí el diagrama de clases al repo del TP Grupal.");
-            long convLautaro = getOrCreateConversationRow(myId, lautaroId, "CONEXIÓN INACTIVA", "Historial conservado en modo solo lectura.");
-
-            seedNicolasMessages(convNicolas, myId, nicolasId);
-            seedSingleMessageIfEmpty(convMartina, martinaId, "Subí el diagrama de clases al repo del TP Grupal.");
-            seedSingleMessageIfEmpty(convLautaro, lautaroId, "Historial conservado en modo solo lectura.");
-        } catch (Exception ignored) {
-            // Continuar sin interrumpir el flujo si la base es de solo lectura o en mock tests
-        }
-    }
-
-    private long getOrCreateDemoUser(String googleId, String firstName, String lastName, String careerCode, String bio) {
-        Long userId = jdbcTemplate.query(
-                "SELECT id FROM users WHERE google_id = ?",
-                (rs, rowNum) -> rs.getLong("id"),
-                googleId
-        ).stream().findFirst().orElse(null);
-
-        if (userId == null) {
-            userId = jdbcTemplate.queryForObject(
-                    "INSERT INTO users (google_id, onboarding_completed, account_status) VALUES (?, TRUE, 'ACTIVE') RETURNING id",
-                    Long.class,
-                    googleId
-            );
-        }
-
-        jdbcTemplate.update("""
-                INSERT INTO personal_data (user_id, institutional_email, first_name, last_name, career_code, bio)
-                VALUES (?, ?, ?, ?, ?, ?)
-                ON CONFLICT (user_id) DO UPDATE SET
-                    first_name = EXCLUDED.first_name,
-                    last_name = EXCLUDED.last_name,
-                    career_code = EXCLUDED.career_code
-                """,
-                userId,
-                googleId + "@fi.uba.ar",
-                firstName,
-                lastName,
-                careerCode,
-                bio
-        );
-
-        return userId;
-    }
-
-    private void ensureConnection(long user1, long user2) {
-        long a = Math.min(user1, user2);
-        long b = Math.max(user1, user2);
-        jdbcTemplate.update("""
-                INSERT INTO user_connections (user_a_id, user_b_id)
-                VALUES (?, ?)
-                ON CONFLICT DO NOTHING
-                """, a, b);
-    }
-
-    private void removeConnection(long user1, long user2) {
-        long a = Math.min(user1, user2);
-        long b = Math.max(user1, user2);
-        jdbcTemplate.update("DELETE FROM user_connections WHERE user_a_id = ? AND user_b_id = ?", a, b);
-    }
-
-    private long getOrCreateConversationRow(long user1, long user2, String contextLabel, String lastMsg) {
-        long a = Math.min(user1, user2);
-        long b = Math.max(user1, user2);
-        Long id = jdbcTemplate.query(
-                "SELECT id FROM conversations WHERE user_a_id = ? AND user_b_id = ?",
-                (rs, rowNum) -> rs.getLong("id"),
-                a, b
-        ).stream().findFirst().orElse(null);
-
-        if (id == null) {
-            id = jdbcTemplate.queryForObject("""
-                    INSERT INTO conversations (user_a_id, user_b_id, context_label, last_message_text, last_message_at)
-                    VALUES (?, ?, ?, ?, now())
-                    RETURNING id
-                    """, Long.class, a, b, contextLabel, lastMsg);
-        } else {
-            jdbcTemplate.update("""
-                    UPDATE conversations
-                    SET context_label = ?, last_message_text = ?, last_message_at = now()
-                    WHERE id = ?
-                    """, contextLabel, lastMsg, id);
-        }
-        return id;
-    }
-
-    private void seedNicolasMessages(long convId, long myUserId, long nicolasId) {
-        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id = ?", Integer.class, convId);
-        if (count != null && count > 0) {
-            return;
-        }
-
-        OffsetDateTime t1 = OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(30);
-        OffsetDateTime t2 = OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(25);
-        OffsetDateTime t3 = OffsetDateTime.now(ZoneOffset.UTC).minusMinutes(10);
-
-        jdbcTemplate.update("""
-                INSERT INTO messages (conversation_id, sender_id, content, created_at, read_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                convId,
-                nicolasId,
-                "¡Hola Daiana! Vi que aceptaste el match 1x1 para Algoritmos II. Yo estoy en la Comisión Méndez (C3) y necesito pasar a Buchwald (C1) por superposición laboral.",
-                t1,
-                t2
-        );
-
-        jdbcTemplate.update("""
-                INSERT INTO messages (conversation_id, sender_id, content, created_at, read_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                convId,
-                myUserId,
-                "¡Hola Nicolás! Sí, a mí me queda perfecto el horario de la Comisión C3 de los martes y jueves. ¿Coordinamos para cargar la confirmación antes de las 18 hs?",
-                t2,
-                t3
-        );
-
-        jdbcTemplate.update("""
-                INSERT INTO messages (conversation_id, sender_id, content, created_at, read_at)
-                VALUES (?, ?, ?, ?, ?)
-                """,
-                convId,
-                nicolasId,
-                "¡Genial! Entonces presentamos el formulario de permuta hoy. Mi padrón es 109.432 por si te lo pide el sistema al confirmar.",
-                t3,
-                null
-        );
-    }
-
-    private void seedSingleMessageIfEmpty(long convId, long senderId, String text) {
-        Integer count = jdbcTemplate.queryForObject("SELECT COUNT(*) FROM messages WHERE conversation_id = ?", Integer.class, convId);
-        if (count == null || count == 0) {
-            jdbcTemplate.update("""
-                    INSERT INTO messages (conversation_id, sender_id, content, created_at, read_at)
-                    VALUES (?, ?, ?, now() - interval '1 day', now())
-                    """,
-                    convId,
-                    senderId,
-                    text
-            );
-        }
     }
 }

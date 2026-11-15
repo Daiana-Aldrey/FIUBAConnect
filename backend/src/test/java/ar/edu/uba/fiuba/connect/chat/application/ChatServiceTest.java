@@ -89,7 +89,7 @@ class ChatServiceTest {
         when(connectionRepository.existsConnectionBetween(currentUser, otherUser)).thenReturn(true);
         when(blockRepository.findBlockBetween(currentUser, otherUser)).thenReturn(Optional.empty());
 
-        ChatDtos.ConversationSummaryDto result = chatService.getOrCreateConversation("google-user-1", 2L, "MATCH 1X1");
+        ChatDtos.ConversationSummaryDto result = chatService.getOrCreateConversation("google-user-1", 2L);
 
         assertNotNull(result);
         assertEquals("ACTIVE", result.connectionStatus());
@@ -98,38 +98,70 @@ class ChatServiceTest {
     }
 
     @Test
-    @DisplayName("getOrCreateConversation: Si no existe pero están conectados, crea una nueva conversación")
+    @DisplayName("getOrCreateConversation: Si no existe pero están conectados, inserta el par ordenado y devuelve la conversación")
     void getOrCreateConversation_createsWhenConnected() {
-        when(conversationRepository.findConversationBetween(currentUser, otherUser)).thenReturn(Optional.empty());
+        Conversation created = Conversation.between(currentUser, otherUser, ChatService.DIRECT_CONTEXT_LABEL);
+        when(conversationRepository.findConversationBetween(currentUser, otherUser))
+                .thenReturn(Optional.empty())
+                .thenReturn(Optional.of(created));
         when(connectionRepository.existsConnectionBetween(currentUser, otherUser)).thenReturn(true);
         when(blockRepository.findBlockBetween(currentUser, otherUser)).thenReturn(Optional.empty());
+        when(conversationRepository.insertIfAbsent(1L, 2L, "CONEXIÓN DIRECTA")).thenReturn(1);
 
-        Conversation created = Conversation.between(currentUser, otherUser, "MATCH 1X1");
-        when(conversationRepository.saveAndFlush(any(Conversation.class))).thenReturn(created);
-
-        ChatDtos.ConversationSummaryDto result = chatService.getOrCreateConversation("google-user-1", 2L, "MATCH 1X1");
+        ChatDtos.ConversationSummaryDto result = chatService.getOrCreateConversation("google-user-1", 2L);
 
         assertNotNull(result);
         assertEquals("ACTIVE", result.connectionStatus());
         assertTrue(result.canReply());
-        verify(conversationRepository).saveAndFlush(any(Conversation.class));
+        verify(conversationRepository).insertIfAbsent(1L, 2L, "CONEXIÓN DIRECTA");
+        verify(conversationRepository, never()).save(any(Conversation.class));
     }
 
     @Test
-    @DisplayName("getOrCreateConversation: Maneja colisión concurrente (DataIntegrityViolationException) recuperando la existente")
+    @DisplayName("getOrCreateConversation: Si otra request creó el par en el medio, devuelve la existente sin fallar")
     void getOrCreateConversation_handlesConcurrentRaceCondition() {
+        Conversation existingFromOtherRequest = Conversation.between(currentUser, otherUser, ChatService.DIRECT_CONTEXT_LABEL);
         when(conversationRepository.findConversationBetween(currentUser, otherUser))
                 .thenReturn(Optional.empty()) // primer check
-                .thenReturn(Optional.of(Conversation.between(currentUser, otherUser, "MATCH 1X1"))); // check tras colisión
+                .thenReturn(Optional.of(existingFromOtherRequest)); // tras el insert idempotente
         when(connectionRepository.existsConnectionBetween(currentUser, otherUser)).thenReturn(true);
         when(blockRepository.findBlockBetween(currentUser, otherUser)).thenReturn(Optional.empty());
-        when(conversationRepository.saveAndFlush(any(Conversation.class)))
-                .thenThrow(new org.springframework.dao.DataIntegrityViolationException("Duplicado"));
+        when(conversationRepository.insertIfAbsent(1L, 2L, "CONEXIÓN DIRECTA")).thenReturn(0); // ya existía
 
-        ChatDtos.ConversationSummaryDto result = chatService.getOrCreateConversation("google-user-1", 2L, "MATCH 1X1");
+        ChatDtos.ConversationSummaryDto result = chatService.getOrCreateConversation("google-user-1", 2L);
 
         assertNotNull(result);
         assertEquals("ACTIVE", result.connectionStatus());
+        verify(conversationRepository, never()).save(any(Conversation.class));
+    }
+
+    @Test
+    @DisplayName("getOrCreateConversation: Destino inexistente responde 404 y no intenta crear nada")
+    void getOrCreateConversation_notFoundIfTargetMissing() {
+        when(userRepository.findById(99L)).thenReturn(Optional.empty());
+
+        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
+                chatService.getOrCreateConversation("google-user-1", 99L)
+        );
+
+        assertEquals(HttpStatus.NOT_FOUND, ex.getStatusCode());
+        verify(conversationRepository, never()).insertIfAbsent(anyLong(), anyLong(), anyString());
+    }
+
+    @Test
+    @DisplayName("Resumen de conversación: sólo expone estado de conexión y carrera, sin etiquetas de origen")
+    void getConversations_summaryHasNoConnectionLabels() {
+        Conversation legacyRow = Conversation.between(currentUser, otherUser, "MATCH 1X1");
+        when(conversationRepository.findByUser(currentUser)).thenReturn(List.of(legacyRow));
+        when(connectionRepository.existsConnectionBetween(currentUser, otherUser)).thenReturn(true);
+        when(blockRepository.findBlockBetween(currentUser, otherUser)).thenReturn(Optional.empty());
+
+        List<ChatDtos.ConversationSummaryDto> result = chatService.getConversations("google-user-1");
+
+        assertEquals(1, result.size());
+        assertEquals("ACTIVE", result.get(0).connectionStatus());
+        assertTrue(result.get(0).canReply());
+        assertEquals("", result.get(0).otherUser().careerName());
     }
 
     @Test
@@ -139,7 +171,7 @@ class ChatServiceTest {
         when(connectionRepository.existsConnectionBetween(currentUser, otherUser)).thenReturn(false);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
-                chatService.getOrCreateConversation("google-user-1", 2L, "MATCH 1X1")
+                chatService.getOrCreateConversation("google-user-1", 2L)
         );
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
@@ -153,7 +185,7 @@ class ChatServiceTest {
         when(blockRepository.findBlockBetween(currentUser, otherUser)).thenReturn(Optional.of(mock(UserBlock.class)));
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
-                chatService.getOrCreateConversation("google-user-1", 2L, "MATCH 1X1")
+                chatService.getOrCreateConversation("google-user-1", 2L)
         );
 
         assertEquals(HttpStatus.FORBIDDEN, ex.getStatusCode());
@@ -164,7 +196,7 @@ class ChatServiceTest {
     @DisplayName("getOrCreateConversation: Rechaza con 400 Bad Request si intenta chatear consigo mismo")
     void getOrCreateConversation_badRequestIfSelf() {
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
-                chatService.getOrCreateConversation("google-user-1", 1L, "MATCH 1X1")
+                chatService.getOrCreateConversation("google-user-1", 1L)
         );
 
         assertEquals(HttpStatus.BAD_REQUEST, ex.getStatusCode());

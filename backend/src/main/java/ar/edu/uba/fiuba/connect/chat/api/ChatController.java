@@ -44,11 +44,7 @@ public class ChatController {
             @AuthenticationPrincipal OidcUser user,
             @RequestBody ChatDtos.CreateConversationRequest request
     ) {
-        return chatService.getOrCreateConversation(
-                user.getSubject(),
-                request.targetUserId(),
-                request.contextLabel()
-        );
+        return chatService.getOrCreateConversation(user.getSubject(), request.targetUserId());
     }
 
     @GetMapping("/{id}")

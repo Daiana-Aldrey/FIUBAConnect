@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import HomeIcon from '../components/HomeIcon';
+import { http } from '../api/http';
+import { HomeIcon } from '../components/Icons';
 import SubjectSelect, { type SubjectOption } from '../components/SubjectSelect';
 import LibraryItemForm from '../components/library/LibraryItemForm';
 import LibraryKindIcon from '../components/library/LibraryKindIcon';
@@ -37,9 +38,8 @@ export default function LibraryPage() {
   const [toast, setToast] = useAutoDismiss<string>('', 2600);
 
   useEffect(() => {
-    fetch('/api/forums/subjects', { credentials: 'include' })
-      .then(res => (res.ok ? res.json() : []))
-      .then((list: { code: string; name: string }[]) =>
+    http.get<{ code: string; name: string }[]>('/api/forums/subjects')
+      .then(list =>
         setSubjects(list.map(s => ({ id: s.code, name: s.name, detail: s.code }))
           .sort((a, b) => a.name.localeCompare(b.name, 'es'))))
       .catch(() => setSubjects([]));

@@ -59,13 +59,20 @@ public class StorageController {
             // Sanitizar el nombre de archivo para evitar Header Injection (CRLF en el nombre)
             String safeFileName = fileName.replaceAll("[\\r\\n]+", "_");
 
-            return ResponseEntity.ok()
+            // Imágenes (siempre re-encodeadas a JPEG al subirlas) y PDFs (validados por magic bytes)
+            // se sirven inline para que el visor de la publicación pueda previsualizarlos.
+            // Todo lo demás se fuerza como descarga dentro de un sandbox.
+            boolean previewable = contentType.startsWith("image/jpeg") || contentType.equals("application/pdf");
+            ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(contentType))
                     .contentLength(metadata.contentLength())
-                    .header(HttpHeaders.CONTENT_DISPOSITION, "attachment; filename=\"" + safeFileName + "\"")
-                    .header("X-Content-Type-Options", "nosniff")
-                    .header("Content-Security-Policy", "default-src 'none'; sandbox")
-                    .body(resource);
+                    .header(HttpHeaders.CONTENT_DISPOSITION,
+                            (previewable ? "inline" : "attachment") + "; filename=\"" + safeFileName + "\"")
+                    .header("X-Content-Type-Options", "nosniff");
+            if (!previewable) {
+                response.header("Content-Security-Policy", "default-src 'none'; sandbox");
+            }
+            return response.body(resource);
 
         } catch (NoSuchKeyException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "El archivo solicitado no existe");

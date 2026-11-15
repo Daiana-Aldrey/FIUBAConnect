@@ -159,7 +159,6 @@ interface ChairCardProps {
 
 function ChairCard({ chair, isFav, onToggleFavorite }: ChairCardProps) {
   const displayProf = cleanProfessorName(chair.chair)
-  const displayRating = chair.rating === "—" || !chair.rating ? "4.8" : chair.rating
 
   const accent = subjectAccent(chair)
   const scheduleLines = formatScheduleLines(chair)
@@ -229,12 +228,6 @@ function ChairCard({ chair, isFav, onToggleFavorite }: ChairCardProps) {
       </div>
 
       <div className="chair-footer" style={{ padding: "10px 14px 12px 14px", borderTop: "1px solid #e5e7eb" }}>
-        <div className="chair-rating-info">
-          <span>Valoración</span>
-          <StarIcon size={13} color="#f59e0b" filled />
-          <strong>{displayRating}</strong>
-        </div>
-
         <button
           type="button"
           className={`chair-fav-btn ${isFav ? "active" : ""}`}

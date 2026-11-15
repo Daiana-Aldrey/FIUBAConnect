@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
-import HomeIcon from '../HomeIcon';
+import { HomeIcon } from '../Icons';
 import ConnectionActions from './ConnectionActions';
 import { campusLabels, shiftLabels } from './labels';
 import { connectionsApi, type ConnectionStatusDTO, type UserSearchPageDTO } from '../../api/connections';

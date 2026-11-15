@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import HomeIcon from '../../components/HomeIcon';
+import { HomeIcon } from '../../components/Icons';
 import { statusLabels, type ExchangeRequest } from './model';
 
 interface Props {

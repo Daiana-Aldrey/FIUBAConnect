@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import { renderWithForumLinks } from '../components/forum/forumLinks';
 import {
   chatApi,

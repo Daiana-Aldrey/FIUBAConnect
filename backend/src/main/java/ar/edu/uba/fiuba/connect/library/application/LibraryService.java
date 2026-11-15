@@ -1,5 +1,7 @@
 package ar.edu.uba.fiuba.connect.library.application;
 
+import ar.edu.uba.fiuba.connect.forum.application.ForumInteractionService;
+import ar.edu.uba.fiuba.connect.forum.application.ForumInteractionService.Interaction;
 import ar.edu.uba.fiuba.connect.forum.domain.MaterialKind;
 import ar.edu.uba.fiuba.connect.library.api.LibraryDtos.CreateItemRequest;
 import ar.edu.uba.fiuba.connect.library.api.LibraryDtos.LibraryItemDto;
@@ -45,21 +47,6 @@ public class LibraryService {
     static final int URL_MAX = 500;
     private static final int PAGE_SIZE_MAX = 60;
 
-    private static final Set<String> IMAGE_TYPES = Set.of("image/jpeg", "image/png", "image/webp");
-
-    /** El MIME se toma de la extensión, nunca del header que manda el cliente. */
-    private static final Map<String, String> DOCUMENT_TYPES = Map.of(
-            "pdf", "application/pdf",
-            "doc", "application/msword",
-            "docx", "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
-            "ppt", "application/vnd.ms-powerpoint",
-            "pptx", "application/vnd.openxmlformats-officedocument.presentationml.presentation",
-            "xls", "application/vnd.ms-excel",
-            "xlsx", "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            "txt", "text/plain",
-            "zip", "application/zip"
-    );
-
     private static final String SELECT_ITEM = """
             SELECT li.id, li.kind, li.origin, li.title, li.body, li.url, li.file_name, li.mime_type, li.size_bytes,
                    li.subject_code, fs.name AS subject_name, li.material_kind,
@@ -101,11 +88,14 @@ public class LibraryService {
     private final JdbcTemplate db;
     private final StorageService storage;
     private final ImageOptimizerService images;
+    private final ForumInteractionService interactions;
 
-    public LibraryService(JdbcTemplate db, StorageService storage, ImageOptimizerService images) {
+    public LibraryService(JdbcTemplate db, StorageService storage, ImageOptimizerService images,
+                          ForumInteractionService interactions) {
         this.db = db;
         this.storage = storage;
         this.images = images;
+        this.interactions = interactions;
     }
 
 
@@ -213,45 +203,29 @@ public class LibraryService {
             throw new LibraryValidationException("file", "Elegí un archivo para subir");
         }
         String originalName = file.getOriginalFilename() == null ? "archivo" : file.getOriginalFilename();
-        String extension = extensionOf(originalName);
-        String declaredType = file.getContentType() == null ? "" : file.getContentType().toLowerCase(Locale.ROOT);
 
         List<ValidationError> errors = new ArrayList<>();
         String finalTitle = validateTitle(title == null || title.isBlank() ? stripExtension(originalName) : title, errors);
         String finalBody = validateBody(body, false, errors);
         String subject = validateSubject(subjectCode, errors);
         String material = validateMaterialKind(materialKind, errors);
-
-        LibraryItemKind kind;
-        if (IMAGE_TYPES.contains(declaredType)) {
-            kind = LibraryItemKind.IMAGE;
-        } else if (DOCUMENT_TYPES.containsKey(extension)) {
-            kind = LibraryItemKind.DOCUMENT;
-        } else {
-            kind = null;
-            errors.add(new ValidationError("file", "Formato no permitido. Usá JPG, PNG, WEBP, PDF, Word, PowerPoint, Excel, TXT o ZIP"));
-        }
         if (!errors.isEmpty()) throw new LibraryValidationException(errors);
 
-        String key;
-        String mimeType;
-        long sizeBytes;
+        // Misma allowlist que los adjuntos del foro: las imágenes se decodifican y re-encodean a JPEG,
+        // los documentos se aceptan por extensión (PDF validado por magic bytes) y el MIME se deriva de ella.
+        ImageOptimizerService.ProcessedFile processed;
         try {
-            if (kind == LibraryItemKind.IMAGE) {
-                ImageOptimizerService.ProcessedFile processed = images.processPostFile(file);
-                key = "library/" + ownerId + "/" + UUID.randomUUID() + "." + processed.extension();
-                mimeType = processed.contentType();
-                sizeBytes = processed.sizeBytes();
-                storage.uploadFile(key, processed.inputStream(), sizeBytes, mimeType);
-            } else {
-                key = "library/" + ownerId + "/" + UUID.randomUUID() + "." + extension;
-                mimeType = DOCUMENT_TYPES.get(extension);
-                sizeBytes = file.getSize();
-                storage.uploadFile(key, file.getInputStream(), sizeBytes, mimeType);
-            }
+            processed = images.processPostFile(file);
+        } catch (ResponseStatusException e) {
+            throw new LibraryValidationException("file", e.getReason() == null ? "Formato no permitido" : e.getReason());
         } catch (IOException e) {
             throw new LibraryValidationException("file", "No se pudo leer el archivo. Verificá que no esté dañado");
         }
+        LibraryItemKind kind = processed.contentType().startsWith("image/") ? LibraryItemKind.IMAGE : LibraryItemKind.DOCUMENT;
+        String key = "library/" + ownerId + "/" + UUID.randomUUID() + "." + processed.extension();
+        String mimeType = processed.contentType();
+        long sizeBytes = processed.sizeBytes();
+        storage.uploadFile(key, processed.inputStream(), sizeBytes, mimeType);
 
         try {
             Long id = db.queryForObject("""
@@ -349,12 +323,17 @@ public class LibraryService {
 
         Long id = db.queryForObject(
                 "SELECT id FROM library_items WHERE owner_id = ? AND source_post_id = ?", Long.class, ownerId, postId);
+        // Guardar es una señal fuerte de interés: alimenta el grafo del feed "Para vos".
+        interactions.record(ownerId, postId, Interaction.SAVED);
         return get(ownerId, id);
     }
 
     @Transactional
     public void unsavePost(Long ownerId, Long postId) {
-        db.update("DELETE FROM library_items WHERE owner_id = ? AND source_post_id = ? AND origin = 'COMMUNITY'", ownerId, postId);
+        int removed = db.update("DELETE FROM library_items WHERE owner_id = ? AND source_post_id = ? AND origin = 'COMMUNITY'", ownerId, postId);
+        if (removed > 0) {
+            interactions.retract(ownerId, postId, Interaction.SAVED);
+        }
     }
 
     public SavedPostStatus savedStatus(Long ownerId, Long postId) {
@@ -448,11 +427,6 @@ public class LibraryService {
 
     private static String escapeLike(String text) {
         return text.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
-    }
-
-    private static String extensionOf(String fileName) {
-        int dot = fileName.lastIndexOf('.');
-        return dot > 0 ? fileName.substring(dot + 1).toLowerCase(Locale.ROOT) : "";
     }
 
     private static String stripExtension(String fileName) {

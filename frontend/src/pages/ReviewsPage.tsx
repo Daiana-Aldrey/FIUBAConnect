@@ -4,7 +4,7 @@ import SubjectSelect from '../components/SubjectSelect';
 import { professorSurname } from '../features/reviews/professorSurname';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import ReviewOverview from '../features/reviews/ReviewOverview';
 import DeleteReviewDialog from '../features/reviews/DeleteReviewDialog';
 import EditReviewForm from '../features/reviews/EditReviewForm';

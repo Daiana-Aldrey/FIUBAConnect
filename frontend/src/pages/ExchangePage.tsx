@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import RequestForm from '../features/exchange/RequestForm';
 import RequestList from '../features/exchange/RequestList';
 import MatchPanel from '../features/exchange/MatchPanel';

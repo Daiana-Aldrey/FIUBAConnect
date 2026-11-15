@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import ConnectionRequestsSection from '../components/connections/ConnectionRequestsSection';
 import SuggestedMatchesSection from '../components/connections/SuggestedMatchesSection';
 import UserSearchSection from '../components/connections/UserSearchSection';

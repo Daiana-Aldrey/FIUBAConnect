@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import ActivityItem from '../components/activity/ActivityItem';
 import '../styles/home.css';
 

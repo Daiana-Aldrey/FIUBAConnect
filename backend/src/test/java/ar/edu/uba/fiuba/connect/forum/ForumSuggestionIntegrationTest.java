@@ -206,10 +206,11 @@ class ForumSuggestionIntegrationTest {
     }
 
     private void vote(long post, long voter, String vote) {
-        db.update("INSERT INTO material_ratings (post_id, user_id, vote_type) VALUES (?, ?, ?)", post, voter, vote);
+        db.update("INSERT INTO content_ratings (content_type, content_id, user_id, vote_type) "
+            + "SELECT CASE WHEN type = 'MATERIAL' THEN 'POST_MATERIAL' ELSE 'POST_QUESTION' END, id, ?, ? FROM posts WHERE id = ?", voter, vote, post);
     }
 
     private void commentVote(long comment, long voter, String vote) {
-        db.update("INSERT INTO comment_ratings (comment_id, user_id, vote_type) VALUES (?, ?, ?)", comment, voter, vote);
+        db.update("INSERT INTO content_ratings (content_type, content_id, user_id, vote_type) VALUES ('COMMENT', ?, ?, ?)", comment, voter, vote);
     }
 }

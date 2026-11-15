@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import HomeIcon, { type HomeIconName } from '../HomeIcon';
+import { HomeIcon, type HomeIconName } from '../Icons';
 
 type Item = { label: string; icon: HomeIconName; onSelect: () => void; danger?: boolean };
 

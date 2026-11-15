@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import ProfileConnectionActions from '../components/connections/ProfileConnectionActions';
 import { connectionsApi, type PublicProfileDTO } from '../api/connections';
 import '../styles/public-profile.css';

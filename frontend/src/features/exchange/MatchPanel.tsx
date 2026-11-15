@@ -1,4 +1,4 @@
-import HomeIcon from '../../components/HomeIcon';
+import { HomeIcon } from '../../components/Icons';
 import { statusLabels, type ExchangeRequest, type Subject } from './model';
 
 interface Props {

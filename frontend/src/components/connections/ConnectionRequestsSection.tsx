@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import HomeIcon from '../../components/HomeIcon';
+import { HomeIcon } from '../../components/Icons';
 import { connectionsApi, type ConnectionRequestDTO, type UserConnectionDTO } from '../../api/connections';
 import { Link } from 'react-router-dom';
 import '../../styles/connections.css';

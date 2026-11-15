@@ -1,7 +1,15 @@
-import { Link } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import type { PersonalProfile, SocialNetwork } from '../api/profile';
 import InterestsStep from '../pages/InterestsStep';
 import AvatarStep from '../pages/AvatarStep';
+
+type ProfileTab = 'datos' | 'avatar' | 'intereses';
+
+const TABS: { id: ProfileTab; label: string }[] = [
+  { id: 'datos', label: 'Datos y redes' },
+  { id: 'avatar', label: 'Avatar' },
+  { id: 'intereses', label: 'Intereses y preferencias' },
+];
 
 interface Props {
   profile: PersonalProfile | null;
@@ -14,9 +22,31 @@ export default function PersonalDataSummary({
   socialNetworks,
   onEdit,
 }: Props) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requested = searchParams.get('tab');
+  const tab: ProfileTab = requested === 'avatar' || requested === 'intereses' ? requested : 'datos';
+
   return (
     <>
-    <section className="home-panel personal-summary">
+    <div className="personal-tabs" role="tablist" aria-label="Secciones del perfil">
+      {TABS.map(t => (
+        <button
+          key={t.id}
+          type="button"
+          role="tab"
+          id={`personal-tab-${t.id}`}
+          aria-selected={tab === t.id}
+          aria-controls={`personal-panel-${t.id}`}
+          className={`personal-tabs__tab${tab === t.id ? ' personal-tabs__tab--active' : ''}`}
+          onClick={() => setSearchParams(t.id === 'datos' ? {} : { tab: t.id }, { replace: true })}
+        >
+          {t.label}
+        </button>
+      ))}
+    </div>
+
+    {tab === 'datos' && (
+    <section className="home-panel personal-summary" role="tabpanel" id="personal-panel-datos" aria-labelledby="personal-tab-datos">
       <div className="personal-summary-top">
         <div>
           <p className="home-eyebrow">PERFIL ACADÉMICO</p>
@@ -84,11 +114,19 @@ export default function PersonalDataSummary({
       </div>
 
     </section>
+    )}
 
-    {/* Intereses y preferencias en su propio contenedor, con su botón Editar */}
-    <InterestsStep onboarding={false} />
+    {tab === 'intereses' && (
+      <div role="tabpanel" id="personal-panel-intereses" aria-labelledby="personal-tab-intereses">
+        <InterestsStep onboarding={false} />
+      </div>
+    )}
 
-    <AvatarStep onboarding={false} />
+    {tab === 'avatar' && (
+      <div role="tabpanel" id="personal-panel-avatar" aria-labelledby="personal-tab-avatar">
+        <AvatarStep onboarding={false} />
+      </div>
+    )}
 
     <Link to="/home" className="personal-back personal-summary-back">
       Volver al inicio

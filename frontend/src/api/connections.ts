@@ -1,4 +1,4 @@
-import { readCsrfToken } from './csrf';
+import { http } from './http';
 
 export interface ConnectionRequestDTO {
   id: number;
@@ -37,6 +37,8 @@ export interface SuggestedMatchDTO {
   campus?: string | null;
   shift?: string | null;
   matchScore?: number;
+  /** Las sugerencias ya excluyen conectados, bloqueados y pendientes. */
+  connectionStatus?: 'NONE' | 'COOLDOWN';
 }
 
 export interface PublicProfileDTO {
@@ -81,23 +83,13 @@ export interface UserSearchParams {
   signal?: AbortSignal;
 }
 
-async function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const token = readCsrfToken();
-  const response = await fetch(url, {
-    ...options,
-    credentials: 'include',
-    headers: {
-      'Accept': 'application/json',
-      ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-      ...(options.body ? { 'Content-Type': 'application/json' } : {}),
-      ...options.headers,
-    },
+function apiFetch<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const { method = 'GET', body, headers, ...rest } = options;
+  const jsonHeaders: Record<string, string> = typeof body === 'string' ? { 'Content-Type': 'application/json' } : {};
+  return http.request<T>(method.toUpperCase(), url, body ?? undefined, {
+    ...rest,
+    headers: { ...jsonHeaders, ...(headers as Record<string, string> | undefined) },
   });
-  if (!response.ok) {
-    const err = await response.json().catch(() => ({ message: 'Error' }));
-    throw new Error(err.message || `Error ${response.status}`);
-  }
-  return response.json() as Promise<T>;
 }
 
 export const connectionsApi = {

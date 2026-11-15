@@ -38,6 +38,13 @@ public class ContentRatingService {
     private final int rateLimitPerMinute;
     private final Clock clock;
     private final ConcurrentHashMap<Long, Deque<Instant>> userActionTimestamps = new ConcurrentHashMap<>();
+    private ForumInteractionService interactions;
+
+    /** Opcional para no acoplar los tests unitarios al grafo de recomendación. */
+    @Autowired(required = false)
+    void setInteractions(ForumInteractionService interactions) {
+        this.interactions = interactions;
+    }
 
     @Autowired
     public ContentRatingService(ContentRatingRepository ratingRepository,
@@ -97,17 +104,21 @@ public class ContentRatingService {
             if (rating.getVoteType() == voteType) {
                 // Mismo voto -> retirar (toggle off)
                 ratingRepository.delete(rating);
+                trackVote(user, request.contentType(), request.contentId(), voteType, null);
                 return buildResult(request.contentType(), request.contentId(), null, "Voto retirado");
             } else {
                 // Cambio de voto
+                ContentRating.VoteType previous = rating.getVoteType();
                 rating.setVoteType(voteType);
                 ratingRepository.save(rating);
+                trackVote(user, request.contentType(), request.contentId(), previous, voteType);
                 return buildResult(request.contentType(), request.contentId(), voteType, "Voto actualizado");
             }
         } else {
             // Nueva valoración
             ContentRating rating = ContentRating.of(request.contentType(), request.contentId(), user, voteType);
             ratingRepository.save(rating);
+            trackVote(user, request.contentType(), request.contentId(), null, voteType);
             return buildResult(request.contentType(), request.contentId(), voteType, "Voto registrado");
         }
     }
@@ -127,7 +138,9 @@ public class ContentRatingService {
             throw new ResponseStatusException(NOT_FOUND, "No tienes una valoración en este contenido");
         }
 
+        ContentRating.VoteType previous = existing.get().getVoteType();
         ratingRepository.delete(existing.get());
+        trackVote(user, contentType, contentId, previous, null);
         return buildResult(contentType, contentId, null, "Voto retirado");
     }
 
@@ -153,6 +166,18 @@ public class ContentRatingService {
         return new UserVoteDTO(
                 rating.map(ContentRating::getVoteType).map(Enum::name).orElse(null)
         );
+    }
+
+    /** Refleja el voto sobre una publicación como arista del grafo de recomendación. */
+    private void trackVote(User user, String contentType, Long contentId,
+                           ContentRating.VoteType previous, ContentRating.VoteType current) {
+        if (interactions == null || !contentType.startsWith("POST_")) return;
+        if (previous != null) {
+            interactions.retract(user.getId(), contentId, ForumInteractionService.fromVote(previous.name()));
+        }
+        if (current != null) {
+            interactions.record(user.getId(), contentId, ForumInteractionService.fromVote(current.name()));
+        }
     }
 
     private void recordAndCheckRateLimit(Long userId) {
@@ -190,7 +215,9 @@ public class ContentRatingService {
             case "POST_QUESTION", "POST_MATERIAL" -> {
                 Post post = postRepository.findById(contentId)
                         .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Publicación no encontrada"));
-                if (!post.getType().name().equals(contentType.replace("POST_", ""))) {
+                // Desde V19 las publicaciones unificadas no tienen type: se valoran como POST_QUESTION.
+                String expected = post.getType() == null ? "QUESTION" : post.getType().name();
+                if (!expected.equals(contentType.replace("POST_", ""))) {
                     throw new ResponseStatusException(BAD_REQUEST, "Tipo de publicación no coincide");
                 }
                 if (post.isOutdated()) {

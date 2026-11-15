@@ -1,4 +1,4 @@
-import { csrfHeaders } from './csrf';
+import { http, HttpError } from './http';
 
 export type LibraryItemKind = 'NOTE' | 'LINK' | 'IMAGE' | 'DOCUMENT';
 export type LibraryItemOrigin = 'OWN' | 'COMMUNITY';
@@ -78,24 +78,25 @@ export class LibraryApiError extends Error {
   }
 }
 
+/** Traduce los errores del cliente HTTP compartido al formato de campos que usa la biblioteca. */
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const response = await fetch(`/api/library${path}`, {
-    credentials: 'include',
-    ...init,
-    headers: { Accept: 'application/json', ...csrfHeaders(), ...(init.headers ?? {}) },
-  });
-  if (response.ok) {
-    return (response.status === 204 ? undefined : await response.json()) as T;
+  const { method = 'GET', body, headers } = init;
+  try {
+    return await http.request<T>(method, `/api/library${path}`, body ?? undefined, {
+      headers: headers as Record<string, string> | undefined,
+    });
+  } catch (error) {
+    if (!(error instanceof HttpError)) throw new LibraryApiError('No se pudo completar la acción. Intentá nuevamente.');
+    if (error.status === 400) {
+      const fields: FieldErrors = {};
+      for (const fieldError of error.fieldErrors) fields[fieldError.field as keyof FieldErrors] = fieldError.message;
+      throw new LibraryApiError('Revisá los datos marcados.', fields);
+    }
+    if (error.status === 413) throw new LibraryApiError('El archivo supera los 15 MB.', { file: 'El archivo supera los 15 MB.' });
+    if (error.status === 415) throw new LibraryApiError(error.message, { file: error.message });
+    if (error.status === 404) throw new LibraryApiError('El elemento ya no existe.');
+    throw new LibraryApiError('No se pudo completar la acción. Intentá nuevamente.');
   }
-  if (response.status === 400) {
-    const data = await response.json().catch(() => null);
-    const fields: FieldErrors = {};
-    for (const error of data?.errors ?? []) fields[error.field as keyof FieldErrors] = error.message;
-    throw new LibraryApiError('Revisá los datos marcados.', fields);
-  }
-  if (response.status === 413) throw new LibraryApiError('El archivo supera los 15 MB.', { file: 'El archivo supera los 15 MB.' });
-  if (response.status === 404) throw new LibraryApiError('El elemento ya no existe.');
-  throw new LibraryApiError('No se pudo completar la acción. Intentá nuevamente.');
 }
 
 const json = (body: unknown): RequestInit => ({
@@ -103,8 +104,9 @@ const json = (body: unknown): RequestInit => ({
   headers: { 'Content-Type': 'application/json' },
 });
 
-export function listLibraryItems(filters: LibraryFilters) {
+export function listLibraryItems(filters: LibraryFilters, size?: number) {
   const params = new URLSearchParams();
+  if (size) params.set('size', String(size));
   Object.entries(filters).forEach(([key, value]) => {
     if (value !== undefined && value !== '') params.set(key, String(value));
   });

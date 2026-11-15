@@ -1,7 +1,7 @@
-import { readCsrfToken } from '../api/csrf';
+import { http } from '../api/http';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
-import HomeIcon from '../components/HomeIcon';
+import { HomeIcon } from '../components/Icons';
 import RatingButtons from '../components/forum/RatingButtons';
 import ReportContent, { type ReportTarget } from '../components/forum/ReportContent';
 import CommentMenu from '../components/forum/CommentMenu';
@@ -10,6 +10,7 @@ import ShareCommentDialog from '../components/forum/ShareCommentDialog';
 import { copyToClipboard } from '../components/forum/forumLinks';
 import RelatedSuggestions from '../components/forum/RelatedSuggestions';
 import SaveToLibraryButton from '../components/library/SaveToLibraryButton';
+import { ratingContentType, type PostTag } from '../components/forum/types';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
 import '../styles/planificador.css';
@@ -46,7 +47,7 @@ interface CommentItem {
 
 interface PostDetail {
   id: number;
-  type: 'QUESTION' | 'MATERIAL';
+  type: 'QUESTION' | 'MATERIAL' | null;
   title: string;
   body: string;
   excerpt: string;
@@ -54,7 +55,8 @@ interface PostDetail {
   created_at: string;
   subject: Subject;
   professorship: Professorship | null;
-  topic: Topic;
+  topic: Topic | null;
+  tags: PostTag[];
   material_kind: string | null;
   comments_count: number;
   likes_count: number;
@@ -116,28 +118,19 @@ export default function PostDetailPage() {
     setLoading(true);
     setCommentsLoaded(false);
 
-    fetch(`/api/forums/posts/${postId}`, { credentials: 'include' })
-      .then(res => {
-        if (!res.ok) throw new Error('No se pudo cargar la publicación');
-        return res.json();
-      })
-      .then((data: PostDetail) => {
+    http.get<PostDetail>(`/api/forums/posts/${postId}`, { fallbackError: 'No se pudo cargar la publicación' })
+      .then(data => {
         if (cancelled) return;
         setPost(data);
         if (data.files && data.files.length > 0) {
           setActiveFileId(data.files[0].id);
         }
-        if (Array.isArray(data.comments)) {
-          setComments(data.comments);
-          setCommentsLoaded(true);
-        } else {
-          fetch(`/api/forums/posts/${postId}/comments`, { credentials: 'include' })
-            .then(r => (r.ok ? r.json() : []))
-            .then(list => {
-              if (!cancelled && Array.isArray(list)) setComments(list);
-            })
-            .finally(() => { if (!cancelled) setCommentsLoaded(true); });
-        }
+        http.get<CommentItem[]>(`/api/forums/posts/${postId}/comments`)
+          .then(list => {
+            if (!cancelled) setComments(list);
+          })
+          .catch(() => undefined)
+          .finally(() => { if (!cancelled) setCommentsLoaded(true); });
       })
       .catch(err => {
         if (!cancelled) setError(err.message);
@@ -149,6 +142,7 @@ export default function PostDetailPage() {
     return () => { cancelled = true; };
   }, [postId, setSuccess]);
 
+  // Comentario compartido por chat: /foros/p/:id#comentario-:commentId
   const sharedCommentMatch = hash.match(/^#comentario-(\d+)$/);
   const sharedCommentId = sharedCommentMatch ? Number(sharedCommentMatch[1]) : null;
   const sharedCommentMissing = commentsLoaded && sharedCommentId !== null
@@ -172,19 +166,7 @@ export default function PostDetailPage() {
     setSuccess(null);
     setCommentError('');
     try {
-      const token = readCsrfToken();
-      const res = await fetch(`/api/forums/posts/${post.id}/comments`, {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-        },
-        credentials: 'include',
-        body: JSON.stringify({ body: newComment.trim() }),
-      });
-
-      if (!res.ok) throw new Error('Error al publicar el comentario');
-      const created: CommentItem = await res.json();
+      const created = await http.post<CommentItem>(`/api/forums/posts/${post.id}/comments`, { body: newComment.trim() });
 
       setComments(prev => [...prev, created]);
       setPost(prev => (prev ? { ...prev, comments_count: prev.comments_count + 1 } : prev));
@@ -200,17 +182,7 @@ export default function PostDetailPage() {
   const toggleOutdated = async () => {
     if (!post) return;
     try {
-      const token = readCsrfToken();
-      const res = await fetch(`/api/forums/posts/${post.id}/outdated`, {
-        method: 'PATCH',
-        credentials: 'include',
-        headers: {
-          'Content-Type': 'application/json',
-          ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-        },
-        body: JSON.stringify({ outdated: !post.outdated }),
-      });
-      if (!res.ok) throw new Error('No se pudo actualizar la marca');
+      await http.patch(`/api/forums/posts/${post.id}/outdated`, { outdated: !post.outdated });
       setPost(prev => prev ? { ...prev, outdated: !prev.outdated } : prev);
     } catch {
       // Error silencioso; se podría mostrar un toast si se desea
@@ -220,15 +192,7 @@ export default function PostDetailPage() {
   const deleteComment = async (commentId: number) => {
     if (!post) return;
     try {
-      const token = readCsrfToken();
-      const res = await fetch(`/api/forums/posts/${post.id}/comments/${commentId}`, {
-        method: 'DELETE',
-        credentials: 'include',
-        headers: {
-          ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-        },
-      });
-      if (!res.ok) throw new Error('No se pudo eliminar el comentario');
+      await http.delete(`/api/forums/posts/${post.id}/comments/${commentId}`);
       setComments(prev => prev.filter(c => c.id !== commentId));
       setPost(prev => prev ? { ...prev, comments_count: Math.max(0, prev.comments_count - 1) } : prev);
     } catch {
@@ -238,19 +202,8 @@ export default function PostDetailPage() {
 
   const updateComment = async (commentId: number, body: string) => {
     if (!post) return;
-    const token = readCsrfToken();
-    const res = await fetch(`/api/forums/posts/${post.id}/comments/${commentId}`, {
-      method: 'PUT',
-      credentials: 'include',
-      headers: {
-        'Content-Type': 'application/json',
-        ...(token ? { 'X-XSRF-TOKEN': token } : {}),
-      },
-      body: JSON.stringify({ body }),
-    });
-    if (!res.ok) throw new Error('No se pudo editar el comentario');
-    const updated: { body: string } = await res.json();
-    setComments(prev => prev.map(c => c.id === commentId ? { ...c, body: updated.body } : c));
+    const updated = await http.put<{ body: string }>(`/api/forums/posts/${post.id}/comments/${commentId}`, { body });
+    setComments(prev => prev.map(c => (c.id === commentId ? { ...c, body: updated.body } : c)));
     setEditingCommentId(null);
   };
 
@@ -263,6 +216,16 @@ export default function PostDetailPage() {
   const isPdf = activeFile?.mime_type?.includes('pdf') || activeFile?.file_name?.toLowerCase().endsWith('.pdf');
   const isImage = activeFile?.mime_type?.startsWith('image/') || /\.(png|jpe?g|webp|gif)$/i.test(activeFile?.file_name || '');
   const backLink = post.professorship ? `/foros/c/${post.professorship.id}` : `/foros/m/${post.subject.code}`;
+
+  const tagList = (post.tags?.length ?? 0) > 0 && (
+    <div className="foros-post-tags">
+      {post.tags.map(tag => (
+        <Link key={tag.slug} to={`/foros/m/${post.subject.code}?tag=${tag.slug}`} className="foros-tag">
+          #{tag.name}
+        </Link>
+      ))}
+    </div>
+  );
 
   const reportDialog = reportTarget && (
     <ReportContent
@@ -352,6 +315,11 @@ export default function PostDetailPage() {
     };
   }
 
+  const sharedMissingNotice = sharedCommentMissing && (
+    <p className="foros-shared-missing" role="status">
+      El comentario que te compartieron ya no está disponible. Puede que su autor lo haya eliminado.
+    </p>
+  );
 
   // Si la consulta/publicación NO adjuntó archivo ni imagen, se muestra verticalmente
   // con la consulta arriba y las respuestas abajo (sin espacio de iframe vacío al lado).
@@ -383,6 +351,7 @@ export default function PostDetailPage() {
               </div>
 
               <h1 className="foros-thread-title">{post.title}</h1>
+              {tagList}
 
               <div className="foros-author" style={{ marginTop: 4 }}>
                 <div className="foros-avatar">
@@ -442,10 +411,10 @@ export default function PostDetailPage() {
                 </button>
               )}
               <span className="foros-thread-actions-label">
-                {post.type === 'QUESTION' ? '¿Te resultó útil esta consulta?' : '¿Te resultó útil este recurso?'}
+                {post.type !== 'MATERIAL' ? '¿Te resultó útil esta consulta?' : '¿Te resultó útil este recurso?'}
               </span>
               <RatingButtons
-                contentType={post.type === 'MATERIAL' ? 'POST_MATERIAL' : 'POST_QUESTION'}
+                contentType={ratingContentType(post.type)}
                 contentId={post.id}
                 initialSummary={{
                   likes: post.likes_count,
@@ -462,14 +431,10 @@ export default function PostDetailPage() {
           {/* Sección de Respuestas DEBAJO de la consulta */}
           <section className="foros-thread-replies">
             <div className="foros-thread-replies-header">
-              <h2>{post.type === 'QUESTION' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h2>
+              <h2>{post.type !== 'MATERIAL' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h2>
             </div>
 
-            {sharedCommentMissing && (
-              <p className="foros-shared-missing" role="status">
-                El comentario que te compartieron ya no está disponible. Puede que su autor lo haya eliminado.
-              </p>
-            )}
+            {sharedMissingNotice}
             <div className="foros-comments-list">
               {comments.length === 0 ? (
                 <div
@@ -482,7 +447,7 @@ export default function PostDetailPage() {
                   }}
                 >
                   <p style={{ margin: 0, color: 'var(--color-muted)' }}>
-                    {post.type === 'QUESTION'
+                    {post.type !== 'MATERIAL'
                       ? 'Todavía no hay respuestas. ¡Sé la primera persona en responder y ayudar!'
                       : 'Todavía no hay comentarios. ¡Sé la primera persona en comentar!'}
                   </p>
@@ -527,7 +492,7 @@ export default function PostDetailPage() {
             {/* Formulario para agregar respuesta */}
             <div className="foros-thread-reply-form">
               <h3 style={{ margin: '0 0 12px 0', fontSize: '1.1rem', fontWeight: 700 }}>
-                {post.type === 'QUESTION' ? 'Dejá tu respuesta' : 'Dejá tu comentario'}
+                {post.type !== 'MATERIAL' ? 'Dejá tu respuesta' : 'Dejá tu comentario'}
               </h3>
               <form onSubmit={handleCommentSubmit} className="foros-form">
                 <label className="foros-field">
@@ -535,7 +500,7 @@ export default function PostDetailPage() {
                     className="foros-textarea"
                     rows={4}
                     placeholder={
-                      post.type === 'QUESTION'
+                      post.type !== 'MATERIAL'
                         ? 'Escribí una respuesta clara para ayudar con esta consulta…'
                         : 'Escribí un comentario constructivo…'
                     }
@@ -574,7 +539,7 @@ export default function PostDetailPage() {
   return (
     <div className="home-page foros-page foros-reader-page">
       {reportDialog}
-        {shareDialog}
+      {shareDialog}
       {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO O IMAGEN */}
       <header className="foros-reader-topbar">
         <div className="foros-reader-topbar__left">
@@ -583,13 +548,14 @@ export default function PostDetailPage() {
           </Link>
           <div className="foros-reader-title-box">
             <span
-              className={`foros-reader-icon foros-reader-icon--${post.type === 'QUESTION' ? 'blue' : 'green'}`}
+              className={`foros-reader-icon foros-reader-icon--${post.type !== 'MATERIAL' ? 'blue' : 'green'}`}
               aria-hidden="true"
             >
-              <HomeIcon name={post.type === 'QUESTION' ? 'message' : 'file'} size={22} />
+              <HomeIcon name={post.type !== 'MATERIAL' ? 'message' : 'file'} size={22} />
             </span>
             <div>
               <h1>{post.title}</h1>
+              {tagList}
               <span className="foros-reader-subtitle">
                 Publicado el {formatDateTime(post.created_at)} por <Link to={`/perfil/${post.author.id}`} className="foros-author-link">{post.author.name}</Link>
               </span>
@@ -689,11 +655,11 @@ export default function PostDetailPage() {
         <aside className="foros-reader-sidebar">
           {/* Valoración / Votos del material o consulta */}
           <section className="foros-sidebar-section">
-            <p className="eyebrow">{post.type === 'QUESTION' ? 'VALORACIÓN DE LA CONSULTA' : 'VALORACIÓN DEL RECURSO'}</p>
+            <p className="eyebrow">{post.type !== 'MATERIAL' ? 'VALORACIÓN DE LA CONSULTA' : 'VALORACIÓN DEL RECURSO'}</p>
             <h3>¿Te resultó útil?</h3>
             <div className="foros-post-vote" style={{ borderTop: 'none', paddingTop: 0, marginTop: 8 }}>
               <RatingButtons
-                contentType={post.type === 'MATERIAL' ? 'POST_MATERIAL' : 'POST_QUESTION'}
+                contentType={ratingContentType(post.type)}
                 contentId={post.id}
                 initialSummary={{
                   likes: post.likes_count,
@@ -712,14 +678,10 @@ export default function PostDetailPage() {
           {/* Lista de Comentarios / Respuestas */}
           <section className="foros-sidebar-section">
             <div className="home-panel__header" style={{ padding: 0, marginBottom: 12 }}>
-              <h3>{post.type === 'QUESTION' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h3>
+              <h3>{post.type !== 'MATERIAL' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h3>
             </div>
 
-            {sharedCommentMissing && (
-              <p className="foros-shared-missing" role="status">
-                El comentario que te compartieron ya no está disponible. Puede que su autor lo haya eliminado.
-              </p>
-            )}
+            {sharedMissingNotice}
             <div className="foros-comments-list">
               {comments.map(comment => (
                 <div key={comment.id} {...commentCardProps(comment)}>
@@ -760,13 +722,13 @@ export default function PostDetailPage() {
             <form onSubmit={handleCommentSubmit} className="foros-form" style={{ marginTop: 16 }}>
               <label className="foros-field">
                 <span className="field-label">
-                  {post.type === 'QUESTION' ? 'Dejá tu respuesta' : 'Dejá tu comentario'} {!newComment.trim() && <span className="opcional-tag">Opcional</span>}
+                  {post.type !== 'MATERIAL' ? 'Dejá tu respuesta' : 'Dejá tu comentario'} {!newComment.trim() && <span className="opcional-tag">Opcional</span>}
                 </span>
                 <textarea
                   className="foros-textarea"
                   rows={3}
                   placeholder={
-                    post.type === 'QUESTION'
+                    post.type !== 'MATERIAL'
                       ? 'Escribí una respuesta constructiva para ayudar…'
                       : 'Escribí una respuesta o comentario constructivo…'
                   }

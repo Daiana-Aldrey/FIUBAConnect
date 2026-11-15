@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import HomeIcon from '../../components/HomeIcon';
+import { HomeIcon } from '../../components/Icons';
 import { Link } from 'react-router-dom';
 import { connectionsApi, type SuggestedMatchDTO, type ConnectionStatusDTO } from '../../api/connections';
 import { campusLabels, shiftLabels } from './labels';
@@ -38,15 +38,13 @@ export default function SuggestedMatchesSection({ refreshKey, onRequestChanged }
     try {
       const data = await connectionsApi.getSuggestedMatches(20);
       setMatches(data);
-      // Cargar estado de conexión para cada match
-      for (const match of data) {
-        try {
-          const status = await connectionsApi.getConnectionStatus(match.userId);
-          setRequestStatus(prev => ({ ...prev, [match.userId]: status }));
-        } catch {
-          // Ignorar errores individuales
-        }
-      }
+      // El backend ya informa el estado de conexión de cada sugerencia (sin N+1 requests).
+      setRequestStatus(Object.fromEntries(data.map(match => [match.userId, {
+        status: match.connectionStatus ?? 'NONE',
+        requestId: null,
+        requestStatus: null,
+        requestCreatedAt: null,
+      } satisfies ConnectionStatusDTO])));
     } catch (e: any) {
       setError(e.message);
     } finally {

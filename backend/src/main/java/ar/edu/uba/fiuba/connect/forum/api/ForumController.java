@@ -521,6 +521,31 @@ public class ForumController {
         return ResponseEntity.status(HttpStatus.CREATED).body(dto);
     }
 
+    @PutMapping("/posts/{id}/comments/{commentId}")
+    @Operation(summary = "Editar comentario propio")
+    public ResponseEntity<?> updateComment(@PathVariable Long id, @PathVariable Long commentId, @AuthenticationPrincipal OidcUser user, @RequestBody CreateCommentRequest req) {
+        User appUser = access.requireCompleted(user.getSubject());
+
+        List<Long> authors = jdbcTemplate.queryForList("SELECT author_id FROM comments WHERE id = ? AND post_id = ?", Long.class, commentId, id);
+        if (authors.isEmpty()) {
+            throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Comentario no encontrado");
+        }
+        if (!authors.get(0).equals(appUser.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No autorizado para editar este comentario");
+        }
+
+        String body = req.body() == null ? "" : req.body().trim();
+        if (body.isEmpty()) {
+            return ResponseEntity.badRequest().body(new ProfileDtos.ValidationErrors(List.of(new ProfileDtos.ValidationError("body", "El comentario no puede estar vacío"))));
+        }
+        if (body.length() > 2000) {
+            return ResponseEntity.badRequest().body(new ProfileDtos.ValidationErrors(List.of(new ProfileDtos.ValidationError("body", "El cuerpo no puede superar 2000 caracteres"))));
+        }
+
+        jdbcTemplate.update("UPDATE comments SET body = ? WHERE id = ?", body, commentId);
+        return ResponseEntity.ok(Map.of("id", commentId, "body", body));
+    }
+
     @DeleteMapping("/posts/{id}/comments/{commentId}")
     @Operation(summary = "Eliminar comentario")
     public ResponseEntity<Void> deleteComment(@PathVariable Long id, @PathVariable Long commentId, @AuthenticationPrincipal OidcUser user) {

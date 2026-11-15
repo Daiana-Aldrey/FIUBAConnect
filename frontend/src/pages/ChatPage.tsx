@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
+import { renderWithForumLinks } from '../components/forum/forumLinks';
 import {
   chatApi,
   type ConversationSummaryDTO,
@@ -383,7 +384,7 @@ export default function ChatPage() {
                             {msg.isMine && ' · Entregado ✓✓'}
                           </span>
                         </header>
-                        <p className="chat-bubble__text">{msg.content}</p>
+                        <p className="chat-bubble__text">{renderWithForumLinks(msg.content)}</p>
                       </article>
                     );
                   })}

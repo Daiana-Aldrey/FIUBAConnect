@@ -1,9 +1,13 @@
 import { readCsrfToken } from '../api/csrf';
 import { useEffect, useState, type FormEvent } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import HomeIcon from '../components/HomeIcon';
 import RatingButtons from '../components/forum/RatingButtons';
 import ReportContent, { type ReportTarget } from '../components/forum/ReportContent';
+import CommentMenu from '../components/forum/CommentMenu';
+import CommentEditor from '../components/forum/CommentEditor';
+import ShareCommentDialog from '../components/forum/ShareCommentDialog';
+import { copyToClipboard } from '../components/forum/forumLinks';
 import RelatedSuggestions from '../components/forum/RelatedSuggestions';
 import SaveToLibraryButton from '../components/library/SaveToLibraryButton';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
@@ -96,6 +100,13 @@ export default function PostDetailPage() {
     null, SUCCESS_TOAST_DURATION,
   );
   const [commentError, setCommentError] = useState('');
+  const [shareComment, setShareComment] = useState<CommentItem | null>(null);
+  const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
+  const [highlightedCommentId, setHighlightedCommentId] = useState<number | null>(null);
+  const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [shared, setShared] = useAutoDismiss<{ commentId: number; count: number } | null>(null, 3000);
+  const [copied, setCopied] = useAutoDismiss<{ commentId: number; message: string } | null>(null, 2000);
+  const { hash } = useLocation();
 
   useEffect(() => {
     setReportTarget(null);
@@ -103,6 +114,7 @@ export default function PostDetailPage() {
     if (!postId) return;
     let cancelled = false;
     setLoading(true);
+    setCommentsLoaded(false);
 
     fetch(`/api/forums/posts/${postId}`, { credentials: 'include' })
       .then(res => {
@@ -117,12 +129,14 @@ export default function PostDetailPage() {
         }
         if (Array.isArray(data.comments)) {
           setComments(data.comments);
+          setCommentsLoaded(true);
         } else {
           fetch(`/api/forums/posts/${postId}/comments`, { credentials: 'include' })
             .then(r => (r.ok ? r.json() : []))
             .then(list => {
               if (!cancelled && Array.isArray(list)) setComments(list);
-            });
+            })
+            .finally(() => { if (!cancelled) setCommentsLoaded(true); });
         }
       })
       .catch(err => {
@@ -134,6 +148,21 @@ export default function PostDetailPage() {
 
     return () => { cancelled = true; };
   }, [postId, setSuccess]);
+
+  const sharedCommentMatch = hash.match(/^#comentario-(\d+)$/);
+  const sharedCommentId = sharedCommentMatch ? Number(sharedCommentMatch[1]) : null;
+  const sharedCommentMissing = commentsLoaded && sharedCommentId !== null
+    && !comments.some(c => c.id === sharedCommentId);
+
+  useEffect(() => {
+    if (sharedCommentId === null) return;
+    const card = document.getElementById(`comentario-${sharedCommentId}`);
+    if (!card) return;
+    card.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedCommentId(sharedCommentId);
+    const timer = window.setTimeout(() => setHighlightedCommentId(null), 2500);
+    return () => window.clearTimeout(timer);
+  }, [sharedCommentId, commentsLoaded]);
 
   const handleCommentSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -207,6 +236,24 @@ export default function PostDetailPage() {
     }
   };
 
+  const updateComment = async (commentId: number, body: string) => {
+    if (!post) return;
+    const token = readCsrfToken();
+    const res = await fetch(`/api/forums/posts/${post.id}/comments/${commentId}`, {
+      method: 'PUT',
+      credentials: 'include',
+      headers: {
+        'Content-Type': 'application/json',
+        ...(token ? { 'X-XSRF-TOKEN': token } : {}),
+      },
+      body: JSON.stringify({ body }),
+    });
+    if (!res.ok) throw new Error('No se pudo editar el comentario');
+    const updated: { body: string } = await res.json();
+    setComments(prev => prev.map(c => c.id === commentId ? { ...c, body: updated.body } : c));
+    setEditingCommentId(null);
+  };
+
   if (loading) return <div className="home-page foros-page"><p className="lead">Cargando recurso…</p></div>;
   if (error || !post) return <div className="home-page foros-page"><h2>Publicación no encontrada</h2></div>;
 
@@ -237,25 +284,74 @@ export default function PostDetailPage() {
     <p className="inline-success-message" role="status">Reporte enviado.</p>
   );
 
-  function renderCommentActions(comment: CommentItem) {
+  const shareDialog = shareComment && (
+    <ShareCommentDialog
+      postId={post.id}
+      postTitle={post.title}
+      comment={shareComment}
+      onClose={() => setShareComment(null)}
+      onShared={count => {
+        setShared({ commentId: shareComment.id, count });
+        setShareComment(null);
+      }}
+    />
+  );
+
+  function copyComment(commentId: number, text: string) {
+    copyToClipboard(text)
+      .then(() => setCopied({ commentId, message: 'Texto copiado.' }))
+      .catch(() => setCopied({ commentId, message: 'No se pudo copiar.' }));
+  }
+
+  function renderCommentAction(comment: CommentItem) {
     return (
-      <>
-        {comment.can_delete ? (
-          <button type="button" className="button" onClick={() => deleteComment(comment.id)}>
-            Eliminar comentario
-          </button>
-        ) : (
-          <button type="button" className="button"
-            onClick={() => setReportTarget({ kind: 'comments', id: comment.id })}>
-            Reportar comentario
-          </button>
-        )}
-        {success?.kind === 'comments' && success.id === comment.id && (
-          <p className="inline-success-message" role="status">Reporte enviado.</p>
-        )}
-      </>
+      <CommentMenu
+        mine={comment.can_delete}
+        onShare={() => setShareComment(comment)}
+        onCopyText={() => copyComment(comment.id, comment.body)}
+        onReport={() => setReportTarget({ kind: 'comments', id: comment.id })}
+        onEdit={() => setEditingCommentId(comment.id)}
+        onDelete={() => deleteComment(comment.id)}
+      />
     );
   }
+
+  function renderCommentBody(comment: CommentItem) {
+    return editingCommentId === comment.id ? (
+      <CommentEditor
+        initialBody={comment.body}
+        onCancel={() => setEditingCommentId(null)}
+        onSave={body => updateComment(comment.id, body)}
+      />
+    ) : (
+      <p className="foros-comment-card__body">{comment.body}</p>
+    );
+  }
+
+  function renderCommentStatus(comment: CommentItem) {
+    if (success?.kind === 'comments' && success.id === comment.id) {
+      return <p className="inline-success-message" role="status">Reporte enviado.</p>;
+    }
+    if (copied?.commentId === comment.id) {
+      return <p className="inline-success-message" role="status">{copied.message}</p>;
+    }
+    if (shared?.commentId === comment.id) {
+      return (
+        <p className="inline-success-message" role="status">
+          Compartido por chat con {shared.count} {shared.count === 1 ? 'conexión' : 'conexiones'}.
+        </p>
+      );
+    }
+    return null;
+  }
+
+  function commentCardProps(comment: CommentItem) {
+    return {
+      id: `comentario-${comment.id}`,
+      className: `foros-comment-card${highlightedCommentId === comment.id ? ' foros-comment-card--highlight' : ''}`,
+    };
+  }
+
 
   // Si la consulta/publicación NO adjuntó archivo ni imagen, se muestra verticalmente
   // con la consulta arriba y las respuestas abajo (sin espacio de iframe vacío al lado).
@@ -263,6 +359,7 @@ export default function PostDetailPage() {
     return (
       <div className="home-page foros-page">
         {reportDialog}
+        {shareDialog}
 
         <div className="foros-thread-container">
           <Link to={backLink} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
@@ -368,6 +465,11 @@ export default function PostDetailPage() {
               <h2>{post.type === 'QUESTION' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h2>
             </div>
 
+            {sharedCommentMissing && (
+              <p className="foros-shared-missing" role="status">
+                El comentario que te compartieron ya no está disponible. Puede que su autor lo haya eliminado.
+              </p>
+            )}
             <div className="foros-comments-list">
               {comments.length === 0 ? (
                 <div
@@ -387,7 +489,7 @@ export default function PostDetailPage() {
                 </div>
               ) : (
                 comments.map(comment => (
-                  <div key={comment.id} className="foros-comment-card">
+                  <div key={comment.id} {...commentCardProps(comment)}>
                     <div className="foros-comment-card__header">
                       <div className="foros-author">
                         <div className="foros-avatar" style={{ width: 34, height: 34, fontSize: '0.825rem' }}>
@@ -402,8 +504,9 @@ export default function PostDetailPage() {
                           <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
                         </div>
                       </div>
+                      {renderCommentAction(comment)}
                     </div>
-                    <p className="foros-comment-card__body">{comment.body}</p>
+                    {renderCommentBody(comment)}
                     <RatingButtons
                       contentType="COMMENT"
                       contentId={comment.id}
@@ -415,7 +518,7 @@ export default function PostDetailPage() {
                       }}
                       initialVoteByMe={comment.vote_by_me}
                     />
-                    {renderCommentActions(comment)}
+                    {renderCommentStatus(comment)}
                   </div>
                 ))
               )}
@@ -471,6 +574,7 @@ export default function PostDetailPage() {
   return (
     <div className="home-page foros-page foros-reader-page">
       {reportDialog}
+        {shareDialog}
       {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO O IMAGEN */}
       <header className="foros-reader-topbar">
         <div className="foros-reader-topbar__left">
@@ -611,9 +715,14 @@ export default function PostDetailPage() {
               <h3>{post.type === 'QUESTION' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h3>
             </div>
 
+            {sharedCommentMissing && (
+              <p className="foros-shared-missing" role="status">
+                El comentario que te compartieron ya no está disponible. Puede que su autor lo haya eliminado.
+              </p>
+            )}
             <div className="foros-comments-list">
               {comments.map(comment => (
-                <div key={comment.id} className="foros-comment-card">
+                <div key={comment.id} {...commentCardProps(comment)}>
                   <div className="foros-comment-card__header">
                     <div className="foros-author">
                       <div className="foros-avatar" style={{ width: 32, height: 32, fontSize: '0.8rem' }}>
@@ -625,9 +734,12 @@ export default function PostDetailPage() {
                       </div>
                       <Link to={`/perfil/${comment.author.id}`} className="foros-author__name">{comment.author.name}</Link>
                     </div>
-                    <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
+                    <div className="foros-comment-card__meta">
+                      <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
+                      {renderCommentAction(comment)}
+                    </div>
                   </div>
-                  <p className="foros-comment-card__body">{comment.body}</p>
+                  {renderCommentBody(comment)}
                   <RatingButtons
                     contentType="COMMENT"
                     contentId={comment.id}
@@ -639,7 +751,7 @@ export default function PostDetailPage() {
                     }}
                     initialVoteByMe={comment.vote_by_me}
                   />
-                  {renderCommentActions(comment)}
+                  {renderCommentStatus(comment)}
                 </div>
               ))}
             </div>

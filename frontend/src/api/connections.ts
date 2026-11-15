@@ -26,6 +26,7 @@ export interface UserConnectionDTO {
 }
 
 export interface SuggestedMatchDTO {
+  avatarUrl?: string | null;
   userId: number;
   name: string;
   reason: string;

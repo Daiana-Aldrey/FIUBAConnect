@@ -3,6 +3,7 @@ import AppSidebar from '../components/AppSidebar';
 import HomeIcon from '../components/HomeIcon';
 import LogoutButton from '../components/LogoutButton';
 import HeaderNotificationsMenu from '../components/HeaderNotificationsMenu';
+import AssistantWidget from '../components/assistant/AssistantWidget';
 import '../styles/app-layout.css';
 
 /** Marco de las pantallas internas. Login y registro conservan OnboardingLayout. */
@@ -16,7 +17,6 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
     : pathname === '/planificador' ? 'Planificador'
     : pathname === '/agenda' ? 'Agenda'
     : pathname === '/foros' ? 'Foros'
-    : pathname === '/asistente' ? 'Asistente'
     : title;
 
   return (
@@ -41,9 +41,7 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
           <Outlet />
         </main>
       </div>
-      <button className="app-assistant" type="button" disabled aria-label="Asistente (próximamente)" title="Próximamente">
-        <HomeIcon name="sparkle" size={23} />
-      </button>
+      <AssistantWidget />
     </div>
   );
 }

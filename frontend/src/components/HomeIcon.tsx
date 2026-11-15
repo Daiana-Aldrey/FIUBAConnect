@@ -17,6 +17,8 @@ const shapes = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   'arrow-left': <path d="M20 12H4m6-6-6 6 6 6" />,
   'arrow-right': <path d="M4 12h16m-6-6 6 6-6 6" />,
+  'arrow-up': <path d="M12 20V4m-6 6 6-6 6 6" />,
+  'arrow-down': <path d="M12 4v16m-6-6 6 6 6-6" />,
   search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></>,
   bell: <><path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5zM10 21h4" /></>,
   book: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 17h16" /></>,

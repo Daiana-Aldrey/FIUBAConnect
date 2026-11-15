@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { forwardRef, useEffect, useRef } from 'react';
 import { Link } from 'react-router-dom';
 import HomeIcon from '../HomeIcon';
 import MarkdownMessage from './MarkdownMessage';
@@ -44,12 +44,12 @@ function ProfileNotice() {
   );
 }
 
-function AssistantBubble({ message, onRetry, canRetry }: {
+const AssistantBubble = forwardRef<HTMLDivElement, {
   message: Extract<ChatEntry, { role: 'ASSISTANT' }>; onRetry: () => void; canRetry: boolean;
-}) {
+}>(function AssistantBubble({ message, onRetry, canRetry }, ref) {
   if (message.error) {
     return (
-      <div className="assistant-msg assistant-msg--assistant">
+      <div ref={ref} className="assistant-msg assistant-msg--assistant">
         <div className="assistant-bubble assistant-bubble--error" role="alert">
           <p>{message.content}</p>
           {canRetry && <button type="button" className="assistant-retry" onClick={onRetry}>Reintentar</button>}
@@ -64,7 +64,7 @@ function AssistantBubble({ message, onRetry, canRetry }: {
   const insufficient = response ? (!response.hasSufficientContext && !response.emptyResultConfirmed) : false;
 
   return (
-    <div className="assistant-msg assistant-msg--assistant">
+    <div ref={ref} className="assistant-msg assistant-msg--assistant">
       <div className={`assistant-bubble${insufficient ? ' assistant-bubble--empty' : ''}`}>
         {insufficient && (
           <div className="assistant-nocontext">
@@ -87,39 +87,69 @@ function AssistantBubble({ message, onRetry, canRetry }: {
       </div>
     </div>
   );
-}
+});
 
 export function MessageList({ messages, pending, onRetry }: {
   messages: ChatEntry[]; pending: boolean; onRetry: () => void;
 }) {
   const endRef = useRef<HTMLDivElement>(null);
+  const lastUserRef = useRef<HTMLDivElement>(null);
+  const lastAssistantRef = useRef<HTMLDivElement>(null);
+  const lastMessage = messages[messages.length - 1];
+  const lastMessageId = lastMessage?.id;
+  const lastMessageRole = lastMessage?.role;
+  let lastUserIndex = -1;
+  for (let idx = messages.length - 1; idx >= 0; idx--) {
+    if (messages[idx].role === 'USER') {
+      lastUserIndex = idx;
+      break;
+    }
+  }
 
   useEffect(() => {
-    endRef.current?.scrollIntoView?.({ block: 'end', behavior: 'smooth' });
-  }, [messages.length, pending]);
+    if (lastMessageRole === 'ASSISTANT' && !pending) {
+      const target = lastUserRef.current ?? lastAssistantRef.current;
+      target?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+      return;
+    }
+    if (lastMessageRole === 'USER' || pending) {
+      endRef.current?.scrollIntoView?.({ behavior: 'smooth', block: 'end' });
+    }
+  }, [lastMessageId, lastMessageRole, pending]);
 
   return (
-    <div className="assistant-messages" role="log" aria-live="polite" aria-relevant="additions"
-      aria-label="Conversación con el asistente">
-      {messages.map((message, i) => message.role === 'USER' ? (
-        <div key={message.id} className="assistant-msg assistant-msg--user">
-          <p className="assistant-bubble assistant-bubble--user">
-            <span className="assistant-sr">Vos: </span>{message.content}
-          </p>
-        </div>
-      ) : (
-        <AssistantBubble key={message.id} message={message} onRetry={onRetry}
-          canRetry={i === messages.length - 1 && !pending} />
-      ))}
-      {pending && (
-        <div className="assistant-msg assistant-msg--assistant" role="status">
-          <div className="assistant-bubble assistant-thinking">
-            <span className="assistant-thinking__dots" aria-hidden="true"><i /><i /><i /></span>
-            Pensando…
+    <>
+      <div className="assistant-messages" role="log" aria-live="polite" aria-relevant="additions"
+        aria-label="Conversación con el asistente">
+        {messages.map((message, i) => message.role === 'USER' ? (
+          <div
+            key={message.id}
+            ref={i === lastUserIndex ? lastUserRef : undefined}
+            className="assistant-msg assistant-msg--user"
+          >
+            <p className="assistant-bubble assistant-bubble--user">
+              <span className="assistant-sr">Vos: </span>{message.content}
+            </p>
           </div>
-        </div>
-      )}
-      <div ref={endRef} />
-    </div>
+        ) : (
+          <AssistantBubble
+            key={message.id}
+            ref={i === messages.length - 1 ? lastAssistantRef : undefined}
+            message={message}
+            onRetry={onRetry}
+            canRetry={i === messages.length - 1 && !pending}
+          />
+        ))}
+        {pending && (
+          <div className="assistant-msg assistant-msg--assistant" role="status">
+            <div className="assistant-bubble assistant-thinking">
+              <span className="assistant-thinking__dots" aria-hidden="true"><i /><i /><i /></span>
+              Pensando…
+            </div>
+          </div>
+        )}
+      </div>
+      <div ref={endRef} aria-hidden="true" />
+    </>
   );
 }

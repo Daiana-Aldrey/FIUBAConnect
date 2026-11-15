@@ -76,13 +76,19 @@ export function SuggestedActions({ actions, emphasis = false }: { actions: Platf
       <p className="assistant-actions__title">{emphasis ? 'Mientras tanto, podés:' : 'Podés seguir por acá:'}</p>
       <div className="assistant-actions__list">
         {visible.map((action) => (
-          <Link key={`${action.actionType}-${action.route}`} to={action.route}
-            className="assistant-action" title={action.description}>
-            <span>
-              <strong>{action.label}</strong>
-              {action.description && <small>{action.description}</small>}
+          <Link
+            key={`${action.actionType}-${action.route}`}
+            to={action.route}
+            className="button assistant-action"
+            title={action.description}
+          >
+            <span className="assistant-action__content">
+              <strong className="assistant-action__label">{action.label}</strong>
+              {action.description && <small className="assistant-action__desc">{action.description}</small>}
             </span>
-            <HomeIcon name="arrow-right" size={16} />
+            <span className="assistant-action__arrow" aria-hidden="true">
+              <HomeIcon name="arrow-right" size={16} />
+            </span>
           </Link>
         ))}
       </div>

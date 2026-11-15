@@ -23,7 +23,6 @@ import SubjectForumPage from './pages/SubjectForumPage';
 import PostDetailPage from './pages/PostDetailPage';
 import NotificationsPage from './pages/NotificationsPage';
 import PublicProfilePage from './pages/PublicProfilePage';
-import AssistantPage from './pages/AssistantPage';
 
 export default function App() {
   const { pathname } = useLocation();
@@ -63,7 +62,7 @@ export default function App() {
           <Route path="/perfil/:userId" element={<PublicProfilePage />} />
           <Route path="/conexiones/cambio-comision" element={<ExchangePage gateway={exchangeGateway} />} />
           <Route path="/planificador" element={<Planificador />} />
-          <Route path="/asistente" element={<AssistantPage />} />
+          <Route path="/asistente" element={<Navigate to="/home" replace />} />
           <Route path="/foros" element={<ForosPage />} />
           <Route path="/foros/c/:professorshipId" element={<ForumThreadPage />} />
           <Route path="/foros/m/:subjectCode" element={<SubjectForumPage />} />

@@ -49,7 +49,11 @@ export function useAssistantChat() {
 
   useEffect(() => {
     try {
-      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+      if (messages.length === 0) {
+        sessionStorage.removeItem(STORAGE_KEY);
+      } else {
+        sessionStorage.setItem(STORAGE_KEY, JSON.stringify(messages));
+      }
     } catch {
       /* sessionStorage lleno o bloqueado: el chat sigue funcionando en memoria */
     }
@@ -112,6 +116,12 @@ export function useAssistantChat() {
     abortRef.current = null;
     setPending(false);
     setMessages([]);
+    try {
+      sessionStorage.removeItem(STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      /* ignorar si el almacenamiento está bloqueado */
+    }
   }, []);
 
   return { messages, pending, send, retry, clear };

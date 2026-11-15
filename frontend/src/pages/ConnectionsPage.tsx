@@ -15,7 +15,13 @@ export default function ConnectionsPage() {
   return (
     <section className="connections-page" aria-labelledby="connections-title">
       <p className="connections-eyebrow">Tu comunidad</p>
-      <h1 id="connections-title">Conexiones</h1>
+      <header className="connections-page-heading">
+        <h1 id="connections-title">Conexiones</h1>
+        <Link className="btn btn--primary connections-messages-link" to="/conexiones/chat">
+          <HomeIcon name="message" size={20} />
+          Mis mensajes
+        </Link>
+      </header>
       <p className="connections-intro">Buscá estudiantes, gestioná tus solicitudes de conexión y descubrí nuevos matches.</p>
 
       <UserSearchSection onRequestChanged={() => setConnectionsRefreshKey(key => key + 1)} />
@@ -36,20 +42,6 @@ export default function ConnectionsPage() {
         onRequestChanged={() => setConnectionsRefreshKey(key => key + 1)}
       />
 
-      <div className="connections-divider">
-        <span>Otras formas de conectar</span>
-      </div>
-
-      <div className="connections-options">
-        <Link className="connections-card" to="/conexiones/chat">
-          <span className="connections-icon"><HomeIcon name="message" size={24} /></span>
-          <div>
-            <h2>Mensajes de conexiones</h2>
-            <p>Comunicate con tus conexiones activas para coordinar materias, grupos o permutas.</p>
-            <span className="connections-card-action">Abrir chat <HomeIcon name="arrow" size={16} /></span>
-          </div>
-        </Link>
-      </div>
     </section>
   );
 }

@@ -10,6 +10,15 @@ import {
 } from '../api/chat';
 import '../styles/chat.css';
 
+const MESSAGES_POLL_MS = 3500;
+/** La lista de conversaciones se refresca cada 4 consultas de mensajes (~14 s). */
+const CONVERSATIONS_EVERY_TICKS = 4;
+
+function sameMessages(a: MessageDTO[], b: MessageDTO[]) {
+  if (a.length !== b.length) return false;
+  return a.every((m, i) => m.id === b[i].id && m.readAt === b[i].readAt && m.content === b[i].content);
+}
+
 export default function ChatPage() {
   const { conversationId } = useParams<{ conversationId?: string }>();
   const navigate = useNavigate();
@@ -54,14 +63,20 @@ export default function ChatPage() {
     try {
       const page = await chatApi.getMessages(convId, null, 50);
       setMessages((prev) => {
+        // Si no cambió nada se conserva el estado anterior y no se vuelve a renderizar la lista
+        if (!isInitial && sameMessages(prev, page.messages)) return prev;
         const hasNew = page.messages.length > prev.length;
         if (hasNew && !isInitial) {
           setTimeout(() => scrollToBottom(true), 50);
         }
         return page.messages;
       });
-      // Marcar como leído
-      chatApi.markAsRead(convId).catch(() => {});
+      // Marcar como leído solo si hay mensajes recibidos sin leer (evita un PUT en cada consulta)
+      if (page.messages.some((m) => !m.isMine && !m.readAt)) {
+        chatApi.markAsRead(convId)
+          .then(() => setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c))))
+          .catch(() => {});
+      }
       if (isInitial) {
         setTimeout(() => scrollToBottom(false), 50);
       }
@@ -96,25 +111,31 @@ export default function ChatPage() {
     }
   }, [selectedId, loadMessages]);
 
-  // Polling inteligente cada 3.5 segundos y refresco inmediato al volver a la pestaña
+  // Polling: los mensajes de la conversación abierta cada 3.5 s y la lista de conversaciones
+  // cada ~15 s. Se pausa con la pestaña oculta y refresca todo apenas vuelve a estar visible.
   useEffect(() => {
     if (!selectedId) return;
 
-    const refresh = () => {
-      if (document.hasFocus() || !document.hidden) {
-        loadMessages(selectedId, false);
-        loadConversations(false);
-      }
+    let ticks = 0;
+    const tick = () => {
+      if (document.hidden) return;
+      ticks += 1;
+      loadMessages(selectedId, false);
+      if (ticks % CONVERSATIONS_EVERY_TICKS === 0) loadConversations(false);
+    };
+    const onVisibility = () => {
+      if (document.hidden) return;
+      ticks = 0;
+      loadMessages(selectedId, false);
+      loadConversations(false);
     };
 
-    const interval = setInterval(refresh, 3500);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
+    const interval = setInterval(tick, MESSAGES_POLL_MS);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       clearInterval(interval);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [selectedId, loadMessages, loadConversations]);
 

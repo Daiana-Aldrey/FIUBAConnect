@@ -23,7 +23,7 @@
 out/
 bin/
 !.mvn/wrapper/maven-wrapper.jar
-
+.claude/
 # Eclipse / IntelliJ
 .idea/
 *.iml

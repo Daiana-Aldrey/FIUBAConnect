@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, useCallback } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { HomeIcon, type HomeIconName } from './Icons';
 import { csrfHeaders } from '../api/csrf';
+import { useNotifications } from '../features/notifications/NotificationsProvider';
 import '../styles/notifications.css';
 
 interface NotificationItem {
@@ -78,25 +79,12 @@ export default function HeaderNotificationsMenu() {
   const [isOpen, setIsOpen] = useState(false);
   const [items, setItems] = useState<NotificationItem[]>([]);
   const [totalCount, setTotalCount] = useState(0);
-  const [unreadCount, setUnreadCount] = useState(0);
   const [loading, setLoading] = useState(false);
   const containerRef = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
-
-  const loadUnreadCount = useCallback(() => {
-    fetch('/api/notifications/unread-count', { credentials: 'include' })
-      .then(res => (res.ok ? res.json() : null))
-      .then(data => {
-        if (data && typeof data.count === 'number') {
-          setUnreadCount(data.count);
-        } else if (typeof data === 'number') {
-          setUnreadCount(data);
-        } else {
-          setUnreadCount(0);
-        }
-      })
-      .catch(() => setUnreadCount(0));
-  }, []);
+  // El contador lo consulta un único polling compartido (NotificationsProvider).
+  const { unreadCount, setUnreadCount, version, publishChange } = useNotifications();
+  const ownVersion = useRef(-1);
 
   const loadRecentNotifications = useCallback(() => {
     setLoading(true);
@@ -113,31 +101,17 @@ export default function HeaderNotificationsMenu() {
       .finally(() => setLoading(false));
   }, []);
 
+  // Carga las notificaciones al abrir el dropdown y las recarga si cambiaron mientras está abierto
+  // (salvo que el cambio lo haya hecho este mismo menú, que ya actualizó su lista).
   useEffect(() => {
-    loadUnreadCount();
-    const handleUpdate = () => {
-      loadUnreadCount();
-      if (isOpen) {
-        loadRecentNotifications();
-      }
-    };
-    window.addEventListener('focus', handleUpdate);
-    window.addEventListener('notificationsUpdated', handleUpdate);
-    const interval = setInterval(handleUpdate, 10000);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('focus', handleUpdate);
-      window.removeEventListener('notificationsUpdated', handleUpdate);
-    };
-  }, [loadUnreadCount, loadRecentNotifications, isOpen]);
+    if (isOpen) loadRecentNotifications();
+  }, [isOpen, loadRecentNotifications]);
 
-  // Carga las notificaciones al abrir el dropdown
+  const isOpenRef = useRef(isOpen);
+  isOpenRef.current = isOpen;
   useEffect(() => {
-    if (isOpen) {
-      loadRecentNotifications();
-      loadUnreadCount();
-    }
-  }, [isOpen, loadRecentNotifications, loadUnreadCount]);
+    if (isOpenRef.current && version !== ownVersion.current) loadRecentNotifications();
+  }, [version, loadRecentNotifications]);
 
   // Cierra el menú al hacer click afuera o presionar Escape
   useEffect(() => {
@@ -173,8 +147,8 @@ export default function HeaderNotificationsMenu() {
         setItems(prev =>
           prev.map(item => (item.id === n.id ? { ...item, read: true } : item))
         );
-        setUnreadCount(prev => Math.max(0, prev - 1));
-        window.dispatchEvent(new CustomEvent('notificationsUpdated'));
+        setUnreadCount(prev => prev - 1);
+        ownVersion.current = publishChange();
       } catch (e) {
         console.error('Error al marcar notificación como leída', e);
       }
@@ -214,7 +188,7 @@ export default function HeaderNotificationsMenu() {
       });
       setItems(prev => prev.map(item => ({ ...item, read: true })));
       setUnreadCount(0);
-      window.dispatchEvent(new CustomEvent('notificationsUpdated'));
+      ownVersion.current = publishChange();
     } catch (e) {
       console.error('Error al marcar todas como leídas', e);
     }
@@ -228,8 +202,10 @@ export default function HeaderNotificationsMenu() {
         credentials: 'include',
         headers: csrfHeaders(),
       });
+      if (items.some(item => item.id === id && !item.read)) setUnreadCount(prev => prev - 1);
       setItems(prev => prev.filter(item => item.id !== id));
-      window.dispatchEvent(new CustomEvent('notificationsUpdated'));
+      setTotalCount(prev => Math.max(0, prev - 1));
+      ownVersion.current = publishChange();
     } catch (err) {
       console.error('Error al eliminar notificación', err);
     }

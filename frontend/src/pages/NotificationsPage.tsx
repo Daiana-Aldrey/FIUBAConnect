@@ -1,8 +1,9 @@
-import { useEffect, useState, useCallback } from 'react';
+import { useEffect, useRef, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { csrfHeaders } from '../api/csrf';
 import { HomeIcon, type HomeIconName } from '../components/Icons';
 import { useAutoDismiss, SUCCESS_TOAST_DURATION } from '../hooks/useAutoDismiss';
+import { useNotifications } from '../features/notifications/NotificationsProvider';
 import '../styles/notifications.css';
 
 export interface ActorDto {
@@ -180,13 +181,17 @@ export default function NotificationsPage() {
   const [prefsError, setPrefsError] = useState<string | null>(null);
   const [showConfirmDeleteAll, setShowConfirmDeleteAll] = useState(false);
   const navigate = useNavigate();
+  // Sin polling propio: el contador compartido avisa (con `version`) cuando hay que recargar la lista.
+  const { version, publishChange, setUnreadCount } = useNotifications();
+  const ownVersion = useRef(-1);
 
   const loadNotifications = useCallback(() => {
     fetch('/api/notifications', { credentials: 'include' })
       .then(res => (res.ok ? res.json() : { items: [] }))
       .then(data => {
-        const notifs = data.items || [];
+        const notifs: NotificationItem[] = data.items || [];
         setItems(notifs);
+        setUnreadCount(notifs.filter(n => !n.read).length);
       })
       .catch(() => setItems([]))
       .finally(() => setLoading(false));
@@ -202,18 +207,13 @@ export default function NotificationsPage() {
   }, []);
 
   useEffect(() => {
-    loadNotifications();
     loadPreferences();
-    const handleUpdate = () => {
-      loadNotifications();
-    };
-    window.addEventListener('notificationsUpdated', handleUpdate);
-    const interval = setInterval(loadNotifications, 10000);
-    return () => {
-      clearInterval(interval);
-      window.removeEventListener('notificationsUpdated', handleUpdate);
-    };
-  }, [loadNotifications, loadPreferences]);
+  }, [loadPreferences]);
+
+  // Carga inicial y cada vez que cambian las notificaciones, salvo que el cambio sea de esta página.
+  useEffect(() => {
+    if (version !== ownVersion.current) loadNotifications();
+  }, [version, loadNotifications]);
 
   useEffect(() => {
     if (searchParams.get('config') === 'true' || window.location.hash === '#config') {
@@ -224,8 +224,9 @@ export default function NotificationsPage() {
     }
   }, [searchParams]);
 
-  const notifyChange = () => {
-    window.dispatchEvent(new CustomEvent('notificationsUpdated'));
+  const notifyChange = (unreadDelta: number | 'all') => {
+    setUnreadCount(current => (unreadDelta === 'all' ? 0 : current + unreadDelta));
+    ownVersion.current = publishChange();
   };
 
   const markAllRead = async () => {
@@ -236,7 +237,7 @@ export default function NotificationsPage() {
         headers: csrfHeaders(),
       });
       setItems(prev => prev.map(item => ({ ...item, read: true })));
-      notifyChange();
+      notifyChange('all');
     } catch (e) {
       console.error('Error al marcar todas como leídas', e);
     }
@@ -250,8 +251,9 @@ export default function NotificationsPage() {
         credentials: 'include',
         headers: csrfHeaders(),
       });
+      const wasUnread = items.some(item => item.id === id && !item.read);
       setItems(prev => prev.filter(item => item.id !== id));
-      notifyChange();
+      notifyChange(wasUnread ? -1 : 0);
     } catch (e) {
       console.error('Error al eliminar notificación', e);
     }
@@ -270,7 +272,7 @@ export default function NotificationsPage() {
         headers: csrfHeaders(),
       });
       setItems([]);
-      notifyChange();
+      notifyChange('all');
     } catch (e) {
       console.error('Error al eliminar todas las notificaciones', e);
     }
@@ -287,7 +289,7 @@ export default function NotificationsPage() {
         setItems(prev =>
           prev.map(item => (item.id === n.id ? { ...item, read: true } : item))
         );
-        notifyChange();
+        notifyChange(-1);
       } catch (e) {
         console.error('Error al marcar notificación como leída', e);
       }

@@ -4,6 +4,7 @@ import { addAgendaEvent, deleteAgendaEvent, fetchAcademicEvents, fetchAgenda, up
 import { HomeIcon } from '../components/Icons';
 import OpportunitiesView from '../components/agenda/OpportunitiesView';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { useNotifications } from '../features/notifications/NotificationsProvider';
 import '../styles/agenda.css';
 
 type View = 'institutional' | 'mine';
@@ -24,6 +25,7 @@ export default function AgendaPage() {
   const [academic, setAcademic] = useState<AgendaEvent[]>([]);
   const [mine, setMine] = useState<AgendaEvent[]>([]);
   const [searchParams] = useSearchParams();
+  const { refresh: refreshNotifications } = useNotifications();
   const [pageView, setPageView] = useState<PageView>(() =>
     searchParams.get('tab') === 'opportunities' || searchParams.get('view') === 'opportunities'
       ? 'opportunities'
@@ -63,7 +65,8 @@ export default function AgendaPage() {
     }
     if (agendaResult.status === 'fulfilled') {
       setMine(agendaResult.value);
-      window.dispatchEvent(new CustomEvent('notificationsUpdated'));
+      // Cargar la agenda puede generar recordatorios: se reconsulta el contador compartido.
+      refreshNotifications();
     } else {
       setMessage({ text: 'No se pudo cargar tu agenda personal.', error: true });
     }

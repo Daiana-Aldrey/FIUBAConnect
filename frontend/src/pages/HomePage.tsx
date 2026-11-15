@@ -1,9 +1,24 @@
 import { useEffect, useMemo, useState } from 'react';
-import HomeIcon, { type HomeIconName } from '../components/HomeIcon';
+import { HomeIcon, type HomeIconName } from '../components/Icons';
 import { Link } from 'react-router-dom';
 import { fetchAgenda, type AgendaEvent } from '../api/agenda';
 import { fetchAcademicStatus, type AcademicStatus } from '../api/academic';
+import ActivityItem from '../components/activity/ActivityItem';
+import ForumFeed from '../components/forum/ForumFeed';
+import { http } from '../api/http';
+import { KIND_LABELS, listLibraryItems, type LibraryItem } from '../api/library';
+import LibraryKindIcon from '../components/library/LibraryKindIcon';
 import '../styles/home.css';
+
+interface ActivityItemDto {
+  id: number;
+  actionType: string;
+  targetType: string;
+  targetId: number;
+  subjectCode: string | null;
+  metadata: Record<string, any>;
+  createdAt: string;
+}
 
 const academicActions: { title: string; description: string; icon: HomeIconName; tone: string }[] = [
   { title: 'Situación académica', description: 'Consultá tus materias, cursadas, notas y correlatividades.', icon: 'grid', tone: 'purple' },
@@ -62,6 +77,10 @@ export default function HomePage() {
   const [agenda, setAgenda] = useState<AgendaEvent[]>([]);
   const [agendaError, setAgendaError] = useState(false);
   const [academicStatus, setAcademicStatus] = useState<AcademicStatus | null>(null);
+  const [activityItems, setActivityItems] = useState<ActivityItemDto[]>([]);
+  const [activityLoading, setActivityLoading] = useState(true);
+  const [libraryItems, setLibraryItems] = useState<LibraryItem[] | null>(null);
+  const [libraryTotal, setLibraryTotal] = useState(0);
 
   const upcomingEvents = useMemo(() => {
     const todayValue = localDate(today);
@@ -79,6 +98,27 @@ export default function HomePage() {
     void fetchAcademicStatus()
       .then(setAcademicStatus)
       .catch(() => setAcademicStatus(null));
+
+    async function loadActivity() {
+      setActivityLoading(true);
+      try {
+        const data = await http.get<{ items?: ActivityItemDto[] }>('/api/activity?page=0&size=5');
+        setActivityItems(data.items || []);
+      } catch {
+        setActivityItems([]);
+      } finally {
+        setActivityLoading(false);
+      }
+    }
+
+    void loadActivity();
+
+    listLibraryItems({ sort: 'recent', page: 0 }, 4)
+      .then(page => {
+        setLibraryItems(page.items);
+        setLibraryTotal(page.total_elements);
+      })
+      .catch(() => setLibraryItems([]));
   }, []);
 
   const percentage = academicStatus?.creditProgress?.percentage ?? 0;
@@ -92,11 +132,6 @@ export default function HomePage() {
         <h1>Hola, qué bueno verte.</h1>
         <p>Todo lo que necesitás para organizar tu semana en un solo lugar.</p>
       </header>
-
-      <nav className="home-tabs" aria-label="Secciones del inicio">
-        <a href="#app-content" aria-current="page">Mi perfil</a>
-        <button type="button" disabled title="Próximamente" aria-label="Muro (próximamente)">Muro</button>
-      </nav>
 
       <section className="home-academic" aria-labelledby="academic-title">
         <div className="home-section-heading">
@@ -144,47 +179,102 @@ export default function HomePage() {
 
       <div className="home-dashboard">
         <div className="home-dashboard__primary">
-          <section className="home-panel home-agenda" aria-labelledby="agenda-title">
+          <section className="home-panel home-feed" aria-labelledby="feed-title">
             <header className="home-panel__header">
-              <div><p className="home-eyebrow">Hoy · {dayLabel}</p><h2 id="agenda-title">Tu agenda</h2></div>
-              <Link className="home-text-button" to="/agenda">Ver agenda <HomeIcon name="arrow" size={16} /></Link>
+              <div><p className="home-eyebrow">Para vos</p><h2 id="feed-title">Recomendado en los foros</h2></div>
+              <Link className="home-text-button" to="/foros">Ir a Foros <HomeIcon name="arrow" size={16} /></Link>
             </header>
-            {agendaError ? <div className="home-empty"><span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="calendar" size={24} /></span><h3>No se pudo cargar tu agenda</h3><p>Intentá nuevamente más tarde.</p></div> : upcomingEvents.length === 0 ? <Link className="home-empty home-empty--link" to="/agenda">
-              <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="calendar" size={24} /></span>
-              <h3>Tu semana empieza acá</h3>
-              <p>No tenés eventos agendados para los próximos 7 días.</p>
-            </Link> : <div className="home-agenda__events">{upcomingEvents.map(event => <Link className="home-agenda__event" to="/agenda" key={event.id} style={{ borderLeftColor: event.color }}>
-              <span><strong>{event.title}</strong><small>{event.startDate === event.endDate ? event.startDate : `${event.startDate} — ${event.endDate}`}</small></span>
-              <HomeIcon name="chevron" size={14} />
-            </Link>)}</div>}
-            <footer className="home-agenda__footer"><HomeIcon name="calendar" size={16} /><span>{upcomingEvents.length ? `${upcomingEvents.length} evento${upcomingEvents.length === 1 ? '' : 's'} en los próximos 7 días` : 'Sin eventos próximos para mostrar'}</span></footer>
-          </section>
-
-          <section className="home-panel home-activity" aria-labelledby="activity-title">
-            <header className="home-panel__header">
-              <div><p className="home-eyebrow">Para vos</p><h2 id="activity-title">Actividad reciente</h2></div>
-              <button className="home-icon-button" type="button" disabled aria-label="Filtrar actividad (próximamente)" title="Próximamente"><HomeIcon name="filter" size={18} /></button>
-            </header>
-            <div className="home-empty">
-              <span className="home-icon-tile home-icon-tile--green"><HomeIcon name="message" size={24} /></span>
-              <h3>Conectate con tu comunidad</h3>
-              <p>Acá vas a encontrar las novedades de tus materias, los foros y tus conexiones.</p>
-            </div>
+            <ForumFeed pageSize={5} compact />
           </section>
         </div>
 
         <div className="home-dashboard__secondary">
+          <section className="home-panel home-agenda" aria-labelledby="agenda-title">
+            <header className="home-panel__header">
+              <div><p className="home-eyebrow">Hoy · {dayLabel}</p><h2 id="agenda-title">Tu agenda</h2></div>
+              <Link className="home-text-button" to="/agenda">Ver <HomeIcon name="arrow" size={16} /></Link>
+            </header>
+            {agendaError ? (
+              <div className="home-empty home-empty--compact">
+                <h3>No se pudo cargar tu agenda</h3>
+                <p>Intentá nuevamente más tarde.</p>
+              </div>
+            ) : upcomingEvents.length === 0 ? (
+              <Link className="home-empty home-empty--compact home-empty--link" to="/agenda">
+                <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="calendar" size={22} /></span>
+                <h3>Semana libre</h3>
+                <p>No tenés eventos en los próximos 7 días.</p>
+              </Link>
+            ) : (
+              <div className="home-agenda__events">
+                {upcomingEvents.slice(0, 5).map(event => (
+                  <Link className="home-agenda__event" to="/agenda" key={event.id} style={{ borderLeftColor: event.color }}>
+                    <span>
+                      <strong>{event.title}</strong>
+                      <small>{event.startDate === event.endDate ? event.startDate : `${event.startDate} — ${event.endDate}`}</small>
+                    </span>
+                    <HomeIcon name="chevron" size={14} />
+                  </Link>
+                ))}
+                {upcomingEvents.length > 5 && (
+                  <Link className="home-text-button" to="/agenda">+{upcomingEvents.length - 5} eventos más</Link>
+                )}
+              </div>
+            )}
+          </section>
+
           <section className="home-panel home-library" aria-labelledby="library-title">
             <header className="home-panel__header">
-              <div><p className="home-eyebrow">Mi biblioteca</p><h2 id="library-title">Guardados</h2></div>
-              <button className="home-icon-button" type="button" disabled aria-label="Agregar a guardados (próximamente)" title="Próximamente"><HomeIcon name="plus" size={18} /></button>
+              <div><p className="home-eyebrow">Guardados</p><h2 id="library-title">Mi biblioteca</h2></div>
+              <Link className="home-text-button" to="/biblioteca">
+                {libraryTotal > 0 ? `Ver ${libraryTotal}` : 'Abrir'} <HomeIcon name="arrow" size={16} />
+              </Link>
             </header>
-            <div className="home-empty home-empty--compact">
-              <span className="home-icon-tile home-icon-tile--warm"><HomeIcon name="bookmark" size={22} /></span>
-              <h3>Lo importante, a mano</h3>
-              <p>Tus apuntes y publicaciones guardadas aparecerán acá.</p>
-            </div>
-            <footer className="home-library__footer"><button className="home-text-button" type="button" disabled title="Próximamente">Abrir Mi Biblioteca <HomeIcon name="arrow" size={16} /></button></footer>
+            {libraryItems === null ? (
+              <p className="home-muted">Cargando tu biblioteca…</p>
+            ) : libraryItems.length === 0 ? (
+              <Link className="home-empty home-empty--compact home-empty--link" to="/biblioteca">
+                <span className="home-icon-tile home-icon-tile--warm"><HomeIcon name="bookmark" size={22} /></span>
+                <h3>Lo importante, a mano</h3>
+                <p>Guardá publicaciones del foro o subí tus apuntes, notas y enlaces.</p>
+              </Link>
+            ) : (
+              <ul className="home-library__list">
+                {libraryItems.map(item => (
+                  <li key={item.id}>
+                    <Link to={item.source_post ? `/foros/p/${item.source_post.id}` : '/biblioteca'} className="home-library__item">
+                      <span className="home-library__icon"><LibraryKindIcon kind={item.kind} size={18} /></span>
+                      <span className="home-library__text">
+                        <strong>{item.title}</strong>
+                        <small>
+                          {item.origin === 'COMMUNITY' ? 'Del foro' : KIND_LABELS[item.kind]}
+                          {item.subject ? ` · ${item.subject.name}` : ''}
+                        </small>
+                      </span>
+                    </Link>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+
+          <section className="home-panel home-activity" aria-labelledby="activity-title">
+            <header className="home-panel__header">
+              <div><p className="home-eyebrow">Lo último</p><h2 id="activity-title">Mi actividad</h2></div>
+              <Link className="home-text-button" to="/actividad">Ver toda <HomeIcon name="arrow" size={16} /></Link>
+            </header>
+            {activityLoading ? (
+              <p className="home-muted">Cargando actividad…</p>
+            ) : activityItems.length === 0 ? (
+              <div className="home-empty home-empty--compact">
+                <h3>Todavía no hay actividad</h3>
+                <p>Tus publicaciones, comentarios y conexiones aparecerán acá.</p>
+              </div>
+            ) : (
+              <div className="foros-list" style={{ gap: 4 }}>
+                {activityItems.map(item => <ActivityItem key={item.id} item={item} />)}
+              </div>
+            )}
           </section>
         </div>
       </div>

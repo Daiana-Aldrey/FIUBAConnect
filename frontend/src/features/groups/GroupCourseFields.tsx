@@ -1,5 +1,8 @@
+import { useEffect, useRef } from 'react';
+import { useSearchParams } from 'react-router-dom';
 import SubjectSelect from '../../components/SubjectSelect';
 import { useApiResource } from '../../hooks/useApiResource';
+import { findMatchingSubject } from '../../utils/subjectQueryMatch';
 import { professorSurname } from '../reviews/professorSurname';
 import { periodLabel, type ReviewSubject, type ReviewSection } from '../reviews/types';
 
@@ -11,8 +14,19 @@ export function ResourceNotice({ resource }: { resource: { loading: boolean; err
 export default function GroupCourseFields({ id, subjectId, sectionId, disabled, required = false, onChange }: {
   id: string; subjectId: string; sectionId: string; disabled: boolean; required?: boolean; onChange: (subject: string, section: string) => void;
 }) {
+  const [searchParams] = useSearchParams();
+  const searchKey = searchParams.toString();
+  const appliedKeyRef = useRef<string | null>(null);
   const subjects = useApiResource<ReviewSubject[]>('/api/reviews/subjects');
   const sections = useApiResource<ReviewSection[]>(subjectId ? `/api/reviews/subjects/${subjectId}/sections` : null);
+  useEffect(() => {
+    if (subjectId || !subjects.data?.length || appliedKeyRef.current === searchKey) return;
+    const match = findMatchingSubject(subjects.data, searchParams);
+    appliedKeyRef.current = searchKey;
+    if (match) {
+      onChange(String(match.id), '');
+    }
+  }, [subjects.data, subjectId, searchKey, searchParams, onChange]);
   return <div className="wg-filters">
       <div>
         <label htmlFor={`${id}-subject`}>

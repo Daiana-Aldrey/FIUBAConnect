@@ -1,14 +1,18 @@
 import { useEffect, useState, useCallback } from 'react';
-import { Link, NavLink } from 'react-router-dom';
-import HomeIcon, { type HomeIconName } from './HomeIcon';
+import { Link, NavLink, useLocation } from 'react-router-dom';
+import { HomeIcon, type HomeIconName } from './Icons';
 import { resolveAvatarUrl } from '../api/profile';
 
-const sections: { label: string; icon: HomeIconName; to?: string }[] = [
+// Las notificaciones se abren desde la campana del topbar (no se duplican acá).
+const sections: { label: string; icon: HomeIconName; to: string; end?: boolean }[] = [
   { label: 'Planificador', icon: 'grid', to: '/planificador' },
-  { label: 'Foros', icon: 'message', to: '/foros' },
-  { label: 'Notificaciones', icon: 'bell', to: '/notificaciones' },
+  { label: 'Foros', icon: 'book', to: '/foros' },
+  { label: 'Mensajes', icon: 'message', to: '/conexiones/chat' },
+  { label: 'Mi actividad', icon: 'clock', to: '/actividad' },
+  { label: 'Mi biblioteca', icon: 'bookmark', to: '/biblioteca' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
-  { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria' },
+  { label: 'Reviews de cátedras', icon: 'edit', to: '/vida-universitaria/reviews' },
+  { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria', end: true },
 ];
 
 interface ProfileData {
@@ -18,35 +22,9 @@ interface ProfileData {
 }
 
 export default function AppSidebar() {
+  const location = useLocation();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Mi perfil');
-  const [unreadCount, setUnreadCount] = useState<number>(0);
-
-  const loadUnread = useCallback(() => {
-    fetch('/api/notifications/unread-count', { credentials: 'include' })
-      .then(res => res.ok ? res.json() : null)
-      .then(data => {
-        if (data && typeof data.count === 'number') {
-          setUnreadCount(data.count);
-        } else if (typeof data === 'number') {
-          setUnreadCount(data);
-        } else {
-          setUnreadCount(0);
-        }
-      })
-      .catch(() => setUnreadCount(0));
-  }, []);
-
-  useEffect(() => {
-    loadUnread();
-    const handleUpdate = () => loadUnread();
-    window.addEventListener('focus', handleUpdate);
-    window.addEventListener('notificationsUpdated', handleUpdate);
-    return () => {
-      window.removeEventListener('focus', handleUpdate);
-      window.removeEventListener('notificationsUpdated', handleUpdate);
-    };
-  }, [loadUnread]);
 
   const loadProfile = useCallback(() => {
     const localAvatar = localStorage.getItem('user_avatar');
@@ -127,15 +105,35 @@ export default function AppSidebar() {
         <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/agenda">
           <HomeIcon name="calendar" />Agenda
         </NavLink>
-        {sections.map(({ label, icon, to }) => to ? (
-          <NavLink key={label} to={to} className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`}>
-            <HomeIcon name={icon} />{label}{label === 'Notificaciones' && unreadCount > 0 && <span style={{ marginLeft: 8, background: 'var(--color-accent)', color: 'white', borderRadius: 999, padding: '0 6px', fontSize: 11, lineHeight: '18px' }}>{unreadCount}</span>}
-          </NavLink>
-        ) : (
-          <button className="app-nav__item" type="button" key={label} disabled
-            title="Próximamente" aria-label={`${label} (próximamente)`}>
+        {sections.map(({ label, icon, to, end }) => (
+          <NavLink
+            key={label}
+            to={to}
+            end={end}
+            className={({ isActive }) => {
+              let active = isActive;
+              if (label === 'Conexiones') {
+                if (
+                  location.pathname.startsWith('/conexiones/chat') ||
+                  location.pathname.startsWith('/mensajes') ||
+                  location.pathname.startsWith('/chat')
+                ) {
+                  active = false;
+                }
+              } else if (label === 'Mensajes') {
+                if (
+                  location.pathname.startsWith('/conexiones/chat') ||
+                  location.pathname.startsWith('/mensajes') ||
+                  location.pathname.startsWith('/chat')
+                ) {
+                  active = true;
+                }
+              }
+              return `app-nav__item${active ? ' app-nav__item--active' : ''}`;
+            }}
+          >
             <HomeIcon name={icon} />{label}
-          </button>
+          </NavLink>
         ))}
       </nav>
 

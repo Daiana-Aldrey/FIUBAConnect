@@ -1,73 +1,40 @@
 // src/pages/SubjectForumPage.tsx
 import { useEffect, useState } from 'react';
-import { csrfHeaders } from '../api/csrf';
+import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { http } from '../api/http';
 import ForumSearchInput from '../components/forum/ForumSearchInput';
 import ForumSearchResults, { type Sort } from '../components/forum/ForumSearchResults';
 import ForumTopicTags from '../components/forum/ForumTopicTags';
-import { Link, useParams } from 'react-router-dom';
+import PostCard from '../components/forum/PostCard';
 import QuestionForm from '../components/forum/QuestionForm';
-import RatingButtons from '../components/forum/RatingButtons';
-import HomeIcon from '../components/HomeIcon';
-import { ChevronDownIcon } from '../components/Icons';
-import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
+import type { PostsPage } from '../components/forum/types';
+import { ChevronDownIcon, HomeIcon } from '../components/Icons';
+import { type ForumCategory } from '../components/forum/forumCategory';
 import '../styles/home.css';
 import '../styles/planificador.css';
 import '../styles/foros.css';
 
-type Author = { id: number; name: string; avatar_url?: string | null };
-type Topic = { id: number; name: string };
-type Subject = { code: string; name: string };
-type Professorship = { id: number; name: string };
-type PostSummary = {
-  id: number;
-  type: 'QUESTION' | 'MATERIAL';
-  title: string;
-  excerpt: string;
-  author: Author;
-  created_at: string;
-  subject: Subject;
-  professorship: Professorship | null;
-  topic: Topic;
-  material_kind: string | null;
-  outdated: boolean;
-  comments_count: number;
-  likes_count: number;
-  dislikes_count: number;
-  vote_by_me: 'LIKE' | 'DISLIKE' | null;
-};
 type ProfessorshipForum = { id: number; name: string; professors: string[]; posts_count: number };
-type PostsPage = {
-  items: PostSummary[];
-  page: number;
-  size: number;
-  total_elements: number;
-  total_pages: number;
-};
+type SubjectForum = { code: string; name: string; category: ForumCategory; academic_state?: string | null };
 
-function formatDate(iso: string) {
-  const d = new Date(iso);
-  return new Intl.DateTimeFormat('es-AR', {
-    day: '2-digit',
-    month: 'short',
-    year: 'numeric',
-  }).format(d);
-}
+const PAGE_SIZE = 10;
 
 export default function SubjectForumPage() {
   const { subjectCode } = useParams();
+  const [searchParams] = useSearchParams();
   const [postsPage, setPostsPage] = useState<PostsPage | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
   const [query, setQuery] = useState('');
-  const [topicId, setTopicId] = useState<string>('');
+  // Permite llegar filtrado desde un #tag del detalle (/foros/m/:code?tag=slug).
+  const [tag, setTag] = useState(() => searchParams.get('tag') ?? '');
   const [type, setType] = useState<string>('');
   const [sort, setSort] = useState<Sort>('RELEVANCE');
   const [page, setPage] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [postsRefresh, setPostsRefresh] = useState(0);
-  const size = 20;
-  const [forum, setForum] = useState<{ code: string; name: string; category: ForumCategory; academic_state?: string | null } | null>(null);
+  const [forum, setForum] = useState<SubjectForum | null>(null);
   const [professorships, setProfessorships] = useState<ProfessorshipForum[] | null>(null);
   const [isFollowing, setIsFollowing] = useState(false);
 
@@ -75,23 +42,14 @@ export default function SubjectForumPage() {
     if (!subjectCode) return;
     let cancelled = false;
     const code = encodeURIComponent(subjectCode);
-    fetch(`/api/forums/subject-forums/${code}`, { credentials: 'include' })
-      .then(res => (res.ok ? res.json() : null))
-      .then(json => {
-        if (!cancelled) setForum(json);
-      })
+    http.get<SubjectForum>(`/api/forums/subject-forums/${code}`)
+      .then(json => { if (!cancelled) setForum(json); })
       .catch(() => undefined);
-    fetch(`/api/forums/subjects/${code}/professorships`, { credentials: 'include' })
-      .then(res => (res.ok ? res.json() : []))
-      .then(json => {
-        if (!cancelled) setProfessorships(json);
-      })
-      .catch(() => undefined);
-    fetch(`/api/notifications/follows/subjects/${code}`, { credentials: 'include' })
-      .then(res => (res.ok ? res.json() : { following: false }))
-      .then(data => {
-        if (!cancelled) setIsFollowing(Boolean(data.following));
-      })
+    http.get<ProfessorshipForum[]>(`/api/forums/subjects/${code}/professorships`)
+      .then(json => { if (!cancelled) setProfessorships(json); })
+      .catch(() => { if (!cancelled) setProfessorships([]); });
+    http.get<{ following: boolean }>(`/api/notifications/follows/subjects/${code}`)
+      .then(data => { if (!cancelled) setIsFollowing(Boolean(data.following)); })
       .catch(() => undefined);
     return () => {
       cancelled = true;
@@ -103,11 +61,8 @@ export default function SubjectForumPage() {
     const next = !isFollowing;
     setIsFollowing(next);
     try {
-      await fetch(`/api/notifications/follows/subjects/${encodeURIComponent(subjectCode)}`, {
-        method: next ? 'POST' : 'DELETE',
-        credentials: 'include',
-        headers: csrfHeaders(),
-      });
+      const url = `/api/notifications/follows/subjects/${encodeURIComponent(subjectCode)}`;
+      await (next ? http.post(url) : http.delete(url));
     } catch {
       setIsFollowing(!next);
     }
@@ -118,58 +73,53 @@ export default function SubjectForumPage() {
     let cancelled = false;
     setLoading(true);
     setError(null);
-    const params = new URLSearchParams();
-    params.set('subject_code', subjectCode);
-    params.set('page', String(page));
-    params.set('size', String(size));
-    params.set('sort', sort);
-    if (topicId) params.set('topic_id', topicId);
+    const params = new URLSearchParams({
+      subject_code: subjectCode,
+      page: String(page),
+      size: String(PAGE_SIZE),
+      sort,
+    });
+    if (tag) params.set('tag', tag);
     if (type) params.set('type', type);
 
-    fetch(`/api/forums/posts?${params.toString()}`, { credentials: 'include' })
-      .then(res => {
-        if (!res.ok) throw new Error('Error al cargar publicaciones');
-        return res.json();
-      })
-      .then((json: PostsPage) => {
-        if (!cancelled) setPostsPage(json);
-      })
-      .catch(err => {
-        if (!cancelled) setError(err.message);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
-      });
+    http.get<PostsPage>(`/api/forums/posts?${params}`, { fallbackError: 'Error al cargar publicaciones' })
+      .then(json => { if (!cancelled) setPostsPage(json); })
+      .catch(err => { if (!cancelled) setError(err.message); })
+      .finally(() => { if (!cancelled) setLoading(false); });
     return () => {
       cancelled = true;
     };
-  }, [subjectCode, query, topicId, type, sort, page, postsRefresh]);
+  }, [subjectCode, query, tag, type, sort, page, postsRefresh]);
 
+  const selectTag = (slug: string) => {
+    setTag(current => (current === slug ? '' : slug));
+    setQuery('');
+    setPage(0);
+  };
 
   const subjectName = forum?.name || postsPage?.items[0]?.subject.name || `Materia ${subjectCode}`;
-  const hasActiveFilters = Boolean(query || topicId || type);
+  const hasActiveFilters = Boolean(query || tag || type);
 
   return (
     <div className="home-page foros-page">
       <section className="page-title compact">
         <div>
-          <Link to="/foros" className="btn btn--secondary" style={{ marginBottom: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <HomeIcon name="arrow-left" size={14} /> Volver a todos los foros
+          <Link to="/foros" className="foros-breadcrumb">
+            <HomeIcon name="arrow-left" size={14} /> Todos los foros
           </Link>
           <p className="eyebrow">FORO GENERAL · {subjectCode}</p>
           <h1>{subjectName}</h1>
-          <p>Todas las consultas y materiales compartidos entre las cátedras de la materia.</p>
         </div>
 
-        <div className="action-group" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+        <div className="action-group">
           <button
             type="button"
-            className={`button ${isFollowing ? '' : 'button-secondary'} foros-follow-btn`}
+            className={`button ${isFollowing ? 'button-secondary' : 'save-plan-btn'} foros-follow-btn`}
             onClick={toggleFollowSubject}
             title={isFollowing ? 'Dejar de seguir materia' : 'Recibir notificaciones de esta materia'}
           >
-            <HomeIcon name={isFollowing ? "bookmark" : "plus"} size={16} />
-            {isFollowing ? 'Siguiendo materia' : 'Seguir materia'}
+            <HomeIcon name={isFollowing ? 'bookmark' : 'plus'} size={16} />
+            {isFollowing ? 'Siguiendo' : 'Seguir materia'}
           </button>
           <button
             type="button"
@@ -184,20 +134,11 @@ export default function SubjectForumPage() {
 
       {forum?.academic_state === 'IN_PROGRESS' && !isFollowing && (
         <div className="foros-in-progress-callout" role="status">
-          <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-            <span className="home-icon-tile home-icon-tile--blue" style={{ width: 32, height: 32, flexShrink: 0 }}>
-              <HomeIcon name="bell" size={16} />
-            </span>
-            <p>
-              <strong>Estás cursando esta materia.</strong> Seguila para enterarte de nuevas consultas y materiales importantes.
-            </p>
-          </div>
-          <button
-            type="button"
-            className="foros-btn-sm"
-            onClick={toggleFollowSubject}
-          >
-            <HomeIcon name="plus" size={14} /> Seguir materia
+          <p>
+            <strong>Estás cursando esta materia.</strong> Seguila para enterarte de nuevas consultas y materiales.
+          </p>
+          <button type="button" className="foros-btn-sm" onClick={toggleFollowSubject}>
+            <HomeIcon name="plus" size={14} /> Seguir
           </button>
         </div>
       )}
@@ -205,14 +146,12 @@ export default function SubjectForumPage() {
       {showForm && subjectCode && (
         <section className="home-panel" aria-label="Crear nueva publicación en la materia">
           <header className="home-panel__header">
-            <div>
-              <p className="home-eyebrow">Comunidad de {subjectCode}</p>
-              <h2>Publicar en {subjectName}</h2>
-            </div>
+            <h2>Publicar en {subjectName}</h2>
           </header>
           <QuestionForm
             preselectedSubjectCode={subjectCode}
             availableProfessorships={professorships ?? undefined}
+            onCancel={() => setShowForm(false)}
             onSuccess={() => {
               setShowForm(false);
               setPage(0);
@@ -222,60 +161,33 @@ export default function SubjectForumPage() {
         </section>
       )}
 
-      <section className="home-academic" aria-labelledby="subforums-heading">
-        <div className="home-section-heading">
-          <div>
-            <p className="home-eyebrow">Subforos</p>
-            <h2 id="subforums-heading">Cátedras de la materia</h2>
-          </div>
-          <p className="home-section-hint">Entrá al foro de una cátedra para ver solo su contenido.</p>
-        </div>
-        {professorships === null ? null : professorships.length === 0 ? (
-          <div className="home-panel">
-            <div className="home-empty home-empty--compact">
-              <span className="home-icon-tile home-icon-tile--blue"><HomeIcon name="grid" size={22} /></span>
-              <h3>Todavía no hay cátedras cargadas</h3>
-              <p>Mientras tanto podés usar el foro general de la materia.</p>
-            </div>
-          </div>
-        ) : (
-          <div className="foros-grid">
-            {professorships.map(p => (
-              <Link
-                key={p.id}
-                to={`/foros/c/${p.id}`}
-                className={`home-academic-card foros-subforum-card ${CATEGORY_CLASS[forum?.category ?? 'OTRA']}`}
-              >
-                <span className="home-icon-tile foros-cat-tile"><HomeIcon name="people" /></span>
-                <span className="home-academic-card__text">
-                  <strong>{p.name}</strong>
-                  <span>{p.professors.length > 0 ? p.professors.join(', ') : 'Docentes a confirmar'}</span>
-                  <span className="foros-meta">
-                    <span className="foros-badge foros-badge--topic">
-                      {p.posts_count} {p.posts_count === 1 ? 'publicación' : 'publicaciones'}
-                    </span>
-                  </span>
-                </span>
-                <HomeIcon name="chevron" size={14} />
-              </Link>
-            ))}
-          </div>
-        )}
-      </section>
+      {professorships && professorships.length > 0 && (
+        <nav className="foros-chip-row" aria-label="Cátedras de la materia">
+          <span className="foros-chip-row__label">Cátedras</span>
+          {professorships.map(p => (
+            <Link
+              key={p.id}
+              to={`/foros/c/${p.id}`}
+              className="foros-chip"
+              title={p.professors.length > 0 ? p.professors.join(', ') : 'Docentes a confirmar'}
+            >
+              {p.name}
+              <span className="foros-chip__count">{p.posts_count}</span>
+            </Link>
+          ))}
+        </nav>
+      )}
 
       <section className="home-panel" aria-labelledby="subject-posts-heading">
         <header className="home-panel__header">
-          <div>
-            <p className="home-eyebrow">Actividad transversal</p>
-            <h2 id="subject-posts-heading">Publicaciones de la materia</h2>
-          </div>
+          <h2 id="subject-posts-heading">Publicaciones</h2>
           {hasActiveFilters && (
             <button
               type="button"
               className="home-text-button"
               onClick={() => {
                 setQuery('');
-                setTopicId('');
+                setTag('');
                 setType('');
                 setPage(0);
               }}
@@ -291,21 +203,14 @@ export default function SubjectForumPage() {
             onSearch={value => {
               setQuery(value);
               setPage(0);
-              if (!value) setType(current => current === 'ANSWER' ? '' : current);
+              if (!value) setType(current => (current === 'ANSWER' ? '' : current));
             }}
             placeholder="Buscar consultas, respuestas y materiales en este foro…"
           />
-          <ForumTopicTags
-            subjectCode={subjectCode ?? ''}
-            value={topicId}
-            onChange={id => {
-              setTopicId(id);
-              setPage(0);
-            }}
-          />
+          {!query && <ForumTopicTags subjectCode={subjectCode ?? ''} value={tag} onChange={selectTag} />}
         </div>
 
-        <div className="foros-filters" style={{ marginBottom: 20 }}>
+        <div className="foros-filters">
           <div className="foros-select-wrapper">
             <select
               className="foros-select"
@@ -320,11 +225,8 @@ export default function SubjectForumPage() {
               <option value="NEWEST">Más recientes</option>
               <option value="RATING">Mejor valorados</option>
             </select>
-            <span className="foros-select-icon">
-              <ChevronDownIcon />
-            </span>
+            <span className="foros-select-icon"><ChevronDownIcon /></span>
           </div>
-
 
           <div className="foros-select-wrapper">
             <select
@@ -341,9 +243,7 @@ export default function SubjectForumPage() {
               {query && <option value="ANSWER">Respuestas</option>}
               <option value="MATERIAL">Material de estudio</option>
             </select>
-            <span className="foros-select-icon">
-              <ChevronDownIcon />
-            </span>
+            <span className="foros-select-icon"><ChevronDownIcon /></span>
           </div>
         </div>
 
@@ -352,135 +252,59 @@ export default function SubjectForumPage() {
         </div>
 
         {query ? (
-          <ForumSearchResults
-            query={query}
-            subjectCode={subjectCode ?? ''}
-            topicId={topicId}
-            type={type}
-            sort={sort}
-          />
+          <ForumSearchResults query={query} subjectCode={subjectCode ?? ''} type={type} sort={sort} />
         ) : loading ? (
           <div className="home-empty home-empty--compact">
-            <span className="home-icon-tile home-icon-tile--purple">
-              <HomeIcon name="message" size={22} />
-            </span>
+            <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="message" size={22} /></span>
             <h3>Cargando publicaciones…</h3>
-            <p>Reuniendo la actividad de todas las cátedras de la materia.</p>
           </div>
         ) : !postsPage || postsPage.items.length === 0 ? (
           <div className="home-empty">
-            <span className="home-icon-tile home-icon-tile--warm">
-              <HomeIcon name="bookmark" size={24} />
-            </span>
+            <span className="home-icon-tile home-icon-tile--warm"><HomeIcon name="bookmark" size={24} /></span>
             <h3>No hay publicaciones para mostrar</h3>
             <p>
               {hasActiveFilters
                 ? 'Probá quitando alguno de los filtros activos.'
-                : 'Aún no se registraron consultas ni apuntes en esta materia.'}
+                : 'Aún no se registraron consultas ni apuntes en esta materia. ¡Sé quien inaugure el foro!'}
             </p>
           </div>
         ) : (
           <>
             <div className="foros-list">
-              {postsPage.items.map(p => {
-                const isQuestion = p.type === 'QUESTION';
-                return (
-                  <Link key={p.id} to={`/foros/p/${p.id}`} className="home-academic-card">
-                    <span
-                      className={`home-icon-tile home-icon-tile--${
-                        isQuestion ? 'blue' : 'green'
-                      }`}
-                    >
-                      <HomeIcon name={isQuestion ? 'message' : 'bookmark'} />
-                    </span>
-
-                    <span className="home-academic-card__text">
-                      <span className="foros-meta" style={{ marginTop: 0, marginBottom: 4 }}>
-                        <span
-                          className={`foros-badge ${
-                            isQuestion ? 'foros-badge--question' : 'foros-badge--material'
-                          }`}
-                        >
-                          {isQuestion
-                            ? 'Consulta'
-                            : `Material${p.material_kind ? ` · ${p.material_kind}` : ''}`}
-                        </span>
-                        {p.professorship && (
-                          <span className="foros-badge foros-badge--topic">
-                            {p.professorship.name}
-                          </span>
-                        )}
-                        <span className="foros-badge foros-badge--topic">{p.topic.name}</span>
-                        {p.outdated && (
-                          <span className="foros-badge">Contenido desactualizado</span>
-                        )}
-                      </span>
-
-                      <strong>{p.title}</strong>
-                      {p.excerpt && <span className="foros-excerpt">{p.excerpt}</span>}
-
-                      <span className="foros-meta">
-                        <span>Por <Link to={`/perfil/${p.author.id}`} className="foros-author-link">{p.author.name}</Link></span>
-                        <span>·</span>
-                        <span>{formatDate(p.created_at)}</span>
-                        <span>·</span>
-                        <span>
-                          {p.comments_count}{' '}
-                          {p.comments_count === 1 ? 'comentario' : 'comentarios'}
-                        </span>
-                      </span>
-                    </span>
-
-                    <span className="foros-card-actions">
-                      <RatingButtons
-                        contentType={p.type === 'MATERIAL' ? 'POST_MATERIAL' : 'POST_QUESTION'}
-                        contentId={p.id}
-                        initialSummary={{
-                          likes: p.likes_count,
-                          dislikes: p.dislikes_count,
-                          total: p.likes_count + p.dislikes_count,
-                          noRatings: p.likes_count + p.dislikes_count === 0,
-                        }}
-                        initialVoteByMe={p.vote_by_me}
-                        onChange={(summary, voteByMe) => {
-                          setPostsPage(current => current ? {
-                            ...current,
-                            items: current.items.map(item => item.id === p.id ? { ...item, likes_count: summary.likes, dislikes_count: summary.dislikes, vote_by_me: voteByMe } : item),
-                          } : current);
-                        }}
-                      />
-                      <HomeIcon name="chevron" size={14} />
-                    </span>
-                  </Link>
-                );
-              })}
+              {postsPage.items.map(p => (
+                <PostCard
+                  key={p.id}
+                  post={p}
+                  activeTag={tag}
+                  onTagClick={selectTag}
+                  onRated={(id, likes, dislikes, voteByMe) => setPostsPage(current => current ? {
+                    ...current,
+                    items: current.items.map(item => item.id === id
+                      ? { ...item, likes_count: likes, dislikes_count: dislikes, vote_by_me: voteByMe }
+                      : item),
+                  } : current)}
+                />
+              ))}
             </div>
 
-            <footer className="foros-pagination">
-              <span className="foros-pagination__info">
-                Página {postsPage.page + 1} de {postsPage.total_pages || 1} (
-                {postsPage.total_elements}{' '}
-                {postsPage.total_elements === 1 ? 'resultado' : 'resultados'})
-              </span>
-              <div className="foros-pagination__actions">
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  disabled={page === 0}
-                  onClick={() => setPage(p => Math.max(0, p - 1))}
-                >
-                  Anterior
-                </button>
-                <button
-                  type="button"
-                  className="btn btn--secondary"
-                  disabled={page + 1 >= postsPage.total_pages}
-                  onClick={() => setPage(p => p + 1)}
-                >
-                  Siguiente
-                </button>
-              </div>
-            </footer>
+            {postsPage.total_pages > 1 && (
+              <footer className="foros-pagination">
+                <span className="foros-pagination__info">
+                  Página {postsPage.page + 1} de {postsPage.total_pages} ({postsPage.total_elements}{' '}
+                  {postsPage.total_elements === 1 ? 'resultado' : 'resultados'})
+                </span>
+                <div className="foros-pagination__actions">
+                  <button type="button" className="btn btn--secondary" disabled={page === 0}
+                    onClick={() => setPage(p => Math.max(0, p - 1))}>
+                    Anterior
+                  </button>
+                  <button type="button" className="btn btn--secondary" disabled={page + 1 >= postsPage.total_pages}
+                    onClick={() => setPage(p => p + 1)}>
+                    Siguiente
+                  </button>
+                </div>
+              </footer>
+            )}
           </>
         )}
       </section>

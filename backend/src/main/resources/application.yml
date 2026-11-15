@@ -112,3 +112,10 @@ app:
     allowed-email-domain: ${FIUBA_ALLOWED_EMAIL_DOMAIN:fi.uba.ar}
     require-verified-email: true
     frontend-url: ${FRONTEND_URL:http://localhost:5173}
+
+# Opcional: si no hay API key usa síntesis determinística local
+assistant:
+  llm:
+    api-key: ${GEMINI_API_KEY:}
+    model: ${ASSISTANT_LLM_MODEL:gemini-2.5-flash}
+    max-output-tokens: ${ASSISTANT_LLM_MAX_TOKENS:2048}

@@ -1,7 +1,7 @@
 import { useEffect, useState, useCallback } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import { csrfHeaders } from '../api/csrf';
-import HomeIcon, { type HomeIconName } from '../components/HomeIcon';
+import { HomeIcon, type HomeIconName } from '../components/Icons';
 import { useAutoDismiss, SUCCESS_TOAST_DURATION } from '../hooks/useAutoDismiss';
 import '../styles/notifications.css';
 

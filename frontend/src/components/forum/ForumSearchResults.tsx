@@ -1,8 +1,7 @@
 // src/components/forum/ForumSearchResults.tsx
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import HomeIcon from '../HomeIcon';
-import { ThumbsDownIcon, ThumbsUpIcon } from '../Icons';
+import { HomeIcon, ThumbsDownIcon, ThumbsUpIcon } from '../Icons';
 
 type Option = { id: number; name: string };
 type SearchResult = {
@@ -16,7 +15,7 @@ type SearchResult = {
   outdated: boolean;
   subject: { code: string; name: string };
   professorship: Option | null;
-  topic: Option;
+  topic: Option | null;
   material_kind: string | null;
   comments_count: number;
   likes_count: number;
@@ -48,7 +47,7 @@ function formatDate(iso: string) {
 }
 
 function resultLink(r: SearchResult) {
-  return r.kind === 'ANSWER' ? `/foros/p/${r.post_id}#respuesta-${r.id}` : `/foros/p/${r.post_id}`;
+  return r.kind === 'ANSWER' ? `/foros/p/${r.post_id}#comentario-${r.id}` : `/foros/p/${r.post_id}`;
 }
 
 /** Consultas, respuestas y materiales del foro que contienen el texto buscado. */
@@ -134,7 +133,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
                   {KIND_LABEL[r.kind]}
                   {r.material_kind ? ` · ${r.material_kind}` : ''}
                 </span>
-                <span className="foros-badge foros-badge--topic">#{r.topic.name}</span>
+                {r.topic && <span className="foros-badge foros-badge--topic">#{r.topic.name}</span>}
                 {r.outdated && <span className="foros-badge">Contenido desactualizado</span>}
                 <span>{r.professorship ? r.professorship.name : 'General de la materia'}</span>
               </span>
@@ -143,7 +142,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
               {r.excerpt && <span className="foros-excerpt">{r.excerpt}</span>}
 
               <span className="foros-meta">
-                <span>Por <Link to={`/perfil/${r.author.id}`} className="foros-author-link" onClick={event => event.stopPropagation()}>{r.author.name}</Link></span>
+                <span>Por <span className="foros-author-link">{r.author.name}</span></span>
                 <span>·</span>
                 <time dateTime={r.created_at}>Publicado el {formatDate(r.created_at)}</time>
                 {r.kind !== 'ANSWER' && (

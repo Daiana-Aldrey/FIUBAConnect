@@ -9,6 +9,8 @@ import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.core.env.Environment;
+import org.springframework.core.env.Profiles;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.oauth2.core.oidc.user.OidcUser;
 import org.springframework.test.util.ReflectionTestUtils;
@@ -32,7 +34,9 @@ class NotificationControllerTest {
     void setUp() {
         notificationService = mock(NotificationService.class);
         forumAccessService = mock(ForumAccessService.class);
-        controller = new NotificationController(notificationService, forumAccessService);
+        Environment environment = mock(Environment.class);
+        when(environment.acceptsProfiles(any(Profiles.class))).thenReturn(true);
+        controller = new NotificationController(notificationService, forumAccessService, environment);
 
         oidcUser = mock(OidcUser.class);
         when(oidcUser.getSubject()).thenReturn("google-sub-123");

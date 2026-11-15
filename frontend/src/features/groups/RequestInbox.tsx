@@ -1,4 +1,4 @@
-import HomeIcon from '../../components/HomeIcon';
+import { HomeIcon } from '../../components/Icons';
 import { professorSurname } from '../reviews/professorSurname';
 import { periodLabel } from '../reviews/types';
 import { statusLabels, type Decision, type Inbox, type JoinRequest } from './groupsApi';

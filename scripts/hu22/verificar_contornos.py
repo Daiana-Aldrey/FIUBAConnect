@@ -19,6 +19,8 @@ from PIL import Image, ImageDraw, ImageFont
 import pymupdf
 from scipy import ndimage
 
+from configuracion import cargar_plantas
+
 ROOT = Path(__file__).resolve().parents[2]
 DATA = ROOT / "frontend/src/data"
 SVG = ROOT / "frontend/public/mapas"
@@ -31,7 +33,7 @@ COLORS = {"aula": "#2563eb", "laboratorio": "#16a34a",
 
 
 def read_floors():
-    manifest = json.loads((DATA / "campusFloorPlans.json").read_text())
+    manifest = cargar_plantas()
     floors = manifest["floors"]
     source = (DATA / "campusSecondFloor.ts").read_text()
     places = []

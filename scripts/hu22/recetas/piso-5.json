@@ -1,0 +1,222 @@
+{
+  "textRegions": [
+    [574, 241, 602, 258],
+    [636, 241, 654, 260],
+    [316, 460, 335, 476]
+  ],
+  "preserveRegions": [
+    [313, 432, 337, 435],
+    [313, 454, 337, 459],
+    [313, 481, 338, 486],
+    [574, 256, 602, 259],
+    [575, 257, 578, 276],
+    [633, 239, 637, 263],
+    [652, 239, 656, 264]
+  ],
+  "restoreRegions": [],
+  "noiseComponents": [
+    [609, 230, 612, 232, 4],
+    [492, 245, 495, 250, 8],
+    [625, 344, 626, 345, 1],
+    [652, 350, 654, 354, 5],
+    [637, 352, 639, 354, 2],
+    [781, 373, 784, 375, 5],
+    [314, 381, 317, 382, 3],
+    [422, 381, 424, 382, 2],
+    [584, 386, 587, 388, 4],
+    [802, 500, 804, 501, 2],
+    [781, 501, 782, 502, 1],
+    [425, 504, 428, 505, 3],
+    [777, 545, 779, 547, 3]
+  ],
+  "baselineMaskSha256": "bd447904ed369ea263d3416a0d2f42458299da33711f87f7b2f9fa47c38553b5",
+  "refinedMaskSha256": "96623d1dc5b9dc560adb8f1074cfb35459be3b7c15e9ce9610ef77a88f0f5978",
+  "backgroundComponents": [
+    [784, 439, 785, 440, 1],
+    [502, 476, 503, 477, 1]
+  ],
+  "quality": {
+    "inputMaskSha256": "96623d1dc5b9dc560adb8f1074cfb35459be3b7c15e9ce9610ef77a88f0f5978",
+    "treads": {
+      "prominence": 8,
+      "inkMax": 185,
+      "supportMax": 210,
+      "minSupport": 0.65,
+      "minLength": 2,
+      "minWidth": 0.4,
+      "maxWidth": 2.6,
+      "widthWindow": 5
+    },
+    "stairs": [
+      {
+        "id": "extremo-noroeste",
+        "bounds": [171, 169, 198, 196],
+        "flights": [
+          [181, 171, 197, 176, 1],
+          [173, 177, 181, 189, 0]
+        ],
+        "preserveRegions": [
+          [177, 176, 179, 190]
+        ],
+        "sourceRgbSha256": "3362e8797d72df6d132f120a7350b8ca53ac30f6464e1eb64a4eb026be8c0399"
+      },
+      {
+        "id": "extremo-noreste",
+        "bounds": [861, 187, 885, 205],
+        "flights": [
+          [868, 191, 880, 202, 0]
+        ],
+        "preserveRegions": [
+          [867, 190, 869, 204]
+        ],
+        "sourceRgbSha256": "e8fbf84f00653ee9fff4eab5fefed1c4219356ad7404a505a9156f9a50fb3ecb"
+      },
+      {
+        "id": "central-oeste",
+        "bounds": [447, 307, 484, 338],
+        "flights": [
+          [456, 310, 471, 319, 1],
+          [448, 323, 459, 335, 0],
+          [471, 323, 482, 335, 0]
+        ],
+        "preserveRegions": [
+          [451, 312, 478, 315],
+          [451, 322, 453, 336],
+          [458, 322, 459, 336],
+          [471, 322, 473, 336],
+          [478, 322, 480, 336]
+        ],
+        "sourceRgbSha256": "da7058c913ef3b05a9f6d3fc07b66f667ac02baada521b4924daf1c5ce59a2ba"
+      },
+      {
+        "id": "central-este",
+        "bounds": [626, 307, 663, 338],
+        "flights": [
+          [635, 310, 651, 319, 1],
+          [627, 323, 639, 335, 0],
+          [651, 323, 660, 335, 0]
+        ],
+        "preserveRegions": [
+          [631, 312, 657, 315],
+          [631, 322, 633, 336],
+          [637, 322, 639, 336],
+          [651, 322, 653, 336],
+          [657, 322, 659, 336]
+        ],
+        "sourceRgbSha256": "e80181af92b9d535db48df4f00ad1bb443111aba7bc7863b08b0331e773df535"
+      },
+      {
+        "id": "horizontal-central",
+        "bounds": [512, 348, 581, 369],
+        "flights": [
+          [534, 354, 552, 364, 1]
+        ],
+        "preserveRegions": [
+          [534, 358, 552, 361]
+        ],
+        "sourceRgbSha256": "9dab1fedbe780f32a3ca61339fedc643dc0bfede14c00b986d6861c1f60d69c5"
+      },
+      {
+        "id": "saliente-sur-oeste",
+        "bounds": [320, 613, 367, 637],
+        "flights": [
+          [331, 619, 355, 625, 0]
+        ],
+        "preserveRegions": [
+          [338, 619, 341, 625]
+        ],
+        "sourceRgbSha256": "c18f0183c8862c69e2fb84224e31de21f27ee917e73f9308ecb1bd8ed9d51ebc"
+      },
+      {
+        "id": "saliente-sur-este",
+        "bounds": [747, 613, 793, 637],
+        "flights": [
+          [757, 619, 780, 625, 0]
+        ],
+        "preserveRegions": [
+          [767, 619, 770, 625]
+        ],
+        "sourceRgbSha256": "0919888b998289007c6c2a9ab69cf0f8690859eeec1f0b24a229b4b407ea6f23"
+      }
+    ],
+    "wallRegions": [
+      {
+        "id": "divisor-oficinas-norte",
+        "bounds": [532, 252, 535, 276],
+        "inkMax": 185,
+        "sourceRgbSha256": "53e81f68c0f5438a1e6d21e970f930d473f31247f6fefb92d2862e25462188b5"
+      },
+      {
+        "id": "oficina-norte-oeste",
+        "bounds": [576, 258, 579, 277],
+        "inkMax": 200,
+        "sourceRgbSha256": "d70032c5bf96ea8727090d7c0e7b332493590725f6725c2511d800568d493341"
+      }
+    ],
+    "clearRegions": [
+      {
+        "id": "halo-pasillo-oeste",
+        "bounds": [425, 386, 428, 388],
+        "sourceRgbSha256": "196e9cfbf9df20a95c4c960f5f1e2a2b2080331f745f01931f4db4ece2b76a36"
+      },
+      {
+        "id": "halo-pasillo-central",
+        "bounds": [524, 387, 526, 389],
+        "sourceRgbSha256": "e1b2e07993e5f73b43af68b38da300ef565ec467d38afaebf09175fd4d7a8ded"
+      },
+      {
+        "id": "halo-pasillo-este-1",
+        "bounds": [709, 387, 711, 389],
+        "sourceRgbSha256": "58d1cff3dc46d4e29331ad8e6380f6dfb873cf3897a4ed93697ae47df3d7675b"
+      },
+      {
+        "id": "halo-pasillo-este-2",
+        "bounds": [784, 387, 786, 389],
+        "sourceRgbSha256": "fc384ecf61c38fbf4e50d5147f67c23f6887ef8889f85c45335970c7bfdb6b3f"
+      },
+      {
+        "id": "halo-circulacion-sur-1",
+        "bounds": [704, 502, 707, 505],
+        "sourceRgbSha256": "fcf68bea496323467a9154ee6e871a86f1dcb34f9ce9f03102ef7b98c38af1d4"
+      },
+      {
+        "id": "halo-circulacion-sur-2",
+        "bounds": [599, 503, 602, 505],
+        "sourceRgbSha256": "630eca75c0e45fcb5b7b3341886214398589858325392d75c405e9aa92e7566e"
+      },
+      {
+        "id": "halo-circulacion-sur-3",
+        "bounds": [513, 504, 516, 505],
+        "sourceRgbSha256": "19de1bf796f3408a5945989e26461decf14095893f6643a7c07e69699ef61410"
+      }
+    ],
+    "svgSha256": "95cd4f18a607061b521463c4cd55695d993f8050f31c7363a30955c7d15874fb",
+    "elevators": [
+      {
+        "bounds": [500, 405, 512, 415],
+        "sourceRgbSha256": "98489c68d156f154f2b6975681f4de60e5d0563a954cfae93eafb81fc39fc07f"
+      },
+      {
+        "bounds": [500, 419, 512, 428],
+        "sourceRgbSha256": "18108dd96d7edafabb9301a24f7724633358b3f09b599b1d5883f70341b7956a"
+      },
+      {
+        "bounds": [500, 432, 512, 441],
+        "sourceRgbSha256": "42b71097619c18f75cb85a20be262367dbb994dbf1eabb0c1e1ab9bd08bae68e"
+      },
+      {
+        "bounds": [599, 405, 610, 415],
+        "sourceRgbSha256": "fbfe2639dfdaa9529216b2251e526ccb0b3fb26ad212cec39b863bedf50c30b2"
+      },
+      {
+        "bounds": [599, 419, 610, 428],
+        "sourceRgbSha256": "5fc490c171289be3353f02c76474662709c7c4a909d3a06d46e10a76b1b66a09"
+      },
+      {
+        "bounds": [599, 432, 610, 441],
+        "sourceRgbSha256": "1aee04dfff9f32344cd3d3c183f7d7d34bfedcac30b5370fbfd014e44b286a5c"
+      }
+    ],
+    "contourTolerance": 0.3
+  }
+}

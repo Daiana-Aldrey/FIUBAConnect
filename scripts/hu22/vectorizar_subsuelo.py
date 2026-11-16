@@ -7,7 +7,6 @@ del repositorio; --install solo admite la salida cuya huella fue revisada.
 
 import argparse
 import hashlib
-import json
 from pathlib import Path
 import sys
 import xml.etree.ElementTree as ET
@@ -20,10 +19,9 @@ from scipy import ndimage, signal
 
 from vectorizar_pisos import architecture_mask, read_source, refine_mask, region_mask, validate_data
 from vectorizar_segundo_piso import trace
+from configuracion import cargar_plantas, cargar_recetas
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "frontend/src/data/campusFloorPlans.json"
-REFINEMENTS = ROOT / "scripts/hu22/refinamientos.json"
 DESTINATION = ROOT / "frontend/public/mapas/subsuelo.svg"
 PDF = Path("/mnt/c/Users/solyo/Downloads/Plano facultad de ingenieria PC color.pdf")
 NS = "{http://www.w3.org/2000/svg}"
@@ -178,8 +176,8 @@ def generate_floor(rgb: np.ndarray, floor: dict, recipe: dict, witness: int,
 
 
 def load_floor(pdf: Path) -> tuple[np.ndarray, dict, dict, int]:
-    manifest = json.loads(MANIFEST.read_text())
-    recipes = json.loads(REFINEMENTS.read_text())
+    manifest = cargar_plantas()
+    recipes = cargar_recetas()
     if recipes["version"] != 1 or recipes["lineWitnessPixels"] != 6:
         raise ValueError("Versión de receta incompatible con la base revisada.")
     data = pdf.read_bytes()

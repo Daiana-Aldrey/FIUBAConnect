@@ -21,10 +21,9 @@ from scipy import ndimage, signal
 
 sys.dont_write_bytecode = True
 from vectorizar_segundo_piso import trace
+from configuracion import cargar_plantas, cargar_recetas
 
 ROOT = Path(__file__).resolve().parents[2]
-MANIFEST = ROOT / "frontend/src/data/campusFloorPlans.json"
-REFINEMENTS = Path(__file__).with_name("refinamientos.json")
 DESTINATION = ROOT / "frontend/public/mapas"
 FLOORS = {"subsuelo", "planta-baja", "piso-1", "piso-3", "piso-4", "piso-5"}
 
@@ -562,8 +561,8 @@ def individual_main(floor_id: str, description: str) -> None:
                 raise ValueError("Una salida no puede sobrescribir el PDF original.")
         if len({str(p.resolve()) for p in outputs}) != len(outputs):
             raise ValueError("Las salidas deben usar destinos distintos.")
-        manifest = json.loads(MANIFEST.read_text())
-        recipes = json.loads(REFINEMENTS.read_text())
+        manifest = cargar_plantas()
+        recipes = cargar_recetas()
         pdf = args.pdf.read_bytes()
         if (hashlib.sha256(pdf).hexdigest() != manifest["sourcePdfSha256"]
                 or recipes["sourcePdfSha256"] != manifest["sourcePdfSha256"]
@@ -606,8 +605,8 @@ def main() -> None:
     parser.add_argument("--check", action="store_true", help="Comprueba sin escribir.")
     args = parser.parse_args()
     try:
-        manifest = json.loads(MANIFEST.read_text())
-        refinements = json.loads(REFINEMENTS.read_text())
+        manifest = cargar_plantas()
+        refinements = cargar_recetas()
         if (refinements["version"] != 1 or refinements["lineWitnessPixels"] != 6
                 or refinements["sourcePdfSha256"] != manifest["sourcePdfSha256"]
                 or set(refinements["floors"]) != FLOORS):

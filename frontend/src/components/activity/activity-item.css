@@ -1,0 +1,49 @@
+.activity-item {
+  display: grid;
+  grid-template-columns: 16px minmax(0, 1fr);
+  align-items: start;
+  gap: 10px;
+  min-width: 0;
+  padding: 14px 0;
+  font-size: 0.8rem;
+  line-height: 1.5;
+  color: var(--color-text);
+  border-bottom: 1px solid var(--color-border);
+}
+
+.activity-item__icon {
+  display: flex;
+  padding-top: 3px;
+  color: var(--color-accent);
+}
+
+.activity-item__content {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.activity-item .activity-item__description,
+.activity-item .activity-item__subject {
+  margin: 0;
+  white-space: normal;
+}
+
+.activity-item__subject {
+  color: var(--color-muted);
+}
+
+.activity-item__footer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 6px 16px;
+  margin-top: 8px;
+  font-size: 0.75rem;
+  color: var(--color-muted);
+}
+
+.activity-item__footer a {
+  color: var(--color-accent);
+  text-underline-offset: 3px;
+}

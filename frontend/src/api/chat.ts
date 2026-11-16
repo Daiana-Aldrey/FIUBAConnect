@@ -6,7 +6,6 @@ export interface OtherUserDTO {
   avatarUrl: string | null;
   careerCode: string | null;
   careerName: string;
-  subtitle: string;
 }
 
 export interface LastMessageDTO {
@@ -21,7 +20,6 @@ export interface ConversationSummaryDTO {
   lastMessage: LastMessageDTO | null;
   unreadCount: number;
   connectionStatus: 'ACTIVE' | 'INACTIVE';
-  contextBadge: string;
   canReply: boolean;
 }
 
@@ -74,10 +72,11 @@ export const chatApi = {
   getConversation: (id: number) =>
     apiFetch<ConversationSummaryDTO>(`/api/conversations/${id}`),
 
-  getOrCreateConversation: (targetUserId: number, contextLabel?: string) =>
+  /** Devuelve la conversación 1 a 1 con el usuario, creándola si no existe (requiere conexión activa). */
+  getOrCreateConversation: (targetUserId: number) =>
     apiFetch<ConversationSummaryDTO>('/api/conversations', {
       method: 'POST',
-      body: JSON.stringify({ targetUserId, contextLabel }),
+      body: JSON.stringify({ targetUserId }),
     }),
 
   getMessages: (conversationId: number, beforeId?: number | null, limit = 30) => {

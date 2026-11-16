@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import MatchAvatar from './MatchAvatar';
 import { HomeIcon } from '../../components/Icons';
 import { Link } from 'react-router-dom';
 import { connectionsApi, type SuggestedMatchDTO, type ConnectionStatusDTO } from '../../api/connections';
@@ -138,9 +139,7 @@ export default function SuggestedMatchesSection({ refreshKey, onRequestChanged }
           return (
             <article key={match.userId} className="suggested-card">
               <Link className="suggested-profile-link" to={`/perfil/${match.userId}`}>
-                <div className="suggested-avatar">
-                  {match.name.charAt(0).toUpperCase()}
-                </div>
+                <MatchAvatar name={match.name} avatarUrl={match.avatarUrl} />
                 <div className="suggested-info">
                   <strong>{match.name}</strong>
                   <span className="suggested-reason">{match.reason}</span>

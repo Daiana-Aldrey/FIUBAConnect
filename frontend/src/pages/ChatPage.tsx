@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -8,6 +9,15 @@ import {
   type MessageDTO,
 } from '../api/chat';
 import '../styles/chat.css';
+
+const MESSAGES_POLL_MS = 3500;
+/** La lista de conversaciones se refresca cada 4 consultas de mensajes (~14 s). */
+const CONVERSATIONS_EVERY_TICKS = 4;
+
+function sameMessages(a: MessageDTO[], b: MessageDTO[]) {
+  if (a.length !== b.length) return false;
+  return a.every((m, i) => m.id === b[i].id && m.readAt === b[i].readAt && m.content === b[i].content);
+}
 
 export default function ChatPage() {
   const { conversationId } = useParams<{ conversationId?: string }>();
@@ -53,14 +63,20 @@ export default function ChatPage() {
     try {
       const page = await chatApi.getMessages(convId, null, 50);
       setMessages((prev) => {
+        // Si no cambió nada se conserva el estado anterior y no se vuelve a renderizar la lista
+        if (!isInitial && sameMessages(prev, page.messages)) return prev;
         const hasNew = page.messages.length > prev.length;
         if (hasNew && !isInitial) {
           setTimeout(() => scrollToBottom(true), 50);
         }
         return page.messages;
       });
-      // Marcar como leído
-      chatApi.markAsRead(convId).catch(() => {});
+      // Marcar como leído solo si hay mensajes recibidos sin leer (evita un PUT en cada consulta)
+      if (page.messages.some((m) => !m.isMine && !m.readAt)) {
+        chatApi.markAsRead(convId)
+          .then(() => setConversations((prev) => prev.map((c) => (c.id === convId ? { ...c, unreadCount: 0 } : c))))
+          .catch(() => {});
+      }
       if (isInitial) {
         setTimeout(() => scrollToBottom(false), 50);
       }
@@ -95,25 +111,31 @@ export default function ChatPage() {
     }
   }, [selectedId, loadMessages]);
 
-  // Polling inteligente cada 3.5 segundos y refresco inmediato al volver a la pestaña
+  // Polling: los mensajes de la conversación abierta cada 3.5 s y la lista de conversaciones
+  // cada ~15 s. Se pausa con la pestaña oculta y refresca todo apenas vuelve a estar visible.
   useEffect(() => {
     if (!selectedId) return;
 
-    const refresh = () => {
-      if (document.hasFocus() || !document.hidden) {
-        loadMessages(selectedId, false);
-        loadConversations(false);
-      }
+    let ticks = 0;
+    const tick = () => {
+      if (document.hidden) return;
+      ticks += 1;
+      loadMessages(selectedId, false);
+      if (ticks % CONVERSATIONS_EVERY_TICKS === 0) loadConversations(false);
+    };
+    const onVisibility = () => {
+      if (document.hidden) return;
+      ticks = 0;
+      loadMessages(selectedId, false);
+      loadConversations(false);
     };
 
-    const interval = setInterval(refresh, 3500);
-    window.addEventListener('focus', refresh);
-    document.addEventListener('visibilitychange', refresh);
+    const interval = setInterval(tick, MESSAGES_POLL_MS);
+    document.addEventListener('visibilitychange', onVisibility);
 
     return () => {
       clearInterval(interval);
-      window.removeEventListener('focus', refresh);
-      document.removeEventListener('visibilitychange', refresh);
+      document.removeEventListener('visibilitychange', onVisibility);
     };
   }, [selectedId, loadMessages, loadConversations]);
 
@@ -211,15 +233,11 @@ export default function ChatPage() {
     return parts[0][0].toUpperCase();
   }
 
-  function getBadgeClass(badge: string, status: string) {
-    if (status === 'INACTIVE') return 'chat-badge--inactive';
-    if (badge.includes('MATCH')) return 'chat-badge--active-match';
-    if (badge.includes('GRUPO')) return 'chat-badge--active-group';
-    return 'chat-badge--active-match';
-  }
-
   return (
-    <div className="chat-page" aria-label="Mensajería de conexiones">
+    <section className="messages-page" aria-labelledby="messages-title">
+      <PageHeading id="messages-title" eyebrow="Tu comunidad" title="Mis mensajes"
+        description="Conversá con tus conexiones y coordiná tu cursada." />
+      <div className="chat-page" aria-label="Mensajería de conexiones">
       {/* PANEL IZQUIERDO: Conexiones & Chats */}
       <aside className="chat-sidebar" aria-labelledby="chat-sidebar-title">
         <div className="chat-sidebar__header">
@@ -251,7 +269,6 @@ export default function ChatPage() {
           ) : (
             filteredConversations.map((conv) => {
               const isSelected = conv.id === selectedId;
-              const badgeClass = getBadgeClass(conv.contextBadge, conv.connectionStatus);
 
               return (
                 <div
@@ -290,12 +307,11 @@ export default function ChatPage() {
                     {conv.lastMessage?.content || 'Sin mensajes previos'}
                   </p>
 
-                  <div className="chat-conversation-item__footer">
-                    <span className={`chat-badge ${badgeClass}`}>{conv.contextBadge}</span>
-                    {conv.unreadCount > 0 && (
+                  {conv.unreadCount > 0 && (
+                    <div className="chat-conversation-item__footer">
                       <span className="chat-unread-pill">{conv.unreadCount}</span>
-                    )}
-                  </div>
+                    </div>
+                  )}
                 </div>
               );
             })
@@ -325,18 +341,11 @@ export default function ChatPage() {
                 <div>
                   <h1 className="chat-window__name">{currentConversation.otherUser.name}</h1>
                   <div className="chat-window__subtitle">
-                    {currentConversation.otherUser.subtitle || 'Conexión académica'}
+                    {currentConversation.otherUser.careerName || 'Conexión académica'}
                   </div>
                 </div>
               </Link>
 
-              {currentConversation.connectionStatus !== 'ACTIVE' && (
-                <div>
-                  <span className="chat-window__status-pill chat-window__status-pill--inactive">
-                    ⚠ CONEXIÓN INACTIVA
-                  </span>
-                </div>
-              )}
             </header>
 
             {/* Historial de Mensajes */}
@@ -462,6 +471,7 @@ export default function ChatPage() {
           </div>
         )}
       </main>
-    </div>
+      </div>
+    </section>
   );
 }

@@ -101,6 +101,15 @@ public class ConnectionController {
         return connectionService.getConnections(user.getSubject());
     }
 
+    @DeleteMapping("/connections/{otherUserId}")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    @Operation(summary = "Desconectarse de un usuario con el que hay conexión establecida")
+    public void disconnect(
+            @AuthenticationPrincipal OidcUser user,
+            @PathVariable Long otherUserId) {
+        connectionService.disconnect(user.getSubject(), otherUserId);
+    }
+
     @GetMapping("/status/{otherUserId}")
     @Operation(summary = "Consultar estado de conexión con otro usuario")
     public ConnectionService.ConnectionStatusDTO getConnectionStatus(

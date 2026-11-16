@@ -75,9 +75,9 @@ class ChatIntegrationTest {
         long userB = createUser("google-u2", "Nicolás", "F.");
         createConnection(userA, userB);
 
-        // Crear conversación
-        String jsonRequest = String.format("{\"targetUserId\": %d, \"contextLabel\": \"MATCH 1X1\"}", userB);
-        mvc.perform(post("/conversations")
+        // Crear conversación (una solicitud aceptada no debe quedar etiquetada como MATCH 1X1)
+        String jsonRequest = String.format("{\"targetUserId\": %d}", userB);
+        String createdId = mvc.perform(post("/conversations")
                 .with(oidcLogin().idToken(t -> t.subject("google-u1")))
                 .with(csrf())
                 .contentType("application/json")
@@ -85,33 +85,72 @@ class ChatIntegrationTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.connectionStatus").value("ACTIVE"))
                 .andExpect(jsonPath("$.canReply").value(true))
+                .andExpect(jsonPath("$.otherUser.id").value(userB))
                 .andExpect(jsonPath("$.otherUser.name").value("Nicolás F."))
-                .andExpect(jsonPath("$.contextBadge").value("CONEXIÓN ACTIVA - MATCH 1X1"));
+                .andExpect(jsonPath("$.contextBadge").doesNotExist())
+                .andReturn().getResponse().getContentAsString();
+        long conversationId = com.jayway.jsonpath.JsonPath.parse(createdId).read("$.id", Long.class);
 
-        // Recuperar la misma conversación (idempotencia)
+        // Recuperar la misma conversación (idempotencia), también desde el otro extremo del par
         mvc.perform(post("/conversations")
                 .with(oidcLogin().idToken(t -> t.subject("google-u1")))
                 .with(csrf())
                 .contentType("application/json")
                 .content(jsonRequest))
                 .andExpect(status().isCreated())
-                .andExpect(jsonPath("$.otherUser.id").value(userB));
+                .andExpect(jsonPath("$.id").value(conversationId));
+        mvc.perform(post("/conversations")
+                .with(oidcLogin().idToken(t -> t.subject("google-u2")))
+                .with(csrf())
+                .contentType("application/json")
+                .content(String.format("{\"targetUserId\": %d}", userA)))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").value(conversationId));
+
+        Integer rows = db.queryForObject(
+                "SELECT COUNT(*) FROM conversations WHERE user_a_id = ? AND user_b_id = ?",
+                Integer.class, Math.min(userA, userB), Math.max(userA, userB));
+        org.junit.jupiter.api.Assertions.assertEquals(1, rows);
     }
 
     @Test
-    @DisplayName("Rechazo 403 al intentar iniciar chat sin conexión activa")
+    @DisplayName("Rechazo 403 al intentar iniciar chat sin conexión activa y sin crear la fila")
     void getOrCreateConversation_rejectedWhenNotConnected() throws Exception {
-        createUser("google-u1", "Daiana", "A.");
+        long userA = createUser("google-u1", "Daiana", "A.");
         long userB = createUser("google-u2", "Nicolás", "F.");
         // Sin conexión
 
-        String jsonRequest = String.format("{\"targetUserId\": %d, \"contextLabel\": \"MATCH 1X1\"}", userB);
+        String jsonRequest = String.format("{\"targetUserId\": %d}", userB);
         mvc.perform(post("/conversations")
                 .with(oidcLogin().idToken(t -> t.subject("google-u1")))
                 .with(csrf())
                 .contentType("application/json")
                 .content(jsonRequest))
                 .andExpect(status().isForbidden());
+
+        Integer rows = db.queryForObject(
+                "SELECT COUNT(*) FROM conversations WHERE user_a_id = ? AND user_b_id = ?",
+                Integer.class, Math.min(userA, userB), Math.max(userA, userB));
+        org.junit.jupiter.api.Assertions.assertEquals(0, rows);
+    }
+
+    @Test
+    @DisplayName("Listar conversaciones no crea usuarios, conexiones ni chats demo para usuarios reales")
+    void getConversations_neverCreatesDemoDataForRealUsers() throws Exception {
+        createUser("google-u1", "Daiana", "A.");
+
+        mvc.perform(get("/conversations")
+                .with(oidcLogin().idToken(t -> t.subject("google-u1"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$", hasSize(0)));
+
+        Integer demoUsers = db.queryForObject(
+                "SELECT COUNT(*) FROM users WHERE google_id LIKE 'seed-chat-%'", Integer.class);
+        Integer conversations = db.queryForObject("SELECT COUNT(*) FROM conversations", Integer.class);
+        Integer connections = db.queryForObject("SELECT COUNT(*) FROM user_connections", Integer.class);
+        org.junit.jupiter.api.Assertions.assertEquals(0, demoUsers);
+        org.junit.jupiter.api.Assertions.assertEquals(0, conversations);
+        org.junit.jupiter.api.Assertions.assertEquals(0, connections);
     }
 
     @Test
@@ -194,12 +233,12 @@ class ChatIntegrationTest {
                 .andExpect(jsonPath("$.messages", hasSize(1)))
                 .andExpect(jsonPath("$.messages[0].content").value("Mensaje antes de desconectar"));
 
-        // 3. Consultar bandeja de entrada -> Debe mostrar badge CONEXIÓN INACTIVA
+        // 3. Consultar bandeja de entrada -> sin etiquetas de estado; sólo el flag canReply
         mvc.perform(get("/conversations")
                 .with(oidcLogin().idToken(t -> t.subject("google-u1"))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].connectionStatus").value("INACTIVE"))
-                .andExpect(jsonPath("$[0].contextBadge").value("CONEXIÓN INACTIVA"))
+                .andExpect(jsonPath("$[0].contextBadge").doesNotExist())
                 .andExpect(jsonPath("$[0].canReply").value(false));
     }
 }

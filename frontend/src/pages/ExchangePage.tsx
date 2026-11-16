@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -38,8 +39,8 @@ export default function ExchangePage({ gateway }: { gateway?: ExchangeGateway })
     detailRef.current?.focus();
   }
   return <div className="exchange-page">
-    <Link className="connections-back" to="/conexiones"><HomeIcon name="chevron-left" size={16} />Conexiones</Link>
-    <header className="exchange-heading"><p className="exchange-eyebrow">Intercambio 1x1</p><h1>Cambio de comisión</h1><p>Encontrá a alguien que busque el cambio inverso al tuyo.</p></header>
+    <Link className="connections-back" to="/vida-universitaria"><HomeIcon name="chevron-left" size={16} />Vida universitaria</Link>
+    <header className="exchange-heading"><PageHeading eyebrow="Intercambio 1x1" title="Cambio de comisión" description="Encontrá a alguien que busque el cambio inverso al tuyo." /></header>
     {phase === 'unavailable' && <p className="exchange-availability">La publicación de solicitudes todavía no está disponible. Las materias y comisiones aparecerán acá cuando se habilite.</p>}
     {phase === 'loading' && <p role="status" className="exchange-availability">Cargando materias y solicitudes…</p>}
     {error && <div className="exchange-error" role="alert">{error}{phase === 'error' && <button className="exchange-button" onClick={retry}>Reintentar</button>}</div>}

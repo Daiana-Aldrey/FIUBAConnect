@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import PublishAction from '../components/PublishAction';
 import GroupCourseFields, { ResourceNotice } from '../features/groups/GroupCourseFields';
 import { useEffect, useRef, useState } from 'react';
@@ -57,9 +58,8 @@ export default function WorkGroupsPage() {
   }
   const filtersLocked = busy || publishing;
   return <section className="connections-page wg-page">
-    <Link to="/conexiones" className="connections-back"><HomeIcon name="chevron-left" size={16} />Conexiones</Link>
-    <header className="wg-heading"><div><h1>Grupos de trabajo</h1>
-      <p className="connections-intro">Encontrá un grupo para tu cursada o publicá tu propuesta.</p></div>
+    <Link to="/vida-universitaria" className="connections-back"><HomeIcon name="chevron-left" size={16} />Vida universitaria</Link>
+    <header className="wg-heading"><div><PageHeading title="Grupos de trabajo" description="Encontrá un grupo para tu cursada o publicá tu propuesta." /></div>
       <PublishAction disabled={busy} onClick={() => { clearFeedback(); setPublishing(true); }}>Publicar un grupo</PublishAction>
     </header>
     <div className="wg-view-switch" role="group" aria-label="Filtrar publicaciones">

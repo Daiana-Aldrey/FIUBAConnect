@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -60,9 +61,7 @@ export default function PublicProfilePage() {
           {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" /> : profile.name.charAt(0).toUpperCase()}
         </div>
         <div className="public-profile-heading">
-          <span className="public-profile-eyebrow">Perfil académico</span>
-          <h1 id="public-profile-title">{profile.name}</h1>
-          {profile.careerCode && <p>Estudiante de Ingeniería · Carrera {profile.careerCode}</p>}
+          <PageHeading id="public-profile-title" eyebrow="Perfil académico" title={profile.name} description={profile.careerCode && <>Estudiante de Ingeniería · Carrera {profile.careerCode}</>} />
         </div>
         <ProfileConnectionActions userId={profile.userId} />
       </header>

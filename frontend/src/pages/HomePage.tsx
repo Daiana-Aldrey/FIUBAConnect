@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useMemo, useState } from 'react';
 import { HomeIcon, type HomeIconName } from '../components/Icons';
 import { Link } from 'react-router-dom';
@@ -102,7 +103,7 @@ export default function HomePage() {
     async function loadActivity() {
       setActivityLoading(true);
       try {
-        const data = await http.get<{ items?: ActivityItemDto[] }>('/api/activity?page=0&size=5');
+        const data = await http.get<{ items?: ActivityItemDto[] }>('/api/activity?page=0&size=3');
         setActivityItems(data.items || []);
       } catch {
         setActivityItems([]);
@@ -128,9 +129,7 @@ export default function HomePage() {
   return (
     <div className="home-page">
       <header className="home-heading">
-        <p className="home-eyebrow">Mi espacio</p>
-        <h1>Hola, qué bueno verte.</h1>
-        <p>Todo lo que necesitás para organizar tu semana en un solo lugar.</p>
+        <PageHeading eyebrow="Mi espacio" title="Hola, qué bueno verte." description="Todo lo que necesitás para organizar tu semana en un solo lugar." />
       </header>
 
       <section className="home-academic" aria-labelledby="academic-title">
@@ -272,7 +271,7 @@ export default function HomePage() {
               </div>
             ) : (
               <div className="foros-list" style={{ gap: 4 }}>
-                {activityItems.map(item => <ActivityItem key={item.id} item={item} />)}
+                {activityItems.map(item => <ActivityItem key={item.id} item={item} compact />)}
               </div>
             )}
           </section>

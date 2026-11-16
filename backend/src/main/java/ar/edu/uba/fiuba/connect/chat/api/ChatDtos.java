@@ -12,8 +12,7 @@ public final class ChatDtos {
             String name,
             String avatarUrl,
             String careerCode,
-            String careerName,
-            String subtitle
+            String careerName
     ) {}
 
     public record LastMessageDto(
@@ -27,8 +26,7 @@ public final class ChatDtos {
             OtherUserDto otherUser,
             LastMessageDto lastMessage,
             int unreadCount,
-            String connectionStatus, // "ACTIVE" | "INACTIVE"
-            String contextBadge,     // "CONEXIÓN ACTIVA - MATCH 1X1", "CONEXIÓN INACTIVA", etc.
+            String connectionStatus, // "ACTIVE" | "INACTIVE": define si se puede responder (no es una etiqueta visible)
             boolean canReply
     ) {}
 
@@ -52,9 +50,9 @@ public final class ChatDtos {
             boolean canReply
     ) {}
 
+    /** El origen del chat lo deriva el backend; el cliente sólo indica con quién quiere conversar. */
     public record CreateConversationRequest(
-            Long targetUserId,
-            String contextLabel
+            Long targetUserId
     ) {}
 
     public record SendMessageRequest(

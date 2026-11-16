@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import PublishAction from '../components/PublishAction';
 import CommunityGuideCard from '../features/reviews/CommunityGuideCard';
 import SubjectSelect from '../components/SubjectSelect';
@@ -67,7 +68,7 @@ export default function ReviewsPage() {
   }
   return <div className="reviews-page">
     <Link className="connections-back" to="/vida-universitaria"><HomeIcon name="chevron-left" size={16} />Vida universitaria</Link>
-    <header className="reviews-heading reviews-heading--actions"><div><p className="reviews-eyebrow">Comunidad FIUBA</p><h1>Reviews de cátedras</h1><p>Experiencias de estudiantes para elegir tu próxima cursada.</p></div>
+    <header className="reviews-heading reviews-heading--actions"><div><PageHeading eyebrow="Comunidad FIUBA" title="Reviews de cátedras" description="Experiencias de estudiantes para elegir tu próxima cursada." /></div>
       <PublishAction onClick={() => { setPublished(false); setDeleted(false); setEditSaved(false); setComposing(true); }}>Agregar una review</PublishAction>
     </header>
     <div className="reviews-filters">

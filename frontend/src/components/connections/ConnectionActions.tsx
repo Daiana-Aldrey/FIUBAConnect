@@ -102,6 +102,14 @@ export default function ConnectionActions({ userId, status, onStatusChange, onCh
           <button type="button" className="btn btn--primary" disabled={busy} onClick={openChat}>
             Enviar mensaje
           </button>
+          <button type="button" className="btn btn--secondary" disabled={busy}
+            onClick={() => {
+              if (window.confirm('¿Dejar de estar conectado con esta persona? El chat quedará en solo lectura.')) {
+                runAction(() => connectionsApi.disconnect(userId));
+              }
+            }}>
+            Desconectar
+          </button>
         </div>
       );
       break;

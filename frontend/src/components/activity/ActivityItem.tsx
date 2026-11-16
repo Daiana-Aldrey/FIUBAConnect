@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { HomeIcon } from '../Icons';
+import './activity-item.css';
 
 interface ActivityItemDto {
   id: number;
@@ -11,7 +12,12 @@ interface ActivityItemDto {
   createdAt: string;
 }
 
-export default function ActivityItem({ item }: { item: ActivityItemDto }) {
+function shorten(text: string, limit: number): string {
+  const characters = Array.from(text);
+  return characters.length > limit ? characters.slice(0, limit - 1).join('').trimEnd() + '…' : text;
+}
+
+export default function ActivityItem({ item, compact = false }: { item: ActivityItemDto; compact?: boolean }) {
   const {
     actionType,
     targetId,
@@ -22,6 +28,8 @@ export default function ActivityItem({ item }: { item: ActivityItemDto }) {
 
   const title = metadata?.target_title || metadata?.title || 'Publicación';
   const author = metadata?.target_author || metadata?.author || 'Tú';
+  const visibleTitle = compact ? shorten(String(title), 140) : title;
+  const visibleAuthor = compact ? shorten(String(author), 40) : author;
   const date = new Date(createdAt).toLocaleDateString('es-AR', {
     day: 'numeric',
     month: 'short',
@@ -61,36 +69,21 @@ export default function ActivityItem({ item }: { item: ActivityItemDto }) {
   };
 
   return (
-    <article
-      style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: 8,
-        padding: '4px 8px',
-        fontSize: '0.8rem',
-        color: 'var(--color-text)',
-        borderBottom: '1px solid var(--color-border)'
-      }}
-    >
-      <span style={{ color: 'var(--color-accent)', display: 'flex', alignItems: 'center' }}>
-        <HomeIcon name={(iconByType[actionType] || iconByType.DEFAULT) as any} size={14} />
+    <article className="activity-item">
+      <span className="activity-item__icon" aria-hidden="true">
+        <HomeIcon name={(iconByType[actionType] || iconByType.DEFAULT) as any} size={16} />
       </span>
-      <span style={{ fontWeight: 600, whiteSpace: 'nowrap' }}>{author}</span>
-      <span style={{ whiteSpace: 'nowrap' }}>{labelByType[actionType] || actionType}</span>
-      {title && (
-        <span style={{ whiteSpace: 'nowrap' }}>"{title}"</span>
-      )}
-      {subjectCode && (
-        <span style={{ whiteSpace: 'nowrap' }}>{subjectCode}</span>
-      )}
-      <span style={{ color: 'var(--color-muted)', fontSize: '0.75rem', whiteSpace: 'nowrap' }}>{date}</span>
-      <div style={{ marginLeft: 'auto' }}>
-        <Link
-          to={linkTo}
-          style={{ fontSize: '0.75rem', color: 'var(--color-accent)', textDecoration: 'none', whiteSpace: 'nowrap' }}
-        >
-          Ver
-        </Link>
+      <div className="activity-item__content">
+        <p className="activity-item__description">
+          <strong>{visibleAuthor}</strong>{' '}
+          {labelByType[actionType] || actionType}
+          {title && <> · <span>{visibleTitle}</span></>}
+        </p>
+        {subjectCode && <p className="activity-item__subject">{subjectCode}</p>}
+        <div className="activity-item__footer">
+          <time dateTime={createdAt}>{date}</time>
+          <Link to={linkTo}>Ver</Link>
+        </div>
       </div>
     </article>
   );

@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useAutoDismiss, SUCCESS_TOAST_DURATION } from '../hooks/useAutoDismiss';
@@ -298,15 +299,7 @@ export default function SituacionAcademicaPage() {
 
   return (
     <main className="personal-page academic-page">
-      <p className="home-eyebrow">MI CARRERA</p>
-
-      <h1 className="personal-title">
-        Situación académica
-      </h1>
-
-      <p className="personal-description">
-        Consultá tu avance y editá las materias en esta misma página.
-      </p>
+      <PageHeading eyebrow="MI CARRERA" title="Situación académica" description="Consultá tu avance y editá las materias en esta misma página." />
 
       {error && !invalidCode && (
         <p className="inline-error-message" role="alert" style={{ marginBottom: 16 }}>

@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 // src/pages/ForumThreadPage.tsx
 import { useEffect, useState } from 'react';
 import { csrfHeaders } from '../api/csrf';
@@ -181,11 +182,7 @@ export default function ForumThreadPage() {
           <Link to={`/foros/m/${encodeURIComponent(forum.subject.code)}`} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
             <HomeIcon name="arrow-left" size={14} /> Volver al foro de {forum.subject.name}
           </Link>
-          <p className="eyebrow">
-            SUBFORO DE CÁTEDRA · {forum.subject.code} · {forum.subject.name}
-          </p>
-          <h1>{forum.name}</h1>
-          <p>{forum.professors.join(', ') || 'Equipo docente'}</p>
+          <PageHeading eyebrow={<> SUBFORO DE CÁTEDRA · {forum.subject.code} · {forum.subject.name} </>} title={forum.name} description={forum.professors.join(', ') || 'Equipo docente'} />
         </div>
 
         <div className="action-group" style={{ display: 'flex', gap: 10, alignItems: 'center' }}>

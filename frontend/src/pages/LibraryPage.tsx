@@ -1,3 +1,4 @@
+import PageHeading from '../components/PageHeading';
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { http } from '../api/http';
@@ -99,14 +100,10 @@ export default function LibraryPage() {
 
       <header className="lib-head">
         <div>
-          <p className="home-eyebrow">Espacio personal</p>
-          <h1>Mi biblioteca</h1>
-          <p className="lib-sub">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+          <PageHeading eyebrow="Espacio personal" title="Mi biblioteca" description={<> <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
               <rect x="5" y="11" width="14" height="10" rx="2" /><path d="M8 11V7a4 4 0 0 1 8 0v4" />
             </svg>
-            Solo vos podés ver lo que guardás acá.
-          </p>
+            Solo vos podés ver lo que guardás acá. </>} />
         </div>
         <button type="button" className="lib-btn lib-btn--primary" onClick={() => setEditing(null)}>
           <HomeIcon name="plus" size={16} /> Agregar a mi biblioteca

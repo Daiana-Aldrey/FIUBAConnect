@@ -195,6 +195,29 @@ public class ConnectionService {
         return toDTO(request);
     }
 
+    // ========== DESCONECTAR ==========
+
+    /**
+     * Quita la conexión establecida entre ambos usuarios. Es simétrico: lo puede hacer cualquiera de los dos.
+     * La solicitud original queda aceptada (no bloquea una nueva) y el historial de chat se conserva en solo lectura.
+     */
+    public void disconnect(String userGoogleId, Long otherUserId) {
+        User user = requireActiveUser(userGoogleId);
+        if (otherUserId == null) {
+            throw new ResponseStatusException(BAD_REQUEST, "Falta el usuario a desconectar");
+        }
+        if (user.getId().equals(otherUserId)) {
+            throw new ResponseStatusException(BAD_REQUEST, "No puedes desconectarte de ti mismo");
+        }
+        User other = userRepository.findById(otherUserId)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Usuario no encontrado"));
+
+        UserConnection connection = connectionRepository.findConnectionBetween(user, other)
+                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "No estás conectado con este usuario"));
+        connectionRepository.delete(connection);
+        connectionRepository.flush();
+    }
+
     // ========== LISTADOS ==========
 
     @Transactional(readOnly = true)
@@ -368,7 +391,7 @@ public class ConnectionService {
             )
             SELECT u.id,
                    pd.first_name,
-                   pd.last_name,
+                   pd.last_name, pd.avatar_url,
                    COALESCE(cs.common_subjects_count, 0) AS common_subjects,
                    COALESCE(ci.common_interests_count, 0) AS common_interests,
                    COALESCE(ci.shared_interests, '') AS shared_interests,
@@ -441,7 +464,9 @@ public class ConnectionService {
                     sameShift,
                     candidateCampus,
                     candidateShift,
-                    totalScore
+                    totalScore,
+                    "NONE",
+                    rs.getString("avatar_url")
             );
         }, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), limit);
 
@@ -495,7 +520,7 @@ public class ConnectionService {
                 SELECT career_code FROM personal_data WHERE user_id = ?
                 """, String.class, user.getId());
         String sql = """
-            SELECT u.id, pd.first_name, pd.last_name,
+            SELECT u.id, pd.first_name, pd.last_name, pd.avatar_url,
                    cp.campus AS candidate_campus, cp.shift AS candidate_shift,
                    (cp.campus IS NOT NULL AND mp.campus IS NOT NULL AND cp.campus = mp.campus) AS same_campus,
                    (cp.shift IS NOT NULL AND mp.shift IS NOT NULL AND cp.shift = mp.shift) AS same_shift,
@@ -561,7 +586,9 @@ public class ConnectionService {
                     sameShift,
                     candidateCampus,
                     candidateShift,
-                    fallbackScore
+                    fallbackScore,
+                    "NONE",
+                    rs.getString("avatar_url")
             );
         }, careerCode, user.getId(), user.getId(), user.getId(), user.getId(), user.getId(), user.getId(),
                 user.getId(), user.getId(), limit);
@@ -679,10 +706,15 @@ public class ConnectionService {
             String campus,
             String shift,
             int matchScore,
-            String connectionStatus  // NONE o COOLDOWN: las sugerencias ya excluyen conectados, bloqueados y pendientes
+            String connectionStatus, // NONE o COOLDOWN: las sugerencias ya excluyen conectados, bloqueados y pendientes
+            String avatarUrl
     ) {
+        public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests, boolean sameCampus, boolean sameShift, String campus, String shift, int matchScore, String connectionStatus) {
+            this(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, matchScore, connectionStatus, null);
+        }
+
         public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests, boolean sameCampus, boolean sameShift, String campus, String shift, int matchScore) {
-            this(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, matchScore, "NONE");
+            this(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, matchScore, "NONE", null);
         }
 
         public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests, boolean sameCampus, boolean sameShift, String campus, String shift) {
@@ -690,7 +722,7 @@ public class ConnectionService {
         }
 
         SuggestedMatchDTO withConnectionStatus(String status) {
-            return new SuggestedMatchDTO(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, matchScore, status);
+            return new SuggestedMatchDTO(userId, name, reason, commonSubjects, commonInterests, sharedInterests, sameCampus, sameShift, campus, shift, matchScore, status, avatarUrl);
         }
 
         public SuggestedMatchDTO(Long userId, String name, String reason, int commonSubjects, int commonInterests, List<String> sharedInterests) {

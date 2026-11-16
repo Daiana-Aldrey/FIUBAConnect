@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { HomeIcon } from '../../components/Icons';
 import { connectionsApi, type ConnectionRequestDTO, type UserConnectionDTO } from '../../api/connections';
-import { Link } from 'react-router-dom';
+import { chatApi } from '../../api/chat';
+import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/connections.css';
 
 type Tab = 'received' | 'sent' | 'connections';
@@ -25,6 +26,9 @@ export default function ConnectionRequestsSection({
   const [loading, setLoading] = useState({ received: true, sent: true, connections: true });
   const [error, setError] = useState<string | null>(null);
   const [actionLoading, setActionLoading] = useState<number | null>(null);
+  const [openingChatUserId, setOpeningChatUserId] = useState<number | null>(null);
+  const [disconnectingUserId, setDisconnectingUserId] = useState<number | null>(null);
+  const navigate = useNavigate();
 
   useEffect(() => {
     loadReceived();
@@ -91,6 +95,41 @@ export default function ConnectionRequestsSection({
       setError(e.message);
     } finally {
       setActionLoading(null);
+    }
+  }
+
+  /** Obtiene (o crea) la conversación con esa persona y abre su chat puntual. */
+  async function handleOpenChat(userId: number) {
+    if (openingChatUserId !== null) return;
+    setOpeningChatUserId(userId);
+    setError(null);
+    try {
+      const conversation = await chatApi.getOrCreateConversation(userId);
+      navigate(`/conexiones/chat/${conversation.id}`);
+    } catch (e: any) {
+      setError(e.message || 'No se pudo abrir el chat.');
+    } finally {
+      setOpeningChatUserId(null);
+    }
+  }
+
+  /** Quita la conexión establecida con esa persona (el chat queda en solo lectura). */
+  async function handleDisconnect(userId: number, userName: string) {
+    if (disconnectingUserId !== null) return;
+    const confirmed = window.confirm(
+      `¿Dejar de estar conectado con ${userName}? El chat quedará en solo lectura y podrás volver a solicitar la conexión.`
+    );
+    if (!confirmed) return;
+    setDisconnectingUserId(userId);
+    setError(null);
+    try {
+      await connectionsApi.disconnect(userId);
+      await loadConnections();
+      onRequestChanged();
+    } catch (e: any) {
+      setError(e.message || 'No se pudo desconectar.');
+    } finally {
+      setDisconnectingUserId(null);
     }
   }
 
@@ -258,21 +297,34 @@ export default function ConnectionRequestsSection({
                     <div className="connections-avatar">
                       {conn.userName.charAt(0).toUpperCase()}
                     </div>
-                    <div>
+                    <div className="connections-user-info">
                       <Link to={`/perfil/${conn.userId}`} className="connections-user-link">{conn.userName}</Link>
-                      <span className="connections-meta">Conectado desde {formatDate(conn.createdAt).split(' ')[0]}</span>
+                      <span className="connections-meta">Conectado desde el {new Intl.DateTimeFormat('es-AR', {
+                        day: 'numeric', month: 'long', year: 'numeric',
+                      }).format(new Date(conn.createdAt))}</span>
                     </div>
                   </div>
                   <span className="connections-status connections-status--connected">Conectados</span>
                 </div>
                 <div className="connections-card-actions" style={{ marginTop: 12 }}>
-                  <Link
-                    to="/conexiones/chat"
+                  <button
+                    type="button"
                     className="btn btn--primary"
-                    style={{ textDecoration: 'none', display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}
+                    disabled={openingChatUserId !== null}
+                    onClick={() => handleOpenChat(conn.userId)}
                   >
-                    <HomeIcon name="message" size={16} /> Abrir chat
-                  </Link>
+                    <HomeIcon name="message" size={16} />
+                    {openingChatUserId === conn.userId ? 'Abriendo chat…' : 'Abrir chat'}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn btn--secondary"
+                    disabled={disconnectingUserId !== null}
+                    onClick={() => handleDisconnect(conn.userId, conn.userName)}
+                  >
+                    {disconnectingUserId === conn.userId ? 'Desconectando…' : 'Desconectar'}
+                  </button>
                 </div>
               </article>
             ))

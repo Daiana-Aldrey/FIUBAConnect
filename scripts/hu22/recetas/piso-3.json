@@ -1,0 +1,156 @@
+{
+  "textRegions": [],
+  "preserveRegions": [],
+  "restoreRegions": [
+    [348, 396, 349, 397, 1],
+    [350, 396, 351, 397, 1]
+  ],
+  "noiseComponents": [
+    [642, 89, 644, 90, 2],
+    [695, 121, 696, 123, 2],
+    [953, 155, 954, 156, 1],
+    [961, 161, 962, 162, 1],
+    [867, 179, 869, 180, 2],
+    [533, 320, 534, 321, 1],
+    [536, 320, 537, 321, 1],
+    [353, 369, 355, 370, 2],
+    [624, 383, 627, 385, 4],
+    [353, 384, 356, 385, 3],
+    [448, 384, 451, 385, 3],
+    [560, 384, 563, 385, 3],
+    [840, 384, 843, 385, 3],
+    [888, 385, 889, 386, 1],
+    [586, 407, 588, 408, 2],
+    [291, 521, 293, 523, 3],
+    [886, 572, 888, 575, 6]
+  ],
+  "baselineMaskSha256": "b7060631a7890e98cc6a3f196b2311fd88eb7d52002cb9d852ec98f8f8ac6dc2",
+  "refinedMaskSha256": "d4ab51752133d2b377cc1f49cd34bffd3cd47df64f4b67da632a188e17e268dd",
+  "backgroundComponents": [],
+  "quality": {
+    "inputMaskSha256": "d4ab51752133d2b377cc1f49cd34bffd3cd47df64f4b67da632a188e17e268dd",
+    "treads": {
+      "prominence": 8,
+      "inkMax": 185,
+      "supportMax": 210,
+      "minSupport": 0.65,
+      "minLength": 2,
+      "minWidth": 0.4,
+      "maxWidth": 2.6,
+      "widthWindow": 5
+    },
+    "stairs": [
+      {
+        "id": "extremo-noroeste",
+        "bounds": [219, 128, 277, 149],
+        "flights": [
+          [229, 132, 270, 139, 1]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "7145e901caf421e5a987093b8a92bf762e2d752381050632510d99a50db44af0"
+      },
+      {
+        "id": "extremo-noreste",
+        "bounds": [905, 128, 965, 149],
+        "flights": [
+          [914, 132, 956, 139, 1]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "5428002967df41de45f02e91955dfe45b4746abe25837e314665a5245c6c2436"
+      },
+      {
+        "id": "central-oeste",
+        "bounds": [474, 298, 517, 333],
+        "flights": [
+          [485, 302, 505, 313, 1],
+          [476, 316, 488, 328, 0],
+          [501, 316, 515, 328, 0]
+        ],
+        "preserveRegions": [
+          [479, 305, 510, 308],
+          [479, 314, 481, 329],
+          [486, 314, 488, 329],
+          [501, 314, 503, 329],
+          [508, 314, 510, 329]
+        ],
+        "sourceRgbSha256": "e469617acbfe3937029a5f6891f6a50576de154c0ad68202c039a24a93ae803d"
+      },
+      {
+        "id": "central-este",
+        "bounds": [670, 298, 713, 333],
+        "flights": [
+          [680, 302, 701, 313, 1],
+          [671, 316, 685, 328, 0],
+          [698, 316, 712, 328, 0]
+        ],
+        "preserveRegions": [
+          [676, 305, 707, 308],
+          [676, 314, 678, 329],
+          [683, 314, 685, 329],
+          [698, 314, 700, 329],
+          [705, 314, 707, 329]
+        ],
+        "sourceRgbSha256": "b64411f1e57cd733df6fbee6d5a024a74c0dc1140bdf41d1163a35d423cb9258"
+      },
+      {
+        "id": "recepcion",
+        "bounds": [545, 314, 604, 332],
+        "flights": [
+          [561, 317, 587, 328, 1]
+        ],
+        "preserveRegions": [
+          [553, 321, 592, 324]
+        ],
+        "sourceRgbSha256": "8caeeae058c180dc9e1744476f0a736d839b168ef23255169c1f816802a6bc0f"
+      }
+    ],
+    "wallRegions": [
+      {
+        "id": "divisor-investigacion",
+        "bounds": [347, 390, 350, 413],
+        "inkMax": 185,
+        "sourceRgbSha256": "19db522137a489e4394e16e70af5e6fef0f5cfc875a4c122c6639191a6cd58c7"
+      }
+    ],
+    "clearRegions": [
+      {
+        "id": "halo-biblioteca-17",
+        "bounds": [642, 160, 644, 162],
+        "sourceRgbSha256": "1f44c45afb55e920c8249458a534874c0ef71d13f644c9cf97819f83c7e11b70"
+      },
+      {
+        "id": "halo-biblioteca-18",
+        "bounds": [656, 160, 658, 164],
+        "sourceRgbSha256": "8a2e0b2e4e235d74ebfe3d7d2fe6a313282dba3ace689605e171eeeb4d8451e8"
+      }
+    ],
+    "svgSha256": "d46104426ba41ce9fbcfc5cc11d3d314a9ee473666aef71a8e1c4b519c8f713c",
+    "elevators": [
+      {
+        "bounds": [531, 408, 545, 419],
+        "sourceRgbSha256": "54b28be8a6f9b83dfb71c0da6c9ad6593401a040d69ee8f2d1d8139baeef319c"
+      },
+      {
+        "bounds": [531, 422, 545, 433],
+        "sourceRgbSha256": "5ddf69f235c639e15f1938ccd13dc4c0cf260c55e97e7c0679f203895802a08d"
+      },
+      {
+        "bounds": [531, 436, 545, 448],
+        "sourceRgbSha256": "82cea686087e26d0573a222a9fd8105b4233a772b913eacf921451db9dd9396f"
+      },
+      {
+        "bounds": [640, 408, 653, 419],
+        "sourceRgbSha256": "c22feabb3293fbb14438b4ebd726c3a2cc8a6df164db22ac552e30b55dc0988b"
+      },
+      {
+        "bounds": [640, 422, 653, 433],
+        "sourceRgbSha256": "6913d13d27707a7db6c81a2f6cf9f9bf24d5189542995637d9278fcd9e219525"
+      },
+      {
+        "bounds": [640, 436, 653, 448],
+        "sourceRgbSha256": "101287f77de4b5f01b381033f44c3e8a1c94c610088398e335b292d6b33c964f"
+      }
+    ],
+    "contourTolerance": 0.3
+  }
+}

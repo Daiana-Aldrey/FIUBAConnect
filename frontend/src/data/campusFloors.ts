@@ -1,10 +1,12 @@
 import additionalFloors from './campusFloorPlans.json';
+import thirdFloor from './pisos/piso-3.json';
+import fourthFloor from './pisos/piso-4.json';
 import fifthFloor from './pisos/piso-5.json';
 import { secondFloorPlaces, secondFloorPlan } from './campusSecondFloor';
 import type { CampusFloorId, CampusFloorPlan, CampusMapPlace } from './campusMapTypes';
 
 const floorOrder: readonly CampusFloorId[] = ['subsuelo', 'planta-baja', 'piso-1', 'piso-3', 'piso-4', 'piso-5'];
-const otherFloors: CampusFloorPlan[] = [...additionalFloors.floors, fifthFloor]
+const otherFloors: CampusFloorPlan[] = [...additionalFloors.floors, thirdFloor, fourthFloor, fifthFloor]
   .sort((a, b) => floorOrder.indexOf(a.id as CampusFloorId) - floorOrder.indexOf(b.id as CampusFloorId))
   .map(floor => ({
   id: floor.id as CampusFloorId,

@@ -1,0 +1,162 @@
+.campus-map-floors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.campus-map-zoom {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.campus-map-zoom .btn {
+  min-width: 28px;
+  min-height: 28px;
+  padding: 4px 9px;
+  border-width: 1px;
+  border-radius: 6px;
+  font-size: 12px;
+  line-height: 18px;
+}
+
+.campus-map-viewport {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  margin-top: 12px;
+  background: var(--app-surface, #fff);
+}
+
+.campus-map-zoom output {
+  min-width: 4ch;
+  text-align: center;
+  color: var(--color-muted);
+  font-size: 12px;
+}
+
+.campus-map-zoom .btn:disabled { opacity: .5; }
+
+.campus-map-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  background: #fff;
+}
+
+.campus-map-svg[data-zoomed="true"] { cursor: grab; touch-action: none; user-select: none; }
+.campus-map-svg[data-zoomed="true"]:active { cursor: grabbing; }
+.campus-map-label { fill: #171717; font: 500 14px var(--font-body); text-anchor: middle; dominant-baseline: central; }
+.campus-map-label--compact { font-size: 11px; }
+.campus-map-label--small { font-size: 9px; }
+.campus-map-label--narrow { font-size: 7.5px; }
+.campus-map-label--tiny { font-size: 6.5px; }
+
+
+/* HU22: filtros, búsqueda y resultados */
+.campus-map-filter-controls {
+  display: grid;
+  gap: 12px;
+  margin-top: 16px;
+  max-width: 100%;
+}
+.campus-map-filter-row,
+.campus-map-quick-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.campus-map-filter-row .btn,
+.campus-map-quick-links .btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 34px;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+.campus-map-filter-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  flex: none;
+  border-radius: 50%;
+}
+.campus-map-filter-controls label {
+  font-size: 13px;
+  font-weight: 600;
+}
+#campus-map-search {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 480px;
+  padding: 10px 12px;
+  border: 1px solid #cbd5e1;
+  border-radius: 8px;
+  background: var(--app-surface, #fff);
+  color: inherit;
+}
+.campus-map-selection span {
+  color: var(--color-muted, #64748b);
+  white-space: nowrap;
+}
+.campus-map-selection {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  align-items: center;
+  padding: 10px 0;
+  border-top: 1px solid #e2e8f0;
+}
+
+/* HU22: destacar categorías en el mapa, sin desplegar listas */
+.campus-map-search-area { position: relative; width: min(100%, 480px); }
+.campus-map-search-area label { display: block; margin-bottom: 8px; }
+.campus-map-search-suggestions {
+  position: absolute; z-index: 10; top: 100%; left: 0; right: 0;
+  max-height: 285px; overflow: auto; padding: 5px; margin: 4px 0 0;
+  list-style: none; background: #fff; border: 1px solid #cbd5e1;
+  border-radius: 8px; box-shadow: 0 8px 24px rgb(15 23 42 / 12%);
+}
+.campus-map-search-suggestions button {
+  display: flex; justify-content: space-between; align-items: center;
+  gap: 12px; width: 100%; padding: 10px;
+  border: 0; border-radius: 5px; background: transparent;
+  color: #171717; cursor: pointer; text-align: left;
+}
+.campus-map-search-suggestions button:hover,
+.campus-map-search-suggestions button:focus-visible { background: #eff6ff; }
+.campus-map-search-suggestions small { color: #64748b; white-space: nowrap; }
+.campus-map-search-empty { padding: 10px; color: #64748b; }
+.campus-map-label[role="button"] { cursor: pointer; }
+.campus-map-label[data-selected="true"] { font-weight: 750; paint-order: stroke; stroke: #fff; stroke-width: 2px; }
+.campus-map-label[role="button"]:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }
+
+/* HU22: destacar etiquetas sin rellenar habitaciones sin contorno verificado */
+.campus-map-label[data-highlighted="true"] {
+  fill: currentColor;
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 1.6px;
+  font-weight: 700;
+}
+
+
+/* HU22: bloques de color y etiquetas negras */
+.campus-map-highlights path {
+  pointer-events: none;
+}
+
+.campus-map-label,
+.campus-map-label[data-highlighted="true"],
+.campus-map-label[data-selected="true"] {
+  fill: #171717;
+  color: #171717;
+}
+
+

@@ -16,6 +16,7 @@ import ExchangePage from './pages/ExchangePage';
 import { exchangeGateway } from './features/exchange/gateway';
 import Planificador from './pages/Planificador';
 import UniversityLifePage from './pages/UniversityLifePage';
+import CampusMapPage from './pages/CampusMapPage';
 import ReviewsPage from './pages/ReviewsPage';
 import ForosPage from './pages/ForosPage';
 import ForumThreadPage from './pages/ForumThreadPage';
@@ -58,6 +59,7 @@ export default function App() {
           <Route path="/home" element={<HomePage />} />
           <Route path="/vida-universitaria" element={<UniversityLifePage />} />
           <Route path="/vida-universitaria/reviews" element={<ReviewsPage />} />
+          <Route path="/vida-universitaria/mapa" element={<CampusMapPage />} />
           <Route path="/situacion-academica" element={<SituacionAcademicaPage />} />
           <Route path="/agenda" element={<AgendaPage />} />
           <Route path="/conexiones" element={<ConnectionsPage />} />

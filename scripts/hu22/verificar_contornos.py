@@ -35,32 +35,13 @@ COLORS = {"aula": "#2563eb", "laboratorio": "#16a34a",
 def read_floors():
     manifest = cargar_plantas()
     floors = manifest["floors"]
-    source = (DATA / "campusSecondFloor.ts").read_text()
-    places = []
-    for line in source.splitlines():
-        if "{ id:" not in line:
-            continue
-        def string(key):
-            match = re.search(rf"\b{key}: '([^']+)'", line)
-            if not match:
-                raise ValueError(f"Registro de segundo piso no reconocido: {key}")
-            return match[1]
-        x, y = re.search(r"position: \{ x: ([\d.]+), y: ([\d.]+) \}", line).groups()
-        place = {"id": string("id"), "name": string("name"),
-                 "category": string("category"), "position": {"x": float(x), "y": float(y)}}
-        path = re.search(r"path: '([^']+)'", line)
-        if path:
-            place["region"] = {"path": path[1]}
-        place["queryOnly"] = "queryOnly: true" in line
-        font = re.search(r"fontSize: ([\d.]+)", line)
-        place["fontSize"] = float(font[1]) if font else 9
-        breaks = re.search(r"lineBreaks: (\[[^\]]*\])", line)
-        place["lineBreaks"] = json.loads(breaks[1]) if breaks else []
-        places.append(place)
-    if len(places) != len(re.findall(r"\bid: '", source)):
-        raise ValueError("No se pudieron leer todos los registros del segundo piso.")
-    floors.insert(3, {"id": "piso-2", "sourceWidth": 1526, "sourceHeight": 962,
-                      "pdfPage": 4, "places": places})
+    second_floor = json.loads((DATA / "pisos/piso-2.json").read_text(encoding="utf-8"))
+    if second_floor.get("id") != "piso-2" or len(second_floor.get("places", [])) != 23:
+        raise ValueError("Los datos del segundo piso están incompletos o tienen un ID incorrecto.")
+    floors.insert(3, {
+        **second_floor,
+        "pdfPage": 4,
+    })
     return manifest, floors
 
 

@@ -17,7 +17,8 @@ import numpy as np
 import pymupdf
 from scipy import ndimage, signal
 
-from vectorizar_pisos import architecture_mask, read_source, refine_mask, region_mask, validate_data
+from fuente_y_mascaras import architecture_mask, read_source, region_mask, validate_data
+from refinar_geometria import refine_mask
 from vectorizar_segundo_piso import trace
 from configuracion import cargar_plantas, cargar_recetas
 
@@ -122,7 +123,7 @@ def generate_floor(rgb: np.ndarray, floor: dict, recipe: dict, witness: int,
             if f'{group["id"]}:{index}' in quality.get("preserveFlights", []):
                 reports.append({"id": group["id"], "flight": index, "preserved": True})
                 continue
-            from vectorizar_pisos import locally_measured_treads
+            from generar_svg import locally_measured_treads
             measure = locally_measured_treads if "widthWindow" in settings else tread_lines
             if "widthWindow" in settings and settings["widthWindow"] not in (3, 5, 7):
                 raise ValueError("Ventana de medición local inválida.")
@@ -159,7 +160,7 @@ def generate_floor(rgb: np.ndarray, floor: dict, recipe: dict, witness: int,
         allowed |= window
     if not np.array_equal(mask[~allowed], received[~allowed]):
         raise ValueError("Se alteró geometría fuera de las correcciones revisadas.")
-    from vectorizar_pisos import clean_elevator_symbols, trace_reviewed_mask
+    from generar_svg import clean_elevator_symbols, trace_reviewed_mask
     mask, symbols, _ = clean_elevator_symbols(rgb, mask, quality.get("elevators", []))
     layers.extend(symbols)
     path, count = (trace_reviewed_mask(mask, quality["contourTolerance"])

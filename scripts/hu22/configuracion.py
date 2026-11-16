@@ -16,6 +16,9 @@ def cargar_plantas() -> dict:
     manifest = json.loads((DATA / "campusFloorPlans.json").read_text(encoding="utf-8"))
     floors = list(manifest["floors"])
     for path in sorted((DATA / "pisos").glob("*.json")):
+        # Piso 2 utiliza un SVG corregido y un vectorizador independiente.
+        if path.stem == "piso-2":
+            continue
         floor = json.loads(path.read_text(encoding="utf-8"))
         if floor.get("id") != path.stem:
             raise ValueError(f"ID incompatible con el nombre del archivo: {path}")

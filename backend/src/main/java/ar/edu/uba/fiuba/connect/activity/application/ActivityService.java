@@ -22,24 +22,33 @@ public class ActivityService {
         this.jdbc = jdbc;
     }
 
-    public ActivityPageResponse<ActivityItemDto> getActivity(Long userId, int page, int size) {
+    public ActivityPageResponse<ActivityItemDto> getActivity(Long userId, int page, int size, String typeFilter) {
         if (page < 0) page = 0;
         if (size <= 0 || size > 100) size = 20;
 
-        Long total = jdbc.queryForObject(
-                "SELECT COUNT(*) FROM activity_log WHERE user_id = ?",
-                Long.class, userId
-        );
+        List<Object> params = new java.util.ArrayList<>();
+        params.add(userId);
 
-        List<ActivityItemDto> items = jdbc.query(
-                """
+        String actionTypeCondition = buildActionTypeCondition(typeFilter, params);
+
+        String countSql = "SELECT COUNT(*) FROM activity_log WHERE user_id = ?" + actionTypeCondition;
+        Long total = jdbc.queryForObject(countSql, Long.class, params.toArray());
+
+        String dataSql = """
                 SELECT id, action_type, target_type, target_id, subject_code,
                        metadata, created_at
                 FROM activity_log
-                WHERE user_id = ?
-                ORDER BY created_at DESC
+                WHERE user_id = ?""" + actionTypeCondition + """
+                 ORDER BY created_at DESC
                 LIMIT ? OFFSET ?
-                """,
+                """;
+
+        List<Object> dataParams = new java.util.ArrayList<>(params);
+        dataParams.add(size);
+        dataParams.add(page * size);
+
+        List<ActivityItemDto> items = jdbc.query(
+                dataSql,
                 (rs, rowNum) -> {
                     Map<String, Object> metadataMap = new HashMap<>();
                     String metadataJson = rs.getString("metadata");
@@ -66,11 +75,35 @@ public class ActivityService {
                             createdAt
                     );
                 },
-                userId, size, page * size
+                dataParams.toArray()
         );
 
         int totalPages = (int) Math.ceil((double) total / size);
         return new ActivityPageResponse<>(items, page, size, total.intValue(), totalPages);
+    }
+
+    private String buildActionTypeCondition(String typeFilter, List<Object> params) {
+        if (typeFilter == null || typeFilter.isBlank() || "all".equals(typeFilter)) {
+            return "";
+        }
+        switch (typeFilter) {
+            case "posts":
+                params.add("POST_CREATED");
+                params.add("COMMENT_CREATED");
+                params.add("POST_RATED");
+                params.add("FILE_UPLOADED");
+                params.add("REVIEW_PUBLISHED");
+                params.add("EXCHANGE_REQUEST_SENT");
+                return " AND action_type IN (?, ?, ?, ?, ?, ?)";
+            case "matches":
+                params.add("MATCH_FOUND");
+                return " AND action_type = ?";
+            case "requests":
+                params.add("CONNECTION_REQUEST_SENT");
+                return " AND action_type = ?";
+            default:
+                return "";
+        }
     }
 
     @Transactional

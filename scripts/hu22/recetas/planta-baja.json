@@ -1,0 +1,250 @@
+{
+  "textRegions": [],
+  "preserveRegions": [],
+  "restoreRegions": [],
+  "noiseComponents": [
+    [865, 97, 866, 98, 1],
+    [587, 131, 589, 132, 2],
+    [907, 142, 908, 143, 1],
+    [347, 198, 349, 202, 6],
+    [587, 207, 590, 208, 3],
+    [600, 207, 603, 208, 3],
+    [852, 207, 854, 208, 2],
+    [866, 207, 869, 208, 3],
+    [852, 286, 855, 288, 4],
+    [586, 302, 589, 304, 5],
+    [501, 307, 502, 308, 1],
+    [516, 307, 517, 308, 1],
+    [695, 307, 697, 309, 4],
+    [680, 308, 681, 309, 1],
+    [438, 327, 440, 328, 2],
+    [750, 327, 752, 328, 2],
+    [362, 343, 364, 344, 2],
+    [751, 343, 752, 344, 1],
+    [826, 343, 827, 344, 1],
+    [894, 448, 895, 450, 2],
+    [415, 460, 416, 461, 1],
+    [474, 460, 476, 462, 3],
+    [352, 462, 353, 463, 1],
+    [893, 462, 895, 465, 4],
+    [690, 464, 691, 465, 1],
+    [688, 465, 689, 466, 1],
+    [602, 564, 603, 565, 1]
+  ],
+  "baselineMaskSha256": "dea7e88ec5ba80b290b26ac4e9cf6d273105ca40ed31448a31a36d0cb973ebcd",
+  "refinedMaskSha256": "59a42c545a80b247f3c51e1674b5ae6c177a4cb90012d68caa1c6f812ee86b53",
+  "backgroundComponents": [],
+  "quality": {
+    "inputMaskSha256": "59a42c545a80b247f3c51e1674b5ae6c177a4cb90012d68caa1c6f812ee86b53",
+    "treads": {
+      "prominence": 8,
+      "inkMax": 185,
+      "supportMax": 210,
+      "minSupport": 0.65,
+      "minLength": 2,
+      "minWidth": 0.4,
+      "maxWidth": 2.6,
+      "widthWindow": 5
+    },
+    "stairs": [
+      {
+        "id": "extremo-noroeste",
+        "bounds": [257, 110, 313, 130],
+        "flights": [
+          [267, 113, 301, 120, 1]
+        ],
+        "preserveRegions": [
+          [257, 120, 273, 127],
+          [303, 120, 312, 127]
+        ],
+        "sourceRgbSha256": "57037c21e04a950c5a8f03deee6265d8043ee6f6ce85b73f52d2145f15a4ddf2"
+      },
+      {
+        "id": "extremo-noreste",
+        "bounds": [881, 110, 941, 130],
+        "flights": [
+          [891, 113, 927, 120, 1]
+        ],
+        "preserveRegions": [
+          [882, 120, 891, 127],
+          [927, 120, 940, 127]
+        ],
+        "sourceRgbSha256": "02f2912154d3ae59592140a0a365169ad86ab594725965fd598d7177223a5084"
+      },
+      {
+        "id": "lateral-noroeste",
+        "bounds": [209, 125, 257, 163],
+        "flights": [
+          [215, 129, 223, 139, 0]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "987d7d63ea35b646730ce14365114164968f3766c8e7091fc26c9e0c96aacce7"
+      },
+      {
+        "id": "lateral-noreste",
+        "bounds": [940, 125, 983, 164],
+        "flights": [
+          [944, 130, 972, 137, 1],
+          [967, 140, 979, 145, 0]
+        ],
+        "preserveRegions": [
+          [966, 140, 969, 145]
+        ],
+        "sourceRgbSha256": "6b1f94f638bbbdf429a18c9e41a5ebae75b9449c3c7e82b64ad8f5e264a9615a"
+      },
+      {
+        "id": "central-oeste",
+        "bounds": [486, 264, 532, 301],
+        "flights": [
+          [500, 266, 520, 271, 1],
+          [500, 274, 520, 278, 1],
+          [488, 281, 501, 293, 0],
+          [517, 281, 529, 293, 0]
+        ],
+        "preserveRegions": [
+          [496, 271, 522, 274],
+          [496, 272, 498, 294],
+          [517, 272, 520, 294]
+        ],
+        "sourceRgbSha256": "4f94bad3e67cca032fc29b83d1c4b6a929a8276aa4b25980e6ca4962e1e962f2"
+      },
+      {
+        "id": "central-este",
+        "bounds": [667, 264, 711, 301],
+        "flights": [
+          [678, 268, 697, 274, 1],
+          [678, 277, 697, 281, 1],
+          [670, 283, 682, 295, 0],
+          [695, 283, 706, 295, 0]
+        ],
+        "preserveRegions": [
+          [676, 274, 700, 277],
+          [678, 277, 681, 295],
+          [695, 277, 698, 295]
+        ],
+        "sourceRgbSha256": "48d56bf94ae553fc86c4b9c643b1f5004c63c1da9da529b84e5ef0f4823ea0da"
+      },
+      {
+        "id": "polideportivo",
+        "bounds": [446, 89, 494, 238],
+        "flights": [
+          [455, 95, 489, 148, 1],
+          [455, 153, 489, 204, 1]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "e6fe7809352d5d6418cbc3e7e14cb67ce49dff7d6f5511092e6e813fb503dc50"
+      },
+      {
+        "id": "escalinata-oeste",
+        "bounds": [130, 78, 216, 569],
+        "flights": [
+          [133, 111, 155, 540, 1],
+          [158, 80, 208, 109, 0],
+          [158, 543, 208, 568, 0]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "547577a79200d7e75e24ab516587ce6925a4b65ff959a89f8d21607ff00385e0"
+      },
+      {
+        "id": "escalinata-este",
+        "bounds": [977, 78, 1065, 569],
+        "flights": [
+          [1040, 111, 1062, 540, 1],
+          [982, 80, 1028, 109, 0],
+          [982, 543, 1028, 568, 0]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "2c98dacf788a751cb74222a004b452209e12a08caedc94fe4ed104a24593aa85"
+      },
+      {
+        "id": "escalinata-interior-oeste",
+        "bounds": [175, 120, 213, 530],
+        "flights": [
+          [179, 151, 200, 491, 1],
+          [197, 123, 210, 150, 0],
+          [197, 500, 210, 526, 0]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "5b09dc138967c35edebecbe486bfed46cbd4fa731c865a4cab51ddaceb203895"
+      },
+      {
+        "id": "escalinata-interior-este",
+        "bounds": [978, 120, 1019, 530],
+        "flights": [
+          [994, 151, 1017, 491, 1],
+          [980, 123, 993, 150, 0],
+          [980, 500, 993, 526, 0]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "78d03c241cf8086f746740fc0ebe891a50f65eab0d868f055404455b37b6eeeb"
+      },
+      {
+        "id": "entrada-interior",
+        "bounds": [527, 489, 665, 511],
+        "flights": [
+          [532, 494, 588, 510, 0],
+          [603, 494, 654, 510, 0]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "02200e9160e28a7a08c91e23d7bbc8f139e03e3fec5160db7c9ac35bcc330156"
+      },
+      {
+        "id": "saliente-suroeste",
+        "bounds": [212, 513, 256, 554],
+        "flights": [
+          [217, 517, 244, 524, 1],
+          [217, 526, 244, 531, 1]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "7e46288df9fec4e09fa2c1c2bc161b6b7fd6c080c3f87579f6c6091d07a78ffc"
+      },
+      {
+        "id": "saliente-sureste",
+        "bounds": [937, 513, 983, 554],
+        "flights": [
+          [950, 517, 976, 524, 1],
+          [950, 526, 976, 531, 1]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "6eb9195b37a656b8f85b6ffdfe78a7b6d7f10d5651072787f010567fb9eb85e8"
+      }
+    ],
+    "wallRegions": [
+      {
+        "id": "doble-trazo-sala-reuniones",
+        "bounds": [328, 407, 336, 419],
+        "inkMax": 185,
+        "sourceRgbSha256": "af64e243012d798c03353b0bfdee208da400c90369cd1424d3c6678f261d05ed"
+      }
+    ],
+    "clearRegions": [],
+    "svgSha256": "224c5cfa0bce052840892b7856fd45b784c83a8623f5f9a9c671fe4a82c1b9f1",
+    "elevators": [
+      {
+        "bounds": [541, 364, 553, 375],
+        "sourceRgbSha256": "7a6b739981a228e9f0fa898b8905296b7cdecbf9b7cb0b62a86240b5ab047934"
+      },
+      {
+        "bounds": [541, 377, 553, 387],
+        "sourceRgbSha256": "986a77d3ea153631f616815c801560a8f1bc9b1cb879b8f1bd79ed5b0bef9d16"
+      },
+      {
+        "bounds": [541, 390, 553, 399],
+        "sourceRgbSha256": "4acd9562e9d163d149148948fc6c5d60de3212fbce5f59ec6244e3b03800f9f0"
+      },
+      {
+        "bounds": [642, 364, 654, 375],
+        "sourceRgbSha256": "67374daf35b22710144f841106d13b22f138c18ad568a2f476e00353ef814022"
+      },
+      {
+        "bounds": [642, 377, 654, 387],
+        "sourceRgbSha256": "51599bcd574e46fadd7e1a281b1195c2bb6b53c4ba944ca3824b089eb2271cc1"
+      },
+      {
+        "bounds": [642, 390, 654, 399],
+        "sourceRgbSha256": "02e684bc1b7aea446bf41d3746a33c28e8db33bb9ba2b0d32f3b1e23ab604fdb"
+      }
+    ],
+    "contourTolerance": 0.3
+  }
+}

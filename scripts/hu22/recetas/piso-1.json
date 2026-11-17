@@ -1,0 +1,183 @@
+{
+  "textRegions": [
+    [758, 84, 787, 99],
+    [756, 116, 826, 130],
+    [793, 103, 838, 120],
+    [841, 85, 887, 104],
+    [402, 303, 428, 314],
+    [339, 389, 386, 405],
+    [413, 389, 474, 405],
+    [813, 303, 840, 312],
+    [813, 315, 841, 345],
+    [729, 390, 759, 405],
+    [814, 391, 839, 399],
+    [788, 402, 829, 409],
+    [836, 477, 852, 490],
+    [786, 495, 827, 513],
+    [345, 551, 389, 569],
+    [396, 550, 428, 565],
+    [435, 550, 466, 565],
+    [763, 492, 795, 515],
+    [847, 237, 873, 259],
+    [891, 562, 912, 571],
+    [891, 574, 913, 584]
+  ],
+  "preserveRegions": [
+    [813, 312, 852, 315],
+    [812, 298, 815, 347],
+    [793, 492, 796, 526],
+    [786, 514, 829, 517],
+    [836, 474, 855, 477],
+    [836, 492, 855, 495],
+    [391, 545, 395, 584],
+    [429, 545, 433, 584],
+    [339, 386, 476, 389],
+    [760, 491, 764, 528],
+    [794, 490, 798, 528],
+    [892, 571, 915, 574],
+    [890, 551, 893, 589],
+    [912, 561, 915, 579]
+  ],
+  "restoreRegions": [],
+  "noiseComponents": [
+    [365, 115, 368, 116, 3],
+    [400, 115, 402, 118, 5],
+    [848, 119, 849, 121, 2],
+    [362, 124, 364, 125, 2],
+    [911, 157, 912, 159, 2],
+    [883, 200, 885, 201, 2],
+    [311, 374, 312, 375, 1],
+    [565, 382, 567, 384, 3],
+    [304, 392, 306, 394, 3],
+    [448, 537, 450, 539, 3]
+  ],
+  "baselineMaskSha256": "7a78d023c806f9e92c0815ad556f88c4316b70191cd107d132673bd8b496bf36",
+  "refinedMaskSha256": "d3cfc8abaaa5ff2711a2fd6b419b40babd310c4802e4ba9507fceea7af011e22",
+  "backgroundComponents": [
+    [624, 420, 625, 421, 1]
+  ],
+  "quality": {
+    "inputMaskSha256": "d3cfc8abaaa5ff2711a2fd6b419b40babd310c4802e4ba9507fceea7af011e22",
+    "treads": {
+      "prominence": 8,
+      "inkMax": 185,
+      "supportMax": 210,
+      "minSupport": 0.65,
+      "minLength": 2,
+      "minWidth": 0.4,
+      "maxWidth": 2.6,
+      "widthWindow": 5
+    },
+    "stairs": [
+      {
+        "id": "extremo-noroeste",
+        "bounds": [233, 132, 292, 154],
+        "flights": [
+          [241, 138, 283, 145, 1]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "2e03ceeb90bff863f8dda75fb0b668ba8e5224b412fbb235f2c0c1caaf37e86f"
+      },
+      {
+        "id": "extremo-noreste",
+        "bounds": [894, 132, 953, 154],
+        "flights": [
+          [902, 138, 944, 145, 1]
+        ],
+        "preserveRegions": [],
+        "sourceRgbSha256": "36ebc57f02cd54580e2b55f561aa385b556b5724abb8dd28a5f8537866bfca9c"
+      },
+      {
+        "id": "central-oeste",
+        "bounds": [481, 298, 523, 332],
+        "flights": [
+          [491, 303, 511, 314, 1],
+          [485, 316, 496, 327, 0],
+          [507, 316, 519, 327, 0]
+        ],
+        "preserveRegions": [
+          [491, 306, 494, 328],
+          [507, 306, 510, 328],
+          [489, 306, 514, 309]
+        ],
+        "sourceRgbSha256": "c0d0db2e279c553291cfd8150f9d26e22ae9a9b2afd285ed77ec74a44150fbbb"
+      },
+      {
+        "id": "central-este",
+        "bounds": [672, 298, 715, 332],
+        "flights": [
+          [680, 303, 699, 314, 1],
+          [675, 316, 686, 327, 0],
+          [694, 316, 706, 327, 0]
+        ],
+        "preserveRegions": [
+          [683, 306, 686, 328],
+          [694, 306, 697, 328],
+          [677, 306, 703, 309]
+        ],
+        "sourceRgbSha256": "ead69bd807795a759f093e00976dc99e9849460eb758263f84240055ef2cb6aa"
+      }
+    ],
+    "wallRegions": [
+      {
+        "id": "dependencia-noreste-oeste",
+        "bounds": [764, 77, 767, 99],
+        "inkMax": 185,
+        "sourceRgbSha256": "74e68a249d77538aa796e72339d43933f7b21cdef0b738fe88336450e6acd4bf"
+      },
+      {
+        "id": "dependencia-noreste-este",
+        "bounds": [788, 77, 791, 102],
+        "inkMax": 185,
+        "sourceRgbSha256": "bb98d64c28f4a4220b073e00ccb2c06dff686f1422bafda670aca269d0fbdf23"
+      },
+      {
+        "id": "dependencia-noreste-base",
+        "bounds": [765, 97, 780, 100],
+        "inkMax": 185,
+        "sourceRgbSha256": "86b5cc469417ec8794eb6751792a0d1f25dc9e60a69886de01910b3149945021"
+      },
+      {
+        "id": "oficina-noreste-base",
+        "bounds": [792, 103, 838, 106],
+        "inkMax": 185,
+        "sourceRgbSha256": "2bbc078369588e8720dd8aef3e8b7cca3fea5babfcc78dfcaa045aeebcbae0d3"
+      }
+    ],
+    "clearRegions": [
+      {
+        "id": "rotulo-noreste",
+        "bounds": [774, 108, 799, 116],
+        "sourceRgbSha256": "7e62f27609a2320c1f371190f0cbce083b0d071f29d297696a8e84f9c402c5d9"
+      }
+    ],
+    "svgSha256": "9bd4e6364bdbfc84c6bb16ba641cd0244514a7038752936a74281fc5f707f16f",
+    "elevators": [
+      {
+        "bounds": [535, 405, 549, 415],
+        "sourceRgbSha256": "1c8f2a9a40698b3ac31ed5605379d3999cf4ea5d576afd642ed3f73d622fe8db"
+      },
+      {
+        "bounds": [535, 419, 549, 428],
+        "sourceRgbSha256": "ed28d61f084e9e18314525589a2d7db830e42c860174576fa6aae7425111db9f"
+      },
+      {
+        "bounds": [535, 432, 549, 441],
+        "sourceRgbSha256": "2042e8941cf49c2c02c94e5abb4ddf659b08b80e5348d36856554c38334c6800"
+      },
+      {
+        "bounds": [644, 405, 655, 415],
+        "sourceRgbSha256": "3f76a612d368213632857f89d87875ee5bcf5f9dc54062a3bc5f4f7d3739545f"
+      },
+      {
+        "bounds": [644, 419, 655, 428],
+        "sourceRgbSha256": "7f3142cc919188958e9fb570629af399fb4a5a625e4cdd03f7206b3392ad1cad"
+      },
+      {
+        "bounds": [644, 432, 655, 441],
+        "sourceRgbSha256": "e9551715c34fbd19a4ce4bbdf683c1bdfaa9410c656cbf11af17c4b893fec595"
+      }
+    ],
+    "contourTolerance": 0.3
+  }
+}

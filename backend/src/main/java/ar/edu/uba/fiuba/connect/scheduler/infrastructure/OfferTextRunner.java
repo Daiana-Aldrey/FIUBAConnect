@@ -26,7 +26,7 @@ import org.springframework.core.io.ClassPathResource;
  * AcademicCatalogSeed y solo se referencian por código.
  */
 @Component
-@Profile("dev")
+// @Profile("dev")  // comentado para probar en producción
 @Order(10)  // después de AcademicCatalogSeed: la oferta solo adjunta comisiones al catálogo
 @RequiredArgsConstructor
 public class OfferTextRunner implements CommandLineRunner {

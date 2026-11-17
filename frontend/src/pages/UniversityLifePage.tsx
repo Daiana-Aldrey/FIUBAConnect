@@ -27,6 +27,31 @@ export default function UniversityLifePage() {
           <span className="connections-card-action">Explorar grupos <HomeIcon name="arrow" size={16} /></span>
         </div>
       </Link>
+      <Link className="connections-card" to="/vida-universitaria/mapa">
+        <span className="connections-icon">
+          <svg
+            width={24}
+            height={24}
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.8}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden="true"
+          >
+            <path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3z" />
+            <path d="M9 3v15M15 6v15" />
+          </svg>
+        </span>
+        <div>
+          <h2>Mapa de la facultad</h2>
+          <p>Explorá los distintos pisos de la sede Paseo Colón.</p>
+          <span className="connections-card-action">
+            Consultar mapa <HomeIcon name="arrow" size={16} />
+          </span>
+        </div>
+      </Link>
     </div>
   </section>;
 }

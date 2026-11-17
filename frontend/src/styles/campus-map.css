@@ -132,6 +132,11 @@
 .campus-map-search-suggestions button:hover,
 .campus-map-search-suggestions button:focus-visible { background: #eff6ff; }
 .campus-map-search-suggestions small { color: #64748b; white-space: nowrap; }
+.campus-map-search-suggestions button > span { min-width: 0; }
+@media (max-width: 600px) {
+  .campus-map-search-suggestions button { align-items: flex-start; flex-direction: column; gap: 4px; }
+  .campus-map-search-suggestions small { white-space: normal; }
+}
 .campus-map-search-empty { padding: 10px; color: #64748b; }
 .campus-map-label[role="button"] { cursor: pointer; }
 .campus-map-label[data-selected="true"] { font-weight: 750; paint-order: stroke; stroke: #fff; stroke-width: 2px; }
@@ -157,4 +162,75 @@
 .campus-map-label[data-selected="true"] {
   fill: #171717;
   color: #171717;
+}
+
+.campus-map-department-area { fill: transparent; stroke: none; pointer-events: all; cursor: pointer; }
+.campus-map-department-area:focus-visible { outline: none; fill: rgb(217 119 6 / 12%); stroke: #b45309; stroke-width: 1.5; }
+.campus-department-dialog { width: min(580px, calc(100vw - 32px)); }
+.campus-department-dialog .review-dialog-heading h2 { min-width: 0; font-size: 22px; }
+.campus-department-dialog .review-dialog-heading > button { flex: none; min-width: 36px; min-height: 36px; padding: 2px 10px; font-size: 24px; }
+.campus-department-details { padding-top: 22px; padding-bottom: 22px; }
+.campus-department-details dl { display: grid; gap: 18px; margin: 0; }
+.campus-department-details dt { margin-bottom: 5px; font-weight: 650; }
+.campus-department-details dd { margin: 0; line-height: 1.6; overflow-wrap: anywhere; }
+.campus-department-details ul { padding: 0; margin: 0; list-style: none; }
+.campus-department-pending { color: var(--color-muted); margin: 20px 0 0; }
+
+/* HU22: etiquetas de departamentos legibles incluso sobre líneas de paredes. */
+.campus-map-label[data-place-id="piso-4-departamento-de-computacion"],
+.campus-map-label[data-place-id="piso-4-departamento-de-ingenieria-naval"],
+.campus-map-label[data-place-id="piso-1-departamento-de-electronica"] {
+  paint-order: stroke;
+  stroke: #fff;
+  stroke-width: 2.2px;
+  stroke-linejoin: round;
+}
+
+/* HU22: información de institutos. */
+
+
+.campus-institute-dialog {
+  width: min(570px, calc(100vw - 32px));
+  max-height: calc(100dvh - 40px);
+  overflow-y: auto;
+  padding: 22px;
+  border: 1px solid #cbd5e1;
+  border-radius: 12px;
+  background: #fff;
+  color: #171717;
+  box-shadow: 0 18px 60px rgb(0 0 0 / 25%);
+}
+
+.campus-institute-dialog::backdrop {
+  background: rgb(15 23 42 / 55%);
+}
+
+.campus-institute-header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.campus-institute-header h2 {
+  margin: 0 0 14px;
+  font-size: 1.2rem;
+}
+
+.campus-institute-header button {
+  border: 0;
+  background: transparent;
+  font-size: 26px;
+  cursor: pointer;
+}
+
+.campus-institute-dialog p {
+  margin: 8px 0;
+  line-height: 1.5;
+}
+
+.campus-institute-dialog a {
+  display: inline-block;
+  margin-top: 8px;
+  overflow-wrap: anywhere;
 }

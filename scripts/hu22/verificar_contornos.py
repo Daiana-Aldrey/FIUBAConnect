@@ -28,15 +28,47 @@ SVG = ROOT / "frontend/public/mapas"
 # Biblioteca y Sala Silenciosa son dos rótulos del recinto central del PDF.
 # Solo Biblioteca tiene región, para no duplicar la misma superficie.
 SHARED_LABELS = {"piso-3-biblioteca": {"piso-3-sala-silenciosa"}}
+# Etiqueta centrada sobre el recinto por pedido visual; geometria sin cambios.
+OVERHANG_LABELS = {"piso-4-departamento-de-computacion"}
 COLORS = {"aula": "#2563eb", "laboratorio": "#16a34a",
           "departamento": "#d97706", "oficina": "#64748b", "servicio": "#7c3aed"}
 
+
+# Los 23 ambientes originales del segundo piso siguen siendo obligatorios.
+# El relevamiento puede sumar otros sin invalidar la comprobacion.
+SECOND_FLOOR_BASE_IDS = {
+    "aula-200",
+    "aula-201",
+    "aula-202",
+    "aula-203",
+    "aula-221",
+    "aula-222",
+    "aula-237",
+    "aula-211a",
+    "aula-211b",
+    "aula-211c",
+    "departamento-fisica",
+    "laboratorio-laser",
+    "laboratorio-electrooptica",
+    "laboratorio-i-fisica-i",
+    "laboratorio-ii-fisica-i",
+    "laboratorio-i-fisica-ii",
+    "laboratorio-ii-fisica-ii",
+    "laboratorio-iii-fisica-ii",
+    "laboratorio-i-fisica-iii",
+    "laboratorio-ii-fisica-iii",
+    "bano-damas",
+    "bano-caballeros",
+    "ascensores",
+}
 
 def read_floors():
     manifest = cargar_plantas()
     floors = manifest["floors"]
     second_floor = json.loads((DATA / "pisos/piso-2.json").read_text(encoding="utf-8"))
-    if second_floor.get("id") != "piso-2" or len(second_floor.get("places", [])) != 23:
+    if second_floor.get("id") != "piso-2" or not SECOND_FLOOR_BASE_IDS.issubset(
+        {place["id"] for place in second_floor.get("places", [])}
+    ):
         raise ValueError("Los datos del segundo piso están incompletos o tienen un ID incorrecto.")
     floors.insert(3, {
         **second_floor,
@@ -135,7 +167,7 @@ def main():
                 continue
             mask = raster_path(path, width, height)
             area = int(mask.sum())
-            if area < 40 or not inside(mask, place["position"]):
+            if area < 40 or (not inside(mask, place["position"]) and key not in OVERHANG_LABELS):
                 errors.append(f"{key}: área insuficiente o etiqueta fuera del interior.")
             if (occupied & mask).any():
                 errors.append(f"{key}: comparte píxeles de relleno con otra región.")

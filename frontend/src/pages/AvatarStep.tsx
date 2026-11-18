@@ -496,7 +496,7 @@ export default function AvatarStep({
     return () => window.clearTimeout(timer);
   }, [avatarStyle, currentAvatarUrl]);
 
-  const previewAvatarUrl = avatarStyle === 'custom' ? customImageUrl : debouncedDiceBearUrl;
+  const previewAvatarUrl = avatarStyle === 'custom' ? currentAvatarUrl : debouncedDiceBearUrl;
 
   // En el perfil, al guardar se vuelve a la vista del avatar con un aviso
   const finishProfileEdit = (avatarUrl: string | null) => {
@@ -582,21 +582,11 @@ export default function AvatarStep({
             </button>
           )}
 
-          {previewAvatarUrl ? (
-            <img
-              src={previewAvatarUrl}
-              alt="Vista previa del avatar"
-              className="avatar-dicebear-preview"
-            />
-          ) : (
-            <div
-              className="avatar-dicebear-preview avatar-placeholder-preview"
-              role="img"
-              aria-label="Sin foto seleccionada"
-            >
-              <Icon name="users" size={48} />
-            </div>
-          )}
+          <img
+            src={previewAvatarUrl}
+            alt="Vista previa del avatar"
+            className="avatar-dicebear-preview"
+          />
 
           {avatarStyle !== 'custom' && (
             <button

@@ -1,7 +1,12 @@
 import { useEffect, useState, useCallback } from 'react';
 import { Link, NavLink, useLocation } from 'react-router-dom';
 import { HomeIcon, type HomeIconName } from './Icons';
-import { resolveAvatarUrl } from '../api/profile';
+import { fetchCurrentUser, getCachedCurrentUser } from '../api/auth';
+import {
+  fetchPersonalProfile,
+  getCachedPersonalProfile,
+  resolveAvatarUrl,
+} from '../api/profile';
 
 // Las notificaciones se abren desde la campana del topbar (no se duplican acá).
 const sections: { label: string; icon: HomeIconName; to: string; end?: boolean }[] = [
@@ -15,10 +20,9 @@ const sections: { label: string; icon: HomeIconName; to: string; end?: boolean }
   { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria', end: true },
 ];
 
-interface ProfileData {
-  firstName?: string;
-  lastName?: string;
-  avatarUrl?: string;
+function readLocalAvatar(): string | null {
+  if (localStorage.getItem('user_avatar_type') === 'INITIALS') return null;
+  return resolveAvatarUrl(localStorage.getItem('user_avatar'));
 }
 
 export default function AppSidebar() {
@@ -26,57 +30,81 @@ export default function AppSidebar() {
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Mi perfil');
 
+  const applyNameFromFallbackAuth = useCallback(async () => {
+    try {
+      const authData = getCachedCurrentUser() ?? (await fetchCurrentUser());
+      if (authData) {
+        const nameFromAuth = authData.givenName || authData.name || authData.email;
+        if (nameFromAuth) {
+          setUserName(nameFromAuth);
+        }
+      }
+    } catch {
+      // Ignorar fallo opcional de respaldo de nombre
+    }
+  }, []);
+
   const loadProfile = useCallback(() => {
-    const localAvatar = localStorage.getItem('user_avatar');
+    const localAvatar = readLocalAvatar();
     const avatarType = localStorage.getItem('user_avatar_type');
 
-    fetch('/api/users/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((profileData: ProfileData | null) => {
+    fetchPersonalProfile()
+      .then((profileData) => {
         // Al cerrar sesión se borra localStorage, así que no queda el avatar de otra cuenta
+        const backendAvatar = resolveAvatarUrl(profileData?.avatarUrl);
         const finalAvatar =
-          avatarType === 'INITIALS'
-            ? null
-            : resolveAvatarUrl(profileData?.avatarUrl) || localAvatar;
+          backendAvatar || (avatarType === 'INITIALS' ? null : localAvatar);
         setAvatarUrl(finalAvatar || null);
 
         if (profileData?.firstName) {
           setUserName(`${profileData.firstName} ${profileData.lastName ?? ''}`.trim());
         } else {
-          fetch('/api/auth/me')
-            .then((res) => (res.ok ? res.json() : null))
-            .then((authData) => {
-              if (authData) {
-                const nameFromAuth = authData.givenName || authData.name || authData.email;
-                if (nameFromAuth) {
-                  setUserName(nameFromAuth);
-                }
-              }
-            })
-            .catch(() => {});
+          void applyNameFromFallbackAuth();
         }
       })
       .catch((err) => {
         console.error('Error al cargar perfil en sidebar:', err);
-        if (avatarType !== 'INITIALS' && localAvatar) {
-          setAvatarUrl(resolveAvatarUrl(localAvatar));
-        }
+        setAvatarUrl(localAvatar);
       });
-  }, []);
+  }, [applyNameFromFallbackAuth]);
 
   useEffect(() => {
     loadProfile();
 
-    const handleUpdate = () => loadProfile();
+    const handleAvatarUpdate = (event: Event) => {
+      const customEvent = event as CustomEvent<{ avatarUrl?: string | null }>;
+      if (customEvent.detail && 'avatarUrl' in customEvent.detail) {
+        setAvatarUrl(
+          customEvent.detail.avatarUrl ? resolveAvatarUrl(customEvent.detail.avatarUrl) : null
+        );
+        return;
+      }
+      setAvatarUrl(readLocalAvatar());
+    };
 
-    window.addEventListener('avatarUpdated', handleUpdate);
-    window.addEventListener('profileUpdated', handleUpdate);
-    window.addEventListener('storage', handleUpdate);
+    const handleProfileUpdate = () => {
+      const cached = getCachedPersonalProfile();
+      if (cached) {
+        if (cached.firstName) {
+          setUserName(`${cached.firstName} ${cached.lastName ?? ''}`.trim());
+        }
+        return;
+      }
+      loadProfile();
+    };
+
+    const handleStorageUpdate = () => {
+      setAvatarUrl(readLocalAvatar());
+    };
+
+    window.addEventListener('avatarUpdated', handleAvatarUpdate);
+    window.addEventListener('profileUpdated', handleProfileUpdate);
+    window.addEventListener('storage', handleStorageUpdate);
 
     return () => {
-      window.removeEventListener('avatarUpdated', handleUpdate);
-      window.removeEventListener('profileUpdated', handleUpdate);
-      window.removeEventListener('storage', handleUpdate);
+      window.removeEventListener('avatarUpdated', handleAvatarUpdate);
+      window.removeEventListener('profileUpdated', handleProfileUpdate);
+      window.removeEventListener('storage', handleStorageUpdate);
     };
   }, [loadProfile]);
 

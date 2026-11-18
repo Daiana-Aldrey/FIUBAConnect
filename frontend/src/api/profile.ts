@@ -12,18 +12,48 @@ export interface PersonalProfile {
   career: Career | null;
   phone: string | null;
   bio: string | null;
+  avatarUrl?: string | null;
 }
 
-export async function fetchPersonalProfile(): Promise<PersonalProfile> {
-  const response = await fetch('/api/users/me', {
-    credentials: 'include',
-  });
+let cachedProfile: PersonalProfile | null = null;
+let inFlightProfileRequest: Promise<PersonalProfile> | null = null;
 
-  if (!response.ok) {
-    throw new Error('No se pudieron cargar los datos personales.');
+export function getCachedPersonalProfile(): PersonalProfile | null {
+  return cachedProfile;
+}
+
+export function invalidatePersonalProfileCache(): void {
+  cachedProfile = null;
+  inFlightProfileRequest = null;
+}
+
+export async function fetchPersonalProfile(options?: { force?: boolean }): Promise<PersonalProfile> {
+  if (!options?.force && cachedProfile) {
+    return cachedProfile;
+  }
+  if (!options?.force && inFlightProfileRequest) {
+    return inFlightProfileRequest;
   }
 
-  return response.json();
+  const request = fetch('/api/users/me', {
+    credentials: 'include',
+  })
+    .then(async (response) => {
+      if (!response.ok) {
+        throw new Error('No se pudieron cargar los datos personales.');
+      }
+      const profile: PersonalProfile = await response.json();
+      cachedProfile = profile;
+      return profile;
+    })
+    .finally(() => {
+      if (inFlightProfileRequest === request) {
+        inFlightProfileRequest = null;
+      }
+    });
+
+  inFlightProfileRequest = request;
+  return request;
 }
 
 export async function fetchCareers(): Promise<Career[]> {
@@ -75,7 +105,9 @@ export async function savePersonalProfile(
     throw new Error(messages || 'No se pudieron guardar los datos personales.');
   }
 
-  return response.json();
+  const result: { message: string; profile: PersonalProfile } = await response.json();
+  cachedProfile = result.profile;
+  return result;
 }
 
 export interface SocialNetwork {
@@ -123,6 +155,9 @@ export async function saveSocialNetworks(
 
 export async function saveAvatar(avatarUrl: string): Promise<{ message: string; avatarUrl: string }> {
   const csrfToken = readCsrfToken();
+  const normalizedAvatarUrl = avatarUrl.startsWith('/api/storage/avatars/')
+    ? avatarUrl.slice('/api/storage/'.length).split('?')[0]
+    : avatarUrl;
 
   const response = await fetch('/api/users/me/avatar', {
     method: 'PATCH',
@@ -131,14 +166,18 @@ export async function saveAvatar(avatarUrl: string): Promise<{ message: string; 
       'Content-Type': 'application/json',
       ...(csrfToken ? { 'X-XSRF-TOKEN': csrfToken } : {}),
     },
-    body: JSON.stringify({ avatarUrl }),
+    body: JSON.stringify({ avatarUrl: normalizedAvatarUrl }),
   });
 
   if (!response.ok) {
     throw new Error('No se pudo guardar el avatar.');
   }
 
-  return response.json();
+  const result: { message: string; avatarUrl: string } = await response.json();
+  if (cachedProfile) {
+    cachedProfile = { ...cachedProfile, avatarUrl: result.avatarUrl };
+  }
+  return result;
 }
 
 /** Sube una foto propia como avatar. El backend la guarda y devuelve su ruta. */
@@ -159,7 +198,11 @@ export async function uploadAvatar(file: File): Promise<{ message: string; avata
     throw new Error('No se pudo subir la imagen del avatar.');
   }
 
-  return response.json();
+  const result: { message: string; avatarUrl: string } = await response.json();
+  if (cachedProfile) {
+    cachedProfile = { ...cachedProfile, avatarUrl: result.avatarUrl };
+  }
+  return result;
 }
 
 /**

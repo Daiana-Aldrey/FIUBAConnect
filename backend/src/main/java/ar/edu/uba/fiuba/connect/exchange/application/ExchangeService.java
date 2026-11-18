@@ -5,6 +5,7 @@ import ar.edu.uba.fiuba.connect.exchange.domain.ExchangeRequestEntity;
 import ar.edu.uba.fiuba.connect.exchange.domain.ExchangeStatus;
 import ar.edu.uba.fiuba.connect.exchange.infrastructure.ExchangeMatchRepository;
 import ar.edu.uba.fiuba.connect.exchange.infrastructure.ExchangeRequestRepository;
+import ar.edu.uba.fiuba.connect.activity.application.ActivityService;
 import ar.edu.uba.fiuba.connect.notification.application.NotificationService;
 import ar.edu.uba.fiuba.connect.notification.domain.NotificationType;
 import ar.edu.uba.fiuba.connect.scheduler.domain.AcademicPeriod;
@@ -66,6 +67,7 @@ public class ExchangeService {
     private final ExchangeRequestRepository requestRepository;
     private final ExchangeMatchRepository matchRepository;
     private final NotificationService notificationService;
+    private final ActivityService activityService;
 
     public ExchangeService(UserRepository userRepository,
                            PersonalDataRepository personalDataRepository,
@@ -75,7 +77,8 @@ public class ExchangeService {
                            AcademicPeriodRepository periodRepository,
                            ExchangeRequestRepository requestRepository,
                            ExchangeMatchRepository matchRepository,
-                           NotificationService notificationService) {
+                           NotificationService notificationService,
+                           ActivityService activityService) {
         this.userRepository = userRepository;
         this.personalDataRepository = personalDataRepository;
         this.subjectRepository = subjectRepository;
@@ -85,6 +88,7 @@ public class ExchangeService {
         this.requestRepository = requestRepository;
         this.matchRepository = matchRepository;
         this.notificationService = notificationService;
+        this.activityService = activityService;
     }
 
     @Transactional(readOnly = true)
@@ -156,6 +160,15 @@ public class ExchangeService {
 
         ExchangeRequestEntity request = requestRepository.save(
                 ExchangeRequestEntity.pending(user, subject, period, from, to));
+
+        activityService.logActivity(
+                user.getId(),
+                "EXCHANGE_REQUEST_SENT",
+                "EXCHANGE_REQUEST",
+                request.getId(),
+                subject.getCode(),
+                Map.of("subject_name", subject.getName())
+        );
 
         requestRepository.findInverse(
                         subject.getId(), period.getId(), ExchangeStatus.PENDING,

@@ -80,4 +80,39 @@ class ImageOptimizerServiceTest {
         MockMultipartFile file = new MockMultipartFile("file", "notas.txt", "text/html", "hola".getBytes());
         assertEquals("text/plain", new ImageOptimizerService().processPostFile(file).contentType());
     }
+
+    @Test
+    void avatarAppliesExifOrientationBeforeSaving() throws Exception {
+        BufferedImage raw = new BufferedImage(200, 100, BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = raw.createGraphics();
+        g.setColor(Color.RED);
+        g.fillRect(0, 0, 200, 100);
+        g.dispose();
+
+        ByteArrayOutputStream jpegOut = new ByteArrayOutputStream();
+        ImageIO.write(raw, "jpg", jpegOut);
+        byte[] baseJpeg = jpegOut.toByteArray();
+
+        // Insertar segmento APP1 con orientación EXIF = 6 (rotación 90° horario) tras SOI (FF D8)
+        byte[] exifApp1 = new byte[] {
+                (byte) 0xFF, (byte) 0xE1, 0x00, 0x22,
+                'E', 'x', 'i', 'f', 0x00, 0x00,
+                'M', 'M', 0x00, 0x2A, 0x00, 0x00, 0x00, 0x08,
+                0x00, 0x01,
+                0x01, 0x12, 0x00, 0x03, 0x00, 0x00, 0x00, 0x01, 0x00, 0x06, 0x00, 0x00,
+                0x00, 0x00, 0x00, 0x00
+        };
+        ByteArrayOutputStream withExif = new ByteArrayOutputStream();
+        withExif.write(baseJpeg, 0, 2);
+        withExif.write(exifApp1);
+        withExif.write(baseJpeg, 2, baseJpeg.length - 2);
+
+        MockMultipartFile file = new MockMultipartFile("file", "selfie.jpg", "image/jpeg", withExif.toByteArray());
+        var processed = new ImageOptimizerService().processAvatar(file);
+
+        BufferedImage output = ImageIO.read(processed.inputStream());
+        assertNotNull(output);
+        assertEquals(100, output.getWidth());
+        assertEquals(200, output.getHeight());
+    }
 }

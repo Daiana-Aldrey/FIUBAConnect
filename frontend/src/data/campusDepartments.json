@@ -1,0 +1,349 @@
+[
+  {
+    "id": "agrimensura",
+    "name": "Departamento de Agrimensura",
+    "sede": "las-heras",
+    "piso": "piso-3",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/agrimensura",
+    "telefonos": [
+      "(011) 528-50325"
+    ],
+    "correos": [
+      "agrimen@fi.uba.ar"
+    ],
+    "kind": "departamento"
+  },
+  {
+    "id": "computacion",
+    "name": "Departamento de Computación",
+    "sede": "paseo-colon",
+    "piso": "piso-4",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/computacion",
+    "telefonos": [
+      "(011) 528-50900"
+    ],
+    "correos": [
+      "computacion@fi.uba.ar"
+    ],
+    "horarioAtencion": "De 10:00 a 21:00",
+    "kind": "departamento",
+    "placeId": "piso-4-departamento-de-computacion"
+  },
+  {
+    "id": "construcciones-estructuras",
+    "name": "Departamento de Construcciones y Estructuras",
+    "sede": "las-heras",
+    "piso": "planta-baja",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/departamento-de-construcciones-y-estructuras",
+    "telefonos": [
+      "(011) 528-50220"
+    ],
+    "correos": [
+      "depto.cye@fi.uba.ar"
+    ],
+    "horarioAtencion": "De 9:00 a 21:00",
+    "kind": "departamento"
+  },
+  {
+    "id": "electronica",
+    "name": "Departamento de Electrónica",
+    "sede": "paseo-colon",
+    "piso": "piso-1",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/electronica",
+    "telefonos": [
+      "(011) 528-50704",
+      "(011) 528-50705"
+    ],
+    "correos": [
+      "electron@fi.uba.ar"
+    ],
+    "horarioAtencion": "Lunes a viernes de 10:00 a 20:00",
+    "kind": "departamento",
+    "placeId": "piso-1-departamento-de-electronica"
+  },
+  {
+    "id": "energia",
+    "name": "Departamento de Energía",
+    "sede": "paseo-colon",
+    "piso": "subsuelo",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/energia",
+    "telefonos": [
+      "(011) 528-50410",
+      "(011) 528-50411"
+    ],
+    "correos": [
+      "depto_energia@fi.uba.ar"
+    ],
+    "horarioAtencion": "Lunes a viernes de 9:00 a 13:00 y de 14:00 a 20:00",
+    "sinonimosBusqueda": [
+      "Electrotecnia",
+      "Departamento de Electrotecnia"
+    ],
+    "kind": "departamento"
+  },
+  {
+    "id": "estabilidad",
+    "name": "Departamento de Estabilidad",
+    "sede": "las-heras",
+    "piso": "planta-baja",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/estabilidad",
+    "telefonos": [
+      "(011) 528-50222",
+      "(011) 528-50223",
+      "(011) 528-50224",
+      "(011) 528-50225"
+    ],
+    "correos": [
+      "estabil@fi.uba.ar"
+    ],
+    "horarioAtencion": "Lunes a viernes de 9:00 a 22:00",
+    "kind": "departamento"
+  },
+  {
+    "id": "fisica",
+    "name": "Departamento de Física",
+    "sede": "paseo-colon",
+    "piso": "piso-2",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/fisica",
+    "telefonos": [
+      "(011) 528-50811",
+      "(011) 528-50869"
+    ],
+    "correos": [
+      "fisica@fi.uba.ar"
+    ],
+    "horarioAtencion": "Lunes a viernes de 8:00 a 14:00 y de 15:00 a 21:00",
+    "kind": "departamento",
+    "placeId": "departamento-fisica"
+  },
+  {
+    "id": "gestion",
+    "name": "Departamento de Gestión",
+    "sede": "las-heras",
+    "piso": "piso-1",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/gestion",
+    "telefonos": [
+      "(011) 528-50265",
+      "(011) 528-50271"
+    ],
+    "correos": [
+      "economia@fi.uba.ar"
+    ],
+    "kind": "departamento"
+  },
+  {
+    "id": "hidraulica",
+    "name": "Departamento de Hidráulica",
+    "sede": "las-heras",
+    "piso": "piso-3",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/hidraulica",
+    "telefonos": [
+      "(011) 528-50336",
+      "(011) 528-50337"
+    ],
+    "correos": [
+      "hidrau@fi.uba.ar"
+    ],
+    "kind": "departamento"
+  },
+  {
+    "id": "idiomas",
+    "name": "Departamento de Idiomas",
+    "sede": "paseo-colon",
+    "piso": "piso-5",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/idiomas",
+    "correos": [
+      "idiomas@fi.uba.ar"
+    ],
+    "horarioAtencion": "Consultar la Cartelera Virtual del Departamento en el Campus Institucional",
+    "kind": "departamento",
+    "placeId": "piso-5-departamento-de-idiomas"
+  },
+  {
+    "id": "ingenieria-mecanica",
+    "name": "Departamento de Ingeniería Mecánica",
+    "sede": "paseo-colon",
+    "piso": "subsuelo",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/ingenieria-mecanica",
+    "telefonos": [
+      "(011) 528-50472",
+      "(011) 528-50475",
+      "(011) 528-50476"
+    ],
+    "correos": [
+      "mecanica@fi.uba.ar"
+    ],
+    "horarioAtencion": "De 9:00 a 22:00",
+    "sinonimosBusqueda": [
+      "Mecánica"
+    ],
+    "kind": "departamento",
+    "placeId": "subsuelo-departamento-de-mecanica-aplicada"
+  },
+  {
+    "id": "ingenieria-naval",
+    "name": "Departamento de Ingeniería Naval",
+    "sede": "paseo-colon",
+    "piso": "piso-4",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/ingenieria-naval",
+    "telefonos": [
+      "(011) 528-50909"
+    ],
+    "correos": [
+      "dindir@fi.uba.ar",
+      "dinsec@fi.uba.ar"
+    ],
+    "kind": "departamento",
+    "placeId": "piso-4-departamento-de-ingenieria-naval"
+  },
+  {
+    "id": "ingenieria-quimica",
+    "name": "Departamento de Ingeniería Química",
+    "sede": "ciudad-universitaria",
+    "piso": null,
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/ingenieria-quimica",
+    "telefonos": [
+      "(011) 528-50352"
+    ],
+    "correos": [
+      "deptoiq@di.fcen.uba.ar"
+    ],
+    "horarioAtencion": "Lunes a viernes de 9:30 a 12:30 y de 13:30 a 19:30",
+    "kind": "departamento"
+  },
+  {
+    "id": "matematica",
+    "name": "Departamento de Matemática",
+    "sede": "paseo-colon",
+    "piso": "piso-1",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/matematica",
+    "telefonos": [
+      "(011) 528-50734",
+      "(011) 528-50735"
+    ],
+    "correos": [
+      "matem@fi.uba.ar"
+    ],
+    "horarioAtencion": "Lunes a viernes de 9:30 a 13:30 y de 14:45 a 18:45",
+    "kind": "departamento",
+    "placeId": "piso-1-departamento-de-matematica"
+  },
+  {
+    "id": "quimica",
+    "name": "Departamento de Química",
+    "sede": "paseo-colon",
+    "piso": "piso-5",
+    "ubicacionExactaConocida": true,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/quimica",
+    "telefonos": [
+      "(011) 528-50963"
+    ],
+    "correos": [
+      "dquimica@fi.uba.ar"
+    ],
+    "horarioAtencion": "Lunes a viernes de 8:00 a 13:00 y de 13:30 a 21:00",
+    "kind": "departamento",
+    "placeId": "piso-5-departamento-de-quimica"
+  },
+  {
+    "id": "seguridad-trabajo-ambiente",
+    "name": "Departamento de Seguridad del Trabajo y Ambiente",
+    "sede": "paseo-colon",
+    "piso": "piso-4",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/seguridad-del-trabajo-y-ambiente",
+    "telefonos": [
+      "(011) 528-50910",
+      "(011) 528-50911",
+      "(011) 528-50912"
+    ],
+    "correos": [
+      "diat@fi.uba.ar"
+    ],
+    "horarioAtencion": "Secretaría: lunes a viernes de 12:00 a 19:00",
+    "kind": "departamento"
+  },
+  {
+    "id": "tecnologia-industrial",
+    "name": "Departamento de Tecnología Industrial",
+    "sede": "las-heras",
+    "piso": "piso-1",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/tecnologia-industrial",
+    "telefonos": [
+      "(011) 528-50277",
+      "(011) 528-50275"
+    ],
+    "correos": [
+      "tecnologiaindustrial@fi.uba.ar"
+    ],
+    "horarioAtencion": "Horario laboral: lunes a viernes de 15:00 a 22:00. Ventanilla de atención a estudiantes: 17:00 a 21:00 (consultas únicamente por teléfono, según la web).",
+    "kind": "departamento"
+  },
+  {
+    "id": "transporte",
+    "name": "Departamento de Transporte",
+    "sede": "las-heras",
+    "piso": "piso-2",
+    "ubicacionExactaConocida": false,
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/departamentos/transporte",
+    "telefonos": [
+      "(011) 528-50302"
+    ],
+    "correos": [
+      "transporte@fi.uba.ar"
+    ],
+    "kind": "departamento"
+  },
+  {
+    "id": "deportes",
+    "name": "Departamento de Deportes",
+    "sede": "paseo-colon",
+    "piso": "planta-baja",
+    "ubicacionExactaConocida": true,
+    "telefonos": [
+      "(011) 528-50602",
+      "(011) 528-50603"
+    ],
+    "correos": [
+      "deportes@fi.uba.ar"
+    ],
+    "fuenteOficial": "https://fi.uba.ar/bienestar/deportes",
+    "sinonimosBusqueda": [
+      "Deportes"
+    ],
+    "kind": "servicio-institucional",
+    "placeId": "planta-baja-departamento-de-deporte"
+  },
+  {
+    "id": "alumnos",
+    "name": "Departamento de Alumnos",
+    "sede": "paseo-colon",
+    "piso": "planta-baja",
+    "ubicacionExactaConocida": true,
+    "correos": [
+      "admision@fi.uba.ar",
+      "tramitaciones@fi.uba.ar",
+      "registro@fi.uba.ar",
+      "titulos@fi.uba.ar"
+    ],
+    "fuenteOficial": "https://www.fi.uba.ar/institucional/secretarias/gestion-academica/direccion-de-alumnos",
+    "kind": "servicio-institucional",
+    "placeId": "planta-baja-departamento-de-alumnos",
+    "officialName": "Dirección de Alumnos"
+  }
+]

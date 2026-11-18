@@ -114,8 +114,8 @@ export default function CampusFloorMap({
               <path key={place.id} d={path} fillRule="evenodd"
                     data-highlight-id={place.id} data-highlight-kind="region"
                     className="campus-map-place-highlight"
-                    fill={color} fillOpacity={selected ? 0.40 : 0.32}
-                    stroke={color} strokeWidth={selected ? 2 : 1}
+                    fill={color} fillOpacity={group === 'departamento' ? (selected ? 0.25 : 0.18) : (selected ? 0.40 : 0.32)}
+                    stroke={color} strokeWidth={group === 'departamento' ? (selected ? 1.2 : 0.8) : (selected ? 2 : 1)}
                     pointerEvents="none" />
             );
           })}
@@ -128,6 +128,22 @@ export default function CampusFloorMap({
           height={floor.sourceHeight}
           aria-hidden="true"
         />
+        <g className="campus-map-department-areas">
+          {floor.places.filter(place => place.category === 'departamento' && !place.queryOnly && place.region?.path.trim()).map(place => (
+            <path key={place.id} d={place.region!.path} fillRule="evenodd"
+                  className="campus-map-department-area" data-department-area={place.id}
+                  role="button" tabIndex={0} aria-label={`Información de ${place.name}`}
+                  onPointerDown={event => event.stopPropagation()}
+                  onClick={() => onSelectPlace?.(place.id)}
+                  onKeyDown={event => {
+                    if (event.key === 'Enter' || event.key === ' ') {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      onSelectPlace?.(place.id);
+                    }
+                  }} />
+          ))}
+        </g>
         <g className="campus-map-labels">
           {floor.places.filter(place => !place.queryOnly || /^Ba[ñn]os?\b/i.test(place.name)).map(place => {
             const isBathroom = /^Ba[ñn]os?\b/i.test(place.name);

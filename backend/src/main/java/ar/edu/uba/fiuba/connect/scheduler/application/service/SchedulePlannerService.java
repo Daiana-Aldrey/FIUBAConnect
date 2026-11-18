@@ -17,7 +17,7 @@ public class SchedulePlannerService {
 
     private final IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
 
-    // Crea el la alternativa de cursada
+    // Crea las alternativas de cursada
     public List<SchedulePlan> generatePlans(List<Section> availableSections, SchedulerPreferences preferences) {
         if (availableSections == null || availableSections.isEmpty()) {
             return List.of();
@@ -27,12 +27,30 @@ public class SchedulePlannerService {
             throw new IllegalArgumentException("Las preferencias del planificador no pueden ser nulas.");
         }
 
-        ScoringStrategy strategy = switch (preferences.selectedPlanType()) {
+        return engine.generatePlans(availableSections, preferences, strategyFor(preferences));
+    }
+
+    /** Genera hasta {@code limit} alternativas óptimas con horarios distintos. */
+    public IntervalSchedulerEngine.TopPlansResult generateTopPlans(
+            List<Section> availableSections,
+            SchedulerPreferences preferences,
+            int limit) {
+        if (availableSections == null || availableSections.isEmpty() || limit <= 0) {
+            return new IntervalSchedulerEngine.TopPlansResult(List.of(), 0);
+        }
+
+        if (preferences == null) {
+            throw new IllegalArgumentException("Las preferencias del planificador no pueden ser nulas.");
+        }
+
+        return engine.generateTopPlans(availableSections, preferences, strategyFor(preferences), limit);
+    }
+
+    private static ScoringStrategy strategyFor(SchedulerPreferences preferences) {
+        return switch (preferences.selectedPlanType()) {
             case COMPACTO -> new CompactScoring();
             case FLEXIBLE -> new FlexibleScoring();
             case EQUILIBRADO -> new BalancedScoring();
         };
-
-        return engine.generatePlans(availableSections, preferences, strategy);
     }
 }

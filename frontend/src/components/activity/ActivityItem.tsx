@@ -26,9 +26,7 @@ export default function ActivityItem({ item, compact = false }: { item: Activity
     createdAt
   } = item;
 
-  const title = metadata?.target_title || metadata?.title || 'Publicación';
   const author = metadata?.target_author || metadata?.author || 'Tú';
-  const visibleTitle = compact ? shorten(String(title), 140) : title;
   const visibleAuthor = compact ? shorten(String(author), 40) : author;
   const date = new Date(createdAt).toLocaleDateString('es-AR', {
     day: 'numeric',
@@ -47,6 +45,7 @@ export default function ActivityItem({ item, compact = false }: { item: Activity
     CONNECTION_REQUEST_SENT: 'people',
     CONNECTION_ACCEPTED: 'people',
     CONNECTION_REJECTED: 'people',
+    EXCHANGE_REQUEST_SENT: 'people',
     MATCH_FOUND: 'people',
     REVIEW_PUBLISHED: 'book',
     AGENDA_EVENT_CREATED: 'calendar',
@@ -58,15 +57,44 @@ export default function ActivityItem({ item, compact = false }: { item: Activity
     POST_CREATED: 'Publicaste',
     COMMENT_CREATED: 'Comentaste',
     POST_RATED: 'Valoraste',
+    FILE_UPLOADED: 'Subiste archivo',
+    REVIEW_PUBLISHED: 'Publicaste review',
     CONNECTION_REQUEST_SENT: 'Solicitaste conexión',
     CONNECTION_ACCEPTED: 'Conexión aceptada',
     CONNECTION_REJECTED: 'Solicitud rechazada',
+    EXCHANGE_REQUEST_SENT: 'Publicaste un cambio de comisión',
     MATCH_FOUND: 'Nuevo match',
-    REVIEW_PUBLISHED: 'Publicaste review',
     AGENDA_EVENT_CREATED: 'Evento de agenda',
-    FILE_UPLOADED: 'Archivo subido',
     DEFAULT: 'Actividad'
   };
+
+  const targetUserName = metadata?.target_user_name || null;
+
+  let displayLabel: string;
+  let showTitle = false;
+  let linkOverride: string | null = null;
+
+  if (actionType === 'CONNECTION_REQUEST_SENT') {
+    displayLabel = `Solicitaste conectar con ${targetUserName || 'un usuario'}`;
+    linkOverride = targetUserName ? `/perfil/${metadata?.target_user_id ?? ''}` : null;
+  } else if (actionType === 'CONNECTION_ACCEPTED') {
+    displayLabel = `${targetUserName || 'Un usuario'} aceptó tu solicitud`;
+    linkOverride = targetUserName ? `/perfil/${metadata?.target_user_id ?? ''}` : null;
+  } else if (actionType === 'CONNECTION_REJECTED') {
+    displayLabel = `${targetUserName || 'Un usuario'} rechazó tu solicitud`;
+  } else if (actionType === 'EXCHANGE_REQUEST_SENT') {
+    displayLabel = `Publicaste un cambio de comisión en ${subjectCode || 'una materia'}`;
+    linkOverride = `/vida-universitaria/cambio-comision`;
+    showTitle = false;
+  } else {
+    const baseLabel = labelByType[actionType] || actionType;
+    const subjectLabel = subjectCode ? ` en ${subjectCode}` : ' en una publicación';
+    displayLabel = `${baseLabel}${subjectLabel}`;
+    showTitle = true;
+  }
+
+  const cleanTitle = metadata?.target_title || metadata?.title || '';
+  const sanitizedTitle = cleanTitle.replace(/#\d+\b/g, '').trim();
 
   return (
     <article className="activity-item">
@@ -76,13 +104,12 @@ export default function ActivityItem({ item, compact = false }: { item: Activity
       <div className="activity-item__content">
         <p className="activity-item__description">
           <strong>{visibleAuthor}</strong>{' '}
-          {labelByType[actionType] || actionType}
-          {title && <> · <span>{visibleTitle}</span></>}
+          {displayLabel}
+          {showTitle && sanitizedTitle && <> · <span>{sanitizedTitle}</span></>}
         </p>
-        {subjectCode && <p className="activity-item__subject">{subjectCode}</p>}
         <div className="activity-item__footer">
           <time dateTime={createdAt}>{date}</time>
-          <Link to={linkTo}>Ver</Link>
+          <Link to={linkOverride ?? linkTo}>Ver</Link>
         </div>
       </div>
     </article>

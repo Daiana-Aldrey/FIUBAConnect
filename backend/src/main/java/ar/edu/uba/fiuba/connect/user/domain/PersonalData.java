@@ -42,6 +42,7 @@ public class PersonalData {
     }
 
     public Long getId() { return id; }
+    public User getUser() { return user; }
 
     public static PersonalData create(User user, String institutionalEmail, String firstName, String lastName) {
         PersonalData data = new PersonalData();

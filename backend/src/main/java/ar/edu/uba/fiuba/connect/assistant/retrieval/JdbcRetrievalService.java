@@ -42,15 +42,34 @@ public class JdbcRetrievalService implements RetrievalService {
     private static final int EXTENDED_MAX_RESULTS = 12;
     private static final int COMMUNITY_GUIDE_MAX_TEXT_LENGTH = 650;
     private static final double COMMUNITY_GUIDE_EXACT_CHAIR_SCORE = 0.96;
+    private static final long STATIC_CACHE_TTL_MS = 5 * 60 * 1000L;
     private static final String POST_NET_VOTES_SQL =
             "(SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type IN ('POST_QUESTION', 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'LIKE') "
             + "- (SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type IN ('POST_QUESTION', 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'DISLIKE') AS net_votes ";
+
+    private record NormalizedSubjectEntry(
+            String code,
+            String name,
+            String normName,
+            String normCode,
+            Set<String> normNameTokens) {}
+
+    private record SubjectCatalogCache(
+            Map<String, String> subjectNames,
+            List<NormalizedSubjectEntry> normalizedEntries,
+            long expiresAtMillis) {}
+
+    private record SubjectAliasesCache(
+            Map<String, Set<String>> aliases,
+            long expiresAtMillis) {}
 
     private final JdbcTemplate jdbc;
     private final AcademicReranker reranker;
     private final SourceRouteResolver routeResolver;
     private final LlmQueryPlanner queryPlanner;
     private CommunityGuideSource communityGuideSource;
+    private volatile SubjectCatalogCache subjectCatalogCache;
+    private volatile SubjectAliasesCache subjectAliasesCache;
 
     public JdbcRetrievalService(JdbcTemplate jdbc,
                                 AcademicReranker reranker,
@@ -144,11 +163,14 @@ public class JdbcRetrievalService implements RetrievalService {
                 || mentionsProfessorshipOrCommission(normalizedQuery);
 
         // Cruce nombre de materia <-> código (academic_subjects): "ciencia de datos" -> TA047.
-        Map<String, String> subjectNames = (intent == QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES
-                && plan.subjectQuery() == null && !prerequisiteQuery && !academicProfileStatusQuery) ? Map.of() : loadSubjectNames();
-        Map<String, String> resolvedSubjects = resolveSubjectsByName(normalizedQuery, subjectNames);
+        boolean skipSubjectCatalog = intent == QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES
+                && plan.subjectQuery() == null && !prerequisiteQuery && !academicProfileStatusQuery;
+        SubjectCatalogCache subjectCatalog = skipSubjectCatalog ? null : loadSubjectCatalog();
+        Map<String, String> subjectNames = subjectCatalog != null ? subjectCatalog.subjectNames() : Map.of();
+        List<NormalizedSubjectEntry> subjectEntries = subjectCatalog != null ? subjectCatalog.normalizedEntries() : List.of();
+        Map<String, String> resolvedSubjects = resolveSubjectsFromEntries(normalizedQuery, subjectEntries);
         if (resolvedSubjects.isEmpty() && plan.subjectQuery() != null) {
-            resolvedSubjects = resolveSubjectsByName(AcademicReranker.normalize(plan.subjectQuery()), subjectNames);
+            resolvedSubjects = resolveSubjectsFromEntries(AcademicReranker.normalize(plan.subjectQuery()), subjectEntries);
         }
 
         // Si la consulta es elíptica/referencial sin materia ni términos propios (ej. "Que modalidad tiene?", "Hay parciales resueltos?"),
@@ -172,7 +194,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 }
                 lastUserIdx = i;
                 String prevNorm = AcademicReranker.normalize(msg.content());
-                Map<String, String> prevResolved = resolveSubjectsByName(prevNorm, subjectNames);
+                Map<String, String> prevResolved = resolveSubjectsFromEntries(prevNorm, subjectEntries);
                 if (!prevResolved.isEmpty()) {
                     resolvedSubjects = prevResolved;
                     break;
@@ -215,8 +237,8 @@ public class JdbcRetrievalService implements RetrievalService {
                             || msg.content() == null || msg.content().isBlank()) {
                         continue;
                     }
-                    Map<String, String> assistantResolved = resolveSubjectsByName(
-                            AcademicReranker.normalize(msg.content()), subjectNames);
+                    Map<String, String> assistantResolved = resolveSubjectsFromEntries(
+                            AcademicReranker.normalize(msg.content()), subjectEntries);
                     if (assistantResolved.size() == 1) {
                         resolvedSubjects = assistantResolved;
                         break;
@@ -597,6 +619,15 @@ public class JdbcRetrievalService implements RetrievalService {
 
     /** Todas las materias (código -> nombre) para cruzar nombres mencionados con códigos como TA047. */
     private Map<String, String> loadSubjectNames() {
+        return loadSubjectCatalog().subjectNames();
+    }
+
+    private SubjectCatalogCache loadSubjectCatalog() {
+        long now = System.currentTimeMillis();
+        SubjectCatalogCache cached = subjectCatalogCache;
+        if (cached != null && now < cached.expiresAtMillis()) {
+            return cached;
+        }
         try {
             List<Map.Entry<String, String>> rows = jdbc.query(
                     "SELECT DISTINCT code, name FROM academic_subjects",
@@ -609,11 +640,31 @@ public class JdbcRetrievalService implements RetrievalService {
                     }
                 }
             }
-            return out;
+            List<NormalizedSubjectEntry> entries = buildNormalizedSubjectEntries(out);
+            SubjectCatalogCache fresh = new SubjectCatalogCache(Map.copyOf(out), entries, now + STATIC_CACHE_TTL_MS);
+            if (!out.isEmpty()) {
+                subjectCatalogCache = fresh;
+            }
+            return fresh;
         } catch (Exception e) {
             log.warn("Error cargando materias para el asistente: {}", e.getMessage());
-            return Map.of();
+            return new SubjectCatalogCache(Map.of(), List.of(), 0L);
         }
+    }
+
+    private static List<NormalizedSubjectEntry> buildNormalizedSubjectEntries(Map<String, String> subjectNames) {
+        if (subjectNames == null || subjectNames.isEmpty()) {
+            return List.of();
+        }
+        List<NormalizedSubjectEntry> entries = new ArrayList<>(subjectNames.size());
+        for (Map.Entry<String, String> e : subjectNames.entrySet()) {
+            if (e.getKey() == null || e.getValue() == null) continue;
+            String normName = AcademicReranker.normalize(e.getValue());
+            String normCode = AcademicReranker.normalize(e.getKey());
+            Set<String> tokens = normName.isBlank() ? Set.of() : Set.of(normName.split("\\s+"));
+            entries.add(new NormalizedSubjectEntry(e.getKey(), e.getValue(), normName, normCode, tokens));
+        }
+        return List.copyOf(entries);
     }
 
     /**
@@ -624,30 +675,40 @@ public class JdbcRetrievalService implements RetrievalService {
         if (normalizedQuery == null || normalizedQuery.isBlank() || subjectNames == null || subjectNames.isEmpty()) {
             return Map.of();
         }
+        return resolveSubjectsFromEntries(normalizedQuery, buildNormalizedSubjectEntries(subjectNames));
+    }
+
+    private static Map<String, String> resolveSubjectsFromEntries(
+            String normalizedQuery,
+            List<NormalizedSubjectEntry> entries) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || entries == null || entries.isEmpty()) {
+            return Map.of();
+        }
         String padded = " " + normalizedQuery + " ";
-        record MatchSpan(String code, String name, String normName, int spanLength, int start, int end) {}
+        record MatchSpan(NormalizedSubjectEntry entry, int spanLength, int start, int end) {}
         List<MatchSpan> matched = new ArrayList<>();
-        for (Map.Entry<String, String> e : subjectNames.entrySet()) {
-            if (e.getKey() == null || e.getValue() == null) continue;
-            String normName = AcademicReranker.normalize(e.getValue());
-            String normCode = AcademicReranker.normalize(e.getKey());
+        for (NormalizedSubjectEntry entry : entries) {
+            String normName = entry.normName();
+            String normCode = entry.normCode();
             int nameIdx = normName.length() >= 4 ? padded.indexOf(" " + normName + " ") : -1;
             int codeIdx = normCode.length() >= 4 ? padded.indexOf(" " + normCode + " ") : -1;
             if (nameIdx >= 0) {
-                matched.add(new MatchSpan(e.getKey(), e.getValue(), normName, normName.length(), nameIdx, nameIdx + normName.length() + 1));
+                matched.add(new MatchSpan(entry, normName.length(), nameIdx, nameIdx + normName.length() + 1));
             } else if (codeIdx >= 0) {
-                matched.add(new MatchSpan(e.getKey(), e.getValue(), normName, normCode.length(), codeIdx, codeIdx + normCode.length() + 1));
+                matched.add(new MatchSpan(entry, normCode.length(), codeIdx, codeIdx + normCode.length() + 1));
             }
         }
         Map<String, String> out = new java.util.LinkedHashMap<>();
         for (MatchSpan m : matched) {
-            Set<String> mTokens = Set.of(m.normName().split("\\s+"));
+            String mNormName = m.entry().normName();
+            Set<String> mTokens = m.entry().normNameTokens();
             boolean shadowed = matched.stream().anyMatch(other -> {
                 if (other == m) return false;
-                if (other.normName().length() <= m.normName().length() && other.spanLength() <= m.spanLength()) {
+                String otherNormName = other.entry().normName();
+                if (otherNormName.length() <= mNormName.length() && other.spanLength() <= m.spanLength()) {
                     return false;
                 }
-                if ((" " + other.normName() + " ").contains(" " + m.normName() + " ")) {
+                if ((" " + otherNormName + " ").contains(" " + mNormName + " ")) {
                     return true;
                 }
                 boolean overlapsInQuery = m.start() < other.end() && other.start() < m.end()
@@ -655,13 +716,13 @@ public class JdbcRetrievalService implements RetrievalService {
                 if (overlapsInQuery) {
                     return true;
                 }
-                Set<String> otherTokens = Set.of(other.normName().split("\\s+"));
-                return other.normName().length() > m.normName().length()
+                Set<String> otherTokens = other.entry().normNameTokens();
+                return otherNormName.length() > mNormName.length()
                         && !mTokens.isEmpty()
                         && otherTokens.containsAll(mTokens);
             });
             if (!shadowed) {
-                out.put(m.code(), m.name());
+                out.put(m.entry().code(), m.entry().name());
             }
         }
         return out;
@@ -2086,6 +2147,11 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     private Map<String, Set<String>> loadSubjectCodeAliases() {
+        long now = System.currentTimeMillis();
+        SubjectAliasesCache cached = subjectAliasesCache;
+        if (cached != null && now < cached.expiresAtMillis()) {
+            return cached.aliases();
+        }
         Map<String, Set<String>> aliases = new java.util.HashMap<>();
         try {
             jdbc.query("SELECT code, forum_subject_code FROM forum_subject_codes", (rs, i) -> {
@@ -2099,6 +2165,9 @@ public class JdbcRetrievalService implements RetrievalService {
                 }
                 return null;
             });
+            if (!aliases.isEmpty()) {
+                subjectAliasesCache = new SubjectAliasesCache(aliases, now + STATIC_CACHE_TTL_MS);
+            }
         } catch (DataAccessException e) {
             log.debug("No se pudieron cargar alias de códigos de materia: {}", e.getMessage());
         }
@@ -3152,8 +3221,7 @@ public class JdbcRetrievalService implements RetrievalService {
                     int perSubject = 0;
                     for (GuideModel.Block block : general.blocks()) {
                         if (block == null || block.text() == null || block.text().isBlank()) continue;
-                        String hay = AcademicReranker.normalize(block.text());
-                        boolean match = codeMatch || (!top && needles.stream().anyMatch(n -> matchesGuideToken(hay, n, false)));
+                        boolean match = codeMatch || (!top && !needles.isEmpty() && matchesAnyGuideNeedle(AcademicReranker.normalize(block.text()), needles));
                         if (!match) continue;
                         String truncated = AcademicReranker.truncateAtWordBoundary(block.text().trim(), COMMUNITY_GUIDE_MAX_TEXT_LENGTH);
                         out.add(guideCandidate(code, "g" + perSubject, generalTitle,
@@ -3169,15 +3237,15 @@ public class JdbcRetrievalService implements RetrievalService {
                     String rawText = communityText(chair);
                     String title = chair.title() == null || chair.title().isBlank() ? "Cátedra" : chair.title();
                     if (rawText.isBlank()) continue;
-                    String titleNorm = AcademicReranker.normalize(title);
-                    String hay = AcademicReranker.normalize(title + " " + rawText);
+                    String titleNorm = (!chairNeedles.isEmpty() || !needles.isEmpty()) ? AcademicReranker.normalize(title) : "";
+                    String hay = (!chairNeedles.isEmpty() || !needles.isEmpty()) ? AcademicReranker.normalize(title + " " + rawText) : "";
                     boolean chairTitleMatch = !chairNeedles.isEmpty()
                             && chairNeedles.stream().anyMatch(n -> matchesGuideToken(titleNorm, n, true));
                     boolean chairNeedleMatch = !chairNeedles.isEmpty()
                             && chairNeedles.stream().anyMatch(n -> matchesGuideToken(hay, n, true));
                     boolean needleMatch = chairTitleMatch
                             || chairNeedleMatch
-                            || needles.stream().anyMatch(n -> matchesGuideToken(hay, n, false));
+                            || (!needles.isEmpty() && matchesAnyGuideNeedle(hay, needles));
 
                     if (!chairNeedles.isEmpty() && !chairTitleMatch && !chairNeedleMatch) continue;
                     if (!(top || needleMatch || codeMatch)) continue;
@@ -3198,6 +3266,15 @@ public class JdbcRetrievalService implements RetrievalService {
             log.warn("Error consultando la guía comunitaria para el asistente: {}", e.getMessage());
             return List.of();
         }
+    }
+
+    private static boolean matchesAnyGuideNeedle(String normalizedText, List<String> needles) {
+        for (String needle : needles) {
+            if (matchesGuideToken(normalizedText, needle, false)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static boolean matchesGuideToken(String normalizedText, String token, boolean wholeWordForShortChair) {

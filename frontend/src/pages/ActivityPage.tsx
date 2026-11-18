@@ -1,5 +1,5 @@
 import PageHeading from '../components/PageHeading';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useMemo } from 'react';
 import { HomeIcon } from '../components/Icons';
 import ActivityItem from '../components/activity/ActivityItem';
 import '../styles/home.css';
@@ -15,35 +15,71 @@ interface ActivityItemDto {
   createdAt: string;
 }
 
+type ActivityFilter = 'all' | 'posts' | 'matches' | 'requests';
+
+const FILTER_LABELS: Record<ActivityFilter, string> = {
+  all: 'Toda la actividad',
+  posts: 'Publicaciones',
+  matches: 'Matches',
+  requests: 'Solicitudes'
+};
+
+const POST_ACTIONS = new Set([
+  'POST_CREATED',
+  'COMMENT_CREATED',
+  'POST_RATED',
+  'FILE_UPLOADED',
+  'REVIEW_PUBLISHED',
+  'EXCHANGE_REQUEST_SENT'
+]);
+
 export default function ActivityPage() {
-  const [items, setItems] = useState<ActivityItemDto[]>([]);
+  const [allItems, setAllItems] = useState<ActivityItemDto[]>([]);
   const [loading, setLoading] = useState(true);
   const [page, setPage] = useState(0);
-  const [totalPages, setTotalPages] = useState(0);
-  const size = 20;
+  const [filter, setFilter] = useState<ActivityFilter>('all');
+  const size = 10;
 
   useEffect(() => {
     loadActivity();
-  }, [page]);
+  }, []);
 
   async function loadActivity() {
     setLoading(true);
     try {
-      const res = await fetch(`/api/activity?page=${page}&size=${size}`, {
+      const res = await fetch(`/api/activity?page=0&size=100`, {
         credentials: 'include',
         headers: { Accept: 'application/json' }
       });
       if (!res.ok) throw new Error('No se pudo cargar la actividad');
       const data: ActivityPageResponse = await res.json();
-      setItems(data.items);
-      setTotalPages(data.total_pages);
+      setAllItems(data.items);
     } catch (e) {
       console.error('Error cargando actividad:', e);
-      setItems([]);
+      setAllItems([]);
     } finally {
       setLoading(false);
     }
   }
+
+  const filteredItems = useMemo(() => {
+    if (filter === 'all') return allItems;
+    return allItems.filter(item => {
+      switch (filter) {
+        case 'posts':
+          return POST_ACTIONS.has(item.actionType);
+        case 'matches':
+          return item.actionType === 'MATCH_FOUND';
+        case 'requests':
+          return item.actionType === 'CONNECTION_REQUEST_SENT';
+        default:
+          return true;
+      }
+    });
+  }, [allItems, filter]);
+
+  const totalPages = Math.ceil(filteredItems.length / size) || 1;
+  const currentPageItems = filteredItems.slice(page * size, (page + 1) * size);
 
   if (loading) {
     return (
@@ -58,8 +94,23 @@ export default function ActivityPage() {
       <header className="activity-page__header">
         <PageHeading id="activity-page-title" eyebrow="Tu recorrido en FIUBA Connect" title="Mi actividad" description="Tus publicaciones, comentarios y conexiones recientes." />
       </header>
+      <div className="activity-page__filters" style={{ marginBottom: 12, display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+        {Object.entries(FILTER_LABELS).map(([key, label]) => (
+          <button
+            key={key}
+            type="button"
+            className={`btn ${filter === key ? 'btn--primary' : 'btn--secondary'}`}
+            onClick={() => {
+              setFilter(key as ActivityFilter);
+              setPage(0);
+            }}
+          >
+            {label}
+          </button>
+        ))}
+      </div>
       <div className="activity-page__panel">
-        {items.length === 0 ? (
+        {filteredItems.length === 0 ? (
           <div className="home-empty home-empty--compact" style={{ textAlign: 'center', padding: 16 }}>
             <span className="home-icon-tile home-icon-tile--purple">
               <HomeIcon name="message" size={20} />
@@ -69,13 +120,13 @@ export default function ActivityPage() {
           </div>
         ) : (
           <div className="activity-page__list">
-            {items.map((item) => (
+            {currentPageItems.map((item) => (
               <ActivityItem key={item.id} item={item} />
             ))}
           </div>
         )}
 
-        {items.length > 0 && (
+        {filteredItems.length > 0 && (
           <footer className="activity-page__pagination">
             <button
               type="button"
@@ -86,13 +137,13 @@ export default function ActivityPage() {
               Anterior
             </button>
             <span className="foros-pagination__info">
-              Página {page + 1} de {totalPages || 1}
+              Página {page + 1} de {totalPages}
             </span>
             <button
               type="button"
               className="btn btn--secondary"
-              disabled={items.length < size || page + 1 >= totalPages}
-              onClick={() => setPage(page + 1)}
+              disabled={page + 1 >= totalPages}
+              onClick={() => setPage(p => p + 1)}
             >
               Siguiente
             </button>

@@ -23,10 +23,86 @@
     {"id": "subsuelo-laboratorio-de-solidos-amorfos", "region": {"path": "M312,218.5 L257,218.5 L256.5,218 L256.5,211 L258,209.5 L262,209.5 L262.5,209 L262.5,208 L262,207.5 L259,207.5 L258,206.5 L257,206.5 L256.5,206 L256.5,194 L257,193.5 L312,193.5 L312.5,194 L312.5,201 L314.5,202 L314.5,207 L312.5,208 L312.5,218 L312,218.5 Z"}, "name": "Laboratorio de Sólidos Amorfos 1", "category": "laboratorio", "position": {"x": 285.5, "y": 205.5}, "sourceBounds": [[258, 200, 311, 207], [257, 207, 315, 215]], "labelArea": [257, 190, 312, 220], "fontSize": 7.3, "lineBreaks": [2, 3], "queryOnly": false},
     {"id": "subsuelo-oficina-1-2", "region": {"path": "M363,217.5 L362,217.5 L361,217.5 L360,217.5 L359,217.5 L358,217.5 L357,217.5 L356,217.5 L355,217.5 L354,217.5 L353,217.5 L352,217.5 L351,217.5 L350,217.5 L349,217.5 L348,217.5 L347,217.5 L346,217.5 L345,217.5 L344,217.5 L343,217.5 L342,217.5 L341,217.5 L340,217.5 L339,217.5 L338,217.5 L337,217.5 L336,217.5 L335.5,217 L335.5,216 L335.5,215 L335.5,214 L335.5,213 L335.5,212 L335.5,211 L335.5,210 L335.5,209 L335.5,208 L335.5,207 L335.5,206 L335.5,205 L335,204.5 L334.5,204 L334.5,203 L334.5,202 L334.5,201 L334.5,200 L335,199.5 L335.5,199 L335.5,198 L336,197.5 L336.5,197 L336.5,196 L336.5,195 L336,194.5 L335,194.5 L334.5,195 L334,195.5 L333.5,195 L333.5,194 L333.5,193 L333.5,192 L334,191.5 L335,191.5 L336,191.5 L337,191.5 L338,191.5 L339,191.5 L340,191.5 L341,191.5 L342,191.5 L343,191.5 L344,191.5 L345,191.5 L346,191.5 L347,191.5 L348,191.5 L349,191.5 L350,191.5 L351,191.5 L352,191.5 L353,191.5 L354,191.5 L355,191.5 L356,191.5 L357,191.5 L358,191.5 L359,191.5 L360,191.5 L361,191.5 L362,191.5 L363,191.5 L363.5,192 L363.5,193 L363.5,194 L363.5,195 L363.5,196 L363.5,197 L363.5,198 L363.5,199 L363.5,200 L363.5,201 L363.5,202 L363.5,203 L363.5,204 L363.5,205 L363.5,206 L363.5,207 L363.5,208 L363.5,209 L363,209.5 L362.5,209 L362,208.5 L361.5,209 L361,209.5 L360.5,210 L360.5,211 L360.5,212 L361,212.5 L361.5,213 L362,213.5 L362.5,214 L363,214.5 L363.5,215 L363.5,216 L363.5,217 L363,217.5 Z"}, "name": "Oficina 1", "category": "oficina", "position": {"x": 350, "y": 205}, "sourceBounds": [[336, 208, 358, 217]], "labelArea": [336, 193, 364, 217], "queryOnly": false, "fontSize": 7, "lineBreaks": [1]},
     {"id": "subsuelo-oficinas-del-laboratorio-de-solidos-amorfos", "name": "Oficinas del Laboratorio de Sólidos Amorfos", "category": "oficina", "position": {"x": 304, "y": 243}, "sourceBounds": [[283, 227, 312, 236], [290, 243, 322, 252], [285, 235, 320, 243]], "labelArea": [279, 225, 329, 262], "queryOnly": false, "fontSize": 7, "lineBreaks": [2, 4, 5]},
-    {"id": "subsuelo-oficinas-del-laboratorio-de-combustion", "name": "Oficinas del Laboratorio de Combustión", "category": "oficina", "position": {"x": 545.5, "y": 234.0}, "sourceBounds": [[505, 223, 592, 232], [521, 231, 563, 239]], "labelArea": [496, 224, 595, 244], "queryOnly": true},
-    {"id": "subsuelo-oficinas-del-laboratorio-de-fluido-dinamico", "name": "Oficinas del Laboratorio de Fluido-Dinámico", "category": "oficina", "position": {"x": 541.5, "y": 265.0}, "sourceBounds": [[492, 254, 537, 263], [540, 255, 582, 263], [512, 262, 574, 272]], "labelArea": [489, 251, 594, 279], "queryOnly": true},
+    {
+      "id": "subsuelo-oficinas-del-laboratorio-de-combustion",
+      "name": "Oficinas del Laboratorio de Combustión",
+      "category": "oficina",
+      "position": {
+        "x": 545.5,
+        "y": 234.0
+      },
+      "sourceBounds": [
+        [
+          505,
+          223,
+          592,
+          232
+        ],
+        [
+          521,
+          231,
+          563,
+          239
+        ]
+      ],
+      "labelArea": [
+        496,
+        224,
+        595,
+        244
+      ],
+      "queryOnly": false,
+      "fontSize": 6.0,
+      "lineBreaks": [
+        2
+      ],
+      "region": {
+        "path": "M495,232 L495,239 L514,239 L518,235 L521,235 L523,233 L524,233 L527,236 L527,238 L528,239 L552,239 L553,233 L556,230 L557,230 L560,233 L560,236 L562,236 L564,238 L567,238 L568,239 L593,239 L593,226 L505,226 L505,228 L502,231 L497,231 Z"
+      }
+    },
+    {
+      "id": "subsuelo-oficinas-del-laboratorio-de-fluido-dinamico",
+      "name": "Oficinas del Laboratorio de Fluido-Dinámico",
+      "category": "oficina",
+      "position": {
+        "x": 541.5,
+        "y": 265.0
+      },
+      "sourceBounds": [
+        [
+          492,
+          254,
+          537,
+          263
+        ],
+        [
+          540,
+          255,
+          582,
+          263
+        ],
+        [
+          512,
+          262,
+          574,
+          272
+        ]
+      ],
+      "labelArea": [
+        489,
+        251,
+        594,
+        279
+      ],
+      "queryOnly": false,
+      "fontSize": 6.4,
+      "lineBreaks": [
+        2,
+        4
+      ]
+    },
     {"id": "subsuelo-comedor", "region": {"path": "M964,349.5 L941,349.5 L940,348.5 L939,349.5 L858,349.5 L857.5,349 L857.5,297 L858,296.5 L872,296.5 L873.5,295 L873.5,294 L872,292.5 L858,292.5 L857.5,292 L857.5,191 L858,190.5 L938,190.5 L938.5,190 L938.5,175 L939,174.5 L964,174.5 L964.5,175 L964.5,349 L964,349.5 Z"}, "name": "Comedor", "category": "servicio", "position": {"x": 912.5, "y": 257.5}, "sourceBounds": [[884, 251, 937, 261]], "labelArea": [867, 230, 958, 285], "fontSize": 12},
-    {"id": "subsuelo-departamento-de-mecanica-aplicada", "region": {"path": "M684,285.5 L635,285.5 L634.5,285 L634.5,251 L635,250.5 L652,250.5 L653,251.5 L654,251.5 L655,250.5 L679,250.5 L680,251.5 L681,250.5 L684,250.5 L684.5,251 L684.5,285 L684,285.5 Z"}, "name": "Departamento de Mecánica Aplicada", "category": "departamento", "position": {"x": 660, "y": 270}, "sourceBounds": [[642, 255, 731, 266], [650, 274, 679, 285]], "labelArea": [693, 251, 765, 270], "queryOnly": false, "fontSize": 7, "lineBreaks": [1, 3], "lineWidths": [45, 38, 30]},
+    {"id": "subsuelo-departamento-de-mecanica-aplicada", "region": {"path": "M684,285.5 L635,285.5 L634.5,285 L634.5,251 L635,250.5 L652,250.5 L653,251.5 L654,251.5 L655,250.5 L679,250.5 L680,251.5 L681,250.5 L684,250.5 L684.5,251 L684.5,285 L684,285.5 Z"}, "name": "Departamento de Ingeniería Mecánica", "category": "departamento", "position": {"x": 660, "y": 270}, "sourceBounds": [[642, 255, 731, 266], [650, 274, 679, 285]], "labelArea": [693, 251, 765, 270], "queryOnly": false, "fontSize": 7, "lineBreaks": [1, 3], "lineWidths": [45, 38, 30]},
     {"id": "subsuelo-sala-de-reuniones", "region": {"path": "M763,285.5 L695,285.5 L694.5,285 L694.5,251 L695,250.5 L707,250.5 L708,251.5 L709,250.5 L763,250.5 L763.5,251 L763.5,285 L763,285.5 Z"}, "name": "Sala de Reuniones", "category": "servicio", "position": {"x": 730, "y": 278}, "sourceBounds": [[696, 269, 763, 279]], "labelArea": [695, 272, 765, 284], "queryOnly": false, "fontSize": 7, "lineBreaks": []},
     {"id": "subsuelo-jardin-maternal", "name": "Jardín Maternal", "category": "servicio", "position": {"x": 401.5, "y": 301.5}, "sourceBounds": [[360, 293, 445, 305]], "labelArea": [364, 293, 444, 310], "fontSize": 8, "lineBreaks": [], "queryOnly": false},
     {"id": "subsuelo-cocina-2", "region": {"path": "M765,342.5 L764,342.5 L763,342.5 L762,342.5 L761,342.5 L760,342.5 L759,342.5 L758,342.5 L757,342.5 L756,342.5 L755,342.5 L754,342.5 L753,342.5 L752,342.5 L751,342.5 L750,342.5 L749,342.5 L748,342.5 L747,342.5 L746,342.5 L745,342.5 L744,342.5 L743,342.5 L742,342.5 L741,342.5 L740,342.5 L739,342.5 L738,342.5 L737,342.5 L736,342.5 L735,342.5 L734,342.5 L733,342.5 L732,342.5 L731,342.5 L730.5,342 L730.5,341 L730.5,340 L730.5,339 L730.5,338 L730.5,337 L730.5,336 L730.5,335 L730.5,334 L730.5,333 L730.5,332 L730.5,331 L730.5,330 L730.5,329 L730.5,328 L730.5,327 L730.5,326 L730.5,325 L730.5,324 L730.5,323 L730.5,322 L730.5,321 L731,320.5 L732,320.5 L733,320.5 L734,320.5 L735,320.5 L736,320.5 L737,320.5 L738,320.5 L739,320.5 L740,320.5 L741,320.5 L742,320.5 L742.5,320 L743,319.5 L744,319.5 L745,319.5 L746,319.5 L747,319.5 L748,319.5 L749,319.5 L749.5,320 L750,320.5 L751,320.5 L752,320.5 L753,320.5 L754,320.5 L755,320.5 L756,320.5 L757,320.5 L758,320.5 L759,320.5 L760,320.5 L761,320.5 L762,320.5 L763,320.5 L764,320.5 L765,320.5 L765.5,321 L765.5,322 L765.5,323 L765.5,324 L765.5,325 L765.5,326 L765.5,327 L765.5,328 L765.5,329 L765.5,330 L765.5,331 L765.5,332 L765.5,333 L765.5,334 L765.5,335 L765.5,336 L765.5,337 L765.5,338 L765.5,339 L765.5,340 L765.5,341 L765.5,342 L765,342.5 Z"}, "name": "Cocina", "category": "servicio", "position": {"x": 749.0, "y": 330.5}, "sourceBounds": [[735, 323, 762, 336]], "labelArea": [731, 318, 767, 343], "fontSize": 8.82},

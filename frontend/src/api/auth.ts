@@ -1,4 +1,5 @@
 import { readCsrfToken } from './csrf';
+import { invalidatePersonalProfileCache } from './profile';
 import { ASSISTANT_CHAT_STORAGE_KEY } from '../types/assistant';
 /** Datos que devuelve GET /api/auth/me cuando hay sesión. */
 export interface CurrentUser {
@@ -24,6 +25,13 @@ const GOOGLE_LOGIN_URL = `${BACKEND_URL}/api/oauth2/authorization/google`;
 
 /** Marca que el usuario cerró sesión: el próximo login pide elegir la cuenta de Google. */
 const SELECT_ACCOUNT_KEY = 'fiuba-connect-select-account';
+
+let cachedCurrentUser: CurrentUser | null = null;
+
+/** Último usuario autenticado obtenido por fetchCurrentUser en esta sesión de SPA. */
+export function getCachedCurrentUser(): CurrentUser | null {
+  return cachedCurrentUser;
+}
 
 /**
  * Limpia el estado persistido del planificador y la agenda en localStorage.
@@ -54,6 +62,8 @@ export function clearSchedulerLocalStorage(): void {
  * (avatar, estado del planificador y eventos cacheados de la agenda).
  */
 export function clearUserLocalStorage(): void {
+  cachedCurrentUser = null;
+  invalidatePersonalProfileCache();
   try {
     localStorage.removeItem('user_avatar');
     localStorage.removeItem('user_avatar_type');
@@ -99,6 +109,7 @@ export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUse
   // Ya entró alguien: el próximo login vuelve a ser directo
   localStorage.removeItem(SELECT_ACCOUNT_KEY);
   const user: CurrentUser = await response.json();
+  cachedCurrentUser = user;
   if (!user.onboardingCompleted) {
     clearSchedulerLocalStorage();
   }

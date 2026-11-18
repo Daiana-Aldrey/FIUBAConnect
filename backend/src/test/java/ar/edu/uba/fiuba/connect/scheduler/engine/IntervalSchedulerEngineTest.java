@@ -1,14 +1,17 @@
 package ar.edu.uba.fiuba.connect.scheduler.engine;
 
 import ar.edu.uba.fiuba.connect.scheduler.domain.*;
+import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SchedulerResponse;
 import ar.edu.uba.fiuba.connect.scheduler.scoring.BalancedScoring;
 import ar.edu.uba.fiuba.connect.scheduler.scoring.CompactScoring;
 import ar.edu.uba.fiuba.connect.scheduler.scoring.FlexibleScoring;
+import ar.edu.uba.fiuba.connect.scheduler.scoring.ScoringStrategy;
 import ar.edu.uba.fiuba.connect.user.domain.Campus;
 import ar.edu.uba.fiuba.connect.user.domain.Shift;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 
@@ -266,5 +269,142 @@ class IntervalSchedulerEngineTest {
         assertTrue(secondPlan.sections().stream().anyMatch(s -> s.id().equals("cb001-01a")),
                 "La Opción #2 debe ser la comisión de 09:00 a 13:00 (cb001-01a)");
         assertTrue(firstPlan.score() > secondPlan.score());
+    }
+
+    @Test
+    @DisplayName("generateTopPlans coincide con el top 3 de búsqueda exhaustiva en todas las estrategias")
+    void generateTopPlansMatchesExhaustiveTopDistinctPlans() {
+        List<Section> sections = List.of(
+                new Section("s1-a", "MAT1", "Prof A", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.LUN, 800, 1200))),
+                new Section("s1-b", "MAT1", "Prof B", Campus.LAS_HERAS, Modality.VIRTUAL,
+                        List.of(new TimeInterval(Day.LUN, 800, 1200))),
+                new Section("s1-c", "MAT1", "Prof C", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.MAR, 1400, 1800))),
+                new Section("s2-a", "MAT2", "Prof D", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.LUN, 1400, 1800))),
+                new Section("s2-b", "MAT2", "Prof E", Campus.PASEO_COLON, Modality.HIBRIDO,
+                        List.of(new TimeInterval(Day.MIE, 900, 1300))),
+                new Section("s3-a", "MAT3", "Prof F", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.JUE, 900, 1300))),
+                new Section("s3-b", "MAT3", "Prof G", Campus.LAS_HERAS, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.VIE, 1800, 2200))),
+                new Section("s4-a", "MAT4", "Prof H", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.MAR, 900, 1300)))
+        );
+
+        IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
+        List<Map.Entry<PlanType, ScoringStrategy>> strategies = List.of(
+                Map.entry(PlanType.COMPACTO, new CompactScoring()),
+                Map.entry(PlanType.EQUILIBRADO, new BalancedScoring()),
+                Map.entry(PlanType.FLEXIBLE, new FlexibleScoring())
+        );
+
+        for (var entry : strategies) {
+            SchedulerPreferences prefs = new SchedulerPreferences(
+                    List.of(new TimeInterval(Day.VIE, 1800, 2200)),
+                    Campus.PASEO_COLON,
+                    Shift.MANANA,
+                    Modality.PRESENCIAL,
+                    Map.of("MAT1", "Prof A"),
+                    entry.getKey(),
+                    3,
+                    SchedulerPreferences.PreferenceWeights.defaultConfig()
+            );
+
+            List<SchedulePlan> exhaustive = SchedulerResponse.from(
+                    engine.generatePlans(sections, prefs, entry.getValue()), 3
+            ).plans();
+            List<SchedulePlan> topPlans = engine.generateTopPlans(sections, prefs, entry.getValue(), 3).plans();
+
+            assertEquals(exhaustive.size(), topPlans.size());
+            for (int i = 0; i < exhaustive.size(); i++) {
+                assertEquals(exhaustive.get(i).score(), topPlans.get(i).score(), 1e-6);
+            }
+        }
+    }
+
+    @Test
+    @DisplayName("generateTopPlans resuelve rápido ofertas grandes con muchas materias habilitadas")
+    void generateTopPlansCompletesQuicklyWithManySubjectsAndSections() {
+        Day[] days = {Day.LUN, Day.MAR, Day.MIE, Day.JUE, Day.VIE, Day.SAB};
+        List<Section> manySections = new ArrayList<>();
+        for (int subj = 0; subj < 16; subj++) {
+            String code = String.format("SUBJ-%02d", subj);
+            for (int sec = 0; sec < 4; sec++) {
+                Day d1 = days[(subj + sec) % days.length];
+                Day d2 = days[(subj + sec + 2) % days.length];
+                int start = 800 + (sec * 300);
+                manySections.add(new Section(
+                        code + "-" + sec,
+                        code,
+                        "Docente " + sec,
+                        sec % 2 == 0 ? Campus.PASEO_COLON : Campus.LAS_HERAS,
+                        Modality.PRESENCIAL,
+                        List.of(
+                                new TimeInterval(d1, start, start + 200),
+                                new TimeInterval(d2, start, start + 200)
+                        )
+                ));
+            }
+        }
+
+        SchedulerPreferences prefs = new SchedulerPreferences(
+                List.of(),
+                Campus.PASEO_COLON,
+                Shift.MANANA,
+                Modality.PRESENCIAL,
+                Map.of("SUBJ-00", "Docente 0"),
+                PlanType.EQUILIBRADO,
+                5,
+                SchedulerPreferences.PreferenceWeights.defaultConfig()
+        );
+
+        IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
+        long startNs = System.nanoTime();
+        IntervalSchedulerEngine.TopPlansResult result =
+                engine.generateTopPlans(manySections, prefs, new BalancedScoring(), 3);
+        long elapsedMs = (System.nanoTime() - startNs) / 1_000_000;
+
+        assertEquals(3, result.plans().size());
+        assertTrue(elapsedMs < 1000, "La generación tardó demasiado: " + elapsedMs + " ms");
+    }
+
+    @Test
+    @DisplayName("En Plan Compacto la cátedra preferida por el usuario tiene prioridad sobre materias de 1 solo día")
+    void preferredProfessorWinsInCompactPlanOverSingleDaySubject() {
+        Section analisisMendieta = new Section(
+                "cb001-01a", "CB001", "Mancilla Aguilar/Mendieta", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                List.of(
+                        new TimeInterval(Day.MAR, 900, 1300),
+                        new TimeInterval(Day.JUE, 900, 1300)
+                )
+        );
+        Section fundamentosAzcurra = new Section(
+                "tb021-02", "TB021", "Azcurra", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                List.of(new TimeInterval(Day.MIE, 1600, 2200))
+        );
+
+        SchedulerPreferences prefs = new SchedulerPreferences(
+                List.of(),
+                Campus.PASEO_COLON,
+                Shift.TARDE,
+                Modality.PRESENCIAL,
+                Map.of("CB001", "Mancilla Aguilar/Mendieta"),
+                PlanType.COMPACTO,
+                1,
+                SchedulerPreferences.PreferenceWeights.defaultConfig()
+        );
+
+        IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
+        IntervalSchedulerEngine.TopPlansResult result = engine.generateTopPlans(
+                List.of(analisisMendieta, fundamentosAzcurra),
+                prefs,
+                new CompactScoring(),
+                3
+        );
+
+        assertFalse(result.plans().isEmpty());
+        assertEquals("cb001-01a", result.plans().get(0).sections().get(0).id());
     }
 }

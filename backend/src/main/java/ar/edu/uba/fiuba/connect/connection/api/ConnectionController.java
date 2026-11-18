@@ -3,7 +3,9 @@ package ar.edu.uba.fiuba.connect.connection.api;
 import ar.edu.uba.fiuba.connect.activity.application.ActivityService;
 import ar.edu.uba.fiuba.connect.connection.application.ConnectionService;
 import ar.edu.uba.fiuba.connect.connection.application.UserSearchService;
+import ar.edu.uba.fiuba.connect.user.domain.PersonalData;
 import ar.edu.uba.fiuba.connect.user.domain.User;
+import ar.edu.uba.fiuba.connect.user.infrastructure.PersonalDataRepository;
 import ar.edu.uba.fiuba.connect.user.infrastructure.UserRepository;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -25,12 +27,14 @@ public class ConnectionController {
     private final UserSearchService userSearchService;
     private final ActivityService activityService;
     private final UserRepository userRepository;
+    private final PersonalDataRepository personalDataRepository;
 
-    public ConnectionController(ConnectionService connectionService, UserSearchService userSearchService, ActivityService activityService, UserRepository userRepository) {
+    public ConnectionController(ConnectionService connectionService, UserSearchService userSearchService, ActivityService activityService, UserRepository userRepository, PersonalDataRepository personalDataRepository) {
         this.connectionService = connectionService;
         this.userSearchService = userSearchService;
         this.activityService = activityService;
         this.userRepository = userRepository;
+        this.personalDataRepository = personalDataRepository;
     }
 
     private Long currentUserId(OidcUser user) {
@@ -45,7 +49,15 @@ public class ConnectionController {
             @AuthenticationPrincipal OidcUser user,
             @RequestBody CreateRequestRequest body) {
         ConnectionService.ConnectionRequestDTO dto = connectionService.createRequest(user.getSubject(), body.targetUserId());
-        activityService.logActivity(currentUserId(user), "CONNECTION_REQUEST_SENT", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", body.targetUserId()));
+        String targetName = personalDataRepository.findByUserId(body.targetUserId())
+                .map(pd -> {
+                    String first = pd.getFirstName();
+                    String last = pd.getLastName();
+                    String name = ((first != null && !first.isBlank()) ? first : "") + " " + ((last != null && !last.isBlank()) ? last : "");
+                    return name.trim().isEmpty() ? "un usuario" : name.trim();
+                })
+                .orElse("un usuario");
+        activityService.logActivity(currentUserId(user), "CONNECTION_REQUEST_SENT", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", body.targetUserId(), "target_user_name", targetName));
         return dto;
     }
 

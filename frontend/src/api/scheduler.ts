@@ -77,7 +77,10 @@ export function fetchSchedulerSections(): Promise<SchedulerSection[]> {
   return request("/api/v1/scheduler/sections")
 }
 
-export function generateSchedulePlans(requestBody: GeneratePlansRequest): Promise<{
+export function generateSchedulePlans(
+  requestBody: GeneratePlansRequest,
+  signal?: AbortSignal,
+): Promise<{
   plans: GeneratedSchedulePlan[]
   totalOptionsFound: number
 }> {
@@ -85,5 +88,6 @@ export function generateSchedulePlans(requestBody: GeneratePlansRequest): Promis
     method: "POST",
     headers: { "Content-Type": "application/json", ...csrfHeaders() },
     body: JSON.stringify(requestBody),
+    signal,
   })
 }

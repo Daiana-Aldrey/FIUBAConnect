@@ -14,12 +14,14 @@ const TABS: { id: ProfileTab; label: string }[] = [
 interface Props {
   profile: PersonalProfile | null;
   socialNetworks: SocialNetwork[];
+  onAvatarChange?: (avatarUrl: string | null) => void;
   onEdit: () => void;
 }
 
 export default function PersonalDataSummary({
   profile,
   socialNetworks,
+  onAvatarChange,
   onEdit,
 }: Props) {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -124,7 +126,11 @@ export default function PersonalDataSummary({
 
     {tab === 'avatar' && (
       <div role="tabpanel" id="personal-panel-avatar" aria-labelledby="personal-tab-avatar">
-        <AvatarStep onboarding={false} />
+        <AvatarStep
+          onboarding={false}
+          initialAvatarUrl={profile?.avatarUrl ?? null}
+          onAvatarSaved={onAvatarChange}
+        />
       </div>
     )}
 

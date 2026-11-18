@@ -5,7 +5,7 @@ import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { DEFAULT_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
-import { fetchCurrentUser } from '../api/auth';
+import { fetchCurrentUser, getCachedCurrentUser } from '../api/auth';
 import {
   fetchPersonalProfile,
   fetchCareers,
@@ -43,7 +43,11 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       fetchCareers(),
       fetchSocialNetworks(),
       // La precarga es opcional: si falla, se pueden completar los campos a mano.
-      onboarding ? fetchCurrentUser().catch(() => null) : Promise.resolve(null),
+      onboarding
+        ? (getCachedCurrentUser()
+            ? Promise.resolve(getCachedCurrentUser())
+            : fetchCurrentUser().catch(() => null))
+        : Promise.resolve(null),
     ])
       .then(([personalData, careersData, networksData, googleUser]) => {
         if (!active) return;
@@ -152,6 +156,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       });
 
       setProfile(result.profile);
+      window.dispatchEvent(new Event('profileUpdated'));
       personalDataSaved = true;
       const updatedNetworks = await saveSocialNetworks(networksToSave);
       setSocialNetworks(updatedNetworks);
@@ -194,6 +199,9 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
         <PersonalDataSummary
           profile={profile}
           socialNetworks={socialNetworks}
+          onAvatarChange={(avatarUrl) =>
+            setProfile((prev) => (prev ? { ...prev, avatarUrl } : prev))
+          }
           onEdit={() => {
             setSaveError('');
             setSuccess('');

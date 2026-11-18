@@ -2,8 +2,8 @@ package ar.edu.uba.fiuba.connect.scheduler.infrastructure.controller;
 
 import ar.edu.uba.fiuba.connect.scheduler.application.service.SchedulePlannerService;
 import ar.edu.uba.fiuba.connect.scheduler.application.service.SectionOfferService;
-import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulePlan;
 import ar.edu.uba.fiuba.connect.scheduler.domain.SchedulerPreferences;
+import ar.edu.uba.fiuba.connect.scheduler.engine.IntervalSchedulerEngine;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SectionOfferResponse;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SchedulerRequest;
 import ar.edu.uba.fiuba.connect.scheduler.infrastructure.dto.SchedulerResponse;
@@ -79,11 +79,12 @@ public class SchedulerController {
             }
         }
 
-        List<SchedulePlan> plans = schedulePlannerService.generatePlans(
+        IntervalSchedulerEngine.TopPlansResult result = schedulePlannerService.generateTopPlans(
                 request.availableSections(),
-                preferences
+                preferences,
+                MAX_RETURNED_PLANS
         );
 
-        return ResponseEntity.ok(SchedulerResponse.from(plans, MAX_RETURNED_PLANS));
+        return ResponseEntity.ok(new SchedulerResponse(result.plans(), result.totalOptionsFound()));
     }
 }

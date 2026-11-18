@@ -27,9 +27,10 @@ public class ActivityController {
     public ActivityPageResponse<ActivityItemDto> getActivity(
             @AuthenticationPrincipal OidcUser user,
             @RequestParam(defaultValue = "0") int page,
-            @RequestParam(defaultValue = "20") int size
+            @RequestParam(defaultValue = "20") int size,
+            @RequestParam(required = false) String type
     ) {
         var appUser = access.requireCompleted(user.getSubject());
-        return activityService.getActivity(appUser.getId(), page, size);
+        return activityService.getActivity(appUser.getId(), page, size, type);
     }
 }

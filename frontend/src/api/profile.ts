@@ -156,7 +156,7 @@ export async function saveSocialNetworks(
 export async function saveAvatar(avatarUrl: string): Promise<{ message: string; avatarUrl: string }> {
   const csrfToken = readCsrfToken();
   const normalizedAvatarUrl = avatarUrl.startsWith('/api/storage/avatars/')
-    ? avatarUrl.slice('/api/storage/'.length)
+    ? avatarUrl.slice('/api/storage/'.length).split('?')[0]
     : avatarUrl;
 
   const response = await fetch('/api/users/me/avatar', {

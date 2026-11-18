@@ -369,4 +369,42 @@ class IntervalSchedulerEngineTest {
         assertEquals(3, result.plans().size());
         assertTrue(elapsedMs < 1000, "La generación tardó demasiado: " + elapsedMs + " ms");
     }
+
+    @Test
+    @DisplayName("En Plan Compacto la cátedra preferida por el usuario tiene prioridad sobre materias de 1 solo día")
+    void preferredProfessorWinsInCompactPlanOverSingleDaySubject() {
+        Section analisisMendieta = new Section(
+                "cb001-01a", "CB001", "Mancilla Aguilar/Mendieta", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                List.of(
+                        new TimeInterval(Day.MAR, 900, 1300),
+                        new TimeInterval(Day.JUE, 900, 1300)
+                )
+        );
+        Section fundamentosAzcurra = new Section(
+                "tb021-02", "TB021", "Azcurra", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                List.of(new TimeInterval(Day.MIE, 1600, 2200))
+        );
+
+        SchedulerPreferences prefs = new SchedulerPreferences(
+                List.of(),
+                Campus.PASEO_COLON,
+                Shift.TARDE,
+                Modality.PRESENCIAL,
+                Map.of("CB001", "Mancilla Aguilar/Mendieta"),
+                PlanType.COMPACTO,
+                1,
+                SchedulerPreferences.PreferenceWeights.defaultConfig()
+        );
+
+        IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
+        IntervalSchedulerEngine.TopPlansResult result = engine.generateTopPlans(
+                List.of(analisisMendieta, fundamentosAzcurra),
+                prefs,
+                new CompactScoring(),
+                3
+        );
+
+        assertFalse(result.plans().isEmpty());
+        assertEquals("cb001-01a", result.plans().get(0).sections().get(0).id());
+    }
 }

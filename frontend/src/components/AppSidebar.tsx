@@ -51,10 +51,9 @@ export default function AppSidebar() {
     fetchPersonalProfile()
       .then((profileData) => {
         // Al cerrar sesión se borra localStorage, así que no queda el avatar de otra cuenta
+        const backendAvatar = resolveAvatarUrl(profileData?.avatarUrl);
         const finalAvatar =
-          avatarType === 'INITIALS'
-            ? null
-            : resolveAvatarUrl(profileData?.avatarUrl) || localAvatar;
+          backendAvatar || (avatarType === 'INITIALS' ? null : localAvatar);
         setAvatarUrl(finalAvatar || null);
 
         if (profileData?.firstName) {

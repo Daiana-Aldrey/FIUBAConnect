@@ -117,7 +117,10 @@ const DEFAULTS = {
 async function persistAvatarToBackend(avatarUrl: string, customFile: File | null): Promise<string> {
   if (customFile) {
     const { avatarUrl: uploadedUrl } = await uploadAvatar(customFile);
-    return resolveAvatarUrl(uploadedUrl) ?? avatarUrl;
+    const resolved = resolveAvatarUrl(uploadedUrl);
+    if (!resolved) return avatarUrl;
+    const separator = resolved.includes('?') ? '&' : '?';
+    return `${resolved}${separator}v=${Date.now()}`;
   }
   await saveAvatar(avatarUrl);
   return avatarUrl;
@@ -342,7 +345,6 @@ export default function AvatarStep({
 
     const applyInitialAvatar = (rawAvatarUrl: string | null | undefined) => {
       if (!isMounted) return;
-      if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
       const savedAvatar = resolveAvatarUrl(rawAvatarUrl);
       if (savedAvatar) {
         skipNextDebounceRef.current = true;
@@ -509,15 +511,11 @@ export default function AvatarStep({
 
   const handleSaveAndContinue = async () => {
     if (avatarStyle === 'custom' && !customImageFile && !customImageUrl) {
-      localStorage.setItem('user_avatar_type', 'INITIALS');
-      localStorage.removeItem('user_avatar');
-      window.dispatchEvent(new CustomEvent('avatarUpdated', { detail: { avatarUrl: null } }));
-
-      if (onboarding) {
-        navigate('/onboarding/interests');
-      } else {
-        finishProfileEdit(null);
-      }
+      setUploadError(
+        onboarding
+          ? 'Seleccioná una imagen antes de continuar o usá "Saltar este paso".'
+          : 'Seleccioná una imagen antes de guardar.'
+      );
       return;
     }
 

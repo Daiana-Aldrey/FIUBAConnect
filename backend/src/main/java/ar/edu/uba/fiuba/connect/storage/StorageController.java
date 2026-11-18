@@ -69,6 +69,9 @@ public class StorageController {
                     .header(HttpHeaders.CONTENT_DISPOSITION,
                             (previewable ? "inline" : "attachment") + "; filename=\"" + safeFileName + "\"")
                     .header("X-Content-Type-Options", "nosniff");
+            if (key.startsWith("avatars/")) {
+                response.header(HttpHeaders.CACHE_CONTROL, "no-store");
+            }
             if (!previewable) {
                 response.header("Content-Security-Policy", "default-src 'none'; sandbox");
             }

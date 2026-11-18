@@ -22,7 +22,7 @@ public record SchedulerPreferences(
         double modalityWeight
     ) {
         public static PreferenceWeights defaultConfig() {
-            return new PreferenceWeights(100.0, 30.0, 60.0, 20.0);
+            return new PreferenceWeights(500.0, 30.0, 60.0, 20.0);
         }
     }
 

@@ -75,21 +75,31 @@ public class ImageOptimizerService {
     }
 
     private ProcessedFile processImage(MultipartFile file, int maxWidth, int maxHeight, float quality) throws IOException {
+        byte[] rawBytes = file.getBytes();
+
         // Decodificar de verdad: evita que un .html o .svg malicioso se disfrace de imagen.
         BufferedImage img;
-        try (InputStream inputStream = file.getInputStream()) {
+        try (InputStream inputStream = new ByteArrayInputStream(rawBytes)) {
             img = ImageIO.read(inputStream);
         }
         if (img == null) {
             throw unsupported("El archivo no es una imagen válida");
         }
 
+        // Pasar los bytes originales a Thumbnailator para que aplique la orientación EXIF (fotos de celular)
+        // antes de re-encodear a JPEG sin metadatos.
         ByteArrayOutputStream outputStream = new ByteArrayOutputStream();
-        Thumbnails.of(img)
-                .size(Math.min(maxWidth, img.getWidth()), Math.min(maxHeight, img.getHeight()))
+        var builder = Thumbnails.of(new ByteArrayInputStream(rawBytes))
+                .useExifOrientation(true)
                 .outputFormat("jpg")
-                .outputQuality(quality)
-                .toOutputStream(outputStream);
+                .outputQuality(quality);
+
+        if (img.getWidth() <= maxWidth && img.getHeight() <= maxHeight) {
+            builder.scale(1.0);
+        } else {
+            builder.size(maxWidth, maxHeight);
+        }
+        builder.toOutputStream(outputStream);
 
         byte[] bytes = outputStream.toByteArray();
         return new ProcessedFile(new ByteArrayInputStream(bytes), bytes.length, "image/jpeg", "jpg");

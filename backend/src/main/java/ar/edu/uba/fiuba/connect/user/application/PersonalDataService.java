@@ -5,6 +5,7 @@ import ar.edu.uba.fiuba.connect.user.domain.PersonalData;
 import ar.edu.uba.fiuba.connect.user.domain.SocialNetwork;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import ar.edu.uba.fiuba.connect.career.application.CareerService;
+import ar.edu.uba.fiuba.connect.career.domain.Career;
 import ar.edu.uba.fiuba.connect.storage.ImageOptimizerService;
 import ar.edu.uba.fiuba.connect.storage.StorageService;
 import ar.edu.uba.fiuba.connect.user.infrastructure.PersonalDataRepository;
@@ -57,7 +58,7 @@ public class PersonalDataService {
     public ProfileDtos.ProfileResponse updateProfile(String googleId, ProfileDtos.UpdateProfileRequest request) {
         PersonalData data = getOrCreate(googleId);
         String careerCode = request.careerCode().trim();
-        careerService.findByCode(careerCode)
+        Career career = careerService.findByCode(careerCode)
                 .orElseThrow(() -> new ProfileValidationException(
                         "careerCode", "La carrera seleccionada no está disponible"));
 
@@ -68,7 +69,7 @@ public class PersonalDataService {
         }
 
         data.update(request.firstName(), request.lastName(), careerCode, request.phone(), request.bio());
-        return toResponse(data);
+        return toResponse(data, new ProfileDtos.CareerResponse(career.getCode(), career.getName()));
     }
 
     @Transactional
@@ -150,8 +151,11 @@ public class PersonalDataService {
             throw new ProfileValidationException(
                     "avatarUrl", "La URL del avatar no es válida");
         }
-        PersonalData data = getOrCreate(googleId);
-        data.setAvatarUrl(avatarUrl);
+        int updated = personalDataRepository.updateAvatarUrlByGoogleId(googleId, avatarUrl);
+        if (updated == 0) {
+            PersonalData data = getOrCreate(googleId);
+            data.setAvatarUrl(avatarUrl);
+        }
         return new ProfileDtos.UpdateAvatarResponse("Avatar actualizado correctamente", avatarUrl);
     }
 
@@ -161,27 +165,33 @@ public class PersonalDataService {
             throw new IllegalArgumentException("El archivo no puede estar vacío");
         }
 
-        User user = userRepository.findByGoogleId(googleId)
-                .orElseThrow(() -> new IllegalStateException("No existe el usuario autenticado"));
-        getOrCreate(googleId);
-
         try {
             ImageOptimizerService.ProcessedFile processed = imageOptimizerService.processAvatar(file);
-            String fileKey = "avatars/user_" + user.getId() + "." + processed.extension();
+            PersonalData data = getOrCreateWithUser(googleId);
+            String fileKey = "avatars/user_" + data.getUser().getId() + "." + processed.extension();
 
             storageService.uploadFile(fileKey, processed.inputStream(), processed.sizeBytes(), processed.contentType());
-            return updateAvatarUrl(googleId, fileKey);
+            data.setAvatarUrl(fileKey);
+            return new ProfileDtos.UpdateAvatarResponse("Avatar actualizado correctamente", fileKey);
         } catch (IOException e) {
             throw new IllegalStateException("Error al procesar o guardar la imagen del avatar", e);
         }
     }
 
     private PersonalData getOrCreate(String googleId) {
+        return personalDataRepository.findByUserGoogleId(googleId)
+                .orElseGet(() -> createPersonalDataForUser(googleId));
+    }
+
+    private PersonalData getOrCreateWithUser(String googleId) {
+        return personalDataRepository.findWithUserByUserGoogleId(googleId)
+                .orElseGet(() -> createPersonalDataForUser(googleId));
+    }
+
+    private PersonalData createPersonalDataForUser(String googleId) {
         User user = userRepository.findByGoogleId(googleId)
                 .orElseThrow(() -> new IllegalStateException("No existe el usuario autenticado"));
-
-        return personalDataRepository.findByUserId(user.getId())
-                .orElseGet(() -> personalDataRepository.save(PersonalData.create(user, null, null, null)));
+        return personalDataRepository.save(PersonalData.create(user, null, null, null));
     }
 
     private ProfileDtos.ProfileResponse toResponse(PersonalData data) {
@@ -190,6 +200,10 @@ public class PersonalDataService {
                 : careerService.findByCode(data.getCareerCode())
                         .map(value -> new ProfileDtos.CareerResponse(value.getCode(), value.getName()))
                         .orElse(null);
+        return toResponse(data, career);
+    }
+
+    private ProfileDtos.ProfileResponse toResponse(PersonalData data, ProfileDtos.CareerResponse career) {
         return new ProfileDtos.ProfileResponse(
                 data.getInstitutionalEmail(),
                 data.getPadron(),

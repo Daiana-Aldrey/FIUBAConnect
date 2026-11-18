@@ -28,7 +28,7 @@ public class SectionOfferService {
 
     @Transactional(readOnly = true)
     public List<SectionOfferResponse> findAll() {
-        List<SectionEntity> sections = sectionRepository.findAll().stream()
+        List<SectionEntity> sections = sectionRepository.findAllWithSubjectAndProfessors().stream()
                 .sorted(Comparator.comparing((SectionEntity section) -> section.getSubject().getName())
                         .thenComparing(SectionEntity::getCourseCode))
                 .toList();

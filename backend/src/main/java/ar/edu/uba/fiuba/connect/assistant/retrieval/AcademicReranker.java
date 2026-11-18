@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
 import java.util.Set;
+import java.util.regex.Pattern;
 
 /**
  * Motor puro de re-ranking académico y filtrado por umbral de relevancia (CA 4 y CA 5).
@@ -70,6 +71,15 @@ public class AcademicReranker {
 
     private static final int MAX_TERMS = 8;
     private static final int MAX_SNIPPET_LENGTH = 950;
+    private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}+");
+    private static final Pattern NON_ALNUM_DOT_PATTERN = Pattern.compile("[^a-z0-9.]+");
+    private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
+    private static final Pattern REFERENTIAL_FOLLOWUP_PATTERN = Pattern.compile(
+            ".*\\by\\s+(?:(?:hay|tienen?|tenes|existe[ns]?|de)\\s+)?(apunte|apuntes|parcial|parciales|final|finales|resumen|resumenes|catedra|catedras|profe|profes|docente|docentes|material|materiales|horario|horarios|sede|sedes|modalidad)\\b.*");
+    private static final Pattern REFERENTIAL_ATTR_VERB_PATTERN = Pattern.compile(
+            ".*\\b(tiene|tienen|se cursa|se dicta)\\b.*");
+    private static final Pattern REFERENTIAL_ATTR_TARGET_PATTERN = Pattern.compile(
+            ".*\\b(horario|horarios|sede|sedes|modalidad|puntaje|calificacion|opinion|opiniones|review|reviews|resena|resenas)\\b.*");
 
     private static final Set<String> ROMAN_NUMERALS = Set.of(
             "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"
@@ -165,22 +175,24 @@ public class AcademicReranker {
         for (CandidateDocument candidate : candidates) {
             if (candidate == null || candidate.type() == null) continue;
 
+            NormalizedCandidate normCandidate = NormalizedCandidate.of(candidate);
+
             // Los resultados estructurados devueltos por QueryPlan (baseLexicalScore >= 0.80) se respetan sin exigir
             // coincidencia literal con verbos/sinónimos de la pregunta; para el resto se exige término sustantivo.
-            if (candidate.baseLexicalScore() < 0.80 && !requiredTerms.isEmpty() && !matchesAnyTerm(candidate, requiredTerms)) {
+            if (candidate.baseLexicalScore() < 0.80 && !requiredTerms.isEmpty() && !matchesAnyTerm(normCandidate, requiredTerms)) {
                 continue;
             }
 
             double score = candidate.baseLexicalScore() > 0.0
                     ? Math.min(1.0, candidate.baseLexicalScore())
-                    : computeLexicalScore(candidate, terms);
+                    : computeLexicalScore(candidate, normCandidate, terms);
 
             if (candidate.outdated()) {
                 score -= OUTDATED_PENALTY;
             }
 
             boolean historyBoosted = false;
-            if (!safeHistoryTerms.isEmpty() && matchesAnyTerm(candidate, safeHistoryTerms)) {
+            if (!safeHistoryTerms.isEmpty() && matchesAnyTerm(normCandidate, safeHistoryTerms)) {
                 score += HISTORY_TOPIC_BOOST;
                 historyBoosted = true;
             }
@@ -242,16 +254,36 @@ public class AcademicReranker {
         return new RetrievalResult(top, true, effectiveBoost);
     }
 
+    private record NormalizedCandidate(String title, String body, String subject, String badge) {
+        static NormalizedCandidate of(CandidateDocument candidate) {
+            return new NormalizedCandidate(
+                    normalize(candidate.title()),
+                    normalize(candidate.bodyOrSnippet()),
+                    normalize((candidate.subjectName() == null ? "" : candidate.subjectName())
+                            + " " + (candidate.subjectCode() == null ? "" : candidate.subjectCode())),
+                    normalize(candidate.badge())
+            );
+        }
+    }
+
     /** Calcula un score léxico normalizado [0..1] ponderando título > materia > badge > cuerpo + votos. */
     public static double computeLexicalScore(CandidateDocument candidate, List<String> terms) {
         if (terms == null || terms.isEmpty()) {
             return 0.0;
         }
-        String normTitle = normalize(candidate.title());
-        String normBody = normalize(candidate.bodyOrSnippet());
-        String normSubject = normalize((candidate.subjectName() == null ? "" : candidate.subjectName())
-                + " " + (candidate.subjectCode() == null ? "" : candidate.subjectCode()));
-        String normBadge = normalize(candidate.badge());
+        return computeLexicalScore(candidate, NormalizedCandidate.of(candidate), terms);
+    }
+
+    private static double computeLexicalScore(CandidateDocument candidate,
+                                              NormalizedCandidate norm,
+                                              List<String> terms) {
+        if (terms == null || terms.isEmpty()) {
+            return 0.0;
+        }
+        String normTitle = norm.title();
+        String normBody = norm.body();
+        String normSubject = norm.subject();
+        String normBadge = norm.badge();
 
         double matchedWeight = 0.0;
         double maxWeight = 0.0;
@@ -405,14 +437,12 @@ public class AcademicReranker {
         return List.copyOf(inherited);
     }
 
-    private static boolean matchesAnyTerm(CandidateDocument candidate, List<String> terms) {
-        String normTitle = normalize(candidate.title());
-        String normBody = normalize(candidate.bodyOrSnippet());
-        String normSubject = normalize((candidate.subjectName() == null ? "" : candidate.subjectName())
-                + " " + (candidate.subjectCode() == null ? "" : candidate.subjectCode()));
+    private static boolean matchesAnyTerm(NormalizedCandidate candidate, List<String> terms) {
         for (String term : terms) {
             if (term == null || term.isBlank()) continue;
-            if (containsTerm(normTitle, term) || containsTerm(normSubject, term) || containsTerm(normBody, term)) {
+            if (containsTerm(candidate.title(), term)
+                    || containsTerm(candidate.subject(), term)
+                    || containsTerm(candidate.body(), term)) {
                 return true;
             }
         }
@@ -423,9 +453,8 @@ public class AcademicReranker {
     public static String normalize(String text) {
         if (text == null || text.isBlank()) return "";
         String decomposed = Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
-        return decomposed.replaceAll("\\p{M}+", "")
-                .replaceAll("[^a-z0-9.]+", " ")
-                .trim();
+        String withoutMarks = DIACRITICS_PATTERN.matcher(decomposed).replaceAll("");
+        return NON_ALNUM_DOT_PATTERN.matcher(withoutMarks).replaceAll(" ").trim();
     }
 
     /**
@@ -469,12 +498,12 @@ public class AcademicReranker {
             if (padded.contains(" " + hint + " ")) return true;
         }
         // Frases elípticas tipo "y apuntes", "y hay parciales", "y horarios", "y sede"
-        if (padded.matches(".*\\by\\s+(?:(?:hay|tienen?|tenes|existe[ns]?|de)\\s+)?(apunte|apuntes|parcial|parciales|final|finales|resumen|resumenes|catedra|catedras|profe|profes|docente|docentes|material|materiales|horario|horarios|sede|sedes|modalidad)\\b.*")) {
+        if (REFERENTIAL_FOLLOWUP_PATTERN.matcher(padded).matches()) {
             return true;
         }
         // Preguntas elípticas de atributo sin sujeto explícito (ej. "¿Qué horarios tiene?", "¿Qué sede tiene?", "¿En qué sede se cursa?")
-        if (padded.matches(".*\\b(tiene|tienen|se cursa|se dicta)\\b.*")
-                && padded.matches(".*\\b(horario|horarios|sede|sedes|modalidad|puntaje|calificacion|opinion|opiniones|review|reviews|resena|resenas)\\b.*")) {
+        if (REFERENTIAL_ATTR_VERB_PATTERN.matcher(padded).matches()
+                && REFERENTIAL_ATTR_TARGET_PATTERN.matcher(padded).matches()) {
             Set<String> tokens = new LinkedHashSet<>();
             addTokens(normalizedQuery, tokens);
             if (extractThematicTerms(List.copyOf(tokens)).isEmpty()) {
@@ -522,7 +551,7 @@ public class AcademicReranker {
 
     public static String truncateAtWordBoundary(String raw, int maxLength) {
         if (raw == null || raw.isBlank()) return "";
-        String collapsed = raw.replaceAll("\\s+", " ").trim();
+        String collapsed = WHITESPACE_PATTERN.matcher(raw).replaceAll(" ").trim();
         if (collapsed.length() <= maxLength) return collapsed;
         int cut = maxLength - 1;
         int lastSpace = collapsed.lastIndexOf(' ', cut);

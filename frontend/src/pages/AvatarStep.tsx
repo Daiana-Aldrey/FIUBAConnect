@@ -1,9 +1,9 @@
-import { useState, useEffect, type ChangeEvent } from 'react';
+import { useState, useEffect, useRef, type ChangeEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import { Icon, type IconName } from '../components/Icons';
-import { resolveAvatarUrl, saveAvatar, uploadAvatar } from '../api/profile';
+import { fetchPersonalProfile, resolveAvatarUrl, saveAvatar, uploadAvatar } from '../api/profile';
 
 import "../styles/avatarStep.css";
 
@@ -125,9 +125,15 @@ async function persistAvatarToBackend(avatarUrl: string, customFile: File | null
 
 interface AvatarStepProps {
   onboarding?: boolean;
+  initialAvatarUrl?: string | null;
+  onAvatarSaved?: (avatarUrl: string | null) => void;
 }
 
-export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
+export default function AvatarStep({
+  onboarding = true,
+  initialAvatarUrl,
+  onAvatarSaved,
+}: AvatarStepProps) {
   const navigate = useNavigate();
 
   // --- Pestañas y Estados ---
@@ -139,6 +145,8 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   // En el perfil se muestra el avatar guardado sin poder tocarlo hasta apretar "Editar"
   const [editing, setEditing] = useState(onboarding);
   const [savedAvatarUrl, setSavedAvatarUrl] = useState<string | null>(null);
+  const [backendAvatarUrl, setBackendAvatarUrl] = useState<string | null>(null);
+  const skipNextDebounceRef = useRef(true);
   const [saveSuccess, setSaveSuccess] = useAutoDismiss('', SUCCESS_TOAST_DURATION);
 
   // Foto subida
@@ -312,6 +320,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
 
   // Deja el constructor tal como quedó guardado el avatar (o vacío si no hay ninguno)
   const restore = (avatarUrl: string | null) => {
+    skipNextDebounceRef.current = true;
     resetBuilder();
     if (avatarUrl) restoreFromUrl(avatarUrl);
   };
@@ -325,29 +334,41 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
       if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
       const localAvatar = resolveAvatarUrl(localStorage.getItem('user_avatar'));
       if (isMounted && localAvatar) {
+        skipNextDebounceRef.current = true;
         setSavedAvatarUrl(localAvatar);
         restoreFromUrl(localAvatar);
       }
     };
-    fetch('/api/users/me')
-      .then((res) => (res.ok ? res.json() : null))
-      .then((data) => {
-        if (!isMounted) return;
-        if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
-        const savedAvatar = resolveAvatarUrl(data?.avatarUrl);
-        if (savedAvatar) {
-          setSavedAvatarUrl(savedAvatar);
-          restoreFromUrl(savedAvatar);
-        } else {
-          restoreLocal();
-        }
-      })
+
+    const applyInitialAvatar = (rawAvatarUrl: string | null | undefined) => {
+      if (!isMounted) return;
+      if (localStorage.getItem('user_avatar_type') === 'INITIALS') return;
+      const savedAvatar = resolveAvatarUrl(rawAvatarUrl);
+      if (savedAvatar) {
+        skipNextDebounceRef.current = true;
+        setBackendAvatarUrl(savedAvatar);
+        setSavedAvatarUrl(savedAvatar);
+        restoreFromUrl(savedAvatar);
+      } else {
+        restoreLocal();
+      }
+    };
+
+    if (initialAvatarUrl !== undefined) {
+      applyInitialAvatar(initialAvatarUrl);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    fetchPersonalProfile()
+      .then((data) => applyInitialAvatar(data.avatarUrl))
       .catch(restoreLocal);
 
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [initialAvatarUrl]);
 
 
   const handleGenderChange = (value: 'all' | 'female' | 'male') => {
@@ -458,10 +479,29 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
   };
 
   const currentAvatarUrl = buildCustomAvatarUrl();
+  const [debouncedDiceBearUrl, setDebouncedDiceBearUrl] = useState<string>(() =>
+    avatarStyle === 'custom' ? '' : currentAvatarUrl
+  );
+
+  useEffect(() => {
+    if (avatarStyle === 'custom') return;
+    if (skipNextDebounceRef.current) {
+      skipNextDebounceRef.current = false;
+      setDebouncedDiceBearUrl(currentAvatarUrl);
+      return;
+    }
+    const timer = window.setTimeout(() => {
+      setDebouncedDiceBearUrl(currentAvatarUrl);
+    }, 150);
+    return () => window.clearTimeout(timer);
+  }, [avatarStyle, currentAvatarUrl]);
+
+  const previewAvatarUrl = avatarStyle === 'custom' ? customImageUrl : debouncedDiceBearUrl;
 
   // En el perfil, al guardar se vuelve a la vista del avatar con un aviso
   const finishProfileEdit = (avatarUrl: string | null) => {
     setSavedAvatarUrl(avatarUrl);
+    onAvatarSaved?.(avatarUrl);
     restore(avatarUrl);
     setEditing(false);
     setSaveSuccess('Tu avatar se guardó correctamente.');
@@ -471,7 +511,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
     if (avatarStyle === 'custom' && !customImageFile && !customImageUrl) {
       localStorage.setItem('user_avatar_type', 'INITIALS');
       localStorage.removeItem('user_avatar');
-      window.dispatchEvent(new Event('avatarUpdated'));
+      window.dispatchEvent(new CustomEvent('avatarUpdated', { detail: { avatarUrl: null } }));
 
       if (onboarding) {
         navigate('/onboarding/interests');
@@ -481,21 +521,26 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
       return;
     }
 
+    const fileToUpload = avatarStyle === 'custom' ? customImageFile : null;
+    const isUnchangedBackendAvatar =
+      !fileToUpload && backendAvatarUrl !== null && currentAvatarUrl === backendAvatarUrl;
+
     setSaving(true);
     let savedUrl = currentAvatarUrl;
-    try {
-      savedUrl = await persistAvatarToBackend(
-        currentAvatarUrl,
-        avatarStyle === 'custom' ? customImageFile : null,
-      );
-    } catch (err) {
-      // Si falla el backend queda guardado en este navegador, como antes
-      console.error('No se pudo guardar el avatar en el servidor:', err);
+    if (!isUnchangedBackendAvatar) {
+      try {
+        savedUrl = await persistAvatarToBackend(currentAvatarUrl, fileToUpload);
+        setBackendAvatarUrl(savedUrl);
+        setCustomImageFile(null);
+      } catch (err) {
+        // Si falla el backend queda guardado en este navegador, como antes
+        console.error('No se pudo guardar el avatar en el servidor:', err);
+      }
     }
     localStorage.setItem('user_avatar_type', 'CUSTOM');
     localStorage.setItem('user_avatar', savedUrl);
 
-    window.dispatchEvent(new Event('avatarUpdated'));
+    window.dispatchEvent(new CustomEvent('avatarUpdated', { detail: { avatarUrl: savedUrl } }));
 
     setSaving(false);
 
@@ -510,7 +555,7 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
     if (onboarding) {
       localStorage.setItem('user_avatar_type', 'INITIALS');
       localStorage.removeItem('user_avatar');
-      window.dispatchEvent(new Event('avatarUpdated'));
+      window.dispatchEvent(new CustomEvent('avatarUpdated', { detail: { avatarUrl: null } }));
       navigate('/onboarding/interests');
     } else {
       restore(savedAvatarUrl);
@@ -537,11 +582,21 @@ export default function AvatarStep({ onboarding = true }: AvatarStepProps) {
             </button>
           )}
 
-          <img
-            src={currentAvatarUrl}
-            alt="Vista previa del avatar"
-            className="avatar-dicebear-preview"
-          />
+          {previewAvatarUrl ? (
+            <img
+              src={previewAvatarUrl}
+              alt="Vista previa del avatar"
+              className="avatar-dicebear-preview"
+            />
+          ) : (
+            <div
+              className="avatar-dicebear-preview avatar-placeholder-preview"
+              role="img"
+              aria-label="Sin foto seleccionada"
+            >
+              <Icon name="users" size={48} />
+            </div>
+          )}
 
           {avatarStyle !== 'custom' && (
             <button

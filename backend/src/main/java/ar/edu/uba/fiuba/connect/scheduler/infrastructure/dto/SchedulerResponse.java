@@ -47,7 +47,7 @@ public record SchedulerResponse(
         return new SchedulerResponse(selected, allPlans.size());
     }
 
-    private static String buildScheduleSignature(SchedulePlan plan) {
+    public static String buildScheduleSignature(SchedulePlan plan) {
         if (plan == null || plan.sections() == null) {
             return "";
         }

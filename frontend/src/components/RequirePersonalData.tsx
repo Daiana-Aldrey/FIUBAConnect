@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { Navigate } from 'react-router-dom';
-import { fetchCurrentUser } from '../api/auth';
+import { fetchCurrentUser, getCachedCurrentUser } from '../api/auth';
 import { fetchPersonalProfile } from '../api/profile';
 
 type Status = 'loading' | 'anonymous' | 'missing' | 'allowed' | 'finished' | 'error';
@@ -13,7 +13,7 @@ export default function RequirePersonalData({ children }: { children: ReactNode 
 
     async function checkProfile() {
       try {
-        const user = await fetchCurrentUser();
+        const user = getCachedCurrentUser() ?? (await fetchCurrentUser());
 
         if (!active) return;
 

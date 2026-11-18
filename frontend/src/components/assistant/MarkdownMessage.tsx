@@ -1,4 +1,4 @@
-import { Fragment, type ReactNode } from 'react';
+import { Fragment, memo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import type { AssistantSource } from '../../types/assistant';
 import { InlineArrowIcon } from './inlineArrow';
@@ -89,7 +89,7 @@ function parseBlocks(markdown: string): Block[] {
   return blocks;
 }
 
-export default function MarkdownMessage({ content, sources = [] }: { content: string; sources?: AssistantSource[] }) {
+export default memo(function MarkdownMessage({ content, sources = [] }: { content: string; sources?: AssistantSource[] }) {
   const blocks = parseBlocks(content);
 
   return (
@@ -123,4 +123,4 @@ export default function MarkdownMessage({ content, sources = [] }: { content: st
       })}
     </div>
   );
-}
+});

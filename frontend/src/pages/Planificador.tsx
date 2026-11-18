@@ -1,7 +1,7 @@
 import PageHeading from '../components/PageHeading';
 import { useState, useEffect, useCallback } from "react"
 import { Link } from "react-router-dom"
-import { fetchCurrentUser } from "../api/auth"
+import { fetchCurrentUser, getCachedCurrentUser } from "../api/auth"
 import { replaceSchedulePlan } from "../api/agenda"
 import { useAutoDismiss } from "../hooks/useAutoDismiss"
 import AcademicOffer from "../components/planificador/AcademicOffer"
@@ -152,7 +152,7 @@ export default function Planificador() {
     setToastMessage({ text, type })
   }
 
-  const processSections = (sections: SchedulerSection[]) => {
+  const processSections = useCallback((sections: SchedulerSection[]) => {
     // Mapeo unificado de colores por materia sobre toda la oferta recibida
     const processed = sections.map((section) => {
       const colorCode = getSubjectColor(section.subjectName, section.subjectCode, section.colorCode)
@@ -162,20 +162,16 @@ export default function Planificador() {
       }
     })
 
-    setAvailableSections(processed)
-
-    setChairs(
-      processed.map((section) => ({
-        id: section.id,
-        subject: section.subjectName,
-        subjectCode: section.subjectCode,
-        chair: section.professor,
-        sectionCode: section.sectionCode,
-        schedule: section.scheduleSummary,
-        schedules: section.schedules,
-        colorCode: section.colorCode,
-      }))
-    )
+    const nextChairs: Chair[] = processed.map((section) => ({
+      id: section.id,
+      subject: section.subjectName,
+      subjectCode: section.subjectCode,
+      chair: section.professor,
+      sectionCode: section.sectionCode,
+      schedule: section.scheduleSummary,
+      schedules: section.schedules,
+      colorCode: section.colorCode,
+    }))
 
     const groupsMap = new Map<string, SubjectGroup>()
     processed.forEach((section) => {
@@ -193,110 +189,81 @@ export default function Planificador() {
         scheduleSummary: section.scheduleSummary,
       })
     })
-    setSubjectGroups(Array.from(groupsMap.values()))
-  }
+    const nextGroups = Array.from(groupsMap.values())
 
-  useEffect(() => {
-    if (loadingOffer || !hasPlanSelected) return
-    const validSubjects = new Set(subjectGroups.map((g) => g.subjectName))
-    const validSectionIds = new Set(availableSections.map((s) => s.id))
-    const maxCount = Math.min(6, subjectGroups.length)
+    setAvailableSections(processed)
+    setChairs(nextChairs)
+    setSubjectGroups(nextGroups)
 
-    setFavorites((prev) => {
-      const filtered = prev.filter((id) => validSectionIds.has(id))
-      return filtered.length === prev.length ? prev : filtered
-    })
-    setAppliedRestrictions((prev) => {
-      const nextCount = prev.targetSubjectsCount > maxCount ? maxCount : prev.targetSubjectsCount
-      const nextCommissions = Object.fromEntries(
-        Object.entries(prev.preferredCommissions).filter(([subject]) => validSubjects.has(subject)),
-      )
-      if (
-        nextCount === prev.targetSubjectsCount &&
-        Object.keys(nextCommissions).length === Object.keys(prev.preferredCommissions).length
-      ) {
-        return prev
-      }
-      return {
-        ...prev,
-        targetSubjectsCount: nextCount,
-        preferredCommissions: nextCommissions,
-      }
-    })
-    setDraftTargetSubjectsCount((prev) => (prev > maxCount ? maxCount : prev))
-    setDraftPreferredCommissions((prev) => {
-      const next = Object.fromEntries(Object.entries(prev).filter(([subject]) => validSubjects.has(subject)))
-      return Object.keys(next).length === Object.keys(prev).length ? prev : next
-    })
-  }, [loadingOffer, hasPlanSelected, subjectGroups, availableSections, storageKey])
-
-  useEffect(() => {
-    let cancelled = false
-    fetchCurrentUser()
-      .then((user) => {
-        if (cancelled || !user) return
-        const userKey = user.email || user.googleId
-        if (!userKey) return
-        const nextStorageKey = `${SCHEDULER_STORAGE_PREFIX}${userKey}`
-        try {
-          localStorage.setItem("fiuba_scheduler_last_user", userKey)
-          if (nextStorageKey !== storageKey) {
-            const savedState = parsePersistedState(localStorage.getItem(nextStorageKey))
-            setStorageKey(nextStorageKey)
-            if (savedState) {
-              setAppliedRestrictions(savedState.appliedRestrictions)
-              setDraftTargetSubjectsCount(savedState.appliedRestrictions.targetSubjectsCount)
-              setDraftPreferredCommissions(savedState.appliedRestrictions.preferredCommissions)
-              setDraftModality(savedState.appliedRestrictions.modality)
-              setDraftPreferredCampus(savedState.appliedRestrictions.preferredCampus)
-              setDraftBlockedDays(savedState.appliedRestrictions.blockedDays)
-              setDraftTimeRestrictions(savedState.appliedRestrictions.timeRestrictions)
-              setFavorites(savedState.favorites)
-              setSelectedPlanType(savedState.selectedPlanType)
-              setOption(savedState.option)
-            } else {
-              setAppliedRestrictions(DEFAULT_RESTRICTIONS)
-              setDraftTargetSubjectsCount(DEFAULT_RESTRICTIONS.targetSubjectsCount)
-              setDraftPreferredCommissions(DEFAULT_RESTRICTIONS.preferredCommissions)
-              setDraftModality(DEFAULT_RESTRICTIONS.modality)
-              setDraftPreferredCampus(DEFAULT_RESTRICTIONS.preferredCampus)
-              setDraftBlockedDays(DEFAULT_RESTRICTIONS.blockedDays)
-              setDraftTimeRestrictions(DEFAULT_RESTRICTIONS.timeRestrictions)
-              setFavorites([])
-              setSelectedPlanType("EQUILIBRADO")
-              setOption(0)
-            }
-          }
-        } catch {
-          // Ignorar errores de acceso a localStorage
-        }
-      })
-      .catch(() => undefined)
-
-    return () => {
-      cancelled = true
-    }
-  }, [storageKey])
+    return { processed, nextGroups }
+  }, [])
 
   useEffect(() => {
     let cancelled = false
 
-    // Helpers para normalizar texto y código
     const cleanCode = (code: string) => (code || "").replace(/[^a-zA-Z0-9]/g, "").toUpperCase()
     const plain = (text: string) =>
       (text || "").normalize("NFD").replace(/\p{Diacritic}/gu, "").toLowerCase().trim()
 
-    Promise.all([fetchSchedulerSections(), fetchAcademicStatus()])
-      .then(([sections, status]) => {
+    const cachedUser = getCachedCurrentUser()
+    const userPromise = cachedUser
+      ? Promise.resolve(cachedUser)
+      : fetchCurrentUser().catch(() => null)
+
+    Promise.all([userPromise, fetchSchedulerSections(), fetchAcademicStatus()])
+      .then(([user, sections, status]) => {
         if (cancelled) return
+
+        // Resolver estado persistido para el usuario actual sin disparar renders intermedios
+        let resolvedState: PersistedSchedulerState = initialState ?? {
+          appliedRestrictions: DEFAULT_RESTRICTIONS,
+          favorites: [],
+          selectedPlanType: "EQUILIBRADO",
+          option: 0,
+        }
+        let userChanged = false
+
+        if (user) {
+          const userKey = user.email || user.googleId
+          if (userKey) {
+            const nextStorageKey = `${SCHEDULER_STORAGE_PREFIX}${userKey}`
+            try {
+              localStorage.setItem("fiuba_scheduler_last_user", userKey)
+              if (nextStorageKey !== storageKey) {
+                userChanged = true
+                setStorageKey(nextStorageKey)
+                const savedState = parsePersistedState(localStorage.getItem(nextStorageKey))
+                resolvedState = savedState ?? {
+                  appliedRestrictions: DEFAULT_RESTRICTIONS,
+                  favorites: [],
+                  selectedPlanType: "EQUILIBRADO",
+                  option: 0,
+                }
+              }
+            } catch {
+              // Ignorar errores de acceso a localStorage
+            }
+          }
+        }
 
         if (!status.planCode || !status.catalogAvailable) {
           setHasPlanSelected(false)
           processSections([])
+          if (userChanged) {
+            setAppliedRestrictions(resolvedState.appliedRestrictions)
+            setDraftTargetSubjectsCount(resolvedState.appliedRestrictions.targetSubjectsCount)
+            setDraftPreferredCommissions(resolvedState.appliedRestrictions.preferredCommissions)
+            setDraftModality(resolvedState.appliedRestrictions.modality)
+            setDraftPreferredCampus(resolvedState.appliedRestrictions.preferredCampus)
+            setDraftBlockedDays(resolvedState.appliedRestrictions.blockedDays)
+            setDraftTimeRestrictions(resolvedState.appliedRestrictions.timeRestrictions)
+            setFavorites(resolvedState.favorites)
+            setSelectedPlanType(resolvedState.selectedPlanType)
+            setOption(resolvedState.option)
+          }
+          setLoadingOffer(false)
           return
         }
-
-        setHasPlanSelected(true)
 
         // Obtener materias habilitadas (eligible === true) desde Situación Académica
         const eligibleSubjects = (status.subjects || []).filter((s) => s.eligible)
@@ -316,24 +283,67 @@ export default function Planificador() {
         const userSections = sections.filter((section) => {
           const secCode = cleanCode(section.subjectCode)
           const secName = plain(section.subjectName)
-
           return eligibleCodes.has(secCode) || eligibleNames.has(secName)
         })
 
-        // Procesar únicamente las comisiones de las materias habilitadas del alumno
-        processSections(userSections)
+        const { processed, nextGroups } = processSections(userSections)
+
+        const validSubjects = new Set(nextGroups.map((g) => g.subjectName))
+        const validSectionIds = new Set(processed.map((s) => s.id))
+        const maxCount = Math.min(6, nextGroups.length)
+
+        const sanitizedFavorites = resolvedState.favorites.filter((id) => validSectionIds.has(id))
+        const prevRestrictions = resolvedState.appliedRestrictions
+        const sanitizedCount = Math.min(prevRestrictions.targetSubjectsCount, maxCount)
+        const sanitizedCommissions = Object.fromEntries(
+          Object.entries(prevRestrictions.preferredCommissions).filter(([subject]) =>
+            validSubjects.has(subject),
+          ),
+        )
+        const restrictionsChanged =
+          userChanged ||
+          sanitizedCount !== prevRestrictions.targetSubjectsCount ||
+          Object.keys(sanitizedCommissions).length !==
+            Object.keys(prevRestrictions.preferredCommissions).length
+
+        if (restrictionsChanged) {
+          const nextRestrictions: AppliedRestrictions = {
+            ...prevRestrictions,
+            targetSubjectsCount: sanitizedCount,
+            preferredCommissions: sanitizedCommissions,
+          }
+          setAppliedRestrictions(nextRestrictions)
+          setDraftTargetSubjectsCount(nextRestrictions.targetSubjectsCount)
+          setDraftPreferredCommissions(nextRestrictions.preferredCommissions)
+          setDraftModality(nextRestrictions.modality)
+          setDraftPreferredCampus(nextRestrictions.preferredCampus)
+          setDraftBlockedDays(nextRestrictions.blockedDays)
+          setDraftTimeRestrictions(nextRestrictions.timeRestrictions)
+        }
+        if (userChanged || sanitizedFavorites.length !== resolvedState.favorites.length) {
+          setFavorites(sanitizedFavorites)
+        }
+        if (userChanged) {
+          setSelectedPlanType(resolvedState.selectedPlanType)
+          setOption(resolvedState.option)
+        }
+
+        setHasPlanSelected(true)
+        setLoadingOffer(false)
       })
       .catch(() => {
-        if (!cancelled) setOfferError("No se pudo cargar la oferta académica desde el servidor.")
-      })
-      .finally(() => {
-        if (!cancelled) setLoadingOffer(false)
+        if (!cancelled) {
+          setOfferError("No se pudo cargar la oferta académica desde el servidor.")
+          setLoadingOffer(false)
+        }
       })
 
     return () => {
       cancelled = true
     }
-  }, [])
+    // Solo se ejecuta al montar la página; initialState y storageKey iniciales se leen una vez
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [processSections])
 
   useEffect(() => {
     if (!storageKey) return
@@ -350,16 +360,20 @@ export default function Planificador() {
     }
   }, [storageKey, appliedRestrictions, favorites, selectedPlanType, option])
 
-  const fetchSchedules = useCallback(async () => {
+  const fetchSchedules = useCallback(async (signal?: AbortSignal) => {
+    if (loadingOffer || !hasPlanSelected) {
+      return
+    }
+    if (availableSections.length === 0 || appliedRestrictions.targetSubjectsCount <= 0) {
+      setPlans([])
+      setTotalOptionsFound(0)
+      setScheduleSets([])
+      setLoading(false)
+      return
+    }
+
     setLoading(true)
     try {
-      if (availableSections.length === 0) {
-        setPlans([])
-        setTotalOptionsFound(0)
-        setScheduleSets([])
-        return
-      }
-
       const {
         targetSubjectsCount,
         preferredCommissions,
@@ -368,13 +382,6 @@ export default function Planificador() {
         blockedDays,
         timeRestrictions,
       } = appliedRestrictions
-
-      if (targetSubjectsCount <= 0) {
-        setPlans([])
-        setTotalOptionsFound(0)
-        setScheduleSets([])
-        return
-      }
 
       const modalityByLabel = {
         Presencial: "PRESENCIAL",
@@ -401,29 +408,32 @@ export default function Planificador() {
           endTime: timeToApiNumber(restriction.to),
         })),
       ]
-      const data = await generateSchedulePlans({
-        availableSections: availableSections.map((section) => ({
-          id: section.id,
-          subjectCode: section.subjectCode,
-          professor: section.professor,
-          campus: section.campus,
-          modality: section.modality,
-          schedules: section.schedules.map((schedule) => ({
-            day: schedule.day,
-            startTime: timeToApiNumber(schedule.startTime),
-            endTime: timeToApiNumber(schedule.endTime),
+      const data = await generateSchedulePlans(
+        {
+          availableSections: availableSections.map((section) => ({
+            id: section.id,
+            subjectCode: section.subjectCode,
+            professor: section.professor,
+            campus: section.campus,
+            modality: section.modality,
+            schedules: section.schedules.map((schedule) => ({
+              day: schedule.day,
+              startTime: timeToApiNumber(schedule.startTime),
+              endTime: timeToApiNumber(schedule.endTime),
+            })),
           })),
-        })),
-        preferences: {
-          blockedIntervals,
-          preferredCampus,
-          preferredModality,
-          preferredProfessors,
-          selectedPlanType,
-          targetSubjectCount: targetSubjectsCount,
-          weights: null,
+          preferences: {
+            blockedIntervals,
+            preferredCampus,
+            preferredModality,
+            preferredProfessors,
+            selectedPlanType,
+            targetSubjectCount: targetSubjectsCount,
+            weights: null,
+          },
         },
-      })
+        signal,
+      )
 
       const planNames: Record<GeneratedSchedulePlan["planType"], string> = {
         EQUILIBRADO: "Plan equilibrado",
@@ -481,6 +491,9 @@ export default function Planificador() {
         showToast("No se encontraron combinaciones con estas restricciones.", "error")
       }
     } catch (error) {
+      if ((error instanceof DOMException && error.name === "AbortError") || signal?.aborted) {
+        return
+      }
       setPlans([])
       setTotalOptionsFound(0)
       setScheduleSets([])
@@ -489,12 +502,16 @@ export default function Planificador() {
         "error",
       )
     } finally {
-      setLoading(false)
+      if (!signal?.aborted) {
+        setLoading(false)
+      }
     }
-  }, [availableSections, appliedRestrictions, selectedPlanType])
+  }, [loadingOffer, hasPlanSelected, availableSections, appliedRestrictions, selectedPlanType])
 
   useEffect(() => {
-    fetchSchedules()
+    const controller = new AbortController()
+    fetchSchedules(controller.signal)
+    return () => controller.abort()
   }, [fetchSchedules])
 
   const handleSaveSelectedPlan = async () => {
@@ -714,8 +731,14 @@ export default function Planificador() {
         )
       )}
 
-      {/* Hasta saber si el usuario tiene plan no se muestra nada, para no mostrar la estructura un instante */}
-      {loadingOffer ? null : !offerError && !hasPlanSelected ? (
+      {loadingOffer ? (
+        <section className="academic-picker card" role="status" aria-live="polite" style={{ padding: "24px" }}>
+          <p className="eyebrow" style={{ margin: "0 0 6px" }}>PLANIFICADOR</p>
+          <p style={{ margin: 0, fontSize: "14px", color: "var(--muted)" }}>
+            Cargando oferta académica y tus materias habilitadas…
+          </p>
+        </section>
+      ) : !offerError && !hasPlanSelected ? (
         <section className="academic-picker card" role="status">
           <div className="academic-head" style={{ marginBottom: 0, alignItems: "center" }}>
             <div>

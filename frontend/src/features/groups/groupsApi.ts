@@ -17,12 +17,13 @@ async function post(path: string, conflict: string, body?: Publication) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (response.ok) return;
+  const payload = await response.json().catch(() => null) as { message?: string } | null;
   const messages: Record<number, string> = {
     400: 'Revisá los datos del formulario.', 401: 'Tu sesión venció. Volvé a iniciar sesión.',
     403: 'No pudimos autorizar la operación. Revisá tu sesión y tu perfil.',
     404: 'El grupo, la comisión o la solicitud ya no está disponible.', 409: conflict,
   };
-  throw new Error(messages[response.status] ?? 'No pudimos completar la operación. Intentá nuevamente.');
+  throw new Error(payload?.message || messages[response.status] || 'No pudimos completar la operación. Intentá nuevamente.');
 }
 export const publishGroup = (draft: Publication) => post('', 'No se pudo publicar el grupo.', draft);
 export const completeGroup = (id: number) => post(`/${id}/complete`, 'No pudimos marcar el grupo como completo.');

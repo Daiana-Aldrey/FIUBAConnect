@@ -3,6 +3,7 @@ package ar.edu.uba.fiuba.connect.forum.api;
 import ar.edu.uba.fiuba.connect.forum.application.ForumAccessService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService.FeedResponse;
+import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService.FeedSort;
 import ar.edu.uba.fiuba.connect.forum.application.ForumPostService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumPostService.ListCriteria;
 import ar.edu.uba.fiuba.connect.forum.application.ForumPostService.NewPost;
@@ -134,9 +135,10 @@ public class ForumController {
     @Operation(summary = "Feed personalizado \"Para vos\" basado en el grafo de conocimiento")
     public FeedResponse getFeed(@RequestParam(defaultValue = "0") int page,
                                 @RequestParam(defaultValue = "10") int size,
+                                @RequestParam(defaultValue = "RELEVANT") FeedSort sort,
                                 @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
-        return feed.feed(appUser.getId(), page, size);
+        return feed.feed(appUser.getId(), page, size, sort);
     }
 
     // ------------------------------------------------------------------ publicaciones

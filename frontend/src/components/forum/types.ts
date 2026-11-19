@@ -38,7 +38,7 @@ export interface PostsPage {
 export interface FeedItem {
   post: PostSummary;
   score: number;
-  recommendation_reason: string;
+  recommendation_reason?: string | null;
   reason_kind: 'SUBJECT' | 'TAG' | 'SOCIAL' | 'QUALITY' | 'FRESH';
 }
 

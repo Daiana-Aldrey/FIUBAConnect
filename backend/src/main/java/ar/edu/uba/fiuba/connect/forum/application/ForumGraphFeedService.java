@@ -33,13 +33,35 @@ public class ForumGraphFeedService {
     static final int MAX_SIZE = 30;
     static final int MAX_AGE_DAYS = 180;
 
+    public enum FeedSort {
+        RELEVANT,
+        RECENT
+    }
+
     public record FeedItemDto(PostSummaryDto post, double score, String recommendation_reason, String reason_kind) {}
 
     public record FeedResponse(List<FeedItemDto> items, int page, int size, boolean has_more) {}
 
-    private static final String SQL = """
+    private static final String BASE_SQL = """
             WITH my_plan AS (
                 SELECT career_code, plan_code FROM academic_profiles WHERE user_id = :u
+            ), cbc_complete AS (
+                SELECT EXISTS (
+                    SELECT 1 FROM my_plan mp
+                    JOIN academic_subjects cbc ON cbc.career_code = mp.career_code AND cbc.plan_code = mp.plan_code AND cbc.is_cbc
+                ) AND NOT EXISTS (
+                    SELECT 1 FROM my_plan mp
+                    JOIN academic_subjects cbc ON cbc.career_code = mp.career_code AND cbc.plan_code = mp.plan_code AND cbc.is_cbc
+                    WHERE NOT EXISTS (
+                        SELECT 1 FROM academic_approved_subjects a
+                        WHERE a.user_id = :u AND a.career_code = mp.career_code AND a.plan_code = mp.plan_code AND a.subject_code = cbc.code
+                    )
+                ) AS ok
+            ), earned AS (
+                SELECT COALESCE(SUM(s.credits), 0) AS total
+                FROM my_plan mp
+                JOIN academic_approved_subjects a ON a.user_id = :u AND a.career_code = mp.career_code AND a.plan_code = mp.plan_code
+                JOIN academic_subjects s ON s.career_code = mp.career_code AND s.plan_code = mp.plan_code AND s.code = a.subject_code
             ), academic AS (
                 SELECT subject_code, 3.0 AS w, 'IN_PROGRESS' AS why
                 FROM academic_subject_courses WHERE user_id = :u AND state = 'IN_PROGRESS'
@@ -53,13 +75,17 @@ public class ForumGraphFeedService {
                 FROM academic_subject_courses WHERE user_id = :u AND state = 'COMPLETED'
                 UNION ALL
                 SELECT s.code, 1.5, 'ENABLED'
-                FROM academic_subjects s JOIN my_plan mp ON mp.career_code = s.career_code AND mp.plan_code = s.plan_code
-                WHERE NOT EXISTS (SELECT 1 FROM academic_approved_subjects a
+                FROM academic_subjects s
+                JOIN my_plan mp ON mp.career_code = s.career_code AND mp.plan_code = s.plan_code
+                CROSS JOIN cbc_complete cc
+                CROSS JOIN earned e
+                WHERE NOT s.is_cbc
+                  AND e.total >= s.min_approved_credits
+                  AND (NOT s.requires_cbc OR cc.ok)
+                  AND NOT EXISTS (SELECT 1 FROM academic_approved_subjects a
                                   WHERE a.user_id = :u AND a.career_code = s.career_code AND a.plan_code = s.plan_code AND a.subject_code = s.code)
                   AND NOT EXISTS (SELECT 1 FROM academic_subject_courses c
                                   WHERE c.user_id = :u AND c.career_code = s.career_code AND c.plan_code = s.plan_code AND c.subject_code = s.code)
-                  AND EXISTS (SELECT 1 FROM academic_prerequisites ap
-                              WHERE ap.career_code = s.career_code AND ap.plan_code = s.plan_code AND ap.subject_code = s.code)
                   AND NOT EXISTS (
                       SELECT 1 FROM academic_prerequisites ap
                       WHERE ap.career_code = s.career_code AND ap.plan_code = s.plan_code AND ap.subject_code = s.code
@@ -67,12 +93,15 @@ public class ForumGraphFeedService {
                                         WHERE a.user_id = :u AND a.career_code = ap.career_code
                                           AND a.plan_code = ap.plan_code AND a.subject_code = ap.required_code))
             ), all_subjects AS (
-                SELECT fsc.forum_subject_code AS code, ac.w, ac.why
+                SELECT fsc.forum_subject_code AS code, ac.w, ac.why,
+                       (ac.why IN ('IN_PROGRESS', 'RETAKEN', 'ENABLED')) AS is_primary
                 FROM academic ac JOIN forum_subject_codes fsc ON fsc.code = ac.subject_code
                 UNION ALL
-                SELECT subject_code, 2.0, 'FOLLOWED' FROM followed_subjects WHERE user_id = :u
+                SELECT subject_code, 2.0, 'FOLLOWED', true FROM followed_subjects WHERE user_id = :u
             ), my_subjects AS (
-                SELECT code, MAX(w) AS w, (array_agg(why ORDER BY w DESC))[1] AS why FROM all_subjects GROUP BY code
+                SELECT code, MAX(w) AS w, (array_agg(why ORDER BY w DESC))[1] AS why,
+                       BOOL_OR(is_primary) AS is_primary
+                FROM all_subjects GROUP BY code
             ), group_members AS (
                 SELECT id AS group_id, owner_id AS user_id FROM work_groups
                 UNION
@@ -89,6 +118,13 @@ public class ForumGraphFeedService {
             ), scored AS (
                 SELECT %s,
                        COALESCE(ms.w, 0) AS subject_w, ms.why AS subject_why,
+                       COALESCE(ms.is_primary, false) AS is_primary,
+                       CASE
+                           WHEN ms.why IN ('IN_PROGRESS', 'RETAKEN') THEN 1
+                           WHEN ms.why = 'ENABLED' THEN 2
+                           WHEN ms.why = 'FOLLOWED' THEN 3
+                           ELSE 4
+                       END AS priority_tier,
                        COALESCE(ta.aff, 0) AS tag_aff, ta.top_tag,
                        COALESCE(so.w, 0) AS social_w, so.why AS social_why,
                        EXISTS (SELECT 1 FROM user_post_interactions upi
@@ -113,7 +149,9 @@ public class ForumGraphFeedService {
                   AND (ms.code IS NOT NULL OR ta.aff IS NOT NULL OR so.other IS NOT NULL
                        OR r.likes_count > 0 OR p.created_at > now() - interval '14 days')
             ), quality AS (
-                SELECT s.*, ln(1 + s.likes_count) - 0.7 * ln(1 + s.dislikes_count) + 0.3 * ln(1 + s.comments_count) AS q_raw
+                SELECT s.*,
+                       ln(1 + s.likes_count) - 0.7 * ln(1 + s.dislikes_count) + 0.3 * ln(1 + s.comments_count) AS q_raw,
+                       BOOL_OR(s.is_primary) OVER () AS has_primary
                 FROM scored s
             )
             SELECT s.*,
@@ -130,9 +168,17 @@ public class ForumGraphFeedService {
                      - CASE WHEN s.seen THEN 1.5 ELSE 0 END
                      - CASE WHEN s.outdated THEN 2 ELSE 0 END AS score
             FROM quality s
-            ORDER BY score DESC, s.created_at DESC, s.id DESC
+            %s
             LIMIT :limit OFFSET :offset
-            """.formatted(SUMMARY_COLUMNS, ForumPostQueries.FROM_POSTS.replace("cr.user_id = ?", "cr.user_id = :u"));
+            """;
+
+    private static final String RELEVANT_FILTER_AND_ORDER = """
+            WHERE (NOT s.has_primary OR s.is_primary)
+            ORDER BY s.priority_tier ASC, CASE WHEN s.has_primary THEN 0 ELSE s.likes_count END DESC, score DESC, s.created_at DESC, s.id DESC
+            """;
+    private static final String RECENT_FILTER_AND_ORDER = """
+            ORDER BY CASE WHEN s.priority_tier IN (1, 2) THEN s.priority_tier ELSE 3 END ASC, s.created_at DESC, s.id DESC
+            """;
 
     private final NamedParameterJdbcTemplate db;
     private final ForumInteractionService interactions;
@@ -146,8 +192,14 @@ public class ForumGraphFeedService {
 
     @Transactional
     public FeedResponse feed(Long userId, int page, int size) {
+        return feed(userId, page, size, FeedSort.RELEVANT);
+    }
+
+    @Transactional
+    public FeedResponse feed(Long userId, int page, int size, FeedSort sort) {
         int pageSize = size <= 0 || size > MAX_SIZE ? 10 : size;
         int pageNumber = Math.max(page, 0);
+        FeedSort effectiveSort = sort == null ? FeedSort.RELEVANT : sort;
         interactions.seedFromInterests(userId);
 
         MapSqlParameterSource params = new MapSqlParameterSource()
@@ -156,7 +208,12 @@ public class ForumGraphFeedService {
                 .addValue("limit", pageSize + 1)
                 .addValue("offset", pageNumber * pageSize);
 
-        List<Scored> rows = db.query(SQL, params, (rs, n) -> new Scored(
+        String sql = BASE_SQL.formatted(
+                SUMMARY_COLUMNS,
+                ForumPostQueries.FROM_POSTS.replace("cr.user_id = ?", "cr.user_id = :u"),
+                effectiveSort == FeedSort.RECENT ? RECENT_FILTER_AND_ORDER : RELEVANT_FILTER_AND_ORDER);
+
+        List<Scored> rows = db.query(sql, params, (rs, n) -> new Scored(
                 ForumPostMapper.summary(rs, n),
                 rs.getDouble("score"),
                 new Signals(rs.getDouble("c_subject"), rs.getString("subject_why"),
@@ -171,7 +228,7 @@ public class ForumGraphFeedService {
         for (int i = 0; i < pageRows.size(); i++) {
             Scored row = pageRows.get(i);
             PostSummaryDto post = withTags.get(i);
-            Reason reason = explain(row.signals(), post);
+            Reason reason = explain(row.signals(), post, effectiveSort);
             items.add(new FeedItemDto(post, Math.round(row.score() * 100) / 100.0, reason.text(), reason.kind()));
         }
         return new FeedResponse(items, pageNumber, pageSize, hasMore);
@@ -188,23 +245,32 @@ public class ForumGraphFeedService {
     static final double MIN_PERSONAL_SIGNAL = 0.5;
 
     /**
-     * Explica la recomendación en lenguaje natural. Las señales personales (materia, tag, grafo social)
-     * tienen prioridad sobre las genéricas (calidad, frescura), aunque estas aporten más puntaje,
-     * porque son las que le dicen al estudiante por qué esto es para él.
+     * Explica la recomendación según el modo activo:
+     * - En Relevantes: "De materia en curso", "De materia habilitada" (o seguida), interés por tag/social,
+     *   y "Muy valorado por la comunidad" solo si tiene likes positivos.
+     * - En Más recientes: "De materia en curso" y "De materia habilitada" para esos bloques, y sin tag
+     *   en el resto (para no mostrar etiquetas de popularidad o frescura redundantes).
      */
     static Reason explain(Signals s, PostSummaryDto post) {
+        return explain(s, post, FeedSort.RELEVANT);
+    }
+
+    static Reason explain(Signals s, PostSummaryDto post, FeedSort sort) {
         String subject = post.subject() != null ? post.subject().name() : "esta materia";
-        double personal = Math.max(s.subject(), Math.max(s.tag(), s.social()));
+        if ("IN_PROGRESS".equals(s.subjectWhy()) || "RETAKEN".equals(s.subjectWhy())) {
+            return new Reason("SUBJECT", "De materia en curso");
+        }
+        if ("ENABLED".equals(s.subjectWhy())) {
+            return new Reason("SUBJECT", "De materia habilitada");
+        }
+        if (sort == FeedSort.RECENT) {
+            return new Reason("FRESH", null);
+        }
+        if ("FOLLOWED".equals(s.subjectWhy())) {
+            return new Reason("SUBJECT", "Porque seguís " + subject);
+        }
+        double personal = Math.max(s.tag(), s.social());
         if (personal >= MIN_PERSONAL_SIGNAL) {
-            if (personal == s.subject() && s.subjectWhy() != null) {
-                return switch (s.subjectWhy()) {
-                    case "IN_PROGRESS" -> new Reason("SUBJECT", "Porque estás cursando " + subject);
-                    case "RETAKEN" -> new Reason("SUBJECT", "Porque estás recursando " + subject);
-                    case "FOLLOWED" -> new Reason("SUBJECT", "Porque seguís " + subject);
-                    case "ENABLED" -> new Reason("SUBJECT", "Ya podés cursar " + subject);
-                    default -> new Reason("SUBJECT", "Porque cursaste " + subject);
-                };
-            }
             if (personal == s.tag() && s.topTag() != null) {
                 return new Reason("TAG", "Por tu interés en #" + s.topTag());
             }
@@ -214,9 +280,9 @@ public class ForumGraphFeedService {
                         : new Reason("SOCIAL", "Publicado por un compañero de grupo");
             }
         }
-        if (s.quality() > s.freshness() && s.quality() > 0) {
+        if (post.likes_count() > 0) {
             return new Reason("QUALITY", "Muy valorado por la comunidad");
         }
-        return new Reason("FRESH", "Publicación reciente");
+        return new Reason("FRESH", null);
     }
 }

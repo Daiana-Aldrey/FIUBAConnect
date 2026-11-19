@@ -154,8 +154,82 @@ class ForumGraphFeedIntegrationTest {
         assertThat(items.get(1).at("/post/id").asLong()).isEqualTo(seen);
     }
 
+    @Test void feedRecentSortIgnoresRelevanceScoreAndOrdersChronologically() throws Exception {
+        long highScoreOlder = create("author", "FEED", "Seguida pero anterior");
+        db.update("INSERT INTO followed_subjects (user_id, subject_code) VALUES (?, 'FEED')", viewer);
+        db.update("UPDATE posts SET created_at = now() - interval '2 days' WHERE id = ?", highScoreOlder);
+
+        long newerUnfollowed = create("author", "FEED-OTRA", "Nueva de otra materia");
+
+        java.util.List<JsonNode> relevant = ownItems(feed("feed-viewer", "RELEVANT"));
+        assertThat(relevant).hasSize(1);
+        assertThat(relevant.get(0).at("/post/id").asLong()).isEqualTo(highScoreOlder);
+
+        java.util.List<JsonNode> recent = ownItems(feed("feed-viewer", "RECENT"));
+        assertThat(recent.get(0).at("/post/id").asLong()).isEqualTo(newerUnfollowed);
+        assertThat(recent.get(0).has("recommendation_reason")).isFalse();
+        assertThat(recent.get(1).at("/post/id").asLong()).isEqualTo(highScoreOlder);
+    }
+
+    @Test void feedRelevantFallsBackToMostLikedWhenNoPrimarySubjectsHaveContent() throws Exception {
+        long newerWithCommentNoLikes = create("author", "FEED-OTRA", "Con comentario pero sin likes");
+        mvc.perform(post("/forums/posts/" + newerWithCommentNoLikes + "/comments")
+                .with(login("feed-viewer")).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"body\":\"Comentario\"}"))
+            .andExpect(status().isCreated());
+
+        long olderMostLiked = create("author", "FEED-OTRA", "Con más likes");
+        db.update("UPDATE posts SET created_at = now() - interval '5 days' WHERE id = ?", olderMostLiked);
+        mvc.perform(post("/forums/ratings").with(login("feed-viewer")).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"contentType\":\"POST_QUESTION\",\"contentId\":" + olderMostLiked + ",\"voteType\":\"LIKE\"}"))
+            .andExpect(status().isOk());
+
+        java.util.List<JsonNode> relevant = ownItems(feed("feed-viewer", "RELEVANT"));
+        assertThat(relevant.get(0).at("/post/id").asLong()).isEqualTo(olderMostLiked);
+        assertThat(relevant.get(0).at("/recommendation_reason").asText()).isEqualTo("Muy valorado por la comunidad");
+        assertThat(relevant.get(1).at("/post/id").asLong()).isEqualTo(newerWithCommentNoLikes);
+        assertThat(relevant.get(1).has("recommendation_reason")).isFalse();
+
+        // En Recientes nunca debe mostrarse "Muy valorado por la comunidad", aunque tenga comentarios o likes
+        java.util.List<JsonNode> recent = ownItems(feed("feed-viewer", "RECENT"));
+        assertThat(recent.get(0).at("/post/id").asLong()).isEqualTo(newerWithCommentNoLikes);
+        assertThat(recent.get(0).has("recommendation_reason")).isFalse();
+        assertThat(recent.get(1).at("/post/id").asLong()).isEqualTo(olderMostLiked);
+        assertThat(recent.get(1).has("recommendation_reason")).isFalse();
+    }
+
+    @Test void feedPrioritizesInProgressThenEnabledWithExactTagsInBothModes() throws Exception {
+        String career = "TFC";
+        String plan = "2026";
+        db.update("INSERT INTO departments (code, name) VALUES ('TF', 'Depto Test') ON CONFLICT DO NOTHING");
+        db.update("INSERT INTO careers (code, name, department_code) VALUES (?, 'Ingeniería Test', 'TF') ON CONFLICT DO NOTHING", career);
+        db.update("INSERT INTO academic_plans (career_code, code, name) VALUES (?, ?, 'Plan Test') ON CONFLICT DO NOTHING", career, plan);
+        db.update("INSERT INTO academic_subjects (career_code, plan_code, code, name, credits, is_cbc, requires_cbc, min_approved_credits) "
+                + "VALUES (?, ?, 'FEED', 'Algoritmos', 6, false, false, 0), (?, ?, 'FEED-OTRA', 'Química', 6, false, false, 0)", career, plan, career, plan);
+        db.update("INSERT INTO forum_subject_codes (code, forum_subject_code) VALUES ('FEED', 'FEED'), ('FEED-OTRA', 'FEED-OTRA') ON CONFLICT DO NOTHING");
+        db.update("INSERT INTO academic_profiles (user_id, career_code, plan_code) VALUES (?, ?, ?)", viewer, career, plan);
+        db.update("INSERT INTO academic_subject_courses (user_id, career_code, plan_code, subject_code, state) VALUES (?, ?, ?, 'FEED', 'IN_PROGRESS')", viewer, career, plan);
+
+        long enabledNewer = create("author", "FEED-OTRA", "Habilitada más nueva");
+        long inProgressOlder = create("author", "FEED", "En curso anterior");
+        db.update("UPDATE posts SET created_at = now() - interval '1 day' WHERE id = ?", inProgressOlder);
+
+        for (String mode : new String[]{"RELEVANT", "RECENT"}) {
+            java.util.List<JsonNode> items = ownItems(feed("feed-viewer", mode));
+            assertThat(items).hasSize(2);
+            assertThat(items.get(0).at("/post/id").asLong()).isEqualTo(inProgressOlder);
+            assertThat(items.get(0).at("/recommendation_reason").asText()).isEqualTo("De materia en curso");
+            assertThat(items.get(1).at("/post/id").asLong()).isEqualTo(enabledNewer);
+            assertThat(items.get(1).at("/recommendation_reason").asText()).isEqualTo("De materia habilitada");
+        }
+    }
+
     private JsonNode feed(String googleId) throws Exception {
-        String body = mvc.perform(get("/forums/feed").param("size", "30").with(login(googleId)))
+        return feed(googleId, "RELEVANT");
+    }
+
+    private JsonNode feed(String googleId, String sort) throws Exception {
+        String body = mvc.perform(get("/forums/feed").param("size", "30").param("sort", sort).with(login(googleId)))
             .andExpect(status().isOk())
             .andReturn().getResponse().getContentAsString();
         return json.readTree(body);

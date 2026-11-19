@@ -8,7 +8,7 @@ interface PostCardProps {
   /** Muestra la materia (útil en el feed, que mezcla materias). */
   showSubject?: boolean;
   /** Explicación de por qué se recomienda (feed "Para vos"). */
-  reason?: string;
+  reason?: string | null;
   activeTag?: string;
   onTagClick?: (slug: string) => void;
   onRated?: (postId: number, likes: number, dislikes: number, voteByMe: Vote) => void;

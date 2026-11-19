@@ -210,7 +210,9 @@ export async function uploadAvatar(file: File): Promise<{ message: string; avata
  * autenticadas desde /api/storage. Los avatares de DiceBear ya son URLs absolutas.
  */
 export function resolveAvatarUrl(avatarUrl: string | null | undefined): string | null {
-  if (!avatarUrl || avatarUrl.includes('seed=placeholder')) return null;
-  if (avatarUrl.startsWith('avatars/')) return `/api/storage/${avatarUrl}`;
-  return avatarUrl;
+  const trimmed = avatarUrl?.trim();
+  if (!trimmed || trimmed.includes('seed=placeholder')) return null;
+  if (trimmed.startsWith('avatars/')) return `/api/storage/${trimmed}`;
+  if (trimmed.startsWith('/avatars/')) return `/api/storage${trimmed}`;
+  return trimmed;
 }

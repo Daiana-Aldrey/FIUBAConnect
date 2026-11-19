@@ -1,4 +1,5 @@
 import PageHeading from '../components/PageHeading';
+import UserAvatar from '../components/UserAvatar';
 import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -224,15 +225,6 @@ export default function ChatPage() {
     return `Mensajes ordenados cronológicamente - ${day} de ${month} de ${year}`;
   }
 
-  function getInitials(name: string) {
-    if (!name) return 'U';
-    const parts = name.trim().split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-    return parts[0][0].toUpperCase();
-  }
-
   return (
     <section className="messages-page" aria-labelledby="messages-title">
       <PageHeading id="messages-title" eyebrow="Tu comunidad" title="Mis mensajes"
@@ -287,13 +279,11 @@ export default function ChatPage() {
                 >
                   <div className="chat-conversation-item__top">
                     <div className="chat-conversation-item__user">
-                      <div className="chat-avatar" aria-hidden="true">
-                        {conv.otherUser.avatarUrl ? (
-                          <img src={conv.otherUser.avatarUrl} alt="" />
-                        ) : (
-                          getInitials(conv.otherUser.name)
-                        )}
-                      </div>
+                      <UserAvatar
+                        className="chat-avatar"
+                        name={conv.otherUser.name}
+                        avatarUrl={conv.otherUser.avatarUrl}
+                      />
                       <span className="chat-conversation-item__name">{conv.otherUser.name}</span>
                     </div>
                     {conv.lastMessage && (
@@ -331,13 +321,11 @@ export default function ChatPage() {
                 style={{ textDecoration: 'none', color: 'inherit' }}
                 title="Ver perfil"
               >
-                <div className="chat-avatar" aria-hidden="true">
-                  {currentConversation.otherUser.avatarUrl ? (
-                    <img src={currentConversation.otherUser.avatarUrl} alt="" />
-                  ) : (
-                    getInitials(currentConversation.otherUser.name)
-                  )}
-                </div>
+                <UserAvatar
+                  className="chat-avatar"
+                  name={currentConversation.otherUser.name}
+                  avatarUrl={currentConversation.otherUser.avatarUrl}
+                />
                 <div>
                   <h1 className="chat-window__name">{currentConversation.otherUser.name}</h1>
                   <div className="chat-window__subtitle">

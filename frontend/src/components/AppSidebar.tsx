@@ -9,15 +9,14 @@ import {
 } from '../api/profile';
 
 // Las notificaciones se abren desde la campana del topbar (no se duplican acá).
-const sections: { label: string; icon: HomeIconName; to: string; end?: boolean }[] = [
+const sections: { label: string; icon: HomeIconName; to: string }[] = [
   { label: 'Planificador', icon: 'grid', to: '/planificador' },
   { label: 'Foros', icon: 'book', to: '/foros' },
   { label: 'Mensajes', icon: 'message', to: '/conexiones/chat' },
   { label: 'Mi actividad', icon: 'clock', to: '/actividad' },
   { label: 'Mi biblioteca', icon: 'bookmark', to: '/biblioteca' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
-  { label: 'Reviews de cátedras', icon: 'edit', to: '/vida-universitaria/reviews' },
-  { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria', end: true },
+  { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria' },
 ];
 
 function readLocalAvatar(): string | null {
@@ -133,11 +132,10 @@ export default function AppSidebar() {
         <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/agenda">
           <HomeIcon name="calendar" />Agenda
         </NavLink>
-        {sections.map(({ label, icon, to, end }) => (
+        {sections.map(({ label, icon, to }) => (
           <NavLink
             key={label}
             to={to}
-            end={end}
             className={({ isActive }) => {
               let active = isActive;
               if (label === 'Conexiones') {

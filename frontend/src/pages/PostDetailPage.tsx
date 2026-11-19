@@ -1,4 +1,5 @@
 import PageHeading from '../components/PageHeading';
+import UserAvatar from '../components/UserAvatar';
 import { http } from '../api/http';
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
@@ -77,15 +78,6 @@ function formatDateTime(iso: string) {
     month: 'short',
     year: 'numeric',
   }).format(d);
-}
-
-function getInitials(name: string) {
-  return name
-    .split(' ')
-    .filter(Boolean)
-    .slice(0, 2)
-    .map(part => part[0]?.toUpperCase())
-    .join('');
 }
 
 export default function PostDetailPage() {
@@ -355,13 +347,13 @@ export default function PostDetailPage() {
               {tagList}
 
               <div className="foros-author" style={{ marginTop: 4 }}>
-                <div className="foros-avatar">
-                  {post.author.avatar_url ? (
-                    <img src={post.author.avatar_url} alt={post.author.name} />
-                  ) : (
-                    getInitials(post.author.name)
-                  )}
-                </div>
+                <UserAvatar
+                  className="foros-avatar"
+                  name={post.author.name}
+                  avatarUrl={post.author.avatar_url}
+                  alt={post.author.name}
+                  ariaHidden={false}
+                />
                 <div className="foros-author__info">
                   <span className="foros-author__name">{post.author.name}</span>
                   <span className="foros-author__date">Publicado el {formatDateTime(post.created_at)}</span>
@@ -458,13 +450,14 @@ export default function PostDetailPage() {
                   <div key={comment.id} {...commentCardProps(comment)}>
                     <div className="foros-comment-card__header">
                       <div className="foros-author">
-                        <div className="foros-avatar" style={{ width: 34, height: 34, fontSize: '0.825rem' }}>
-                          {comment.author.avatar_url ? (
-                            <img src={comment.author.avatar_url} alt={comment.author.name} />
-                          ) : (
-                            getInitials(comment.author.name)
-                          )}
-                        </div>
+                        <UserAvatar
+                          className="foros-avatar"
+                          style={{ width: 34, height: 34, fontSize: '0.825rem' }}
+                          name={comment.author.name}
+                          avatarUrl={comment.author.avatar_url}
+                          alt={comment.author.name}
+                          ariaHidden={false}
+                        />
                         <div className="foros-author__info">
                           <span className="foros-author__name">{comment.author.name}</span>
                           <span className="foros-author__date">{formatDateTime(comment.created_at)}</span>
@@ -688,13 +681,14 @@ export default function PostDetailPage() {
                 <div key={comment.id} {...commentCardProps(comment)}>
                   <div className="foros-comment-card__header">
                     <div className="foros-author">
-                      <div className="foros-avatar" style={{ width: 32, height: 32, fontSize: '0.8rem' }}>
-                        {comment.author.avatar_url ? (
-                          <img src={comment.author.avatar_url} alt={comment.author.name} />
-                        ) : (
-                          getInitials(comment.author.name)
-                        )}
-                      </div>
+                      <UserAvatar
+                        className="foros-avatar"
+                        style={{ width: 32, height: 32, fontSize: '0.8rem' }}
+                        name={comment.author.name}
+                        avatarUrl={comment.author.avatar_url}
+                        alt={comment.author.name}
+                        ariaHidden={false}
+                      />
                       <Link to={`/perfil/${comment.author.id}`} className="foros-author__name">{comment.author.name}</Link>
                     </div>
                     <div className="foros-comment-card__meta">

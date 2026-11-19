@@ -1,5 +1,5 @@
 .review-own-actions { display: flex; justify-content: flex-end; align-items: center; gap: 12px; margin-top: 16px; }
-.review-own-actions > span { color: var(--color-muted); font-size: 11px; }
+.review-own-actions > span { color: var(--color-muted); font-size: 12.5px; }
 .review-edit-context { display: flex; flex-direction: column; gap: 4px; }
-.review-edit-context > span { color: var(--color-muted); font-size: 12px; }
+.review-edit-context > span { color: var(--color-muted); font-size: 13px; }
 .review-edit-count { margin-left: auto; }

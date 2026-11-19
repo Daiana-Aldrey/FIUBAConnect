@@ -1,10 +1,11 @@
 :root {
   --color-aside: #10302c;          /* Panel izquierdo */
-  --color-aside-text: #c9d3cf;
-  --color-aside-muted: #6f8a83;
+  --color-aside-text: #d7e0dc;
+  --color-aside-muted: #b0c4be;
   --color-bg: #ffffff;             /* Fondo del contenido */
   --color-text: #141c1b;
-  --color-muted: #5b605f;
+  --color-muted: #1e2725;
+  --color-text-muted: #1e2725;
   --color-border: #b3b4b2;
   --color-primary: #10302c;        /* Botón principal */
   --color-primary-text: #e4ebe8;

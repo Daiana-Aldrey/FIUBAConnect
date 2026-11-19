@@ -36,8 +36,8 @@
 
 .personal-form > p:not(.toast-notification) {
   margin: 10px 0 30px;
-  color: #475569;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: 14px;
 }
 
 .personal-fields {
@@ -70,7 +70,7 @@
 
 .personal-fields input::placeholder,
 .personal-fields textarea::placeholder {
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .personal-fields input:disabled,
@@ -102,8 +102,8 @@
 
 .personal-char-counter {
   justify-self: end;
-  color: #475569;
-  font-size: 12px;
+  color: var(--color-muted);
+  font-size: 12.5px;
   font-weight: 400;
 }
 
@@ -152,7 +152,7 @@
 /* Onboarding (Alto Contraste) */
 .personal-onboarding {
   --color-text: #0f172a;
-  --color-muted: #475569;
+  --color-muted: #1e2725;
   --color-accent: #1c3129;
   --color-primary: #1c3129;
   --home-surface: #ffffff;
@@ -194,7 +194,7 @@
 
 .personal-networks > p {
   margin-bottom: 20px;
-  color: #475569;
+  color: var(--color-muted);
 }
 
 .personal-network-row {
@@ -248,7 +248,7 @@
 }
 
 .personal-form .personal-network-row input::placeholder {
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .personal-form .personal-network-remove {
@@ -278,7 +278,7 @@
 
 .personal-summary-top p:last-child,
 .personal-read-section p {
-  color: #475569;
+  color: var(--color-muted);
 }
 
 .personal-edit-button {
@@ -302,8 +302,8 @@
 
 .personal-read-grid dt {
   margin-bottom: 8px;
-  color: #475569;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: 13.5px;
 }
 
 .personal-read-grid dd {
@@ -401,7 +401,7 @@
 
 .profile-avatar-empty {
   margin: 0;
-  color: #475569;
+  color: var(--color-muted);
 }
 
 .profile-avatar-actions {

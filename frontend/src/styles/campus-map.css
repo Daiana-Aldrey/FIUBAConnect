@@ -102,7 +102,7 @@
   color: inherit;
 }
 .campus-map-selection span {
-  color: var(--color-muted, #64748b);
+  color: var(--color-muted, #1e2725);
   white-space: nowrap;
 }
 .campus-map-selection {
@@ -131,13 +131,13 @@
 }
 .campus-map-search-suggestions button:hover,
 .campus-map-search-suggestions button:focus-visible { background: #eff6ff; }
-.campus-map-search-suggestions small { color: #64748b; white-space: nowrap; }
+.campus-map-search-suggestions small { color: var(--color-muted, #1e2725); white-space: nowrap; }
 .campus-map-search-suggestions button > span { min-width: 0; }
 @media (max-width: 600px) {
   .campus-map-search-suggestions button { align-items: flex-start; flex-direction: column; gap: 4px; }
   .campus-map-search-suggestions small { white-space: normal; }
 }
-.campus-map-search-empty { padding: 10px; color: #64748b; }
+.campus-map-search-empty { padding: 10px; color: var(--color-muted, #1e2725); }
 .campus-map-label[role="button"] { cursor: pointer; }
 .campus-map-label[data-selected="true"] { font-weight: 750; paint-order: stroke; stroke: #fff; stroke-width: 2px; }
 .campus-map-label[role="button"]:focus-visible { outline: 2px solid #2563eb; outline-offset: 2px; }

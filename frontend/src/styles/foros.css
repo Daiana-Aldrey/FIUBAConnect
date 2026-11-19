@@ -1229,8 +1229,8 @@
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: var(--color-text-muted, #6b7280);
-  font-size: 0.8rem;
+  color: var(--color-text-muted, #1e2725);
+  font-size: 0.875rem;
   cursor: pointer;
   transition: color 0.15s ease, background 0.15s ease;
 }
@@ -1247,14 +1247,14 @@
 }
 
 .rating-total {
-  font-size: 0.8rem;
+  font-size: 0.875rem;
   font-weight: 600;
-  color: var(--color-text-muted, #6b7280);
+  color: var(--color-text-muted, #1e2725);
   padding: 0 4px;
 }
 
 .rating-error {
-  font-size: 0.75rem;
+  font-size: 0.825rem;
   color: var(--color-error, #dc2626);
   margin-right: 4px;
 }
@@ -1622,7 +1622,7 @@
 
 .foros-comment-editor small {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .foros-comment-editor__actions {

@@ -136,8 +136,8 @@
 .academic-category-bar--in-progress { background: #8a86d6; }
 
 .academic-category-summary {
-  color: #65746d;
-  font-size: .85rem;
+  color: var(--color-muted);
+  font-size: .9rem;
   font-weight: 400;
   white-space: nowrap;
 }
@@ -197,12 +197,12 @@
 
 .academic-subject-name span,
 .academic-subject-credits {
-  color: #65746d;
+  color: var(--color-muted);
   font-weight: 400;
 }
 
 .academic-subject-credits {
-  font-size: .85rem;
+  font-size: .9rem;
   text-align: right;
 }
 

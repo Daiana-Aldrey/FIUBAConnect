@@ -7,8 +7,8 @@
 .connections-icon { display: grid; place-items: center; flex-shrink: 0; width: 46px; height: 46px; border-radius: 12px; color: var(--color-accent); background: var(--app-soft-green); }
 .connections-card h2 { margin: 0 0 10px; font: 700 19px/1.4 var(--font-heading); }
 .connections-card p { margin: 0; color: var(--color-muted); font-size: 14px; line-height: 1.8; }
-.connections-card-action { display: flex; align-items: center; gap: 8px; color: var(--color-accent); margin-top: 20px; font-size: 12px; font-weight: 600; }
-.connections-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 22px; color: var(--color-accent); font-size: 12px; text-decoration: none; }
+.connections-card-action { display: flex; align-items: center; gap: 8px; color: var(--color-accent); margin-top: 20px; font-size: 13px; font-weight: 600; }
+.connections-back { display: inline-flex; align-items: center; gap: 6px; margin-bottom: 22px; color: var(--color-accent); font-size: 13px; text-decoration: none; }
 .connections-back:hover { text-decoration: underline; }
 
 .connections-divider {
@@ -187,7 +187,7 @@
 }
 
 .connections-user strong { font-size: 15px; color: var(--color-text); }
-.connections-meta { font-size: 12px; color: var(--color-muted); }
+.connections-meta { font-size: 13.5px; color: var(--color-muted); }
 
 .connections-status {
   display: inline-flex;
@@ -210,7 +210,7 @@
 .connections-card-meta {
   display: flex;
   gap: 16px;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-muted);
 }
 
@@ -339,14 +339,14 @@
 }
 
 .suggested-info strong { font-size: 15px; color: var(--color-text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.suggested-reason { font-size: 12px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.suggested-reason { font-size: 13px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .suggested-badges {
   display: flex;
   flex-direction: column;
   gap: 3px;
   margin-top: 2px;
 }
-.suggested-common { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; color: var(--color-accent); font-weight: 500; }
+.suggested-common { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; color: var(--color-accent); font-weight: 500; }
 .suggested-common--interests { color: var(--color-success, #16a34a); }
 .suggested-common--preference { color: var(--color-info, #0ea5e9); }
 .suggested-tags {
@@ -414,7 +414,7 @@
   box-shadow: 0 0 0 3px var(--app-soft-green);
 }
 .user-search__hint { margin: 0; color: var(--color-muted); font-size: 14px; }
-.user-search__summary { margin: 0 0 10px; color: var(--color-muted); font-size: 12px; }
+.user-search__summary { margin: 0 0 10px; color: var(--color-muted); font-size: 13px; }
 .user-search__notice {
   display: flex;
   flex-direction: column;
@@ -477,8 +477,8 @@
 .user-search__info { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
 .user-search__name-line { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; min-width: 0; }
 .user-search__info strong { font-size: 15px; color: var(--color-text); overflow-wrap: anywhere; }
-.user-search__reason { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; color: var(--color-success, #16a34a); }
-.user-search__details { font-size: 12px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.user-search__reason { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 500; color: var(--color-success, #16a34a); }
+.user-search__details { font-size: 13px; color: var(--color-muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .user-search__row .connection-actions { flex: 0 0 auto; margin-top: 0; align-items: flex-end; }
 .user-search__row .connection-actions .btn { padding-block: 7px; }
 .user-search__row .connection-actions__error { max-width: 260px; text-align: right; }
@@ -516,7 +516,7 @@
 /* ===== Acciones de conexión (buscador y perfil público) ===== */
 .connection-actions { display: flex; flex-direction: column; gap: 6px; margin-top: auto; }
 .connection-actions__buttons { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.connection-actions__status { color: var(--color-muted); font-size: 12px; }
+.connection-actions__status { color: var(--color-muted); font-size: 13px; }
 .connection-actions__status--connected { color: var(--color-success, #16a34a); font-weight: 600; }
 .connection-actions__error { color: var(--color-error, #dc2626); font-size: 12px; }
 .public-profile-actions .connection-actions { margin-top: 0; }

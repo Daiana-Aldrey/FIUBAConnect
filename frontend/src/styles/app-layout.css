@@ -72,25 +72,25 @@
   object-fit: cover;
   display: block;
 }
-.app-sidebar__account strong { 
-  display: block; 
-  font-size: 12px; 
+.app-sidebar__account strong {
+  display: block;
+  font-size: 13px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
-.app-sidebar__account div > span { 
-  display: block; 
-  margin-top: 4px; 
-  font-size: 12px; 
+.app-sidebar__account div > span {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
 }
 
 .app-workspace { min-width: 0; }
 .app-topbar { min-height: 66px; padding: 14px 32px; display: flex; align-items: center; justify-content: space-between; gap: 16px; border-bottom: 1px solid var(--app-border); background: var(--app-surface); }
-.app-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--color-muted); font-size: 12px; }
+.app-breadcrumb { display: flex; align-items: center; gap: 12px; color: var(--color-muted); font-size: 13px; }
 .app-breadcrumb strong { color: var(--color-text); font-weight: 600; }
 .app-topbar__actions { display: flex; align-items: center; gap: 16px; }
-.app-year { border: 1px solid var(--app-border); border-radius: 20px; padding: 8px 14px; font-size: 12px; font-weight: 600; }
+.app-year { border: 1px solid var(--app-border); border-radius: 20px; padding: 8px 14px; font-size: 13px; font-weight: 600; }
 
 .app-content { width: min(100%, 1280px); margin: 0 auto; padding: 36px 32px 80px; }
 .app-assistant {

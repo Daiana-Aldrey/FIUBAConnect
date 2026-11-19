@@ -7,7 +7,7 @@
   --brand-2: #2d6a4f;
   --ink: #111827;
   --paper: #f8faf9;
-  --muted: #6b7280;
+  --muted: #1e2725;
   --line: #e5e7eb;
 
   --violet: #8b5cf6;
@@ -283,15 +283,15 @@
 }
 
 .chair-code {
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
   color: var(--muted);
 }
 
 .chair-prof {
-  font-size: 13px;
+  font-size: 13.5px;
   font-weight: 500;
-  color: #4b5563;
+  color: var(--muted);
   margin: 0 0 12px 0;
   border-bottom: 1px dashed var(--line);
   padding-bottom: 8px;
@@ -303,7 +303,7 @@
   border-radius: 6px;
   background: #eef7f2;
   color: var(--brand);
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   margin-bottom: 12px;
 }
@@ -326,7 +326,7 @@
   border: none;
   background: transparent;
   cursor: pointer;
-  font-size: 11px;
+  font-size: 12.5px;
   font-weight: 600;
   color: var(--muted);
   white-space: nowrap;
@@ -902,7 +902,7 @@
   background: #ffffff;
   border: 1px solid var(--line);
   border-radius: 6px;
-  font-size: 12px;
+  font-size: 13px;
   cursor: pointer;
   color: var(--ink);
 }
@@ -918,7 +918,7 @@
 }
 
 .drawer-radio-schedule {
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--muted);
 }
 
@@ -980,7 +980,7 @@
 }
 
 .drawer-ranges-hint {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   display: block;
   margin-bottom: 10px;
@@ -1030,7 +1030,7 @@
 }
 
 .drawer-select-field span {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   font-weight: 500;
 }
@@ -1049,7 +1049,7 @@
 }
 
 .drawer-ranges-empty {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--muted);
   margin: 0;
 }

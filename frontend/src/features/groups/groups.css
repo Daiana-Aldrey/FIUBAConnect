@@ -1,7 +1,7 @@
 .wg-page {
   width: 100%;
   min-width: 0;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.6;
 }
 
@@ -182,7 +182,7 @@
   margin: 0;
   padding-bottom: 4px;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .wg-tabs-note svg {
@@ -247,7 +247,7 @@
   gap: 10px;
   margin: 8px 0 0;
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .wg-resource-notice a,
@@ -296,7 +296,7 @@
 }
 
 .wg-list-caption {
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-muted);
 }
 
@@ -335,7 +335,7 @@
 
 .wg-card__course {
   margin: 0;
-  font-size: 12px;
+  font-size: 13px;
   color: var(--color-muted);
 }
 
@@ -354,7 +354,7 @@
   border: 1px solid color-mix(in srgb, var(--app-border) 60%, white);
   background: color-mix(in srgb, var(--app-bg) 75%, white);
   color: var(--color-text);
-  font-size: 12px;
+  font-size: 13px;
 }
 
 .wg-meta-pill svg {
@@ -407,7 +407,7 @@
   margin: 0 0 6px;
   max-width: 360px;
   color: var(--color-muted);
-  font-size: 13px;
+  font-size: 14px;
 }
 
 /* ---------- Badges de estado ---------- */
@@ -553,7 +553,7 @@
 
 .wg-mail-empty {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--color-muted);
 }
 
@@ -582,13 +582,13 @@
 .wg-request-course,
 .wg-request-person {
   color: var(--color-muted);
-  font-size: 12px;
+  font-size: 13px;
   margin: 5px 0 0;
 }
 
 .wg-request-proposal {
   margin: 8px 0 0;
-  font-size: 13px;
+  font-size: 13.5px;
   color: var(--color-text);
   line-height: 1.45;
   white-space: pre-line;
@@ -605,7 +605,7 @@
 .wg-request-full {
   display: block;
   margin-top: 6px;
-  font-size: 11px;
+  font-size: 12.5px;
   color: var(--color-muted);
 }
 
@@ -740,7 +740,7 @@
   display: flex;
   justify-content: flex-end;
   color: var(--color-muted);
-  font-size: 11px;
+  font-size: 12px;
 }
 
 .wg-modal__grid-2 {
@@ -755,7 +755,7 @@
   border-radius: 10px;
   background: var(--app-soft-green);
   color: var(--color-primary);
-  font-size: 12px;
+  font-size: 13px;
   font-weight: 500;
 }
 

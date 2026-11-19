@@ -40,9 +40,8 @@ interface FollowedSpace {
   link: string;
 }
 
-/** Solapas de la portada: una por categoría del plan. */
+/** Solapas de la portada: categorías de la carrera (sin CBC). */
 const GROUPS: { category: ForumCategory; title: string }[] = [
-  { category: 'CBC', title: 'CBC' },
   { category: 'OBLIGATORIA', title: 'Materias obligatorias' },
   { category: 'ELECTIVA', title: 'Materias electivas' },
 ];
@@ -242,7 +241,10 @@ export default function ForosPage() {
   );
 
   const q = normalize(query.trim());
-  const all = useMemo(() => [...(data?.mine ?? []), ...(data?.others ?? [])], [data]);
+  const all = useMemo(
+    () => [...(data?.mine ?? []), ...(data?.others ?? [])].filter(f => f.category !== 'CBC'),
+    [data],
+  );
 
   /** Materias cuyo nombre o código coincide con lo buscado. */
   const subjectMatches = (f: SubjectForum) => !q || normalize(`${f.code} ${f.name}`).includes(q);
@@ -266,6 +268,7 @@ export default function ForosPage() {
     });
 
   const mine = (data?.mine ?? [])
+    .filter(f => f.category !== 'CBC')
     .filter(f => !followedSubjectCodes.has(f.code))
     .filter(subjectMatches);
   const groups = GROUPS.map(g => ({ ...g, forums: (data?.others ?? []).filter(f => f.category === g.category) }))

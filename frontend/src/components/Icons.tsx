@@ -240,6 +240,8 @@ const homeShapes = {
   close: <path d="M6 6l12 12M18 6 6 18" />,
   'arrow-left': <path d="M20 12H4m6-6-6 6 6 6" />,
   'arrow-right': <path d="M4 12h16m-6-6 6 6-6 6" />,
+  swap: <><path d="m17 3 4 4-4 4" /><path d="M21 7H9" /><path d="m7 21-4-4 4-4" /><path d="M3 17h12" /></>,
+  'check-circle': <><circle cx="12" cy="12" r="9" /><path d="m8.5 12 2.5 2.5 4.5-5" /></>,
   'arrow-up': <path d="M12 20V4m-6 6 6-6 6 6" />,
   'arrow-down': <path d="M12 4v16m-6-6 6 6 6-6" />,
   search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></>,

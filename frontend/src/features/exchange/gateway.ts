@@ -1,4 +1,4 @@
-import { csrfHeaders } from '../../api/csrf';
+import { http } from '../../api/http';
 import type { ExchangeData, NewExchangeRequest } from './model';
 
 export interface ExchangeGateway {
@@ -8,33 +8,21 @@ export interface ExchangeGateway {
   publish(request: NewExchangeRequest): Promise<ExchangeData>;
 }
 
-async function send(url: string, method = 'GET', body?: unknown): Promise<ExchangeData> {
-  const headers: Record<string, string> = {
-    Accept: 'application/json',
-    ...csrfHeaders(),
-  };
-  if (body !== undefined) {
-    headers['Content-Type'] = 'application/json';
-  }
-
-  const response = await fetch(url, {
-    method,
-    credentials: 'include',
-    headers,
-    body: body === undefined ? undefined : JSON.stringify(body),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Error ${response.status} en el cambio de comisión`);
-  }
-  return response.json() as Promise<ExchangeData>;
-}
-
 export const exchangeGateway: ExchangeGateway = {
-  load: () => send('/api/exchange'),
-  publish: (request: NewExchangeRequest) => send('/api/exchange/requests', 'POST', request),
+  load: () =>
+    http.get<ExchangeData>('/api/exchange', {
+      fallbackError: 'No pudimos cargar tus solicitudes. Intentá de nuevo.',
+    }),
+  publish: (request: NewExchangeRequest) =>
+    http.post<ExchangeData>('/api/exchange/requests', request, {
+      fallbackError: 'No pudimos guardar el cambio. Intentá de nuevo.',
+    }),
   cancel: (id: string) =>
-    send(`/api/exchange/requests/${encodeURIComponent(id)}/cancel`, 'POST'),
+    http.post<ExchangeData>(`/api/exchange/requests/${encodeURIComponent(id)}/cancel`, undefined, {
+      fallbackError: 'No pudimos cancelar la solicitud. Intentá de nuevo.',
+    }),
   respond: (id: string, decision: 'accept' | 'reject') =>
-    send(`/api/exchange/requests/${encodeURIComponent(id)}/respond`, 'POST', { decision }),
+    http.post<ExchangeData>(`/api/exchange/requests/${encodeURIComponent(id)}/respond`, { decision }, {
+      fallbackError: 'No pudimos guardar tu respuesta. Intentá de nuevo.',
+    }),
 };

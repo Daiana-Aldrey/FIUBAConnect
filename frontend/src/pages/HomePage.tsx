@@ -241,7 +241,10 @@ export default function HomePage() {
               <ul className="home-library__list">
                 {libraryItems.map(item => (
                   <li key={item.id}>
-                    <Link to={item.source_post ? `/foros/p/${item.source_post.id}` : '/biblioteca'} className="home-library__item">
+                    <Link
+                      to={item.source_post ? `/foros/p/${item.source_post.id}` : `/biblioteca?item=${item.id}`}
+                      className="home-library__item"
+                    >
                       <span className="home-library__icon"><LibraryKindIcon kind={item.kind} size={18} /></span>
                       <span className="home-library__text">
                         <strong>{item.title}</strong>

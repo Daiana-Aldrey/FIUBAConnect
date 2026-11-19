@@ -110,23 +110,27 @@ public class LibraryController {
 
     @GetMapping("/items/{id}/file")
     @Operation(summary = "Ver o descargar el archivo de un elemento propio")
-    public ResponseEntity<Resource> file(@AuthenticationPrincipal OidcUser user, @PathVariable Long id) {
+    public ResponseEntity<Resource> file(@AuthenticationPrincipal OidcUser user,
+                                         @PathVariable Long id,
+                                         @RequestParam(defaultValue = "false") boolean download) {
         LibraryService.StoredFile stored = library.file(ownerId(user), id);
         try {
             var metadata = storage.getObjectMetadata(stored.path());
             String mimeType = stored.mimeType() == null ? "application/octet-stream" : stored.mimeType();
-            ContentDisposition disposition = (INLINE_TYPES.contains(mimeType)
-                    ? ContentDisposition.inline() : ContentDisposition.attachment())
+            boolean inline = !download && INLINE_TYPES.contains(mimeType);
+            ContentDisposition disposition = (inline ? ContentDisposition.inline() : ContentDisposition.attachment())
                     .filename(stored.fileName() == null ? "archivo" : stored.fileName(), StandardCharsets.UTF_8)
                     .build();
-            return ResponseEntity.ok()
+            ResponseEntity.BodyBuilder response = ResponseEntity.ok()
                     .contentType(MediaType.parseMediaType(mimeType))
                     .contentLength(metadata.contentLength())
                     .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
                     .header(HttpHeaders.CACHE_CONTROL, "private, max-age=3600")
-                    .header("X-Content-Type-Options", "nosniff")
-                    .header("Content-Security-Policy", "default-src 'none'; sandbox")
-                    .body(new InputStreamResource(storage.getObject(stored.path())));
+                    .header("X-Content-Type-Options", "nosniff");
+            if (!inline) {
+                response.header("Content-Security-Policy", "default-src 'none'; sandbox");
+            }
+            return response.body(new InputStreamResource(storage.getObject(stored.path())));
         } catch (NoSuchKeyException e) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Archivo no encontrado");
         }

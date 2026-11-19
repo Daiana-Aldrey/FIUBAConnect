@@ -103,6 +103,21 @@ body {
   border-color: #bbf7d0;
 }
 
+.toast-notification a,
+.toast-notification a:visited,
+.inline-success-message a,
+.inline-success-message a:visited {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.toast-notification a:hover,
+.inline-success-message a:hover {
+  opacity: 0.85;
+}
+
 .toast-notification__close {
   flex: 0 0 auto;
   border: 0;

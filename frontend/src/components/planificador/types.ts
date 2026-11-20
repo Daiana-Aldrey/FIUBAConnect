@@ -61,8 +61,6 @@ export interface RestrictionsDrawerProps {
   selectedSubjectConfig: string | null
   setSelectedSubjectConfig: Dispatch<SetStateAction<string | null>>
   subjectGroups: SubjectGroup[]
-  modality: string
-  setModality: Dispatch<SetStateAction<string>>
   preferredCampus: CampusPreference
   setPreferredCampus: Dispatch<SetStateAction<CampusPreference>>
   blockedDays: string[]

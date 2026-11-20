@@ -1,5 +1,5 @@
 import PageHeading from '../components/PageHeading';
-import { useState, useEffect, useCallback } from "react"
+import { useState, useEffect, useCallback, useRef } from "react"
 import { Link } from "react-router-dom"
 import { fetchCurrentUser, getCachedCurrentUser } from "../api/auth"
 import { replaceSchedulePlan } from "../api/agenda"
@@ -21,7 +21,6 @@ import "../styles/planificador.css"
 interface AppliedRestrictions {
   targetSubjectsCount: number
   preferredCommissions: Record<string, string>
-  modality: string
   preferredCampus: CampusPreference
   blockedDays: string[]
   timeRestrictions: TimeRestriction[]
@@ -30,7 +29,6 @@ interface AppliedRestrictions {
 const DEFAULT_RESTRICTIONS: AppliedRestrictions = {
   targetSubjectsCount: 0,
   preferredCommissions: {},
-  modality: "",
   preferredCampus: null,
   blockedDays: [],
   timeRestrictions: [],
@@ -55,7 +53,6 @@ function parsePersistedState(raw: string | null): PersistedSchedulerState | null
       appliedRestrictions: {
         targetSubjectsCount: typeof ar?.targetSubjectsCount === "number" ? ar.targetSubjectsCount : DEFAULT_RESTRICTIONS.targetSubjectsCount,
         preferredCommissions: ar?.preferredCommissions && typeof ar.preferredCommissions === "object" ? ar.preferredCommissions : {},
-        modality: typeof ar?.modality === "string" ? ar.modality : DEFAULT_RESTRICTIONS.modality,
         preferredCampus: ar?.preferredCampus ?? null,
         blockedDays: Array.isArray(ar?.blockedDays) ? ar.blockedDays : [],
         timeRestrictions: Array.isArray(ar?.timeRestrictions) ? ar.timeRestrictions : [],
@@ -105,6 +102,8 @@ export default function Planificador() {
   const [hasPlanSelected, setHasPlanSelected] = useState(false)
   const [offerError, setOfferError] = useState<string | null>(null)
   const [savingPlan, setSavingPlan] = useState(false)
+  const [topSaveVisible, setTopSaveVisible] = useState(true)
+  const topSaveRef = useRef<HTMLDivElement>(null)
 
   const [toastMessage, setToastMessage] = useAutoDismiss<{ type: "success" | "error"; text: string } | null>(null)
 
@@ -121,9 +120,6 @@ export default function Planificador() {
   )
   const [draftPreferredCommissions, setDraftPreferredCommissions] = useState<Record<string, string>>(
     (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).preferredCommissions,
-  )
-  const [draftModality, setDraftModality] = useState(
-    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).modality,
   )
   const [draftPreferredCampus, setDraftPreferredCampus] = useState<CampusPreference>(
     (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).preferredCampus,
@@ -253,7 +249,6 @@ export default function Planificador() {
             setAppliedRestrictions(resolvedState.appliedRestrictions)
             setDraftTargetSubjectsCount(resolvedState.appliedRestrictions.targetSubjectsCount)
             setDraftPreferredCommissions(resolvedState.appliedRestrictions.preferredCommissions)
-            setDraftModality(resolvedState.appliedRestrictions.modality)
             setDraftPreferredCampus(resolvedState.appliedRestrictions.preferredCampus)
             setDraftBlockedDays(resolvedState.appliedRestrictions.blockedDays)
             setDraftTimeRestrictions(resolvedState.appliedRestrictions.timeRestrictions)
@@ -315,7 +310,6 @@ export default function Planificador() {
           setAppliedRestrictions(nextRestrictions)
           setDraftTargetSubjectsCount(nextRestrictions.targetSubjectsCount)
           setDraftPreferredCommissions(nextRestrictions.preferredCommissions)
-          setDraftModality(nextRestrictions.modality)
           setDraftPreferredCampus(nextRestrictions.preferredCampus)
           setDraftBlockedDays(nextRestrictions.blockedDays)
           setDraftTimeRestrictions(nextRestrictions.timeRestrictions)
@@ -377,19 +371,11 @@ export default function Planificador() {
       const {
         targetSubjectsCount,
         preferredCommissions,
-        modality,
         preferredCampus,
         blockedDays,
         timeRestrictions,
       } = appliedRestrictions
 
-      const modalityByLabel = {
-        Presencial: "PRESENCIAL",
-        Híbrida: "HIBRIDO",
-        Virtual: "VIRTUAL",
-      } as const
-      const preferredModality =
-        modalityByLabel[modality as keyof typeof modalityByLabel] ?? null
       const preferredProfessors = Object.fromEntries(
         Object.entries(preferredCommissions).flatMap(([subjectName, professor]) => {
           const section = availableSections.find((item) => item.subjectName === subjectName)
@@ -425,7 +411,7 @@ export default function Planificador() {
           preferences: {
             blockedIntervals,
             preferredCampus,
-            preferredModality,
+            preferredModality: null,
             preferredProfessors,
             selectedPlanType,
             targetSubjectCount: targetSubjectsCount,
@@ -514,6 +500,21 @@ export default function Planificador() {
     return () => controller.abort()
   }, [fetchSchedules])
 
+  useEffect(() => {
+    const node = topSaveRef.current
+    if (!node || typeof IntersectionObserver === "undefined") return
+    const observer = new IntersectionObserver(
+      ([entry]) => setTopSaveVisible(entry.isIntersecting),
+      { threshold: 0.1 },
+    )
+    observer.observe(node)
+    return () => observer.disconnect()
+  }, [])
+
+  useEffect(() => {
+    setSaved(false)
+  }, [option, selectedPlanType, appliedRestrictions])
+
   const handleSaveSelectedPlan = async () => {
     const currentPlan = plans[option]
     const currentScheduleBlocks = scheduleSets[option] || []
@@ -565,7 +566,6 @@ export default function Planificador() {
   const handleOpenRestrictions = () => {
     setDraftTargetSubjectsCount(appliedRestrictions.targetSubjectsCount)
     setDraftPreferredCommissions({ ...appliedRestrictions.preferredCommissions })
-    setDraftModality(appliedRestrictions.modality)
     setDraftPreferredCampus(appliedRestrictions.preferredCampus)
     setDraftBlockedDays([...appliedRestrictions.blockedDays])
     setDraftTimeRestrictions(appliedRestrictions.timeRestrictions.map((tr) => ({ ...tr })))
@@ -644,7 +644,6 @@ export default function Planificador() {
     setAppliedRestrictions({
       targetSubjectsCount: draftTargetSubjectsCount,
       preferredCommissions: draftPreferredCommissions,
-      modality: draftModality,
       preferredCampus: draftPreferredCampus,
       blockedDays: draftBlockedDays,
       timeRestrictions: draftTimeRestrictions,
@@ -683,6 +682,30 @@ export default function Planificador() {
     })
   }
 
+  const canSavePlan = !savingPlan && hasPlanSelected && plans.length > 0
+  const showFloatingSave = !topSaveVisible && !restrictionsOpen && hasPlanSelected && plans.length > 0
+
+  const renderSaveButton = (className: string) => (
+    <button
+      type="button"
+      className={className}
+      onClick={handleSaveSelectedPlan}
+      disabled={!canSavePlan}
+      title={plans[option] ? `Guardar ${plans[option].name} en tu agenda` : "Guardar plan en tu agenda"}
+    >
+      {saved ? (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      ) : (
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+          <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
+        </svg>
+      )}
+      {savingPlan ? "Guardando..." : saved ? "Plan guardado" : "Guardar plan"}
+    </button>
+  )
+
   return (
     <>
       <section className="page-title compact">
@@ -690,24 +713,8 @@ export default function Planificador() {
           <PageHeading eyebrow="1ER CUATRIMESTRE 2026" title="Planificador inteligente" description="Alternativas compatibles con tus horarios y preferencias." />
         </div>
 
-        <div className="action-group">
-          <button
-            type="button"
-            className="button save-plan-btn"
-            onClick={handleSaveSelectedPlan}
-            disabled={savingPlan || !hasPlanSelected || plans.length === 0}
-          >
-            {saved ? (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.5" strokeLinecap="round" strokeLinejoin="round">
-                <polyline points="20 6 9 17 4 12" />
-              </svg>
-            ) : (
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                <path d="M19 21l-7-5-7 5V5a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2z" />
-              </svg>
-            )}
-            {savingPlan ? "Guardando..." : saved ? "Plan guardado" : "Guardar plan"}
-          </button>
+        <div ref={topSaveRef} className="action-group">
+          {renderSaveButton("button save-plan-btn")}
         </div>
       </section>
 
@@ -781,7 +788,6 @@ export default function Planificador() {
             targetSubjectsCount={appliedRestrictions.targetSubjectsCount}
             blockedDayCount={appliedRestrictions.blockedDays.length}
             timeRestrictionCount={appliedRestrictions.timeRestrictions.length}
-            modality={appliedRestrictions.modality}
           />
 
           <RestrictionsDrawer
@@ -793,8 +799,6 @@ export default function Planificador() {
             selectedSubjectConfig={selectedSubjectConfig}
             setSelectedSubjectConfig={setSelectedSubjectConfig}
             subjectGroups={subjectGroups}
-            modality={draftModality}
-            setModality={setDraftModality}
             preferredCampus={draftPreferredCampus}
             setPreferredCampus={setDraftPreferredCampus}
             blockedDays={draftBlockedDays}
@@ -817,6 +821,8 @@ export default function Planificador() {
               setRestrictionsOpen(false)
             }}
           />
+
+          {showFloatingSave && renderSaveButton("button save-plan-btn floating-save-plan")}
         </>
       )}
     </>

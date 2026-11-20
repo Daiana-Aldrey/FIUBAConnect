@@ -78,7 +78,6 @@ export default function LibraryPage() {
   const [actionError, setActionError] = useAutoDismiss<string>('', 4000);
 
   const filterPopoversRef = useRef<HTMLDivElement>(null);
-  const handledItemParam = useRef<string | null>(null);
 
   const clearItemParam = useCallback(() => {
     setSearchParams(prev => {
@@ -89,18 +88,16 @@ export default function LibraryPage() {
     }, { replace: true });
   }, [setSearchParams]);
 
+  const clearItemParamRef = useRef(clearItemParam);
+  clearItemParamRef.current = clearItemParam;
+
   const itemParam = searchParams.get('item');
   useEffect(() => {
-    if (!itemParam) {
-      handledItemParam.current = null;
-      return;
-    }
-    if (handledItemParam.current === itemParam) return;
-    handledItemParam.current = itemParam;
+    if (!itemParam) return;
 
     const targetId = Number(itemParam);
     if (!Number.isInteger(targetId) || targetId <= 0) {
-      clearItemParam();
+      clearItemParamRef.current();
       return;
     }
 
@@ -112,11 +109,11 @@ export default function LibraryPage() {
       .catch(() => {
         if (!cancelled) {
           setActionError('No se pudo abrir el material solicitado o ya no existe.');
-          clearItemParam();
+          clearItemParamRef.current();
         }
       });
     return () => { cancelled = true; };
-  }, [itemParam, clearItemParam, setActionError]);
+  }, [itemParam, setActionError]);
 
   useEffect(() => {
     http.get<{ code: string; name: string }[]>('/api/forums/subjects')
@@ -618,6 +615,18 @@ export default function LibraryPage() {
                   </span>
                   <strong>Subir un apunte</strong>
                   <span>Adjuntá PDFs o guías resueltas de cursada.</span>
+                </button>
+
+                <button
+                  type="button"
+                  className="lib-quick-card"
+                  onClick={() => openCreateModal({ kind: 'IMAGE' })}
+                >
+                  <span className="lib-quick-card__icon lib-quick-card__icon--image">
+                    <LibraryIcon name="image-plus" size={18} />
+                  </span>
+                  <strong>Subir una imagen</strong>
+                  <span>Guardá capturas de clase o diagramas del pizarrón.</span>
                 </button>
 
                 <button

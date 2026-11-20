@@ -1131,7 +1131,7 @@
   animation: libFadeUp 0.22s ease-out forwards;
 }
 .lib-welcome-empty__inner {
-  max-width: 660px;
+  max-width: 840px;
   margin: 0 auto;
 }
 .lib-welcome-empty__icon {
@@ -1153,7 +1153,8 @@
   color: #0f172a;
 }
 .lib-welcome-empty p {
-  margin: 0 0 28px;
+  max-width: 620px;
+  margin: 0 auto 28px;
   font-size: 14.5px;
   line-height: 1.6;
   color: var(--color-muted);
@@ -1161,7 +1162,7 @@
 
 .lib-quick-actions {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 12px;
   text-align: left;
 }
@@ -1197,6 +1198,10 @@
 .lib-quick-card__icon--doc {
   background: rgba(254, 243, 199, 0.85);
   color: #92400e;
+}
+.lib-quick-card__icon--image {
+  background: rgba(243, 232, 255, 0.85);
+  color: #7e22ce;
 }
 .lib-quick-card__icon--link {
   background: rgba(224, 242, 254, 0.85);
@@ -2057,7 +2062,8 @@
    ============================================================================ */
 @media (max-width: 1180px) {
   .lib-grid,
-  .lib-skeleton-grid {
+  .lib-skeleton-grid,
+  .lib-quick-actions {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
   .lib-toolbar__top {

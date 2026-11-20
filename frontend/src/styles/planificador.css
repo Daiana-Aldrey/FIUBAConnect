@@ -72,6 +72,23 @@
   min-width: 145px;
 }
 
+.floating-save-plan {
+  position: fixed;
+  right: 84px;
+  bottom: 78px;
+  z-index: 90;
+  height: 44px;
+  padding: 0 20px;
+  border-radius: 999px;
+  box-shadow: 0 10px 24px rgba(16, 48, 44, 0.28);
+  animation: drawerFadeIn 0.18s ease forwards;
+}
+
+.floating-save-plan:hover:not(:disabled) {
+  transform: translateY(-1px);
+  box-shadow: 0 12px 28px rgba(16, 48, 44, 0.34);
+}
+
 .card {
   background: white;
   border: 1px solid var(--line);
@@ -681,6 +698,7 @@
   background: rgba(13, 28, 23, 0.4);
   display: flex;
   justify-content: flex-end;
+  overscroll-behavior: contain;
   animation: drawerFadeIn 0.3s ease forwards;
 }
 
@@ -758,6 +776,7 @@
 .drawer-body {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior: contain;
   scrollbar-gutter: stable;
   padding-right: 6px;
   display: flex;

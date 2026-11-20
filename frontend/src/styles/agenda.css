@@ -65,7 +65,6 @@
 .agenda-modal__detail p { margin: 0 0 12px; }
 .home-empty--link, .home-academic-card { color: inherit; text-decoration: none; }
 @media (max-width: 900px) { .agenda-layout { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .agenda-heading { align-items: start; flex-direction: column; } .agenda-calendar { padding: 14px; } .agenda-day { min-height: 70px; padding: 4px; } .agenda-chip { padding: 1px 3px; font-size: 8px; } }
 
 /* Selector Calendario / Eventos y oportunidades */
 .agenda-view-switch { display: inline-flex; margin-bottom: 20px; }
@@ -109,6 +108,10 @@
 .opportunity-card__add:hover { border-color: var(--color-accent); }
 .opportunity-card__add--saved { border-color: var(--app-soft-green); color: var(--color-accent); background: var(--app-soft-green); }
 @media (max-width: 700px) {
+  .agenda-heading { align-items: start; flex-direction: column; }
+  .agenda-calendar { padding: 14px; }
+  .agenda-day { min-height: 70px; padding: 4px; }
+  .agenda-chip { padding: 1px 3px; font-size: 8px; }
   .opportunity-card { grid-template-columns: 56px minmax(0, 1fr); }
   .opportunity-card__add { grid-column: 1 / -1; justify-content: center; }
 }

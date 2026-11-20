@@ -287,6 +287,7 @@
 .home-dashboard__primary,
 .home-dashboard__secondary {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
   min-width: 0;
 }
@@ -1093,6 +1094,10 @@
   .home-feed-controls {
     flex-direction: column;
     align-items: stretch;
+  }
+
+  .home-feed-filter-select {
+    flex-basis: auto;
   }
 
   .home-sort-switch {

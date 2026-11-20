@@ -1025,7 +1025,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .exchange-header-row {
     align-items: stretch;
   }

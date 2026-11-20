@@ -24,7 +24,7 @@ function readLocalAvatar(): string | null {
   return resolveAvatarUrl(localStorage.getItem('user_avatar'));
 }
 
-export default function AppSidebar() {
+export default function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const location = useLocation();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Mi perfil');
@@ -118,11 +118,16 @@ export default function AppSidebar() {
   })();
 
   return (
-    <aside className="app-sidebar">
-      <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
-        <span className="app-brand__mark" aria-hidden="true">F</span>
-        <span className="app-brand__name"><strong>FIUBA</strong><span>Connect</span></span>
-      </Link>
+    <aside id="app-sidebar" className={`app-sidebar${open ? ' app-sidebar--open' : ''}`}>
+      <div className="app-sidebar__top">
+        <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
+          <span className="app-brand__mark" aria-hidden="true">F</span>
+          <span className="app-brand__name"><strong>FIUBA</strong><span>Connect</span></span>
+        </Link>
+        <button type="button" className="app-sidebar__close" aria-label="Cerrar menú" onClick={onClose}>
+          <HomeIcon name="close" />
+        </button>
+      </div>
 
       <p className="app-sidebar__label">Espacio académico</p>
       <nav className="app-nav" aria-label="Navegación principal">

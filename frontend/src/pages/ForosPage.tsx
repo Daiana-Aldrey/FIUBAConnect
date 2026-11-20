@@ -311,7 +311,7 @@ export default function ForosPage() {
           <ForumFeed />
         </section>
       ) : (
-      <div role="tabpanel" id="panel-explorar" aria-labelledby="tab-explorar">
+      <div className="foros-explore" role="tabpanel" id="panel-explorar" aria-labelledby="tab-explorar">
       <div className="foros-status-slot" aria-live="polite">
         {/* Renderizar solo si realmente hay un error */}
         {error && (

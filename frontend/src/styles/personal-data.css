@@ -367,6 +367,12 @@
     padding: 20px;
   }
 
+  .personal-onboarding {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+
   .personal-onboarding .personal-form {
     padding: 18px;
   }

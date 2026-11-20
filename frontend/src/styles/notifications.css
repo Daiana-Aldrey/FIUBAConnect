@@ -812,3 +812,29 @@ input:checked + .switch-slider:before {
   color: var(--color-text);
   text-decoration: underline;
 }
+
+@media (max-width: 700px) {
+  .header-notifications-dropdown {
+    position: fixed;
+    top: 64px;
+    left: 16px;
+    right: 16px;
+    width: auto;
+    max-width: none;
+    max-height: calc(100dvh - 88px);
+  }
+  .notifications-tabs {
+    width: 100%;
+    overflow-x: auto;
+  }
+  .notifications-actions {
+    flex-wrap: wrap;
+  }
+  .notification-card {
+    gap: 12px;
+    padding: 14px;
+  }
+  .notifications-panel-box {
+    padding: 16px;
+  }
+}

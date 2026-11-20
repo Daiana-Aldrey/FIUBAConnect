@@ -802,7 +802,7 @@
   }
 }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .wg-header-row {
     align-items: stretch;
   }

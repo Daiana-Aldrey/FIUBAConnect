@@ -1,6 +1,7 @@
 /* src/styles/foros.css */
 
-.foros-page {
+.foros-page,
+.foros-explore {
   display: flex;
   flex-direction: column;
   gap: 24px;
@@ -160,7 +161,7 @@
 /* -- GRILLAS, LISTAS Y ETIQUETAS  -- */
 .foros-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(340px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
   gap: 14px;
   width: 100%;
 }
@@ -1528,12 +1529,35 @@
   flex: 1;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 700px) {
   .foros-tabs__tab {
     flex: 1;
     justify-content: center;
     padding: 10px 8px;
   }
+  .foros-reader-topbar { flex-wrap: wrap; padding: 14px 16px; }
+  .foros-reader-tabs-bar { overflow-x: auto; }
+  .foros-reader-container,
+  .foros-reader-canvas,
+  .foros-reader-iframe { min-height: 70dvh; }
+  .foros-reader-sidebar { padding: 16px; }
+  .foros-thread-card { padding: 16px; }
+  .foros-thread-reply-form { padding: 16px; }
+  .foros-thread-title { font-size: 1.3rem; }
+  .foros-group__header,
+  .foros-followed-row,
+  .home-academic-card.foros-forum-card { padding: 12px 14px; }
+  .foros-followed-row { flex-wrap: wrap; }
+  .foros-follow-btn,
+  .foros-new-post-btn { min-width: 0; }
+  .foros-filters .foros-select-wrapper { flex: 1 1 100%; min-width: 0; }
+  .foros-post-card { flex-wrap: wrap; align-items: flex-start; }
+  .foros-post-card .home-academic-card__text { flex: 1 1 calc(100% - 64px); }
+  .foros-post-card .foros-card-actions { margin-left: auto; }
+  .home-academic-card.foros-forum-card { flex-wrap: wrap; }
+  .foros-forum-card__main { flex: 1 1 100%; }
+  .home-academic-card.foros-forum-card .foros-btn-sm { margin-left: auto; }
+  .foros-post-tags .foros-tag { display: inline-block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 }
 
 /* ==========================================================================

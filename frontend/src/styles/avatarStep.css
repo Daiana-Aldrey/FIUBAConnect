@@ -365,3 +365,24 @@
   padding: 10px 22px !important;
   border-radius: 12px !important;
 }
+@media (max-width: 700px) {
+  .onboarding__main {
+    height: auto !important;
+    padding: 24px 16px !important;
+    overflow: visible !important;
+  }
+  .title {
+    font-size: 28px !important;
+  }
+  .avatar-builder {
+    grid-template-columns: minmax(0, 1fr) !important;
+    gap: 20px !important;
+  }
+  .avatar-options {
+    min-height: 0 !important;
+  }
+  .color-options-container,
+  .color-options {
+    flex-wrap: wrap;
+  }
+}

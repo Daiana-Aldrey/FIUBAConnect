@@ -64,7 +64,7 @@
 .review-form-error { margin: 0 30px 20px; color: #9b3525; background: #fff0ed; padding: 12px; border-radius: 8px; }
 .review-dialog :focus-visible { outline: 2px solid var(--color-accent); outline-offset: 3px; }
 .review-sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0,0,0,0); white-space: nowrap; border: 0; }
-@media (max-width: 650px) {
+@media (max-width: 700px) {
   .reviews-heading--actions { align-items: stretch; flex-direction: column; gap: 18px; }
   .review-compose-grid { grid-template-columns: 1fr; }
   .review-dialog { max-height: calc(100dvh - 20px); width: calc(100vw - 20px); border-radius: 12px; }

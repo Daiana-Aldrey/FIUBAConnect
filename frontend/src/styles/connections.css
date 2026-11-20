@@ -261,8 +261,10 @@
 
 .suggested-carousel-viewport {
   flex: 1;
+  min-width: 0;
   overflow: hidden;
   scroll-behavior: smooth;
+  scroll-snap-type: x mandatory;
 }
 
 .suggested-carousel-track {
@@ -272,7 +274,9 @@
 
 .suggested-carousel-track .suggested-card {
   flex: 0 0 calc((100% - 32px) / 3);
+  min-width: 0;
   box-sizing: border-box;
+  scroll-snap-align: start;
 }
 
 .suggested-carousel-control {

@@ -1068,3 +1068,46 @@
 .drawer-footer .button {
   min-width: 140px;
 }
+
+@media (max-width: 700px) {
+  .page-title { flex-direction: column; gap: 12px; }
+  .action-group { width: 100%; flex-wrap: wrap; }
+  .action-group .button { flex: 1; min-width: 0; }
+  .academic-picker { padding: 14px; }
+  .academic-head,
+  .generator-head { flex-direction: column; align-items: stretch; gap: 10px; }
+  .academic-head > div:last-child { justify-content: space-between; flex-wrap: wrap; }
+  .chair-grid { grid-template-columns: minmax(0, 1fr); }
+  .chair-card { min-height: 0; }
+  .subject-tab-header { flex-wrap: wrap; padding: 12px; }
+  .plan-type-selector { display: flex; }
+  .plan-type-btn { flex: 1; padding: 0 6px; }
+  .plan-cards { flex-direction: column; }
+  .plan-card { border-right: 0; border-bottom: 1px solid var(--line); }
+  .plan-card:last-child { border-bottom: 0; }
+  .plan-card > div > p { font-size: 12px; }
+  .plan-metrics small { font-size: 10px; }
+  .calendar-top { height: auto; min-height: 54px; padding: 10px 14px; flex-wrap: wrap; gap: 6px; }
+  .calendar-top strong { font-size: 13px; }
+  .calendar-top p { font-size: 12px; }
+  .calendar-grid { grid-template-columns: 40px repeat(6, minmax(0, 1fr)); }
+  .day-head { font-size: 11px; }
+  .time-cell { padding: 6px 2px; font-size: 10px; }
+  .class-block { left: 2px; right: 2px; padding: 4px 3px; overflow-wrap: anywhere; hyphens: auto; }
+  .class-block strong { font-size: 10px; line-height: 1.2; }
+  .class-block span { display: none !important; }
+  .class-block small { margin-top: 2px !important; font-size: 9px !important; }
+  .restrictions-drawer { width: 100%; height: 100dvh; padding: 16px; }
+  .drawer-toast-error { left: 16px; right: 16px; max-width: none; }
+  .drawer-head h2 { font-size: 20px; }
+  .drawer-head button { width: 40px; height: 40px; }
+  .drawer-subject-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drawer-days-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .drawer-chip-row,
+  .drawer-count-grid { width: 100%; flex-wrap: wrap; }
+  .drawer-count-grid .choice-chip-btn { padding: 0 12px; }
+  .drawer-radio-item.space-between { flex-wrap: wrap; }
+  .drawer-range-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .drawer-range-inputs > :last-child { grid-column: 1 / -1; }
+  .drawer-footer .button { flex: 1; min-width: 0; }
+}

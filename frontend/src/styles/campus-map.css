@@ -133,7 +133,7 @@
 .campus-map-search-suggestions button:focus-visible { background: #eff6ff; }
 .campus-map-search-suggestions small { color: var(--color-muted, #1e2725); white-space: nowrap; }
 .campus-map-search-suggestions button > span { min-width: 0; }
-@media (max-width: 600px) {
+@media (max-width: 700px) {
   .campus-map-search-suggestions button { align-items: flex-start; flex-direction: column; gap: 4px; }
   .campus-map-search-suggestions small { white-space: normal; }
 }

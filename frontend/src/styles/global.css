@@ -412,6 +412,7 @@ body {
 @media (max-width: 900px) {
   .onboarding {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
     height: auto;
     overflow: auto;
   }

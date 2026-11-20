@@ -2073,7 +2073,7 @@
   }
 }
 
-@media (max-width: 720px) {
+@media (max-width: 700px) {
   .lib-grid,
   .lib-skeleton-grid,
   .lib-quick-actions {
@@ -2101,5 +2101,22 @@
   }
   .lib-modal__footer-right {
     justify-content: flex-end;
+  }
+  .lib-toolbar__subject {
+    flex: 1 1 100%;
+  }
+  .lib-toolbar__sort {
+    flex: 1;
+    width: auto;
+  }
+  .lib-popover,
+  .lib-popover--wide {
+    max-width: calc(100vw - 32px);
+  }
+  .lib-modal__header,
+  .lib-modal__body,
+  .lib-modal__footer {
+    padding-left: 16px;
+    padding-right: 16px;
   }
 }

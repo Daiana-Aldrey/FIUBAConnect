@@ -161,11 +161,18 @@ function resolveLink(item: ActivityItemDto): { linkTo: string; linkLabel: string
         linkTo: '/vida-universitaria/cambio-comision',
         linkLabel: 'Ir a Cambio de comisión',
       };
-    case 'REVIEW_PUBLISHED':
+    case 'REVIEW_PUBLISHED': {
+      const subjectId = item.metadata?.subject_id;
+      const sectionId = item.metadata?.section_id;
+      const params = new URLSearchParams();
+      if (subjectId != null) params.set('subjectId', String(subjectId));
+      if (sectionId != null) params.set('sectionId', String(sectionId));
+      const qs = params.toString();
       return {
-        linkTo: '/vida-universitaria/reviews',
+        linkTo: qs ? `/vida-universitaria/reviews?${qs}` : '/vida-universitaria/reviews',
         linkLabel: 'Ir a Reseñas',
       };
+    }
     case 'AGENDA_EVENT_CREATED':
       return {
         linkTo: '/agenda',
@@ -266,7 +273,9 @@ function buildSingleNormalizedItem(
     case 'REVIEW_PUBLISHED': {
       actionVerb = 'Publicaste una reseña en';
       targetTitle = sanitizePostTitle(item.metadata?.target_title, subjectDesc);
-      fullDetailBody = `Publicaste una reseña de cursada en ${subjectDesc}.`;
+      if (!fullDetailBody) {
+        fullDetailBody = `Publicaste una reseña de cursada en ${subjectDesc}.`;
+      }
       break;
     }
     case 'EXCHANGE_REQUEST_SENT': {

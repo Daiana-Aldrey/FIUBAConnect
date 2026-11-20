@@ -2,7 +2,6 @@ import PageHeading from '../components/PageHeading';
 import PublishAction from '../components/PublishAction';
 import CommunityGuideCard from '../features/reviews/CommunityGuideCard';
 import SubjectSelect from '../components/SubjectSelect';
-import { professorSurname } from '../features/reviews/professorSurname';
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -12,6 +11,7 @@ import DeleteReviewDialog from '../features/reviews/DeleteReviewDialog';
 import EditReviewForm from '../features/reviews/EditReviewForm';
 import ReviewForm from '../features/reviews/ReviewForm';
 import ReviewList from '../features/reviews/ReviewList';
+import SectionCarousel from '../features/reviews/SectionCarousel';
 import { useReviewsResource } from '../features/reviews/useReviewsResource';
 import { type Review, type ReviewSubject, type ReviewSection, type ReviewsResult } from '../features/reviews/types';
 import '../styles/connections.css';
@@ -48,19 +48,30 @@ export default function ReviewsPage() {
   }, [subjects.data, searchKey, searchParams]);
 
   useEffect(() => {
+    if (!subjectId || !sections.data?.length) return;
     const qSectionId = searchParams.get('sectionId')?.trim();
-    if (!qSectionId || !subjectId || !sections.data?.length || appliedSectionKeyRef.current === `${searchKey}:${subjectId}`) return;
-    const match = sections.data.find((section) => String(section.id) === qSectionId);
-    appliedSectionKeyRef.current = `${searchKey}:${subjectId}`;
-    if (match) {
-      setSectionId(String(match.id));
+    const sectionKey = `${searchKey}:${subjectId}`;
+    if (qSectionId && appliedSectionKeyRef.current !== sectionKey) {
+      const match = sections.data.find((section) => String(section.id) === qSectionId);
+      appliedSectionKeyRef.current = sectionKey;
+      if (match) {
+        setSectionId(String(match.id));
+        setPage(0);
+        return;
+      }
+    }
+    if (!sectionId || !sections.data.some((section) => String(section.id) === sectionId)) {
+      setSectionId(String(sections.data[0].id));
       setPage(0);
     }
-  }, [sections.data, subjectId, searchKey, searchParams]);
+  }, [sections.data, subjectId, sectionId, searchKey, searchParams]);
   const query = new URLSearchParams({ subjectId, sectionId, sort, page: String(page) });
-  const result = useReviewsResource<ReviewsResult>(subjectId && sectionId ? `/api/reviews?${query}` : null);
+  const result = useReviewsResource<ReviewsResult>(
+    subjectId && sectionId ? `/api/reviews?${query}` : null,
+    { keepPreviousData: true },
+  );
   const error = subjects.error || sections.error || result.error;
-  const loading = subjects.loading || sections.loading || result.loading;
+  const showLoading = subjects.loading || sections.loading || (result.loading && !result.data);
   function retry() {
     if (subjects.error) subjects.retry();
     else if (sections.error) sections.retry();
@@ -78,39 +89,49 @@ export default function ReviewsPage() {
             setPublished(false); setDeleted(false); setEditSaved(false); setSubjectId(value); setSectionId(''); setPage(0); setSort('recent');
           }} />
       </div>
-      {sections.data && sections.data.length > 0 && <div className="reviews-section-options" role="group" aria-label="Cátedra o comisión">
-        <span>Cátedra / comisión</span>
-        <div>{sections.data.map(section => <button type="button" key={section.id} disabled={composing} aria-pressed={sectionId === String(section.id)} onClick={() => { setPublished(false); setDeleted(false); setEditSaved(false); setSectionId(String(section.id)); setPage(0); }}>Comisión {section.code}{professorSurname(section.professors) ? ` ${professorSurname(section.professors)}` : ''}</button>)}</div>
-      </div>}
+      {subjectId && sections.data && sections.data.length > 0 && (
+        <SectionCarousel
+          sections={sections.data}
+          selectedId={sectionId}
+          disabled={composing}
+          onSelect={value => {
+            setPublished(false);
+            setDeleted(false);
+            setEditSaved(false);
+            setSectionId(value);
+            setPage(0);
+          }}
+        />
+      )}
     </div>
     {deleted && <p role="status">Tu review se eliminó. Podés volver a publicar una experiencia para esa cursada.</p>}
     {editSaved && <p role="status">Los cambios de tu review se guardaron.</p>}
     {published && <p role="status">Tu review se publicó. Ya forma parte de las valoraciones de la comisión.</p>}
-    {composing && <ReviewForm onCancel={() => setComposing(false)} onPublished={(subject, section) => {
-      setSubjectId(subject); setSectionId(section); setComposing(false); setPublished(true); setPage(0); setSort('recent'); result.retry();
+    {composing && <ReviewForm initialSubjectId={subjectId} initialSectionId={sectionId} onCancel={() => setComposing(false)} onPublished={(subject, section) => {
+      setSubjectId(subject); setSectionId(section); setComposing(false); setPublished(true); setPage(0); setSort('recent'); sections.retry(); result.retry();
     }} />}
     {editing && <EditReviewForm key={editing.id} review={editing}
       subjectName={subjects.data?.find(subject => String(subject.id) === subjectId)?.name ?? 'Materia seleccionada'}
       sectionCode={sections.data?.find(section => String(section.id) === sectionId)?.code ?? result.data?.section.code ?? ''}
-      onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); setEditSaved(true); result.retry(); }} />}
+      onCancel={() => setEditing(null)} onSaved={() => { setEditing(null); setEditSaved(true); sections.retry(); result.retry(); }} />}
     {deleting && <DeleteReviewDialog review={deleting}
       subjectName={subjects.data?.find(subject => String(subject.id) === subjectId)?.name ?? 'Materia seleccionada'}
       sectionCode={sections.data?.find(section => String(section.id) === sectionId)?.code ?? result.data?.section.code ?? ''}
       onCancel={() => setDeleting(null)} onDeleted={() => {
-        setDeleting(null); setDeleted(true); setPage(0); result.retry();
+        setDeleting(null); setDeleted(true); setPage(0); sections.retry(); result.retry();
       }} />}
     {error && <div className="reviews-error" role="alert"><p>{error}</p><button type="button" onClick={retry}>Reintentar</button></div>}
-    {loading && <p className="reviews-loading" role="status">Cargando {subjects.loading ? 'materias' : sections.loading ? 'cátedras' : 'reviews'}…</p>}
-    {subjectId && <CommunityGuideCard key={`${subjectId}:${sectionId}`} subjectId={subjectId} sectionId={sectionId || undefined} />}
-    {!loading && !error && !result.data && !subjectId && <div className="reviews-card reviews-welcome">
+    {showLoading && <p className="reviews-loading" role="status">Cargando {subjects.loading ? 'materias' : sections.loading ? 'cátedras' : 'reviews'}…</p>}
+    {subjectId && <CommunityGuideCard key={subjectId} subjectId={subjectId} sectionId={sectionId || undefined} />}
+    {!showLoading && !error && !result.data && (!subjectId || sections.data?.length === 0) && <div className="reviews-card reviews-welcome">
       <span className="reviews-welcome-icon"><HomeIcon name="message" size={26} /></span>
       <h2>{!subjects.data?.length ? 'Todavía no hay oferta académica disponible' : subjectId && !sections.data?.length ? 'Esta materia no tiene comisiones registradas' : sectionId ? 'Sin información disponible' : 'Elegí la cursada que querés conocer'}</h2>
       <p>{!subjects.data?.length ? 'Las materias aparecerán cuando se cargue su oferta en el sistema.' : 'Seleccioná una materia y una cátedra para consultar sus valoraciones y comentarios.'}</p>
     </div>}
-    {subjectId && !sectionId && !loading && !error && <p className="reviews-muted">Seleccioná una comisión para consultar las valoraciones y reviews de FIUBA Connect.</p>}
-    {result.data && !error && <div className="reviews-layout">
+    {subjectId && !sectionId && !showLoading && !error && <p className="reviews-muted">Seleccioná una comisión para consultar las valoraciones y reviews de FIUBA Connect.</p>}
+    {result.data && !error && <div className={`reviews-layout${result.loading ? ' reviews-layout--busy' : ''}`}>
+      <ReviewList result={result.data} busy={result.loading} sort={sort} onSort={value => { setSort(value); setPage(0); }} onPage={setPage} onEdit={review => { setPublished(false); setDeleted(false); setEditSaved(false); setEditing(review); }} onDelete={review => { setPublished(false); setEditSaved(false); setDeleted(false); setDeleting(review); }} />
       <ReviewOverview result={result.data} />
-      <ReviewList result={result.data} sort={sort} onSort={value => { setSort(value); setPage(0); }} onPage={setPage} onEdit={review => { setPublished(false); setDeleted(false); setEditSaved(false); setEditing(review); }} onDelete={review => { setPublished(false); setEditSaved(false); setDeleted(false); setDeleting(review); }} />
     </div>}
   </div>;
 }

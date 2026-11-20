@@ -84,9 +84,6 @@ public class ContentRatingService {
         // Verificar que el contenido existe y es elegible
         validateContentEligible(request.contentType(), request.contentId());
 
-        // Reseñas de comisiones mantienen prohibición de autovaloración; posts y comentarios sí permiten voto propio
-        validateNotOwnContent(user, request.contentType(), request.contentId());
-
         // Validar valor de voto
         ContentRating.VoteType voteType;
         try {
@@ -239,18 +236,6 @@ public class ContentRatingService {
                 }
             }
             default -> throw new ResponseStatusException(BAD_REQUEST, "Tipo de contenido no soportado");
-        }
-    }
-
-    private void validateNotOwnContent(User user, String contentType, Long contentId) {
-        if (!"SECTION_REVIEW".equals(contentType)) {
-            return;
-        }
-        Integer count = jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM section_reviews WHERE id = ? AND author_id = ?",
-                Integer.class, contentId, user.getId());
-        if (count != null && count > 0) {
-            throw new ResponseStatusException(FORBIDDEN, "No puedes valorar tu propio contenido");
         }
     }
 

@@ -1,13 +1,16 @@
 .activity-page {
   width: 100%;
   min-width: 0;
+  max-width: 100%;
   padding-bottom: 56px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 20px;
 }
 
 /* Header */
 .activity-page__header {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
@@ -17,12 +20,14 @@
 
 /* Filter & search toolbar */
 .activity-toolbar {
+  min-width: 0;
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-radius: 16px;
   padding: 16px 18px;
   box-shadow: 0 1px 3px rgba(16, 48, 44, 0.06);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
 
@@ -210,16 +215,20 @@
 .activity-main {
   min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
 .activity-timeline {
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 18px;
 }
 
 /* Day card */
 .activity-day-card {
+  min-width: 0;
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-radius: 16px;
@@ -252,11 +261,14 @@
 }
 
 .activity-day-card__rows {
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
 }
 
 /* Timeline row */
 .activity-row {
+  min-width: 0;
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
@@ -317,10 +329,12 @@
   min-width: 0;
   flex: 1;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
 .activity-row__meta {
+  min-width: 0;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -329,12 +343,14 @@
 }
 
 .activity-row__subject {
+  max-width: 100%;
   padding: 3px 9px;
   border-radius: 6px;
   background: var(--app-soft-green);
   color: var(--color-primary);
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+  overflow-wrap: anywhere;
 }
 
 .activity-row__time {
@@ -367,17 +383,21 @@
 
 .activity-row__quote {
   margin: 0;
+  min-width: 0;
   font-size: 0.875rem;
   color: var(--color-muted);
   line-height: 1.5;
   max-height: 5.5em;
   overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
 }
 
 .activity-row__quote .foros-rich-compact {
   display: inline;
   color: var(--color-muted);
   font-size: 0.875rem;
+  overflow-wrap: anywhere;
 }
 
 .activity-row__quote .foros-math-block .katex,
@@ -391,9 +411,12 @@
   flex-wrap: wrap;
   gap: 6px;
   padding-top: 2px;
+  min-width: 0;
 }
 
 .activity-attachment-chip {
+  max-width: 100%;
+  min-width: 0;
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -404,6 +427,7 @@
   color: var(--color-primary);
   font-size: 0.82rem;
   font-weight: 600;
+  overflow-wrap: anywhere;
 }
 
 .activity-attachment-chip svg {
@@ -608,19 +632,23 @@
 
 /* Right sticky sidebar */
 .activity-aside {
+  min-width: 0;
   position: sticky;
   top: 24px;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 16px;
 }
 
 .activity-side-card {
+  min-width: 0;
   background: var(--app-surface);
   border: 1px solid var(--app-border);
   border-radius: 16px;
   padding: 18px;
   box-shadow: 0 1px 3px rgba(16, 48, 44, 0.06);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 14px;
 }
 
@@ -682,9 +710,11 @@
 }
 
 .activity-subjects-section {
+  min-width: 0;
   padding-top: 12px;
   border-top: 1px solid var(--app-border);
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 8px;
 }
 
@@ -703,12 +733,15 @@
 }
 
 .activity-subject-list {
+  min-width: 0;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
 }
 
 .activity-subject-btn {
   width: 100%;
+  min-width: 0;
   padding: 9px 11px;
   border-radius: 12px;
   border: 1px solid var(--app-border);

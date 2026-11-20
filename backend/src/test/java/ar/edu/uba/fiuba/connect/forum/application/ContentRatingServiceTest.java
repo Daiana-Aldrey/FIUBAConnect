@@ -126,22 +126,20 @@ class ContentRatingServiceTest {
     }
 
     @Test
-    void rateContent_prohibeValorarResenaPropia() {
+    void rateContent_permiteValorarResenaPropia() {
         when(userRepository.findByGoogleId("user-10")).thenReturn(Optional.of(testUser));
         when(jdbcTemplate.queryForObject(
                 "SELECT COUNT(*) FROM section_reviews WHERE id = ?", Integer.class, 300L))
                 .thenReturn(1);
-        when(jdbcTemplate.queryForObject(
-                "SELECT COUNT(*) FROM section_reviews WHERE id = ? AND author_id = ?", Integer.class, 300L, 10L))
-                .thenReturn(1);
+        when(ratingRepository.findByContentTypeAndContentIdAndUserId("SECTION_REVIEW", 300L, 10L))
+                .thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
-                service.rateContent("user-10",
-                        new ContentRatingService.RateContentRequest("SECTION_REVIEW", 300L, "LIKE")));
+        var result = service.rateContent("user-10",
+                new ContentRatingService.RateContentRequest("SECTION_REVIEW", 300L, "LIKE"));
 
-        assertEquals(FORBIDDEN, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("propio"));
-        verify(ratingRepository, never()).save(any());
+        assertEquals("LIKE", result.voteType());
+        assertEquals("Voto registrado", result.message());
+        verify(ratingRepository).save(any(ContentRating.class));
     }
 
     @Test

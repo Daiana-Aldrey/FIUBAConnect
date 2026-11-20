@@ -2,6 +2,7 @@ package ar.edu.uba.fiuba.connect.activity.application;
 
 import ar.edu.uba.fiuba.connect.activity.api.ActivityItemDto;
 import ar.edu.uba.fiuba.connect.activity.api.ActivityPageResponse;
+import ar.edu.uba.fiuba.connect.reviews.ReviewsData;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
@@ -120,6 +121,7 @@ public class ActivityService {
         Set<Long> commentIds = new LinkedHashSet<>();
         Set<Long> postIds = new LinkedHashSet<>();
         Set<Long> exchangeRequestIds = new LinkedHashSet<>();
+        Set<Long> reviewIds = new LinkedHashSet<>();
         Set<Long> targetUserIds = new LinkedHashSet<>();
         Set<String> subjectCodes = new LinkedHashSet<>();
 
@@ -138,6 +140,8 @@ public class ActivityService {
                 postIds.add(item.targetId());
             } else if ("EXCHANGE_REQUEST_SENT".equals(action) || "EXCHANGE_REQUEST".equals(item.targetType())) {
                 exchangeRequestIds.add(item.targetId());
+            } else if ("REVIEW_PUBLISHED".equals(action) && "SECTION_REVIEW".equals(item.targetType())) {
+                reviewIds.add(item.targetId());
             }
             Object targetUserIdObj = item.metadata().get("target_user_id");
             if (targetUserIdObj instanceof Number n) {
@@ -161,6 +165,7 @@ public class ActivityService {
 
         Map<Long, List<Map<String, String>>> attachmentsByPostId = fetchPostAttachments(postIds);
         Map<Long, ExchangeDetails> exchangeById = fetchExchangeDetails(exchangeRequestIds);
+        Map<Long, ReviewDetails> reviewById = fetchReviewDetails(reviewIds);
         Map<String, String> subjectNamesByCode = fetchSubjectNames(subjectCodes);
         Map<Long, String> userNamesById = fetchUserNames(targetUserIds);
 
@@ -238,6 +243,19 @@ public class ActivityService {
                     meta.putIfAbsent("from_course", ed.fromCourse());
                     meta.putIfAbsent("to_course", ed.toCourse());
                     meta.putIfAbsent("exchange_status", ed.status());
+                }
+            } else if ("REVIEW_PUBLISHED".equals(item.actionType())) {
+                ReviewDetails rd = reviewById.get(item.targetId());
+                if (rd != null) {
+                    if ((subjectCode == null || subjectCode.isBlank()) && rd.subjectCode() != null) {
+                        subjectCode = rd.subjectCode();
+                    }
+                    if (rd.subjectName() != null) {
+                        meta.putIfAbsent("subject_name", rd.subjectName());
+                    }
+                    meta.putIfAbsent("subject_id", rd.subjectId());
+                    meta.putIfAbsent("section_id", rd.sectionId());
+                    meta.put("target_title", ReviewsData.sectionTitle(rd.courseCode(), rd.professors()));
                 }
             }
 
@@ -354,6 +372,41 @@ public class ActivityService {
         return out;
     }
 
+    private Map<Long, ReviewDetails> fetchReviewDetails(Set<Long> reviewIds) {
+        if (reviewIds.isEmpty()) return Map.of();
+        String placeholders = placeholders(reviewIds.size());
+        Map<Long, ReviewDetails> out = new HashMap<>();
+        jdbc.query(
+                """
+                SELECT sr.id, cs.subject_id, cs.id AS section_id, cs.course_code,
+                       s.code AS subject_code, s.name AS subject_name,
+                       ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id = cs.id ORDER BY sp.professor) AS professors
+                FROM section_reviews sr
+                JOIN course_sections cs ON cs.id = sr.section_id
+                JOIN academic_subjects s ON s.id = cs.subject_id
+                WHERE sr.id IN (""" + placeholders + ")",
+                (org.springframework.jdbc.core.RowCallbackHandler) rs -> {
+                    java.sql.Array profArray = rs.getArray("professors");
+                    List<String> professors = profArray == null
+                            ? List.of()
+                            : java.util.Arrays.asList((String[]) profArray.getArray());
+                    out.put(
+                            rs.getLong("id"),
+                            new ReviewDetails(
+                                    rs.getLong("subject_id"),
+                                    rs.getLong("section_id"),
+                                    rs.getString("course_code"),
+                                    rs.getString("subject_code"),
+                                    rs.getString("subject_name"),
+                                    professors
+                            )
+                    );
+                },
+                reviewIds.toArray()
+        );
+        return out;
+    }
+
     private Map<String, String> fetchSubjectNames(Set<String> subjectCodes) {
         if (subjectCodes.isEmpty()) return Map.of();
         String placeholders = placeholders(subjectCodes.size());
@@ -401,6 +454,7 @@ public class ActivityService {
     private record CommentDetails(Long postId, String body) {}
     private record PostDetails(String subjectCode, String subjectName, String title, String body) {}
     private record ExchangeDetails(String subjectCode, String subjectName, String fromCourse, String toCourse, String status) {}
+    private record ReviewDetails(long subjectId, long sectionId, String courseCode, String subjectCode, String subjectName, List<String> professors) {}
 
     private String buildActionTypeCondition(String typeFilter, List<Object> params) {
         if (typeFilter == null || typeFilter.isBlank() || "all".equals(typeFilter)) {

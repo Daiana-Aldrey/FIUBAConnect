@@ -541,7 +541,9 @@ export default function CampusMapPage() {
                   className={`campus-map-segment-btn${isSelected ? ' is-active' : ''}`}
                   onClick={() => {
                     setQuickHighlight(null);
-                    setActiveCategory(option.id);
+                    setActiveCategory(current =>
+                      current === option.id && option.id !== 'todos' ? 'todos' : option.id,
+                    );
                   }}
                 >
                   {option.id !== 'todos' && (

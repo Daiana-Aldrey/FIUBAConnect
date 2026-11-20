@@ -808,9 +808,6 @@ export default function ForosPage() {
                       <h2 id="mine-forums-title">Foros recomendados</h2>
                     </div>
                     <div className="foros-explore-section__right">
-                      <span className="foros-explore-section__hint">
-                        Foros de tus materias en curso, para recursar o con final pendiente.
-                      </span>
                       <Link to="/situacion-academica" className="foros-situacion-link">
                         <HomeIcon name="book-open" size={14} />
                         <span>Situación académica</span>
@@ -827,6 +824,11 @@ export default function ForosPage() {
                             ? 'Encontrás el acceso rápido y novedades en la sección de materias que seguís.'
                             : 'Actualizá tus materias en Situación académica para ver recomendaciones.'}
                         </p>
+                        {!(data?.mine && data.mine.length > 0) && (
+                          <Link to="/situacion-academica" className="button" style={{ textDecoration: 'none', marginTop: 6 }}>
+                            Ir a Situación académica
+                          </Link>
+                        )}
                       </div>
                     </div>
                   ) : (

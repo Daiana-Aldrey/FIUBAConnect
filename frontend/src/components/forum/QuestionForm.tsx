@@ -2,6 +2,7 @@ import { http } from '../../api/http';
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useAutoDismiss } from '../../hooks/useAutoDismiss';
 import { HomeIcon, ChevronDownIcon } from '../Icons';
+import ForumRichEditor from './ForumRichEditor';
 import '../../styles/interests.css';
 import '../../styles/foros.css';
 
@@ -415,19 +416,20 @@ export default function QuestionForm({
       )}
 
       {/* Campo Contenido */}
-      <label className="foros-field">
-        <span className="field-label">
+      <div className="foros-field">
+        <label htmlFor="question-form-body" className="field-label">
           Cuerpo de la publicación{!content.trim() && <span className="required-tag">Obligatorio</span>}
-        </span>
-        <textarea
-          className="foros-textarea"
-          placeholder='Explicá qué intentaste plantear, qué error tenés o qué querés compartir…'
-          aria-invalid={descriptionTooLong || undefined}
-          aria-describedby={descriptionTooLong ? 'material-description-error' : undefined}
+        </label>
+        <ForumRichEditor
+          id="question-form-body"
+          placeholder="Explicá qué intentaste plantear, qué error tenés o qué querés compartir…"
+          rows={6}
           maxLength={4000}
           value={content}
-          onChange={e => {
-            setContent(e.target.value);
+          ariaInvalid={descriptionTooLong || undefined}
+          ariaDescribedBy={descriptionTooLong ? 'material-description-error' : undefined}
+          onChange={next => {
+            setContent(next);
             setFormError('');
           }}
         />
@@ -437,7 +439,7 @@ export default function QuestionForm({
             La descripción no puede superar los 4000 caracteres.
           </span>
         )}
-      </label>
+      </div>
 
       {/* Links (opcional) */}
       <div className="foros-field">

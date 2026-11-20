@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { chatApi } from '../../api/chat';
 import { connectionsApi, type UserConnectionDTO } from '../../api/connections';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import ForumRichText from './ForumRichText';
 import { commentUrl } from './forumLinks';
 
 const NOTE_LIMIT = 500;
@@ -82,7 +83,7 @@ export default function ShareCommentDialog({ postId, postTitle, comment, onClose
       <h2 id="share-title">Compartir comentario</h2>
       <blockquote className="foros-share-dialog__quote">
         <strong>{comment.author.name}</strong>
-        <span>{comment.body}</span>
+        <ForumRichText content={comment.body} />
       </blockquote>
 
       <form className="foros-form" onSubmit={submit}>

@@ -75,7 +75,7 @@ class ForumCommentEditIntegrationTest {
     void onlyTheAuthorCanEditAndBodyIsValidated() throws Exception {
         edit("edit-other", "{\"body\":\"Ajeno\"}").andExpect(status().isForbidden());
         edit("edit-author", "{\"body\":\"   \"}").andExpect(status().isBadRequest());
-        edit("edit-author", "{\"body\":\"" + "a".repeat(2001) + "\"}").andExpect(status().isBadRequest());
+        edit("edit-author", "{\"body\":\"" + "a".repeat(4001) + "\"}").andExpect(status().isBadRequest());
         assertEquals("Original", body());
     }
 

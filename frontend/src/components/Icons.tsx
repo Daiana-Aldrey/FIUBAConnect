@@ -248,6 +248,8 @@ const homeShapes = {
   search: <><circle cx="10" cy="10" r="6" /><path d="m15 15 6 6" /></>,
   bell: <><path d="M4 18h16l-2-4V9a6 6 0 0 0-12 0v5zM10 21h4" /></>,
   book: <><rect x="4" y="3" width="16" height="18" rx="2" /><path d="M4 17h16" /></>,
+  'book-open': <><path d="M2 3h6a4 4 0 0 1 4 4v14a3 3 0 0 0-3-3H2z" /><path d="M22 3h-6a4 4 0 0 0-4 4v14a3 3 0 0 1 3-3h7z" /></>,
+  compass: <><circle cx="12" cy="12" r="10" /><polygon points="16.24 7.76 14.12 14.12 7.76 16.24 9.88 9.88 16.24 7.76" /></>,
   bookmark: <path d="M6 3h12v18l-6-4-6 4z" />,
   flag: <><path d="M5 21V4" /><path d="M5 4h11l-2 4 2 4H5" /></>,
   copy: <><rect x="9" y="9" width="12" height="12" rx="2" /><path d="M5 15H4a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v1" /></>,

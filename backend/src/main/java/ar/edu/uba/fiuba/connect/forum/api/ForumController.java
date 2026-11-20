@@ -48,7 +48,7 @@ public class ForumController {
 
     static final int MAX_TITLE = 200;
     static final int MAX_BODY = 4000;
-    static final int MAX_COMMENT = 2000;
+    static final int MAX_COMMENT = 4000;
 
     private final ForumSubjectRepository forumSubjectRepository;
     private final ProfessorshipRepository professorshipRepository;

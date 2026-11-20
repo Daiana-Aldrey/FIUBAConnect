@@ -138,7 +138,7 @@ export default function RatingButtons({
         disabled={saving || disabled}
       >
         <ThumbsUpIcon size={14} />
-        <span>{summary.likes}</span>
+        <span className="rating-button__count">{summary.likes}</span>
       </button>
       <button
         type="button"
@@ -149,7 +149,7 @@ export default function RatingButtons({
         disabled={saving || disabled}
       >
         <ThumbsDownIcon size={14} />
-        <span>{summary.dislikes}</span>
+        <span className="rating-button__count">{summary.dislikes}</span>
       </button>
     </span>
   );

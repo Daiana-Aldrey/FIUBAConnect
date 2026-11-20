@@ -24,6 +24,11 @@ export const MATERIAL_KIND_LABELS: Record<MaterialKind, string> = {
   OTRO: 'Otro',
 };
 
+export function formatMaterialKind(kind: string | null | undefined): string | null {
+  if (!kind) return null;
+  return MATERIAL_KIND_LABELS[kind as MaterialKind] ?? kind;
+}
+
 export interface LibraryItem {
   id: number;
   kind: LibraryItemKind;

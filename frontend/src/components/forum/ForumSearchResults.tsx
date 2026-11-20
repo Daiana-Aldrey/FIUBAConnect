@@ -1,7 +1,9 @@
 // src/components/forum/ForumSearchResults.tsx
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatMaterialKind } from '../../api/library';
 import { HomeIcon, ThumbsDownIcon, ThumbsUpIcon } from '../Icons';
+import ForumRichText from './ForumRichText';
 
 type Option = { id: number; name: string };
 type SearchResult = {
@@ -30,7 +32,7 @@ const KIND_LABEL: Record<SearchResult['kind'], string> = {
   ANSWER: 'Respuesta',
   MATERIAL: 'Material',
 };
-const SIZE = 20;
+const SIZE = 8;
 export type Sort = 'RELEVANCE' | 'NEWEST' | 'RATING';
 
 interface Props {
@@ -131,7 +133,7 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
                 )}
                 <span className={`foros-badge foros-badge--${r.kind === 'MATERIAL' ? 'material' : 'question'}`}>
                   {KIND_LABEL[r.kind]}
-                  {r.material_kind ? ` · ${r.material_kind}` : ''}
+                  {r.material_kind ? ` · ${formatMaterialKind(r.material_kind)}` : ''}
                 </span>
                 {r.topic && <span className="foros-badge foros-badge--topic">#{r.topic.name}</span>}
                 {r.outdated && <span className="foros-badge">Contenido desactualizado</span>}
@@ -139,7 +141,11 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
               </span>
 
               <strong>{r.kind === 'ANSWER' ? `En respuesta a: ${r.title}` : r.title}</strong>
-              {r.excerpt && <span className="foros-excerpt">{r.excerpt}</span>}
+              {r.excerpt && (
+                <span className="foros-excerpt">
+                  <ForumRichText content={r.excerpt} compact />
+                </span>
+              )}
 
               <span className="foros-meta">
                 <span>Por <span className="foros-author-link">{r.author.name}</span></span>

@@ -188,10 +188,11 @@ class ForumSubjectCatalogIntegrationTest {
         mvc.perform(get("/forums/subject-forums")).andExpect(status().isUnauthorized());
     }
 
-    @Test void professorshipPostsArePrioritizedOverGeneralMaterials() throws Exception {
+    @Test void specificProfessorshipExcludesGeneralMaterialsWhileGeneralForumIncludesThem() throws Exception {
         long user = db.queryForObject("INSERT INTO users (google_id, onboarding_completed) VALUES ('cat-user2', true) RETURNING id", Long.class);
         String code = db.queryForObject("SELECT code FROM academic_subjects ORDER BY code LIMIT 1", String.class);
         long prof = db.queryForObject("INSERT INTO professorships (subject_code, name) VALUES (?, 'Cátedra P') RETURNING id", Long.class, code);
+        long generalForum = db.queryForObject("INSERT INTO professorships (subject_code, name) VALUES (?, 'Foro General · Prueba') RETURNING id", Long.class, code);
         long topic = db.queryForObject("SELECT id FROM topics WHERE subject_code = ? AND name = 'General'", Long.class, code);
         long general = db.queryForObject("INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, material_kind, created_at) VALUES (?, 'MATERIAL', ?, ?, 'Material General', 'Desc', 'RESUMEN', now()) RETURNING id", Long.class, user, code, topic);
         long profPost = db.queryForObject("INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, created_at) VALUES (?, 'QUESTION', ?, ?, ?, 'Consulta Cátedra', 'Desc', now() - interval '1 day') RETURNING id", Long.class, user, code, prof, topic);
@@ -202,9 +203,17 @@ class ForumSubjectCatalogIntegrationTest {
                 .param("sort", "RELEVANCE")
                 .with(oidcLogin().idToken(t -> t.subject("cat-user2"))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.items.length()").value(2))
-            .andExpect(jsonPath("$.items[0].id").value(profPost))
-            .andExpect(jsonPath("$.items[1].id").value(general));
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(profPost));
+
+        mvc.perform(get("/forums/posts")
+                .param("subject_code", code)
+                .param("professorship_id", String.valueOf(generalForum))
+                .param("sort", "RELEVANCE")
+                .with(oidcLogin().idToken(t -> t.subject("cat-user2"))))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(general));
     }
 
     private long period(int year, int semester) {

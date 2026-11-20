@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { http } from '../api/http';
 import SubjectSelect, { type SubjectOption } from '../components/SubjectSelect';
+import ForumRichText from '../components/forum/ForumRichText';
 import LibraryDetailModal from '../components/library/LibraryDetailModal';
 import { LibraryIcon } from '../components/library/LibraryIcons';
 import LibraryItemForm from '../components/library/LibraryItemForm';
@@ -829,7 +830,11 @@ function LibraryGridCard({
         </div>
       ) : (
         <p className="lib-card__excerpt">
-          {item.body || (isCommunity ? 'Publicación guardada de la comunidad FIUBA.' : 'Sin descripción adicional.')}
+          {item.body ? (
+            <ForumRichText content={item.body} compact />
+          ) : (
+            isCommunity ? 'Publicación guardada de la comunidad FIUBA.' : 'Sin descripción adicional.'
+          )}
         </p>
       )}
 

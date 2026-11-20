@@ -47,6 +47,8 @@ export interface FeedResponse {
   page: number;
   size: number;
   has_more: boolean;
+  total_elements?: number;
+  total_pages?: number;
 }
 
 export const ratingContentType = (type: PostSummary['type']) =>

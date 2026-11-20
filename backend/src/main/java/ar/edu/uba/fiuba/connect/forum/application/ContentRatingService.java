@@ -84,7 +84,7 @@ public class ContentRatingService {
         // Verificar que el contenido existe y es elegible
         validateContentEligible(request.contentType(), request.contentId());
 
-        // Verificar que no es contenido propio
+        // Reseñas de comisiones mantienen prohibición de autovaloración; posts y comentarios sí permiten voto propio
         validateNotOwnContent(user, request.contentType(), request.contentId());
 
         // Validar valor de voto
@@ -243,21 +243,13 @@ public class ContentRatingService {
     }
 
     private void validateNotOwnContent(User user, String contentType, Long contentId) {
-        boolean isOwn = switch (contentType) {
-            case "POST_QUESTION", "POST_MATERIAL" ->
-                    postRepository.existsByIdAndAuthor(contentId, user);
-            case "COMMENT" ->
-                    commentRepository.existsByIdAndAuthor(contentId, user);
-            case "SECTION_REVIEW" -> {
-                Integer count = jdbcTemplate.queryForObject(
-                        "SELECT COUNT(*) FROM section_reviews WHERE id = ? AND author_id = ?",
-                        Integer.class, contentId, user.getId());
-                yield count != null && count > 0;
-            }
-            default -> false;
-        };
-
-        if (isOwn) {
+        if (!"SECTION_REVIEW".equals(contentType)) {
+            return;
+        }
+        Integer count = jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM section_reviews WHERE id = ? AND author_id = ?",
+                Integer.class, contentId, user.getId());
+        if (count != null && count > 0) {
             throw new ResponseStatusException(FORBIDDEN, "No puedes valorar tu propio contenido");
         }
     }

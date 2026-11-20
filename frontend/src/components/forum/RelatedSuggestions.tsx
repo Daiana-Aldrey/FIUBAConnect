@@ -1,12 +1,11 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatMaterialKind } from '../../api/library';
 import { HomeIcon } from '../Icons';
-
-type Author = { id: number; name: string; avatar_url?: string | null };
 
 interface SuggestedPost {
   id: number;
-  type: 'QUESTION' | 'MATERIAL';
+  type: 'QUESTION' | 'MATERIAL' | null;
   title: string;
   professorship: { id: number; name: string } | null;
   material_kind: string | null;
@@ -15,17 +14,8 @@ interface SuggestedPost {
   dislikes_count: number;
 }
 
-interface SuggestedAnswer {
-  id: number;
-  excerpt: string;
-  author: Author;
-  likes_count: number;
-  post: { id: number; title: string };
-}
-
 interface Suggestions {
   questions: SuggestedPost[];
-  answers: SuggestedAnswer[];
   materials: SuggestedPost[];
 }
 
@@ -53,7 +43,7 @@ export default function RelatedSuggestions({ postId, professorshipId }: Props) {
 
   if (
     !suggestions ||
-    suggestions.questions.length + suggestions.answers.length + suggestions.materials.length === 0
+    suggestions.questions.length + suggestions.materials.length === 0
   ) {
     return null;
   }
@@ -86,35 +76,10 @@ export default function RelatedSuggestions({ postId, professorshipId }: Props) {
                 <strong>{q.title}</strong>
                 <span className="foros-meta">
                   <span>{professorshipLabel(q)}</span>
-                  <span>·</span>
+                  <span aria-hidden="true">–</span>
                   <span>
                     {q.comments_count} {q.comments_count === 1 ? 'respuesta' : 'respuestas'}
                   </span>
-                </span>
-              </span>
-            </Link>
-          ))}
-        </div>
-      )}
-
-      {suggestions.answers.length > 0 && (
-        <div className="foros-related__group">
-          <h3 className="foros-related__title">Respuestas destacadas</h3>
-          {suggestions.answers.map(a => (
-            <Link key={a.id} to={`/foros/p/${a.post.id}`} className="home-academic-card">
-              <span className="home-icon-tile home-icon-tile--warm">
-                <HomeIcon name="sparkle" size={16} />
-              </span>
-              <span className="home-academic-card__text">
-                <span className="foros-related__quote">{a.excerpt}</span>
-                <span className="foros-meta">
-                  <span className="foros-author-link">{a.author.name}</span>
-                  <span>·</span>
-                  <span>
-                    {a.likes_count} {a.likes_count === 1 ? 'like' : 'likes'}
-                  </span>
-                  <span>·</span>
-                  <span>en “{a.post.title}”</span>
                 </span>
               </span>
             </Link>
@@ -134,7 +99,7 @@ export default function RelatedSuggestions({ postId, professorshipId }: Props) {
                 <strong>{m.title}</strong>
                 <span className="foros-meta">
                   {m.material_kind && (
-                    <span className="foros-badge foros-badge--material">{m.material_kind}</span>
+                    <span className="foros-badge foros-badge--material">{formatMaterialKind(m.material_kind)}</span>
                   )}
                   <span>{professorshipLabel(m)}</span>
                 </span>

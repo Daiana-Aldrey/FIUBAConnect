@@ -1,13 +1,16 @@
 import PageHeading from '../components/PageHeading';
 import UserAvatar from '../components/UserAvatar';
 import { http } from '../api/http';
-import { useEffect, useState, type FormEvent } from 'react';
+import { formatMaterialKind } from '../api/library';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { Link, useLocation, useParams } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
 import RatingButtons from '../components/forum/RatingButtons';
 import ReportContent, { type ReportTarget } from '../components/forum/ReportContent';
 import CommentMenu from '../components/forum/CommentMenu';
 import CommentEditor from '../components/forum/CommentEditor';
+import ForumRichEditor from '../components/forum/ForumRichEditor';
+import ForumRichText from '../components/forum/ForumRichText';
 import ShareCommentDialog from '../components/forum/ShareCommentDialog';
 import { copyToClipboard } from '../components/forum/forumLinks';
 import RelatedSuggestions from '../components/forum/RelatedSuggestions';
@@ -71,6 +74,8 @@ interface PostDetail {
   comments?: CommentItem[];
 }
 
+const COMMENTS_PAGE_SIZE = 10;
+
 function formatDateTime(iso: string) {
   const d = new Date(iso);
   return new Intl.DateTimeFormat('es-AR', {
@@ -99,6 +104,10 @@ export default function PostDetailPage() {
   const [editingCommentId, setEditingCommentId] = useState<number | null>(null);
   const [highlightedCommentId, setHighlightedCommentId] = useState<number | null>(null);
   const [commentsLoaded, setCommentsLoaded] = useState(false);
+  const [commentPage, setCommentPage] = useState(0);
+  const [zoomImageOpen, setZoomImageOpen] = useState(false);
+  const zoomDialogRef = useRef<HTMLDialogElement | null>(null);
+  const repliesTopRef = useRef<HTMLElement | null>(null);
   const [shared, setShared] = useAutoDismiss<{ commentId: number; count: number } | null>(null, 3000);
   const [copied, setCopied] = useAutoDismiss<{ commentId: number; message: string } | null>(null, 2000);
   const { hash } = useLocation();
@@ -106,6 +115,8 @@ export default function PostDetailPage() {
   useEffect(() => {
     setReportTarget(null);
     setSuccess(null);
+    setCommentPage(0);
+    setZoomImageOpen(false);
     if (!postId) return;
     let cancelled = false;
     setLoading(true);
@@ -142,14 +153,31 @@ export default function PostDetailPage() {
     && !comments.some(c => c.id === sharedCommentId);
 
   useEffect(() => {
-    if (sharedCommentId === null) return;
+    if (sharedCommentId === null || !commentsLoaded) return;
+    const idx = comments.findIndex(c => c.id === sharedCommentId);
+    if (idx === -1) return;
+    const targetPage = Math.floor(idx / COMMENTS_PAGE_SIZE);
+    if (commentPage !== targetPage) {
+      setCommentPage(targetPage);
+      return;
+    }
     const card = document.getElementById(`comentario-${sharedCommentId}`);
     if (!card) return;
     card.scrollIntoView({ behavior: 'smooth', block: 'center' });
     setHighlightedCommentId(sharedCommentId);
     const timer = window.setTimeout(() => setHighlightedCommentId(null), 2500);
     return () => window.clearTimeout(timer);
-  }, [sharedCommentId, commentsLoaded]);
+  }, [sharedCommentId, commentsLoaded, comments, commentPage]);
+
+  useEffect(() => {
+    const dialog = zoomDialogRef.current;
+    if (!dialog) return;
+    if (zoomImageOpen && !dialog.open) {
+      dialog.showModal();
+    } else if (!zoomImageOpen && dialog.open) {
+      dialog.close();
+    }
+  }, [zoomImageOpen]);
 
   const handleCommentSubmit = async (e: FormEvent) => {
     e.preventDefault();
@@ -161,7 +189,8 @@ export default function PostDetailPage() {
     try {
       const created = await http.post<CommentItem>(`/api/forums/posts/${post.id}/comments`, { body: newComment.trim() });
 
-      setComments(prev => [...prev, created]);
+      setComments(prev => [created, ...prev]);
+      setCommentPage(0);
       setPost(prev => (prev ? { ...prev, comments_count: prev.comments_count + 1 } : prev));
       setNewComment('');
       setSuccess({ kind: 'reply' });
@@ -236,8 +265,21 @@ export default function PostDetailPage() {
       Reportar publicación
     </button>
   );
-  const reportPostStatus = success?.kind === 'posts' && success.id === post.id && (
-    <p className="inline-success-message" role="status">Reporte enviado.</p>
+  const successToastMessage =
+    success?.kind === 'reply'
+      ? 'Respuesta agregada.'
+      : success?.kind === 'posts' || success?.kind === 'comments'
+        ? 'Reporte enviado.'
+        : copied?.message === 'Texto copiado.'
+          ? copied.message
+          : shared
+            ? `Compartido por chat con ${shared.count} ${shared.count === 1 ? 'conexión' : 'conexiones'}.`
+            : null;
+
+  const successToast = successToastMessage && (
+    <div className="toast-notification toast-notification--success" role="status">
+      {successToastMessage}
+    </div>
   );
 
   const shareDialog = shareComment && (
@@ -280,23 +322,15 @@ export default function PostDetailPage() {
         onSave={body => updateComment(comment.id, body)}
       />
     ) : (
-      <p className="foros-comment-card__body">{comment.body}</p>
+      <div className="foros-comment-card__body">
+        <ForumRichText content={comment.body} />
+      </div>
     );
   }
 
   function renderCommentStatus(comment: CommentItem) {
-    if (success?.kind === 'comments' && success.id === comment.id) {
-      return <p className="inline-success-message" role="status">Reporte enviado.</p>;
-    }
-    if (copied?.commentId === comment.id) {
-      return <p className="inline-success-message" role="status">{copied.message}</p>;
-    }
-    if (shared?.commentId === comment.id) {
-      return (
-        <p className="inline-success-message" role="status">
-          Compartido por chat con {shared.count} {shared.count === 1 ? 'conexión' : 'conexiones'}.
-        </p>
-      );
+    if (copied?.commentId === comment.id && copied.message !== 'Texto copiado.') {
+      return <p className="inline-error-message" role="alert">{copied.message}</p>;
     }
     return null;
   }
@@ -314,11 +348,50 @@ export default function PostDetailPage() {
     </p>
   );
 
+  const totalCommentPages = Math.max(1, Math.ceil(comments.length / COMMENTS_PAGE_SIZE));
+  const safeCommentPage = Math.min(commentPage, totalCommentPages - 1);
+  const commentStart = safeCommentPage * COMMENTS_PAGE_SIZE;
+  const visibleComments = comments.slice(commentStart, commentStart + COMMENTS_PAGE_SIZE);
+  const remainingComments = Math.max(0, comments.length - (commentStart + visibleComments.length));
+
+  const changeCommentPage = (nextPage: number) => {
+    setCommentPage(nextPage);
+    window.requestAnimationFrame(() => {
+      repliesTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+    });
+  };
+
+  const renderCommentsPager = () => comments.length > COMMENTS_PAGE_SIZE && (
+    <div className="foros-comments-pager" aria-label="Paginación de respuestas">
+      <span className="foros-comments-pager__info">
+        Mostrando {commentStart + 1}–{commentStart + visibleComments.length} de {comments.length} (por relevancia)
+      </span>
+      <div className="foros-comments-pager__actions">
+        {safeCommentPage > 1 && (
+          <button type="button" className="foros-comments-pager__btn" onClick={() => changeCommentPage(0)}>
+            Top 10
+          </button>
+        )}
+        {safeCommentPage > 0 && (
+          <button type="button" className="foros-comments-pager__btn" onClick={() => changeCommentPage(safeCommentPage - 1)}>
+            ← Anteriores
+          </button>
+        )}
+        {remainingComments > 0 && (
+          <button type="button" className="foros-comments-pager__btn" onClick={() => changeCommentPage(safeCommentPage + 1)}>
+            Ver más ({remainingComments}) →
+          </button>
+        )}
+      </div>
+    </div>
+  );
+
   // Si la consulta/publicación NO adjuntó archivo ni imagen, se muestra verticalmente
   // con la consulta arriba y las respuestas abajo (sin espacio de iframe vacío al lado).
   if (!hasFiles) {
     return (
       <div className="home-page foros-page">
+        {successToast}
         {reportDialog}
         {shareDialog}
 
@@ -333,7 +406,7 @@ export default function PostDetailPage() {
               <div className="foros-meta">
                 <span className={`foros-badge foros-badge--${post.type === 'MATERIAL' ? 'material' : 'question'}`}>
                   {post.type === 'MATERIAL' ? 'Material de estudio' : 'Consulta'}
-                  {post.material_kind ? ` · ${post.material_kind}` : ''}
+                  {post.material_kind ? ` · ${formatMaterialKind(post.material_kind)}` : ''}
                 </span>
                 {post.topic && <span className="foros-badge foros-badge--topic">#{post.topic.name}</span>}
                 {post.professorship ? (
@@ -362,8 +435,7 @@ export default function PostDetailPage() {
             </header>
 
             <div className="foros-thread-body">
-              <p>{post.body}</p>
-              {reportPostStatus}
+              <ForumRichText content={post.body} />
             </div>
 
             {post.links && post.links.length > 0 && (
@@ -392,37 +464,38 @@ export default function PostDetailPage() {
             )}
 
             <footer className="foros-thread-actions">
-              {reportPostButton}
-              <SaveToLibraryButton postId={post.id} />
-              {post.can_mark_outdated && (
-                <button
-                  type="button"
-                  className="button"
-                  onClick={toggleOutdated}
-                >
-                  {post.outdated ? 'Marcar como vigente' : 'Marcar como desactualizado'}
-                </button>
-              )}
-              <span className="foros-thread-actions-label">
-                {post.type !== 'MATERIAL' ? '¿Te resultó útil esta consulta?' : '¿Te resultó útil este recurso?'}
-              </span>
-              <RatingButtons
-                contentType={ratingContentType(post.type)}
-                contentId={post.id}
-                initialSummary={{
-                  likes: post.likes_count,
-                  dislikes: post.dislikes_count,
-                  total: post.likes_count + post.dislikes_count,
-                  noRatings: post.likes_count + post.dislikes_count === 0,
-                }}
-                initialVoteByMe={post.vote_by_me}
-                onChange={(summary, voteByMe) => setPost(curr => curr ? { ...curr, likes_count: summary.likes, dislikes_count: summary.dislikes, vote_by_me: voteByMe } : curr)}
-              />
+              <div className="foros-thread-actions__group">
+                {reportPostButton}
+                <SaveToLibraryButton postId={post.id} />
+                {post.can_mark_outdated && (
+                  <button
+                    type="button"
+                    className="button"
+                    onClick={toggleOutdated}
+                  >
+                    {post.outdated ? 'Marcar como vigente' : 'Marcar como desactualizado'}
+                  </button>
+                )}
+              </div>
+              <div className="foros-thread-actions__rating">
+                <RatingButtons
+                  contentType={ratingContentType(post.type)}
+                  contentId={post.id}
+                  initialSummary={{
+                    likes: post.likes_count,
+                    dislikes: post.dislikes_count,
+                    total: post.likes_count + post.dislikes_count,
+                    noRatings: post.likes_count + post.dislikes_count === 0,
+                  }}
+                  initialVoteByMe={post.vote_by_me}
+                  onChange={(summary, voteByMe) => setPost(curr => curr ? { ...curr, likes_count: summary.likes, dislikes_count: summary.dislikes, vote_by_me: voteByMe } : curr)}
+                />
+              </div>
             </footer>
           </article>
 
           {/* Sección de Respuestas DEBAJO de la consulta */}
-          <section className="foros-thread-replies">
+          <section className="foros-thread-replies" ref={repliesTopRef}>
             <div className="foros-thread-replies-header">
               <h2>{post.type !== 'MATERIAL' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h2>
             </div>
@@ -446,7 +519,7 @@ export default function PostDetailPage() {
                   </p>
                 </div>
               ) : (
-                comments.map(comment => (
+                visibleComments.map(comment => (
                   <div key={comment.id} {...commentCardProps(comment)}>
                     <div className="foros-comment-card__header">
                       <div className="foros-author">
@@ -482,6 +555,7 @@ export default function PostDetailPage() {
                 ))
               )}
             </div>
+            {renderCommentsPager()}
 
             {/* Formulario para agregar respuesta */}
             <div className="foros-thread-reply-form">
@@ -489,24 +563,26 @@ export default function PostDetailPage() {
                 {post.type !== 'MATERIAL' ? 'Dejá tu respuesta' : 'Dejá tu comentario'}
               </h3>
               <form onSubmit={handleCommentSubmit} className="foros-form">
-                <label className="foros-field">
-                  <textarea
-                    className="foros-textarea"
+                <div className="foros-field">
+                  <ForumRichEditor
                     rows={4}
+                    maxLength={4000}
+                    ariaLabel={post.type !== 'MATERIAL' ? 'Dejá tu respuesta' : 'Dejá tu comentario'}
                     placeholder={
                       post.type !== 'MATERIAL'
                         ? 'Escribí una respuesta clara para ayudar con esta consulta…'
                         : 'Escribí un comentario constructivo…'
                     }
                     value={newComment}
-                    onChange={e => setNewComment(e.target.value)}
+                    onChange={setNewComment}
                   />
-                </label>
+                  <small className="foros-reply-counter">
+                    {newComment.length}/4000 caracteres
+                    <strong role="status">{newComment.length === 4000 ? ' · Llegaste al límite.' : ''}</strong>
+                  </small>
+                </div>
                 <div className="foros-form-error-slot" aria-live="polite">
                   {commentError && <p className="inline-error-message" role="alert">{commentError}</p>}
-                  {success?.kind === 'reply' && (
-                    <p className="inline-success-message" role="status">Respuesta agregada.</p>
-                  )}
                 </div>
                 <div style={{ display: 'flex', justifyContent: 'flex-end', marginTop: 12 }}>
                   <button
@@ -532,6 +608,7 @@ export default function PostDetailPage() {
 
   return (
     <div className="home-page foros-page foros-reader-page">
+      {successToast}
       {reportDialog}
       {shareDialog}
       {/* 1. BARRA SUPERIOR FIJA DEL DOCUMENTO O IMAGEN */}
@@ -555,7 +632,9 @@ export default function PostDetailPage() {
               </span>
               {/* Descripción ubicada debajo del título */}
               {post.body && (
-                <p className="foros-reader-topbar-desc">{post.body}</p>
+                <div className="foros-reader-topbar-desc">
+                  <ForumRichText content={post.body} />
+                </div>
               )}
               {post.links && post.links.length > 0 && (
                 <div className="foros-attachments" style={{ marginTop: 12 }}>
@@ -581,7 +660,6 @@ export default function PostDetailPage() {
                   </div>
                 </div>
               )}
-              {reportPostStatus}
             </div>
           </div>
         </div>
@@ -623,9 +701,9 @@ export default function PostDetailPage() {
       )}
 
       {/* 2. ESTRUCTURA DE 2 COLUMNAS (LIENZO IZQUIERDA + SIDEBAR DERECHA) */}
-      <div className="foros-reader-container">
-        {/* COLUMNA IZQUIERDA: LIENZO GRIS OSCURO DEL VISOR */}
-        <main className="foros-reader-canvas">
+      <div className={`foros-reader-container${!isPdf ? ' foros-reader-container--media' : ''}`}>
+        {/* COLUMNA IZQUIERDA: VISOR DE DOCUMENTO O IMAGEN */}
+        <main className={`foros-reader-canvas${isImage ? ' foros-reader-canvas--image' : !isPdf ? ' foros-reader-canvas--fallback' : ''}`}>
           {activeFile ? (
             isPdf ? (
               <iframe
@@ -633,9 +711,48 @@ export default function PostDetailPage() {
                 title={activeFile.file_name}
                 className="foros-reader-iframe"
               />
+            ) : isImage ? (
+              <>
+                <div className="foros-image-viewer">
+                  <button
+                    type="button"
+                    className="foros-image-viewer__trigger"
+                    onClick={() => setZoomImageOpen(true)}
+                    title="Ampliar imagen"
+                    aria-label={`Ampliar imagen ${activeFile.file_name}`}
+                  >
+                    <img src={activeFileUrl} alt={activeFile.file_name} />
+                  </button>
+                </div>
+                <div className="foros-image-viewer__bar">
+                  <span className="foros-image-viewer__name" title={activeFile.file_name}>{activeFile.file_name}</span>
+                  <button
+                    type="button"
+                    className="foros-image-viewer__zoom"
+                    onClick={() => setZoomImageOpen(true)}
+                  >
+                    Ampliar
+                  </button>
+                </div>
+              </>
             ) : (
-              <div className="foros-image-viewer">
-                <img src={activeFileUrl} alt={activeFile.file_name} />
+              <div className="foros-fallback-viewer">
+                <HomeIcon name="file" size={28} />
+                <p style={{ margin: 0, fontWeight: 600 }}>{activeFile.file_name}</p>
+                <p style={{ margin: 0, color: 'var(--color-muted)', fontSize: '0.9rem' }}>
+                  Este tipo de archivo no tiene vista previa integrada.
+                </p>
+                <a
+                  href={activeFileUrl}
+                  download={activeFile.file_name}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="button save-plan-btn"
+                  style={{ textDecoration: 'none' }}
+                >
+                  <HomeIcon name="download" size={16} />
+                  <span>Descargar archivo</span>
+                </a>
               </div>
             )
           ) : (
@@ -645,13 +762,36 @@ export default function PostDetailPage() {
           )}
         </main>
 
+        {isImage && activeFile && (
+          <dialog
+            ref={zoomDialogRef}
+            className="foros-image-lightbox"
+            aria-label={activeFile.file_name}
+            onCancel={e => { e.preventDefault(); setZoomImageOpen(false); }}
+            onClick={e => { if (e.target === zoomDialogRef.current) setZoomImageOpen(false); }}
+          >
+            <div className="foros-image-lightbox__head">
+              <span>{activeFile.file_name}</span>
+              <button
+                type="button"
+                className="foros-image-viewer__zoom"
+                onClick={() => setZoomImageOpen(false)}
+              >
+                Cerrar
+              </button>
+            </div>
+            <img src={activeFileUrl} alt={activeFile.file_name} className="foros-image-lightbox__img" />
+          </dialog>
+        )}
+
         {/* COLUMNA DERECHA: SIDEBAR DE VALORACIÓN Y COMENTARIOS */}
         <aside className="foros-reader-sidebar">
           {/* Valoración / Votos del material o consulta */}
           <section className="foros-sidebar-section">
-            <p className="eyebrow">{post.type !== 'MATERIAL' ? 'VALORACIÓN DE LA CONSULTA' : 'VALORACIÓN DEL RECURSO'}</p>
-            <h3>¿Te resultó útil?</h3>
-            <div className="foros-post-vote" style={{ borderTop: 'none', paddingTop: 0, marginTop: 8 }}>
+            <div className="foros-sidebar-rating">
+              <p className="eyebrow" style={{ margin: 0 }}>
+                {post.type !== 'MATERIAL' ? 'VALORACIÓN DE LA CONSULTA' : 'VALORACIÓN DEL RECURSO'}
+              </p>
               <RatingButtons
                 contentType={ratingContentType(post.type)}
                 contentId={post.id}
@@ -670,14 +810,14 @@ export default function PostDetailPage() {
           <hr style={{ border: 'none', borderTop: '1px solid var(--app-border)', margin: '16px 0' }} />
 
           {/* Lista de Comentarios / Respuestas */}
-          <section className="foros-sidebar-section">
+          <section className="foros-sidebar-section" ref={repliesTopRef}>
             <div className="home-panel__header" style={{ padding: 0, marginBottom: 12 }}>
               <h3>{post.type !== 'MATERIAL' ? `Respuestas (${comments.length})` : `Comentarios (${comments.length})`}</h3>
             </div>
 
             {sharedMissingNotice}
             <div className="foros-comments-list">
-              {comments.map(comment => (
+              {visibleComments.map(comment => (
                 <div key={comment.id} {...commentCardProps(comment)}>
                   <div className="foros-comment-card__header">
                     <div className="foros-author">
@@ -712,30 +852,34 @@ export default function PostDetailPage() {
                 </div>
               ))}
             </div>
+            {renderCommentsPager()}
 
             {/* Formulario para agregar comentario */}
             <form onSubmit={handleCommentSubmit} className="foros-form" style={{ marginTop: 16 }}>
-              <label className="foros-field">
-                <span className="field-label">
+              <div className="foros-field">
+                <label htmlFor="reader-reply-body" className="field-label">
                   {post.type !== 'MATERIAL' ? 'Dejá tu respuesta' : 'Dejá tu comentario'} {!newComment.trim() && <span className="opcional-tag">Opcional</span>}
-                </span>
-                <textarea
-                  className="foros-textarea"
+                </label>
+                <ForumRichEditor
+                  id="reader-reply-body"
+                  compact
                   rows={3}
+                  maxLength={4000}
                   placeholder={
                     post.type !== 'MATERIAL'
                       ? 'Escribí una respuesta constructiva para ayudar…'
                       : 'Escribí una respuesta o comentario constructivo…'
                   }
                   value={newComment}
-                  onChange={e => setNewComment(e.target.value)}
+                  onChange={setNewComment}
                 />
-              </label>
+                <small className="foros-reply-counter">
+                  {newComment.length}/4000 caracteres
+                  <strong role="status">{newComment.length === 4000 ? ' · Llegaste al límite.' : ''}</strong>
+                </small>
+              </div>
               <div className="foros-form-error-slot" aria-live="polite">
                 {commentError && <p className="inline-error-message" role="alert">{commentError}</p>}
-                {success?.kind === 'reply' && (
-                  <p className="inline-success-message" role="status">Respuesta agregada.</p>
-                )}
               </div>
               <button
                 type="submit"

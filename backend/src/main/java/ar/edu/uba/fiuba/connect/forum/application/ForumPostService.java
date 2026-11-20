@@ -104,7 +104,9 @@ public class ForumPostService {
         StringBuilder where = new StringBuilder(" WHERE p.subject_code = ?");
         List<Object> params = new ArrayList<>(List.of(c.subjectCode()));
         if (c.professorshipId() != null) {
-            where.append(" AND (p.professorship_id = ? OR (p.professorship_id IS NULL AND p.type = 'MATERIAL'))");
+            where.append(" AND (p.professorship_id = ? OR (p.professorship_id IS NULL AND p.type = 'MATERIAL'"
+                    + " AND EXISTS (SELECT 1 FROM professorships fg WHERE fg.id = ? AND LOWER(fg.name) LIKE 'foro general%')))");
+            params.add(c.professorshipId());
             params.add(c.professorshipId());
         }
         if (c.topicId() != null) {
@@ -185,7 +187,8 @@ public class ForumPostService {
                 + "MAX(cr.vote_type) FILTER (WHERE cr.user_id = ?) AS vote_by_me "
                 + "FROM comments c JOIN users u ON u.id = c.author_id LEFT JOIN personal_data pd ON pd.user_id = u.id "
                 + "LEFT JOIN content_ratings cr ON cr.content_type = 'COMMENT' AND cr.content_id = c.id "
-                + "WHERE c.post_id = ? GROUP BY c.id, u.id, pd.first_name, pd.last_name, pd.avatar_url ORDER BY c.created_at ASC",
+                + "WHERE c.post_id = ? GROUP BY c.id, u.id, pd.first_name, pd.last_name, pd.avatar_url "
+                + "ORDER BY likes_count DESC, (COUNT(cr.id) FILTER (WHERE cr.vote_type = 'LIKE') - COUNT(cr.id) FILTER (WHERE cr.vote_type = 'DISLIKE')) DESC, c.created_at ASC",
                 (rs, n) -> {
                     long authorId = rs.getLong("author_id");
                     AuthorDto author = new AuthorDto(authorId,
@@ -215,11 +218,21 @@ public class ForumPostService {
         return items.stream().map(p -> p.withTags(tags.getOrDefault(p.id(), List.of()))).toList();
     }
 
-    /** Cantidad de publicaciones por cátedra, en una sola consulta agrupada. */
+    /** Cantidad de publicaciones por cátedra, en una sola consulta agrupada.
+     *  Los materiales sin cátedra asignada se contabilizan en el Foro General de la materia. */
     @Transactional(readOnly = true)
     public Map<Long, Integer> postCountsByProfessorship() {
         Map<Long, Integer> counts = new HashMap<>();
-        db.query("SELECT professorship_id, COUNT(*) AS n FROM posts WHERE professorship_id IS NOT NULL GROUP BY professorship_id",
+        db.query("""
+                SELECT pr.id AS professorship_id, COUNT(p.id) AS n
+                FROM professorships pr
+                JOIN posts p ON p.subject_code = pr.subject_code
+                    AND (
+                        p.professorship_id = pr.id
+                        OR (p.professorship_id IS NULL AND p.type = 'MATERIAL' AND LOWER(pr.name) LIKE 'foro general%')
+                    )
+                GROUP BY pr.id
+                """,
                 rs -> { counts.put(rs.getLong("professorship_id"), rs.getInt("n")); });
         return counts;
     }

@@ -112,8 +112,10 @@ public class ForumSearchService {
             whereParams.add(criteria.subjectCode());
         }
         if (criteria.professorshipId() != null) {
-            // Igual que el foro de cátedra: incluye los materiales generales de la materia.
-            where.append(" AND (i.professorship_id = ? OR (i.professorship_id IS NULL AND i.kind = 'MATERIAL'))");
+            // Solo el Foro General incluye materiales generales sin cátedra asignada.
+            where.append(" AND (i.professorship_id = ? OR (i.professorship_id IS NULL AND i.kind = 'MATERIAL'"
+                    + " AND EXISTS (SELECT 1 FROM professorships fg WHERE fg.id = ? AND LOWER(fg.name) LIKE 'foro general%')))");
+            whereParams.add(criteria.professorshipId());
             whereParams.add(criteria.professorshipId());
         }
         if (criteria.topicId() != null) {

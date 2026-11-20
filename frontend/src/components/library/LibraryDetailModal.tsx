@@ -8,6 +8,7 @@ import {
   type LibraryItem,
 } from '../../api/library';
 import { useModalDialog } from '../../hooks/useModalDialog';
+import ForumRichText from '../forum/ForumRichText';
 import { LibraryIcon } from './LibraryIcons';
 import {
   KIND_VISUAL,
@@ -326,7 +327,9 @@ export default function LibraryDetailModal({
                   )}
 
                   {postPreview?.body && (
-                    <div className="lib-detail__note">{postPreview.body}</div>
+                    <div className="lib-detail__note">
+                      <ForumRichText content={postPreview.body} />
+                    </div>
                   )}
 
                   {postFiles.length > 0 && activePostFile && (

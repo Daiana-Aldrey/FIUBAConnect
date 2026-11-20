@@ -85,7 +85,6 @@ class ContentRatingServiceTest {
     private void mockActiveUserAndPost() {
         when(userRepository.findByGoogleId("user-10")).thenReturn(Optional.of(testUser));
         when(postRepository.findById(100L)).thenReturn(Optional.of(testPost));
-        when(postRepository.existsByIdAndAuthor(100L, testUser)).thenReturn(false);
     }
 
     @Test
@@ -103,14 +102,42 @@ class ContentRatingServiceTest {
     }
 
     @Test
-    void rateContent_prohibeValorarContenidoPropio() {
+    void rateContent_permiteValorarPublicacionYComentarioPropio() {
+        mockActiveUserAndPost();
+        when(ratingRepository.findByContentTypeAndContentIdAndUserId("POST_QUESTION", 100L, 10L))
+                .thenReturn(Optional.empty());
+
+        var postResult = service.rateContent("user-10",
+                new ContentRatingService.RateContentRequest("POST_QUESTION", 100L, "LIKE"));
+        assertEquals("LIKE", postResult.voteType());
+        assertEquals("Voto registrado", postResult.message());
+
+        Comment ownComment = mock(Comment.class);
+        when(ownComment.getPost()).thenReturn(testPost);
+        when(commentRepository.findById(200L)).thenReturn(Optional.of(ownComment));
+        when(ratingRepository.findByContentTypeAndContentIdAndUserId("COMMENT", 200L, 10L))
+                .thenReturn(Optional.empty());
+
+        var commentResult = service.rateContent("user-10",
+                new ContentRatingService.RateContentRequest("COMMENT", 200L, "LIKE"));
+        assertEquals("LIKE", commentResult.voteType());
+        assertEquals("Voto registrado", commentResult.message());
+        verify(ratingRepository, times(2)).save(any(ContentRating.class));
+    }
+
+    @Test
+    void rateContent_prohibeValorarResenaPropia() {
         when(userRepository.findByGoogleId("user-10")).thenReturn(Optional.of(testUser));
-        when(postRepository.findById(100L)).thenReturn(Optional.of(testPost));
-        when(postRepository.existsByIdAndAuthor(100L, testUser)).thenReturn(true);
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM section_reviews WHERE id = ?", Integer.class, 300L))
+                .thenReturn(1);
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM section_reviews WHERE id = ? AND author_id = ?", Integer.class, 300L, 10L))
+                .thenReturn(1);
 
         ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
                 service.rateContent("user-10",
-                        new ContentRatingService.RateContentRequest("POST_QUESTION", 100L, "LIKE")));
+                        new ContentRatingService.RateContentRequest("SECTION_REVIEW", 300L, "LIKE")));
 
         assertEquals(FORBIDDEN, ex.getStatusCode());
         assertTrue(ex.getReason().contains("propio"));

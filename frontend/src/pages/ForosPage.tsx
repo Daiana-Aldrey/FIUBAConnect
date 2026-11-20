@@ -1,10 +1,10 @@
-import PageHeading from '../components/PageHeading';
-// src/pages/ForosPage.tsx
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ForumFeed from '../components/forum/ForumFeed';
+import { formatForumDate, type FeedItem } from '../components/forum/types';
 import { csrfHeaders } from '../api/csrf';
-import { HomeIcon, ChevronDownIcon, SearchIcon } from '../components/Icons';
+import { HomeIcon, SearchIcon } from '../components/Icons';
+import PageHeading from '../components/PageHeading';
 import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import '../styles/home.css';
@@ -41,9 +41,27 @@ interface FollowedSpace {
 }
 
 /** Solapas de la portada: categorías de la carrera (sin CBC). */
-const GROUPS: { category: ForumCategory; title: string }[] = [
-  { category: 'OBLIGATORIA', title: 'Materias obligatorias' },
-  { category: 'ELECTIVA', title: 'Materias electivas' },
+const GROUPS: {
+  category: ForumCategory;
+  title: string;
+  subtitle: string;
+  icon: 'book-open' | 'compass';
+  theme: 'emerald' | 'sky';
+}[] = [
+  {
+    category: 'OBLIGATORIA',
+    title: 'Materias obligatorias',
+    subtitle: 'Plan de estudios común y ciclo profesional',
+    icon: 'book-open',
+    theme: 'emerald',
+  },
+  {
+    category: 'ELECTIVA',
+    title: 'Materias electivas',
+    subtitle: 'Orientaciones, seminarios y optativas de grado',
+    icon: 'compass',
+    theme: 'sky',
+  },
 ];
 
 const normalize = (s: string) => s.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
@@ -53,12 +71,20 @@ function plural(n: number, one: string, many: string) {
 }
 
 const ACADEMIC_STATE = {
-  IN_PROGRESS: { label: 'Cursando', className: 'foros-state--in-progress' },
-  COMPLETED: { label: 'Final pendiente', className: 'foros-state--completed' },
-  RETAKEN: { label: 'Recursada', className: 'foros-state--retaken' },
+  IN_PROGRESS: { label: 'Cursando', className: 'foros-state--in-progress', dotClass: 'foros-rec-dot--progress' },
+  COMPLETED: { label: 'Final pendiente', className: 'foros-state--completed', dotClass: 'foros-rec-dot--completed' },
+  RETAKEN: { label: 'Recursada', className: 'foros-state--retaken', dotClass: 'foros-rec-dot--retaken' },
 };
 
-function ForumCard({
+function chairsPreviewText(professorships: ProfessorshipSummary[]) {
+  if (professorships.length === 0) return 'Foro General';
+  const names = professorships
+    .slice(0, 2)
+    .map(p => p.name.replace(/^Cátedra\s+/i, ''));
+  return professorships.length > 2 ? `${names.join(' · ')} (+${professorships.length - 2})` : names.join(' · ');
+}
+
+function RecommendedForumCard({
   forum,
   onFollow,
   following,
@@ -69,56 +95,93 @@ function ForumCard({
 }) {
   const state = forum.academic_state ? ACADEMIC_STATE[forum.academic_state] : null;
   return (
-    <div
-      className={`home-academic-card foros-forum-card ${state?.className ?? CATEGORY_CLASS[forum.category]}`}
-    >
-      <Link
-        to={`/foros/m/${encodeURIComponent(forum.code)}`}
-        className="foros-forum-card__main"
-      >
-        <span className="home-icon-tile foros-cat-tile">
-          <HomeIcon name="message" />
+    <article className="foros-rec-card">
+      <div>
+        <div className="foros-rec-card__top">
+          <span className="foros-code-pill foros-code-pill--emerald foros-tabular">{forum.code}</span>
+          {state && (
+            <span className="foros-rec-state">
+              <span className={`foros-rec-dot ${state.dotClass}`} aria-hidden="true" />
+              <span>{state.label}</span>
+            </span>
+          )}
+        </div>
+
+        <h3 className="foros-rec-card__title">{forum.name}</h3>
+        <p className="foros-rec-card__chairs">
+          Cátedras activas: <span>{chairsPreviewText(forum.professorships)}</span>
+        </p>
+      </div>
+
+      <div className="foros-rec-card__footer">
+        <span className="foros-rec-card__count foros-tabular">
+          {plural(forum.posts_count, 'publicación', 'publicaciones')}
         </span>
-        <span className="home-academic-card__text">
-          <span className="home-eyebrow home-eyebrow--compact">{forum.code}</span>
-          <strong>{forum.name}</strong>
-          <span className="foros-meta">
-            {state && <span className="foros-badge foros-badge--topic">{state.label}</span>}
-            <span className="foros-badge foros-badge--topic">
-              {plural(forum.professorships.length, 'cátedra', 'cátedras')}
-            </span>
-            <span className="foros-badge foros-badge--topic">
-              {plural(forum.posts_count, 'publicación', 'publicaciones')}
-            </span>
+
+        <div className="foros-rec-card__actions">
+          {onFollow && (
+            <button
+              type="button"
+              className="foros-btn-follow-outline"
+              onClick={() => onFollow(forum)}
+              disabled={following}
+              title={`Seguir foro de ${forum.name}`}
+            >
+              <HomeIcon name="plus" size={13} />
+              <span>Seguir</span>
+            </button>
+          )}
+          <Link
+            to={`/foros/m/${encodeURIComponent(forum.code)}`}
+            className="foros-btn-primary-sm"
+          >
+            <span>Ver foro</span>
+            <HomeIcon name="arrow-right" size={13} />
+          </Link>
+        </div>
+      </div>
+    </article>
+  );
+}
+
+function ExploreSubjectCard({
+  forum,
+  theme,
+}: {
+  forum: SubjectForum;
+  theme: 'emerald' | 'sky';
+}) {
+  return (
+    <article className="foros-explore-card">
+      <div>
+        <div className="foros-explore-card__top">
+          <span className={`foros-code-pill foros-code-pill--${theme} foros-tabular`}>
+            {forum.code}
           </span>
+          <span className="foros-explore-card__posts foros-tabular">
+            {plural(forum.posts_count, 'publicación', 'publicaciones')}
+          </span>
+        </div>
+
+        <h4 className="foros-explore-card__title">{forum.name}</h4>
+        <p className="foros-explore-card__chairs">
+          Cátedras: {chairsPreviewText(forum.professorships)}
+        </p>
+      </div>
+
+      <div className="foros-explore-card__footer">
+        <span className="foros-explore-card__meta foros-tabular">
+          {plural(forum.professorships.length, 'cátedra', 'cátedras')}
         </span>
-      </Link>
-      {onFollow ? (
-        <button
-          type="button"
-          className="foros-btn-sm"
-          onClick={e => {
-            e.preventDefault();
-            e.stopPropagation();
-            onFollow(forum);
-          }}
-          disabled={following}
-          title={`Seguir foro de ${forum.name}`}
-          style={{ flexShrink: 0 }}
-        >
-          <HomeIcon name="plus" size={14} /> Seguir
-        </button>
-      ) : (
         <Link
           to={`/foros/m/${encodeURIComponent(forum.code)}`}
-          className="foros-forum-card__arrow"
-          tabIndex={-1}
-          aria-hidden="true"
+          className="foros-explore-card__link"
         >
+          <span>Ver foro</span>
           <HomeIcon name="chevron" size={14} />
         </Link>
-      )}
-    </div>
+      </div>
+    </article>
   );
 }
 
@@ -137,6 +200,8 @@ export default function ForosPage() {
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<ForumCategory>>(new Set());
+  const [feedItems, setFeedItems] = useState<FeedItem[]>([]);
+  const [feedSubjectFilter, setFeedSubjectFilter] = useState<string>('ALL');
   const recommendedSectionRef = useRef<HTMLElement | null>(null);
   const anchorTopRef = useRef<number | null>(null);
 
@@ -246,6 +311,44 @@ export default function ForosPage() {
     [data],
   );
 
+  const subjectNameByCode = useMemo(() => {
+    const map: Record<string, string> = {};
+    for (const f of all) map[f.code] = f.name;
+    for (const f of followed) {
+      if (f.code && f.subjectName) map[f.code] = f.subjectName;
+    }
+    return map;
+  }, [all, followed]);
+
+  const contextSubjects = useMemo(() => {
+    const map = new Map<string, { code: string; name: string }>();
+    for (const f of followed) {
+      if (f.type === 'SUBJECT' && f.code) {
+        map.set(f.code, { code: f.code, name: f.name });
+      }
+    }
+    for (const f of data?.mine ?? []) {
+      if (f.category !== 'CBC' && !map.has(f.code)) {
+        map.set(f.code, { code: f.code, name: f.name });
+      }
+    }
+    return Array.from(map.values());
+  }, [followed, data]);
+
+  const feedCountBySubject = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const item of feedItems) {
+      const code = item.post.subject.code;
+      counts.set(code, (counts.get(code) ?? 0) + 1);
+    }
+    return counts;
+  }, [feedItems]);
+
+  const unansweredQuestions = useMemo(
+    () => feedItems.filter(item => item.post.type !== 'MATERIAL' && item.post.comments_count === 0),
+    [feedItems],
+  );
+
   /** Materias cuyo nombre o código coincide con lo buscado. */
   const subjectMatches = (f: SubjectForum) => !q || normalize(`${f.code} ${f.name}`).includes(q);
 
@@ -289,222 +392,386 @@ export default function ForosPage() {
           {actionError}
         </div>
       )}
+
       <section className="page-title compact">
-        <div>
-          <PageHeading eyebrow="COMUNIDAD ACADÉMICA" title="Foros" description="Consultas y materiales de tus materias, recomendados según lo que cursás y te interesa." />
-        </div>
+        <PageHeading
+          eyebrow="Comunidad académica"
+          title="Foros"
+          description="Consultas y materiales de tus materias, recomendados según lo que cursás y te interesa."
+        />
       </section>
 
-      <div className="foros-tabs" role="tablist" aria-label="Secciones de foros">
-        <button type="button" role="tab" id="tab-para-vos" aria-selected={tab === 'para-vos'} aria-controls="panel-para-vos"
-          className={`foros-tabs__tab${tab === 'para-vos' ? ' foros-tabs__tab--active' : ''}`} onClick={() => selectTab('para-vos')}>
-          <HomeIcon name="sparkle" size={16} /> Para vos
-        </button>
-        <button type="button" role="tab" id="tab-explorar" aria-selected={tab === 'explorar'} aria-controls="panel-explorar"
-          className={`foros-tabs__tab${tab === 'explorar' ? ' foros-tabs__tab--active' : ''}`} onClick={() => selectTab('explorar')}>
-          <HomeIcon name="grid" size={16} /> Explorar materias
-        </button>
+      <div className="foros-tabs-bar">
+        <div className="foros-tabs" role="tablist" aria-label="Secciones de foros">
+          <button
+            type="button"
+            role="tab"
+            id="tab-para-vos"
+            aria-selected={tab === 'para-vos'}
+            aria-controls="panel-para-vos"
+            className={`foros-tabs__tab${tab === 'para-vos' ? ' foros-tabs__tab--active' : ''}`}
+            onClick={() => selectTab('para-vos')}
+          >
+            <HomeIcon name="sparkle" size={16} />
+            <span>Para vos</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            id="tab-explorar"
+            aria-selected={tab === 'explorar'}
+            aria-controls="panel-explorar"
+            className={`foros-tabs__tab${tab === 'explorar' ? ' foros-tabs__tab--active' : ''}`}
+            onClick={() => selectTab('explorar')}
+          >
+            <HomeIcon name="grid" size={16} />
+            <span>Explorar materias</span>
+          </button>
+        </div>
+
+        <span className="foros-tabs-bar__hint">
+          {tab === 'para-vos'
+            ? 'Mostrando actividad de tus materias habilitadas'
+            : 'Explorá todos los foros por plan de estudios'}
+        </span>
       </div>
 
       {tab === 'para-vos' ? (
-        <section className="home-panel" role="tabpanel" id="panel-para-vos" aria-labelledby="tab-para-vos">
-          <ForumFeed />
-        </section>
-      ) : (
-      <div className="foros-explore" role="tabpanel" id="panel-explorar" aria-labelledby="tab-explorar">
-      <div className="foros-status-slot" aria-live="polite">
-        {/* Renderizar solo si realmente hay un error */}
-        {error && (
-          <div className="foros-status-slot" aria-live="polite">
-            <p className="inline-error-message" role="alert">
-              No se pudieron cargar los foros. Intentá nuevamente más tarde.
-            </p>
+        <div className="foros-feed-layout" role="tabpanel" id="panel-para-vos" aria-labelledby="tab-para-vos">
+          <div className="foros-feed-main">
+            <ForumFeed
+              showFilterBar
+              subjectFilter={feedSubjectFilter}
+              onSubjectFilterChange={setFeedSubjectFilter}
+              subjectNameByCode={subjectNameByCode}
+              onItemsLoaded={setFeedItems}
+            />
           </div>
-        )}
-      </div>
 
-      <section className="home-panel foros-toolbar" aria-label="Buscar foro de materia o cátedra">
-        <div className="foros-search">
-          <span className="foros-search__icon">
-            <SearchIcon />
-          </span>
-          <input
-            className="foros-search__input"
-            type="search"
-            aria-label="Buscar materia, código, cátedra o docente"
-            placeholder="Buscar materia, código, cátedra o docente…"
-            value={query}
-            onChange={e => setQuery(e.target.value)}
-          />
-        </div>
-      </section>
-
-      {loading ? (
-        <section className="home-panel">
-          <div className="home-empty">
-            <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="message" size={24} /></span>
-            <h3>Cargando foros…</h3>
-          </div>
-        </section>
-      ) : nothingFound ? (
-        <section className="home-panel">
-          <div className="home-empty">
-            <span className="home-icon-tile home-icon-tile--blue"><HomeIcon name="search" size={24} /></span>
-            <h3>No encontramos materias ni cátedras</h3>
-            <p>Probá con otro nombre, código o docente.</p>
-          </div>
-        </section>
-      ) : (
-        <>
-          {professorshipMatches.length > 0 && (
-            <section className="home-academic" aria-labelledby="professorship-matches-title">
-              <div className="home-section-heading">
-                <div>
-                  <p className="home-eyebrow">Subforos</p>
-                  <h2 id="professorship-matches-title">Cátedras</h2>
-                </div>
-              </div>
-              <div className="foros-grid">
-                {professorshipMatches.map(({ forum, professorship }) => (
-                  <Link
-                    key={professorship.id}
-                    to={`/foros/c/${professorship.id}`}
-                    className={`home-academic-card foros-subforum-card ${CATEGORY_CLASS[forum.category]}`}
-                  >
-                    <span className="home-icon-tile foros-cat-tile"><HomeIcon name="people" /></span>
-                    <span className="home-academic-card__text">
-                      <span className="home-eyebrow home-eyebrow--compact">{forum.code} · {forum.name}</span>
-                      <strong>{professorship.name}</strong>
-                      <span>{professorship.professors.join(', ') || 'Docentes a confirmar'}</span>
-                    </span>
-                    <HomeIcon name="chevron" size={14} />
-                  </Link>
-                ))}
-              </div>
-            </section>
-          )}
-          
-          {followed.length > 0 && !q && (
-            <section className="home-academic" aria-labelledby="followed-spaces-title">
-              <div className="home-section-heading">
-                <div>
-                  <p className="home-eyebrow">Siguiendo</p>
-                  <h2 id="followed-spaces-title">Materias y cátedras que seguís</h2>
-                </div>
-                <p className="home-section-hint">Recibís notificaciones y su contenido está priorizado en tus recomendaciones.</p>
+          <aside className="foros-feed-aside" aria-label="Contexto del foro">
+            <section className="foros-widget">
+              <div className="foros-widget__header">
+                <h2>Tus materias</h2>
+                <button
+                  type="button"
+                  className="foros-widget__link"
+                  onClick={() => selectTab('explorar')}
+                >
+                  <HomeIcon name="plus" size={13} />
+                  <span>Explorar</span>
+                </button>
               </div>
 
-              <div className="foros-followed-list">
-                {followed.map(space => {
-                  const chairCleanName = space.name.replace(/^Cátedra\s+/i, '');
-                  const displayName = space.type === 'PROFESSORSHIP'
-                    ? `${space.subjectName} · Cátedra: ${chairCleanName}`
-                    : space.name;
+              <div className="foros-widget__list">
+                <button
+                  type="button"
+                  className={`foros-widget-item${feedSubjectFilter === 'ALL' ? ' foros-widget-item--active' : ''}`}
+                  onClick={() => setFeedSubjectFilter('ALL')}
+                >
+                  <span className="foros-widget-item__name">Todas las materias</span>
+                  <span className="foros-widget-item__count foros-tabular">{feedItems.length}</span>
+                </button>
 
+                {contextSubjects.map(subj => {
+                  const active = feedSubjectFilter === subj.code;
+                  const count = feedCountBySubject.get(subj.code) ?? 0;
                   return (
-                    <div key={`${space.type}-${space.id || space.code}`} className="foros-followed-row">
-                      <Link to={space.link} className="foros-followed-main" title={`Ir al foro de ${displayName}`}>
-                        <span className="home-icon-tile home-icon-tile--green" style={{ flexShrink: 0 }}>
-                          <HomeIcon name={space.type === 'PROFESSORSHIP' ? 'people' : 'bookmark'} />
-                        </span>
-
-                        <div className="foros-followed-info">
-                          <span className="foros-followed-type">
-                            {space.type === 'PROFESSORSHIP' ? 'Cátedra' : 'Materia'}
-                          </span>
-                          <div className="foros-followed-title-row">
-                            <strong className="foros-followed-name">{displayName}</strong>
-                            <span className="foros-followed-chevron">
-                              <HomeIcon name="chevron" size={14} />
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
-
-                      <button
-                        type="button"
-                        className="btn-unfollow"
-                        onClick={() => handleUnfollowSpace(space)}
-                        title={`Dejar de seguir ${displayName}`}
-                      >
-                        Dejar de seguir
-                      </button>
-                    </div>
+                    <button
+                      key={subj.code}
+                      type="button"
+                      className={`foros-widget-item${active ? ' foros-widget-item--active' : ''}`}
+                      onClick={() => setFeedSubjectFilter(active ? 'ALL' : subj.code)}
+                    >
+                      <span className="foros-widget-item__name">
+                        {subj.name} <span className="foros-widget-item__code">· {subj.code}</span>
+                      </span>
+                      <span className="foros-widget-item__count foros-tabular">{count}</span>
+                    </button>
                   );
                 })}
+
+                {!loading && contextSubjects.length === 0 && (
+                  <p className="foros-widget__empty">
+                    Todavía no seguís materias.{' '}
+                    <button type="button" className="foros-widget__inline-link" onClick={() => selectTab('explorar')}>
+                      Explorar foros
+                    </button>
+                  </p>
+                )}
               </div>
             </section>
-          )}        
 
-          {((data?.mine && data.mine.length > 0) || !q) && (
-            <section className="home-academic" aria-labelledby="mine-forums-title" ref={recommendedSectionRef}>
-              <div className="home-section-heading">
-                <div>
-                  <p className="home-eyebrow">Tu contexto académico</p>
-                  <h2 id="mine-forums-title">Foros recomendados</h2>
+            <section className="foros-widget">
+              <div className="foros-widget__header">
+                <div className="foros-widget__title-dot">
+                  <span className="foros-amber-dot" aria-hidden="true" />
+                  <h2>Consultas para ayudar</h2>
                 </div>
-                <p className="home-section-hint">Foros de tus materias en curso, para recursar o con final pendiente.</p>
+                <span className="foros-amber-count foros-tabular">{unansweredQuestions.length}</span>
               </div>
-              {mine.length === 0 ? (
-                <div className="home-panel">
-                  <div className="home-empty home-empty--compact">
-                    <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="grid" size={22} /></span>
-                    <h3>{data?.mine && data.mine.length > 0 ? 'Ya seguís todos tus foros recomendados' : 'No tenés foros recomendados'}</h3>
-                    <p>
-                      {data?.mine && data.mine.length > 0
-                        ? 'Encontrás el acceso rápido y novedades en la sección de materias que seguís.'
-                        : 'Actualizá tus materias en Situación académica para ver recomendaciones.'}
-                    </p>
-                  </div>
+
+              <p className="foros-widget__sub">
+                Compañeros de tus materias que todavía no recibieron respuesta:
+              </p>
+
+              {unansweredQuestions.length === 0 ? (
+                <div className="foros-help-done">
+                  <HomeIcon name="check-circle" size={16} />
+                  <span>¡Todas las consultas visibles ya tienen al menos una respuesta!</span>
                 </div>
               ) : (
-                <div className="foros-recommended-list">
-                  {mine.map(f => (
-                    <ForumCard
-                      key={f.code}
-                      forum={f}
-                      onFollow={handleFollowSubjectForum}
-                      following={followingCode === f.code}
-                    />
+                <div className="foros-help-list">
+                  {unansweredQuestions.slice(0, 4).map(({ post }) => (
+                    <Link
+                      key={post.id}
+                      to={`/foros/p/${post.id}`}
+                      className="foros-help-card"
+                    >
+                      <div className="foros-help-card__top">
+                        <span className="foros-help-card__subject">{post.subject.name}</span>
+                        <span className="foros-help-card__date">{formatForumDate(post.created_at)}</span>
+                      </div>
+                      <p className="foros-help-card__title">{post.title}</p>
+                      <div className="foros-help-card__bottom">
+                        <span>Por {post.author.name}</span>
+                        <span className="foros-help-card__cta">Responder →</span>
+                      </div>
+                    </Link>
                   ))}
                 </div>
               )}
             </section>
+          </aside>
+        </div>
+      ) : (
+        <div className="foros-explore" role="tabpanel" id="panel-explorar" aria-labelledby="tab-explorar">
+          {error && (
+            <div className="foros-status-slot" aria-live="polite">
+              <p className="inline-error-message" role="alert">
+                No se pudieron cargar los foros. Intentá nuevamente más tarde.
+              </p>
+            </div>
           )}
 
-          {groups.map(g => {
-            if (q && g.visible.length === 0) return null;
-            const expanded = Boolean(q) || open.has(g.category);
-            const panelId = `foros-group-${g.category}`;
-            return (
-              <section key={g.category} className={`foros-group ${CATEGORY_CLASS[g.category]}`}>
-                <button
-                  type="button"
-                  className="foros-group__header"
-                  aria-expanded={expanded}
-                  aria-controls={panelId}
-                  onClick={() => toggle(g.category)}
-                  disabled={Boolean(q)}
-                >
-                  <strong>{g.title}</strong>
-                  <span className="foros-group__count">
-                    {plural(q ? g.visible.length : g.forums.length, 'foro', 'foros')}
-                    <span className={`foros-group__chevron${expanded ? ' foros-group__chevron--open' : ''}`}>
-                      <ChevronDownIcon />
-                    </span>
-                  </span>
-                </button>
-                {expanded && (
-                  <div id={panelId} className="foros-grid foros-group__body">
-                    {g.visible.map(f => <ForumCard key={f.code} forum={f} />)}
+          <div className="foros-search foros-search--explore" aria-label="Buscar foro de materia o cátedra">
+            <span className="foros-search__icon">
+              <SearchIcon size={18} />
+            </span>
+            <input
+              className="foros-search__input foros-search__input--explore"
+              type="search"
+              aria-label="Buscar materia, código, cátedra o docente"
+              placeholder="Buscar materia, código, cátedra o docente..."
+              value={query}
+              onChange={e => setQuery(e.target.value)}
+            />
+            {query && (
+              <button
+                type="button"
+                className="foros-search__clear"
+                onClick={() => setQuery('')}
+                aria-label="Limpiar búsqueda de materias"
+              >
+                <HomeIcon name="x" size={16} />
+              </button>
+            )}
+          </div>
+
+          {loading ? (
+            <section className="home-panel">
+              <div className="home-empty">
+                <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="message" size={24} /></span>
+                <h3>Cargando foros…</h3>
+              </div>
+            </section>
+          ) : nothingFound ? (
+            <section className="home-panel">
+              <div className="home-empty">
+                <span className="home-icon-tile home-icon-tile--blue"><HomeIcon name="search" size={24} /></span>
+                <h3>No encontramos materias ni cátedras</h3>
+                <p>Probá con otro nombre, código o docente.</p>
+              </div>
+            </section>
+          ) : (
+            <>
+              {professorshipMatches.length > 0 && (
+                <section className="foros-explore-section" aria-labelledby="professorship-matches-title">
+                  <div className="foros-explore-section__head">
+                    <div>
+                      <p className="foros-explore-section__eyebrow">Subforos</p>
+                      <h2 id="professorship-matches-title">Cátedras</h2>
+                    </div>
                   </div>
-                )}
-              </section>
-            );
-          })}
-        </>
-      )}
-      </div>
+                  <div className="foros-grid">
+                    {professorshipMatches.map(({ forum, professorship }) => (
+                      <Link
+                        key={professorship.id}
+                        to={`/foros/c/${professorship.id}`}
+                        className={`home-academic-card foros-subforum-card ${CATEGORY_CLASS[forum.category]}`}
+                      >
+                        <span className="home-icon-tile foros-cat-tile"><HomeIcon name="people" /></span>
+                        <span className="home-academic-card__text">
+                          <span className="home-eyebrow home-eyebrow--compact">{forum.code} · {forum.name}</span>
+                          <strong>{professorship.name}</strong>
+                          <span>{professorship.professors.join(', ') || 'Docentes a confirmar'}</span>
+                        </span>
+                        <HomeIcon name="chevron" size={14} />
+                      </Link>
+                    ))}
+                  </div>
+                </section>
+              )}
+
+              {followed.length > 0 && !q && (
+                <section className="foros-explore-section" aria-labelledby="followed-spaces-title">
+                  <div className="foros-explore-section__head">
+                    <div>
+                      <p className="foros-explore-section__eyebrow">Siguiendo</p>
+                      <h2 id="followed-spaces-title">Materias y cátedras que seguís</h2>
+                    </div>
+                    <p className="foros-explore-section__hint">
+                      Recibís notificaciones y su contenido está priorizado en tus recomendaciones.
+                    </p>
+                  </div>
+
+                  <div className="foros-followed-list">
+                    {followed.map(space => {
+                      const chairCleanName = space.name.replace(/^Cátedra\s+/i, '');
+                      const displayName = space.type === 'PROFESSORSHIP'
+                        ? `${space.subjectName} · Cátedra: ${chairCleanName}`
+                        : space.name;
+
+                      return (
+                        <div key={`${space.type}-${space.id || space.code}`} className="foros-followed-row">
+                          <Link to={space.link} className="foros-followed-main" title={`Ir al foro de ${displayName}`}>
+                            <span className="home-icon-tile home-icon-tile--green" style={{ flexShrink: 0 }}>
+                              <HomeIcon name={space.type === 'PROFESSORSHIP' ? 'people' : 'bookmark'} />
+                            </span>
+
+                            <div className="foros-followed-info">
+                              <span className="foros-followed-type">
+                                {space.type === 'PROFESSORSHIP' ? 'Cátedra' : 'Materia'}
+                              </span>
+                              <div className="foros-followed-title-row">
+                                <strong className="foros-followed-name">{displayName}</strong>
+                                <span className="foros-followed-chevron">
+                                  <HomeIcon name="chevron" size={14} />
+                                </span>
+                              </div>
+                            </div>
+                          </Link>
+
+                          <button
+                            type="button"
+                            className="btn-unfollow"
+                            onClick={() => handleUnfollowSpace(space)}
+                            title={`Dejar de seguir ${displayName}`}
+                          >
+                            Dejar de seguir
+                          </button>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </section>
+              )}
+
+              {((data?.mine && data.mine.length > 0) || !q) && (
+                <section className="foros-explore-section" aria-labelledby="mine-forums-title" ref={recommendedSectionRef}>
+                  <div className="foros-explore-section__head">
+                    <div>
+                      <p className="foros-explore-section__eyebrow">Tu contexto académico</p>
+                      <h2 id="mine-forums-title">Foros recomendados</h2>
+                    </div>
+                    <div className="foros-explore-section__right">
+                      <span className="foros-explore-section__hint">
+                        Foros de tus materias en curso, para recursar o con final pendiente.
+                      </span>
+                      <Link to="/situacion-academica" className="foros-situacion-link">
+                        <HomeIcon name="book-open" size={14} />
+                        <span>Situación académica</span>
+                      </Link>
+                    </div>
+                  </div>
+                  {mine.length === 0 ? (
+                    <div className="home-panel">
+                      <div className="home-empty home-empty--compact">
+                        <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="grid" size={22} /></span>
+                        <h3>{data?.mine && data.mine.length > 0 ? 'Ya seguís todos tus foros recomendados' : 'No tenés foros recomendados'}</h3>
+                        <p>
+                          {data?.mine && data.mine.length > 0
+                            ? 'Encontrás el acceso rápido y novedades en la sección de materias que seguís.'
+                            : 'Actualizá tus materias en Situación académica para ver recomendaciones.'}
+                        </p>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="foros-rec-grid">
+                      {mine.map(f => (
+                        <RecommendedForumCard
+                          key={f.code}
+                          forum={f}
+                          onFollow={handleFollowSubjectForum}
+                          following={followingCode === f.code}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              <div className="foros-accordions">
+                {groups.map(g => {
+                  if (q && g.visible.length === 0) return null;
+                  const expanded = Boolean(q) || open.has(g.category);
+                  const panelId = `foros-group-${g.category}`;
+                  return (
+                    <section key={g.category} className={`foros-accordion foros-accordion--${g.theme}`}>
+                      <button
+                        type="button"
+                        className="foros-accordion__header"
+                        aria-expanded={expanded}
+                        aria-controls={panelId}
+                        onClick={() => toggle(g.category)}
+                        disabled={Boolean(q)}
+                      >
+                        <div className="foros-accordion__left">
+                          <span className="foros-accordion__icon">
+                            <HomeIcon name={g.icon} size={17} />
+                          </span>
+                          <div>
+                            <strong>{g.title}</strong>
+                            <span>{g.subtitle}</span>
+                          </div>
+                        </div>
+
+                        <div className="foros-accordion__right">
+                          <span className="foros-accordion__count foros-tabular">
+                            {q
+                              ? plural(g.visible.length, 'resultado', 'resultados')
+                              : plural(g.forums.length, 'foro', 'foros')}
+                          </span>
+                          <span className={`foros-group__chevron${expanded ? ' foros-group__chevron--open' : ''}`}>
+                            <HomeIcon name="chevron-down" size={18} />
+                          </span>
+                        </div>
+                      </button>
+                      {expanded && (
+                        <div id={panelId} className="foros-accordion__body">
+                          <div className="foros-explore-grid">
+                            {g.visible.map(f => (
+                              <ExploreSubjectCard key={f.code} forum={f} theme={g.theme} />
+                            ))}
+                          </div>
+                        </div>
+                      )}
+                    </section>
+                  );
+                })}
+              </div>
+            </>
+          )}
+        </div>
       )}
     </div>
   );

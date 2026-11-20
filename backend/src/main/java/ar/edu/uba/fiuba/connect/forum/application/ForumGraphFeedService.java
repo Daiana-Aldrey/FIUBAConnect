@@ -40,7 +40,8 @@ public class ForumGraphFeedService {
 
     public record FeedItemDto(PostSummaryDto post, double score, String recommendation_reason, String reason_kind) {}
 
-    public record FeedResponse(List<FeedItemDto> items, int page, int size, boolean has_more) {}
+    public record FeedResponse(List<FeedItemDto> items, int page, int size, boolean has_more,
+                               int total_elements, int total_pages) {}
 
     private static final String BASE_SQL = """
             WITH my_plan AS (
@@ -166,7 +167,8 @@ public class ForumGraphFeedService {
                      + CASE WHEN s.q_raw >= 0 THEN 2.0 * (1 - exp(-s.q_raw / 2.0)) ELSE GREATEST(s.q_raw, -1) END
                      + 2.5 * exp(-s.age_days / 10.0)
                      - CASE WHEN s.seen THEN 1.5 ELSE 0 END
-                     - CASE WHEN s.outdated THEN 2 ELSE 0 END AS score
+                     - CASE WHEN s.outdated THEN 2 ELSE 0 END AS score,
+                   COUNT(*) OVER () AS total_elements
             FROM quality s
             %s
             LIMIT :limit OFFSET :offset
@@ -213,16 +215,22 @@ public class ForumGraphFeedService {
                 ForumPostQueries.FROM_POSTS.replace("cr.user_id = ?", "cr.user_id = :u"),
                 effectiveSort == FeedSort.RECENT ? RECENT_FILTER_AND_ORDER : RELEVANT_FILTER_AND_ORDER);
 
-        List<Scored> rows = db.query(sql, params, (rs, n) -> new Scored(
-                ForumPostMapper.summary(rs, n),
-                rs.getDouble("score"),
-                new Signals(rs.getDouble("c_subject"), rs.getString("subject_why"),
-                        rs.getDouble("c_tag"), rs.getString("top_tag"),
-                        rs.getDouble("c_social"), rs.getString("social_why"),
-                        rs.getDouble("c_quality"), rs.getDouble("c_fresh"))));
+        int[] totalHolder = {0};
+        List<Scored> rows = db.query(sql, params, (rs, n) -> {
+            totalHolder[0] = rs.getInt("total_elements");
+            return new Scored(
+                    ForumPostMapper.summary(rs, n),
+                    rs.getDouble("score"),
+                    new Signals(rs.getDouble("c_subject"), rs.getString("subject_why"),
+                            rs.getDouble("c_tag"), rs.getString("top_tag"),
+                            rs.getDouble("c_social"), rs.getString("social_why"),
+                            rs.getDouble("c_quality"), rs.getDouble("c_fresh")));
+        });
 
         boolean hasMore = rows.size() > pageSize;
         List<Scored> pageRows = hasMore ? rows.subList(0, pageSize) : rows;
+        int totalElements = rows.isEmpty() ? 0 : totalHolder[0];
+        int totalPages = totalElements == 0 ? 0 : (int) Math.ceil((double) totalElements / pageSize);
         List<PostSummaryDto> withTags = posts.withTags(pageRows.stream().map(Scored::post).toList());
         List<FeedItemDto> items = new ArrayList<>();
         for (int i = 0; i < pageRows.size(); i++) {
@@ -231,7 +239,7 @@ public class ForumGraphFeedService {
             Reason reason = explain(row.signals(), post, effectiveSort);
             items.add(new FeedItemDto(post, Math.round(row.score() * 100) / 100.0, reason.text(), reason.kind()));
         }
-        return new FeedResponse(items, pageNumber, pageSize, hasMore);
+        return new FeedResponse(items, pageNumber, pageSize, hasMore, totalElements, totalPages);
     }
 
     record Signals(double subject, String subjectWhy, double tag, String topTag,

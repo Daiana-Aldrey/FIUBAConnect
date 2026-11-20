@@ -89,19 +89,32 @@ type ActivityDisplayEntry =
   | { kind: 'exchange_group'; id: string; subjectCode: string; items: ActivityItemDto[] };
 
 function groupActivityEntries(items: ActivityItemDto[]): ActivityDisplayEntry[] {
+  const postIdsWithCreation = new Set<number>();
+  for (const item of items) {
+    if (item.actionType === 'POST_CREATED') {
+      const pid = Number(item.metadata?.post_id ?? item.targetId);
+      if (Number.isFinite(pid)) postIdsWithCreation.add(pid);
+    }
+  }
+  const deduplicated = items.filter(item => {
+    if (item.actionType !== 'FILE_UPLOADED') return true;
+    const pid = Number(item.metadata?.post_id ?? item.targetId);
+    return !Number.isFinite(pid) || !postIdsWithCreation.has(pid);
+  });
+
   const entries: ActivityDisplayEntry[] = [];
   let i = 0;
-  while (i < items.length) {
-    const current = items[i];
+  while (i < deduplicated.length) {
+    const current = deduplicated[i];
     if (current.actionType === 'EXCHANGE_REQUEST_SENT' && current.subjectCode) {
       const group: ActivityItemDto[] = [current];
       let j = i + 1;
       while (
-        j < items.length
-        && items[j].actionType === 'EXCHANGE_REQUEST_SENT'
-        && items[j].subjectCode === current.subjectCode
+        j < deduplicated.length
+        && deduplicated[j].actionType === 'EXCHANGE_REQUEST_SENT'
+        && deduplicated[j].subjectCode === current.subjectCode
       ) {
-        group.push(items[j]);
+        group.push(deduplicated[j]);
         j += 1;
       }
       if (group.length >= 2) {

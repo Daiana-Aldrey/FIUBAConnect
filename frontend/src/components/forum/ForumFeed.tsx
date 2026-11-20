@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { http } from '../../api/http';
 import { ChevronDownIcon, HomeIcon } from '../Icons';
+import { MIN_SEARCH_LENGTH, isQueryTooShort } from '../../utils/search';
 import PostCard from './PostCard';
 import type { FeedItem, FeedResponse, Vote } from './types';
 
@@ -117,14 +118,18 @@ export default function ForumFeed({
     return Array.from(map.values());
   }, [items]);
 
+  const trimmedSearch = searchQuery.trim();
+  const searchTooShort = isQueryTooShort(trimmedSearch);
+
   const visibleItems = useMemo(() => {
-    const q = normalizeText(searchQuery.trim());
+    const q = normalizeText(trimmedSearch);
     return items.filter(item => {
       const post = item.post;
       if (subjectFilter !== 'ALL' && post.subject.code !== subjectFilter) return false;
       if (typeFilter === 'MATERIAL' && post.type !== 'MATERIAL') return false;
       if (typeFilter === 'QUESTION' && post.type === 'MATERIAL') return false;
       if (q) {
+        if (searchTooShort) return false;
         const haystack = normalizeText([
           post.title,
           post.excerpt,
@@ -138,7 +143,7 @@ export default function ForumFeed({
       }
       return true;
     });
-  }, [items, subjectFilter, typeFilter, searchQuery]);
+  }, [items, subjectFilter, typeFilter, trimmedSearch, searchTooShort]);
 
   const activeSubjectLabel = subjectFilter !== 'ALL'
     ? (subjectNameByCode?.[subjectFilter]
@@ -313,9 +318,15 @@ export default function ForumFeed({
           <div className="foros-empty-filtered__icon">
             <HomeIcon name="search" size={22} />
           </div>
-          <h3>No encontramos publicaciones con esos filtros</h3>
+          <h3>
+            {searchTooShort
+              ? `Escribí al menos ${MIN_SEARCH_LENGTH} caracteres para buscar`
+              : 'No encontramos publicaciones con esos filtros'}
+          </h3>
           <p>
-            Probá con otros términos de búsqueda o limpiá los filtros activos para volver a ver toda la actividad de tus materias.
+            {searchTooShort
+              ? `Ingresá al menos ${MIN_SEARCH_LENGTH} letras para filtrar por título, tema, etiqueta o autor.`
+              : 'Probá con otros términos de búsqueda o limpiá los filtros activos para volver a ver toda la actividad de tus materias.'}
           </p>
           <button type="button" className="foros-btn-primary-sm" onClick={resetFilters}>
             <HomeIcon name="rotate-ccw" size={14} />

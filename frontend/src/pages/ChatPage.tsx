@@ -4,6 +4,7 @@ import { useEffect, useRef, useState, useCallback, useMemo } from 'react';
 import { Link, useParams, useNavigate } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
 import { renderWithForumLinks } from '../components/forum/forumLinks';
+import { MIN_SEARCH_HINT, isQueryTooShort } from '../utils/search';
 import {
   chatApi,
   type ConversationSummaryDTO,
@@ -145,16 +146,20 @@ export default function ChatPage() {
     return conversations.find((c) => c.id === selectedId) || null;
   }, [conversations, selectedId]);
 
+  const searchTooShort = isQueryTooShort(searchTerm);
+
   // Filtrado de conversaciones
   const filteredConversations = useMemo(() => {
-    if (!searchTerm.trim()) return conversations;
-    const term = searchTerm.toLowerCase();
+    const trimmed = searchTerm.trim();
+    if (!trimmed) return conversations;
+    if (searchTooShort) return [];
+    const term = trimmed.toLowerCase();
     return conversations.filter(
       (c) =>
         c.otherUser.name.toLowerCase().includes(term) ||
         (c.otherUser.careerName && c.otherUser.careerName.toLowerCase().includes(term))
     );
-  }, [conversations, searchTerm]);
+  }, [conversations, searchTerm, searchTooShort]);
 
   // Enviar mensaje
   async function handleSendMessage(e?: React.FormEvent) {
@@ -256,7 +261,7 @@ export default function ChatPage() {
             <div className="chat-empty-sidebar">Cargando conversaciones...</div>
           ) : filteredConversations.length === 0 ? (
             <div className="chat-empty-sidebar">
-              <p>No se encontraron conversaciones activas.</p>
+              <p>{searchTooShort ? MIN_SEARCH_HINT : 'No se encontraron conversaciones activas.'}</p>
             </div>
           ) : (
             filteredConversations.map((conv) => {

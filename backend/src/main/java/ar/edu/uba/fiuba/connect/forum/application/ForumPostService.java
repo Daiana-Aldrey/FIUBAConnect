@@ -316,7 +316,10 @@ public class ForumPostService {
 
     @Transactional
     public CommentDto addComment(Long postId, User user, String body) {
-        Long postAuthorId = requirePost(postId);
+        Map<String, Object> postInfo = requirePostInfo(postId);
+        Long postAuthorId = ((Number) postInfo.get("author_id")).longValue();
+        String postSubjectCode = (String) postInfo.get("subject_code");
+        String postTitle = (String) postInfo.get("title");
         Map<String, Object> row = db.queryForMap(
                 "INSERT INTO comments (post_id, author_id, body, created_at) VALUES (?, ?, ?, now()) RETURNING id, created_at",
                 postId, user.getId(), body);
@@ -334,8 +337,12 @@ public class ForumPostService {
                     authorName + " comentó en \"" + post.getTitle() + "\"", "/foros/p/" + postId, user,
                     "comment_" + commentId, post, null));
         }
-        activityService.logActivity(user.getId(), "COMMENT_CREATED", "COMMENT", commentId, null,
-                Map.of("target_title", "Comentario en publicación #" + postId, "post_id", postId));
+        String preview = body.replace("\r\n", "\n").replace("\r", "\n").trim();
+        if (preview.length() > 220) {
+            preview = preview.substring(0, 219).trim() + "…";
+        }
+        activityService.logActivity(user.getId(), "COMMENT_CREATED", "COMMENT", commentId, postSubjectCode,
+                Map.of("target_title", postTitle, "post_id", postId, "post_title", postTitle, "quote_preview", preview));
         interactions.record(user.getId(), postId, Interaction.COMMENTED);
         return new CommentDto(commentId, new AuthorDto(user.getId(), authorName, (String) authorRow.get("avatar_url")),
                 body, createdAt, true, 0, 0, null);
@@ -360,13 +367,20 @@ public class ForumPostService {
         if (!authors.get(0).equals(user.getId())) {
             throw new ResponseStatusException(HttpStatus.FORBIDDEN, "No autorizado para eliminar este comentario");
         }
+        db.update("DELETE FROM activity_log WHERE action_type = 'COMMENT_CREATED' AND target_type = 'COMMENT' AND target_id = ?", commentId);
         db.update("DELETE FROM content_ratings WHERE content_type = 'COMMENT' AND content_id = ?", commentId);
         db.update("DELETE FROM comments WHERE id = ?", commentId);
     }
 
     @Transactional
     public FileDto attachFile(Long postId, User user, MultipartFile file) {
-        requireAuthor(postId, user, "Solo el autor puede adjuntar archivos a esta publicación");
+        Map<String, Object> postInfo = requirePostInfo(postId);
+        Long postAuthorId = ((Number) postInfo.get("author_id")).longValue();
+        if (!postAuthorId.equals(user.getId())) {
+            throw new ResponseStatusException(HttpStatus.FORBIDDEN, "Solo el autor puede adjuntar archivos a esta publicación");
+        }
+        String postSubjectCode = (String) postInfo.get("subject_code");
+        String postTitle = (String) postInfo.get("title");
         if (file == null || file.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "El archivo no puede estar vacío");
         }
@@ -377,7 +391,8 @@ public class ForumPostService {
             String fileName = safeFileName(file.getOriginalFilename());
             Long fileId = db.queryForObject("INSERT INTO post_files (post_id, file_name, file_path, mime_type, size_bytes) "
                     + "VALUES (?, ?, ?, ?, ?) RETURNING id", Long.class, postId, fileName, fileKey, processed.contentType(), processed.sizeBytes());
-            activityService.logActivity(user.getId(), "FILE_UPLOADED", "POST", postId, null, Map.of("target_title", fileName));
+            activityService.logActivity(user.getId(), "FILE_UPLOADED", "POST", postId, postSubjectCode,
+                    Map.of("target_title", fileName, "post_id", postId, "post_title", postTitle, "mime_type", processed.contentType()));
             return new FileDto(fileId, fileName, fileKey, processed.contentType(), processed.sizeBytes());
         } catch (IOException e) {
             throw new ResponseStatusException(HttpStatus.INTERNAL_SERVER_ERROR, "Error al procesar el archivo adjunto", e);
@@ -428,6 +443,13 @@ public class ForumPostService {
         String name = original == null || original.isBlank() ? "archivo" : original;
         name = name.replaceAll("[\\\\/\\r\\n\\u0000]+", "_");
         return name.length() > 255 ? name.substring(name.length() - 255) : name;
+    }
+
+    /** Devuelve datos básicos de la publicación o 404. */
+    private Map<String, Object> requirePostInfo(Long postId) {
+        List<Map<String, Object>> rows = db.queryForList("SELECT author_id, subject_code, title FROM posts WHERE id = ?", postId);
+        if (rows.isEmpty()) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
+        return rows.get(0);
     }
 
     /** Devuelve el autor de la publicación o 404. */

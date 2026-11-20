@@ -7,6 +7,7 @@ import { HomeIcon, SearchIcon } from '../components/Icons';
 import PageHeading from '../components/PageHeading';
 import { CATEGORY_CLASS, type ForumCategory } from '../components/forum/forumCategory';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
+import { MIN_SEARCH_LENGTH, isQueryTooShort } from '../utils/search';
 import '../styles/home.css';
 import '../styles/planificador.css';
 import '../styles/foros.css';
@@ -306,6 +307,7 @@ export default function ForosPage() {
   );
 
   const q = normalize(query.trim());
+  const searchTooShort = isQueryTooShort(query);
   const all = useMemo(
     () => [...(data?.mine ?? []), ...(data?.others ?? [])].filter(f => f.category !== 'CBC'),
     [data],
@@ -350,17 +352,18 @@ export default function ForosPage() {
   );
 
   /** Materias cuyo nombre o código coincide con lo buscado. */
-  const subjectMatches = (f: SubjectForum) => !q || normalize(`${f.code} ${f.name}`).includes(q);
+  const subjectMatches = (f: SubjectForum) =>
+    !q || (!searchTooShort && normalize(`${f.code} ${f.name}`).includes(q));
 
   /** Cátedras cuyo nombre o docentes coinciden con lo buscado (solo mientras se busca). */
   const professorshipMatches = useMemo(() => {
-    if (!q) return [];
+    if (!q || searchTooShort) return [];
     return all.flatMap(f =>
       f.professorships
         .filter(p => normalize(`${p.name} ${p.professors.join(' ')}`).includes(q))
         .map(p => ({ forum: f, professorship: p })),
     );
-  }, [all, q]);
+  }, [all, q, searchTooShort]);
 
   const toggle = (category: ForumCategory) =>
     setOpen(current => {
@@ -588,8 +591,16 @@ export default function ForosPage() {
             <section className="home-panel">
               <div className="home-empty">
                 <span className="home-icon-tile home-icon-tile--blue"><HomeIcon name="search" size={24} /></span>
-                <h3>No encontramos materias ni cátedras</h3>
-                <p>Probá con otro nombre, código o docente.</p>
+                <h3>
+                  {searchTooShort
+                    ? `Escribí al menos ${MIN_SEARCH_LENGTH} caracteres para buscar`
+                    : 'No encontramos materias ni cátedras'}
+                </h3>
+                <p>
+                  {searchTooShort
+                    ? `Ingresá al menos ${MIN_SEARCH_LENGTH} letras para buscar por materia, código, cátedra o docente.`
+                    : 'Probá con otro nombre, código o docente.'}
+                </p>
               </div>
             </section>
           ) : (

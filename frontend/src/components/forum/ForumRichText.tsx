@@ -2,6 +2,7 @@ import { Fragment, memo, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import katex from 'katex';
 import 'katex/dist/katex.min.css';
+import '../../styles/foros.css';
 
 interface ForumRichTextProps {
   content: string;
@@ -427,11 +428,13 @@ function parseBlocks(markdown: string): Block[] {
         flush();
         const mathLines = [trimmed.slice(openLen)];
         let closed = false;
+        let trailingAfterClose = '';
         for (let j = idx + 1; j < lines.length; j++) {
           const candidate = lines[j];
           const closeAt = findUnescapedDelimiter(candidate, closeToken, 0);
           if (closeAt !== -1) {
             mathLines.push(candidate.slice(0, closeAt));
+            trailingAfterClose = candidate.slice(closeAt + closeToken.length).trim();
             idx = j;
             closed = true;
             break;
@@ -440,6 +443,9 @@ function parseBlocks(markdown: string): Block[] {
         }
         if (!closed) idx = lines.length - 1;
         blocks.push({ kind: 'math', tex: mathLines.join('\n') });
+        if (trailingAfterClose) {
+          current = { kind: 'p', lines: [trailingAfterClose] };
+        }
         continue;
       }
     }
@@ -521,6 +527,7 @@ function prepareCompactExcerpt(raw: string): string {
 
   // Si un corte por SUBSTRING dejó un delimitador matemático abierto al final, recortar la fórmula inconclusa.
   let inCode = false;
+  let codeOpenAt = -1;
   let mathOpenAt = -1;
   let mathDelimiter = '';
   for (let i = 0; i < text.length; i++) {
@@ -549,6 +556,7 @@ function prepareCompactExcerpt(raw: string): string {
     }
     if (ch === '`' && !mathDelimiter) {
       inCode = !inCode;
+      codeOpenAt = inCode ? i : -1;
       continue;
     }
     if (!inCode) {
@@ -580,6 +588,8 @@ function prepareCompactExcerpt(raw: string): string {
 
   if (mathDelimiter && mathOpenAt > 0) {
     text = `${text.slice(0, mathOpenAt).trimEnd()}…`;
+  } else if (inCode && codeOpenAt > 0) {
+    text = `${text.slice(0, codeOpenAt).trimEnd()}…`;
   }
   return text;
 }

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import type { AcademicSubject } from '../../api/academic';
+import { MIN_SEARCH_HINT, isQueryTooShort } from '../../utils/search';
 
 export type PersonalStatus =
   | 'NOT_TAKEN'
@@ -150,6 +151,9 @@ export default function AcademicSubjectCatalog({
     return missing;
   }
 
+  const trimmedSearch = search.trim();
+  const searchTooShort = isQueryTooShort(trimmedSearch);
+
   const shown = subjects.filter(subject => {
     const state = draft[subject.code]?.state ?? 'NOT_TAKEN';
 
@@ -160,8 +164,9 @@ export default function AcademicSubjectCatalog({
           ? 'ELIGIBLE'
           : 'BLOCKED';
 
-    const matchesSearch = plain(subject.name)
-      .includes(plain(search.trim()));
+    const matchesSearch = trimmedSearch === ''
+      ? true
+      : !searchTooShort && plain(subject.name).includes(plain(trimmedSearch));
 
     return (
       matchesSearch &&
@@ -172,7 +177,7 @@ export default function AcademicSubjectCatalog({
 
   // Con algún filtro activo se muestran todas las coincidencias desplegadas
   const filtering =
-    search.trim() !== '' || category !== 'all' || filter !== 'all';
+    trimmedSearch !== '' || category !== 'all' || filter !== 'all';
 
   const noneEligible =
     subjects.some(subject => !draft[subject.code] && requirements(subject).length > 0) &&
@@ -239,7 +244,9 @@ export default function AcademicSubjectCatalog({
       )}
 
       <p role="status">
-        Mostrando {shown.length} de {subjects.length} materias.
+        {searchTooShort
+          ? `${MIN_SEARCH_HINT} Mostrando 0 de ${subjects.length} materias.`
+          : `Mostrando ${shown.length} de ${subjects.length} materias.`}
       </p>
 
       {categories.map(group => {

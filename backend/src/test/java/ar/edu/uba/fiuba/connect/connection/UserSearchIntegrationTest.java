@@ -252,6 +252,7 @@ class UserSearchIntegrationTest {
     @DisplayName("Rechaza búsquedas demasiado cortas o páginas inválidas")
     void search_validatesParameters() throws Exception {
         mvc.perform(search(" a ")).andExpect(status().isBadRequest());
+        mvc.perform(search("ab")).andExpect(status().isBadRequest());
         mvc.perform(search("xanthe").param("page", "-1")).andExpect(status().isBadRequest());
     }
 

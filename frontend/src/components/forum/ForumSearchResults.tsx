@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { formatMaterialKind } from '../../api/library';
 import { HomeIcon, ThumbsDownIcon, ThumbsUpIcon } from '../Icons';
+import { MIN_SEARCH_LENGTH, hasSearchableQuery } from '../../utils/search';
 import ForumRichText from './ForumRichText';
 
 type Option = { id: number; name: string };
@@ -59,9 +60,17 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
   const [error, setError] = useState(false);
   const [page, setPage] = useState(0);
 
+  const canSearch = hasSearchableQuery(query);
+
   useEffect(() => setPage(0), [query, subjectCode, professorshipId, topicId, type, sort]);
 
   useEffect(() => {
+    if (!canSearch) {
+      setResults(null);
+      setLoading(false);
+      setError(false);
+      return;
+    }
     let cancelled = false;
     const params = new URLSearchParams({ q: query, subject_code: subjectCode, page: String(page), size: String(SIZE), sort });
     if (professorshipId) params.set('professorship_id', professorshipId);
@@ -86,7 +95,17 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
     return () => {
       cancelled = true;
     };
-  }, [query, subjectCode, professorshipId, topicId, type, page, sort]);
+  }, [query, subjectCode, professorshipId, topicId, type, page, sort, canSearch]);
+
+  if (!canSearch) {
+    return (
+      <div className="home-empty">
+        <span className="home-icon-tile home-icon-tile--green"><HomeIcon name="search" size={24} /></span>
+        <h3>Escribí al menos {MIN_SEARCH_LENGTH} caracteres para buscar</h3>
+        <p>Ingresá al menos {MIN_SEARCH_LENGTH} letras para ver consultas, respuestas y materiales que coincidan.</p>
+      </div>
+    );
+  }
 
   if (error) {
     return (

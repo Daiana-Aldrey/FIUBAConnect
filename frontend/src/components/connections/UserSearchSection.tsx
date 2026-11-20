@@ -6,9 +6,10 @@ import ConnectionActions from './ConnectionActions';
 import { campusLabels, shiftLabels } from './labels';
 import { connectionsApi, type ConnectionStatusDTO, type UserSearchPageDTO } from '../../api/connections';
 import { fetchCareers, type Career } from '../../api/profile';
+import { MIN_SEARCH_LENGTH } from '../../utils/search';
 
 const DEBOUNCE_MS = 350;
-const MIN_QUERY_LENGTH = 2;
+const MIN_QUERY_LENGTH = MIN_SEARCH_LENGTH;
 
 interface UserSearchSectionProps {
   /** Se llama cuando se envía, cancela, acepta o rechaza una solicitud desde los resultados. */

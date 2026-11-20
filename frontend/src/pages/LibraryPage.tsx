@@ -13,6 +13,7 @@ import {
   formatLibrarySize,
 } from '../components/library/libraryDisplay';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
+import { MIN_SEARCH_LENGTH, MIN_SEARCH_HINT, isQueryTooShort } from '../utils/search';
 import {
   KIND_LABELS,
   MATERIAL_KIND_LABELS,
@@ -127,9 +128,13 @@ export default function LibraryPage() {
       .catch(() => setSubjects([]));
   }, []);
 
+  const searchTooShort = isQueryTooShort(search);
+
   useEffect(() => {
+    const trimmed = search.trim();
+    const nextQ = trimmed.length >= MIN_SEARCH_LENGTH ? trimmed : '';
     const timer = window.setTimeout(() => {
-      setFilters(prev => (prev.q === search ? prev : { ...prev, q: search }));
+      setFilters(prev => (prev.q === nextQ ? prev : { ...prev, q: nextQ }));
       setPage(0);
     }, 250);
     return () => window.clearTimeout(timer);
@@ -163,8 +168,9 @@ export default function LibraryPage() {
   }, [filters, page]);
 
   useEffect(() => {
+    if (searchTooShort || filters.q !== search.trim()) return;
     load();
-  }, [load]);
+  }, [load, searchTooShort, search, filters.q]);
 
   function updateFilter<K extends keyof typeof filters>(key: K, value: (typeof filters)[K]) {
     setFilters(prev => ({ ...prev, [key]: value }));
@@ -230,7 +236,7 @@ export default function LibraryPage() {
     ? Object.values(data.origin_counts).reduce((sum, n) => sum + n, 0)
     : 0;
   const hasFilters = Boolean(
-    filters.q || filters.origin || filters.kind || filters.subject_code || filters.material_kind,
+    searchTooShort || filters.q || filters.origin || filters.kind || filters.subject_code || filters.material_kind,
   );
   const selectedSubjectObj = subjects.find(s => s.id === filters.subject_code);
   const isCompletelyEmpty = Boolean(data && totalItems === 0 && !hasFilters && !loading);
@@ -333,11 +339,13 @@ export default function LibraryPage() {
 
             {data && (
               <div className="lib-summary" aria-live="polite">
-                {data.total_pages > 1
-                  ? `Mostrando ${data.items.length} de ${data.total_elements} materiales`
-                  : data.total_elements === 1
-                    ? 'Mostrando 1 material'
-                    : `Mostrando ${data.total_elements} materiales`}
+                {searchTooShort
+                  ? 'Mostrando 0 materiales'
+                  : data.total_pages > 1
+                    ? `Mostrando ${data.items.length} de ${data.total_elements} materiales`
+                    : data.total_elements === 1
+                      ? 'Mostrando 1 material'
+                      : `Mostrando ${data.total_elements} materiales`}
               </div>
             )}
           </div>
@@ -643,6 +651,18 @@ export default function LibraryPage() {
                 </button>
               </div>
             </div>
+          </div>
+        ) : searchTooShort ? (
+          <div className="lib-empty-card">
+            <div className="lib-empty-card__icon">
+              <LibraryIcon name="search" size={26} />
+            </div>
+            <h2>Escribí al menos {MIN_SEARCH_LENGTH} caracteres para buscar</h2>
+            <p>{MIN_SEARCH_HINT}</p>
+            <button type="button" className="lib-btn lib-btn--primary" onClick={resetAllFilters}>
+              <LibraryIcon name="rotate-ccw" size={15} />
+              <span>Limpiar filtros</span>
+            </button>
           </div>
         ) : data && data.items.length === 0 ? (
           <div className="lib-empty-card">

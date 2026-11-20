@@ -1,7 +1,9 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import ForumFeed from '../components/forum/ForumFeed';
-import { formatForumDate, type FeedItem } from '../components/forum/types';
+import QuestionForm from '../components/forum/QuestionForm';
+import { formatForumDate, type FeedItem, type PostSummary, type PostsPage } from '../components/forum/types';
+import { http } from '../api/http';
 import { csrfHeaders } from '../api/csrf';
 import { HomeIcon, SearchIcon } from '../components/Icons';
 import PageHeading from '../components/PageHeading';
@@ -198,11 +200,17 @@ export default function ForosPage() {
   const [feedback, setFeedback] = useAutoDismiss<string | null>(null, 3000);
   const [actionError, setActionError] = useAutoDismiss<string | null>(null, 4000);
   const [loading, setLoading] = useState(true);
+  const [followsLoading, setFollowsLoading] = useState(true);
   const [error, setError] = useState(false);
   const [query, setQuery] = useState('');
   const [open, setOpen] = useState<Set<ForumCategory>>(new Set());
   const [feedItems, setFeedItems] = useState<FeedItem[]>([]);
   const [feedSubjectFilter, setFeedSubjectFilter] = useState<string>('ALL');
+  const [unansweredQuestions, setUnansweredQuestions] = useState<PostSummary[]>([]);
+  const [unansweredTotal, setUnansweredTotal] = useState(0);
+  const [unansweredLoading, setUnansweredLoading] = useState(true);
+  const [showCompose, setShowCompose] = useState(false);
+  const [lastCreatedPostId, setLastCreatedPostId] = useState<number | null>(null);
   const recommendedSectionRef = useRef<HTMLElement | null>(null);
   const anchorTopRef = useRef<number | null>(null);
 
@@ -216,6 +224,37 @@ export default function ForosPage() {
       anchorTopRef.current = null;
     }
   }, [followed]);
+
+  const loadUnanswered = useCallback(async (signal?: AbortSignal) => {
+    setUnansweredLoading(true);
+    try {
+      const res = await http.get<PostsPage>('/api/forums/posts/unanswered-followed?size=4', { signal });
+      if (!signal?.aborted) {
+        setUnansweredQuestions(Array.isArray(res.items) ? res.items : []);
+        setUnansweredTotal(typeof res.total_elements === 'number' ? res.total_elements : 0);
+      }
+    } catch {
+      if (!signal?.aborted) {
+        setUnansweredQuestions([]);
+        setUnansweredTotal(0);
+      }
+    } finally {
+      if (!signal?.aborted) setUnansweredLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (followsLoading) return;
+    if (followed.length === 0) {
+      setUnansweredQuestions([]);
+      setUnansweredTotal(0);
+      setUnansweredLoading(false);
+      return;
+    }
+    const controller = new AbortController();
+    void loadUnanswered(controller.signal);
+    return () => controller.abort();
+  }, [followsLoading, followed, loadUnanswered]);
 
   useEffect(() => {
     let cancelled = false;
@@ -235,11 +274,14 @@ export default function ForosPage() {
       });
 
     fetch('/api/notifications/follows/mine', { credentials: 'include' })
-      .then(res => res.ok ? res.json() : [])
+      .then(res => (res.ok ? res.json() : []))
       .then(json => {
-        if (!cancelled) setFollowed(json);
+        if (!cancelled) setFollowed(Array.isArray(json) ? json : []);
       })
-      .catch(() => undefined);
+      .catch(() => undefined)
+      .finally(() => {
+        if (!cancelled) setFollowsLoading(false);
+      });
 
     return () => {
       cancelled = true;
@@ -325,8 +367,11 @@ export default function ForosPage() {
   const contextSubjects = useMemo(() => {
     const map = new Map<string, { code: string; name: string }>();
     for (const f of followed) {
-      if (f.type === 'SUBJECT' && f.code) {
-        map.set(f.code, { code: f.code, name: f.name });
+      if (f.code && !map.has(f.code)) {
+        map.set(f.code, {
+          code: f.code,
+          name: f.type === 'SUBJECT' ? f.name : (f.subjectName || f.name),
+        });
       }
     }
     for (const f of data?.mine ?? []) {
@@ -346,10 +391,18 @@ export default function ForosPage() {
     return counts;
   }, [feedItems]);
 
-  const unansweredQuestions = useMemo(
-    () => feedItems.filter(item => item.post.type !== 'MATERIAL' && item.post.comments_count === 0),
-    [feedItems],
-  );
+  const composeSubjects = useMemo(() => {
+    const map = new Map<string, { code: string; name: string }>();
+    for (const s of contextSubjects) {
+      map.set(s.code, s);
+    }
+    for (const f of all) {
+      if (!map.has(f.code)) {
+        map.set(f.code, { code: f.code, name: f.name });
+      }
+    }
+    return Array.from(map.values());
+  }, [contextSubjects, all]);
 
   /** Materias cuyo nombre o código coincide con lo buscado. */
   const subjectMatches = (f: SubjectForum) =>
@@ -402,7 +455,60 @@ export default function ForosPage() {
           title="Foros"
           description="Consultas y materiales de tus materias, recomendados según lo que cursás y te interesa."
         />
+        <div className="action-group">
+          <button
+            type="button"
+            className="button save-plan-btn foros-new-post-btn"
+            onClick={() => setShowCompose(prev => !prev)}
+          >
+            <HomeIcon name="plus" size={16} />
+            {showCompose ? 'Cerrar formulario' : 'Nueva publicación'}
+          </button>
+        </div>
       </section>
+
+      {lastCreatedPostId && !showCompose && (
+        <div className="foros-in-progress-callout" role="status">
+          <p>
+            <strong>Tu publicación ya está disponible en el foro.</strong> Podés abrirla para revisarla o agregar más detalles.
+          </p>
+          <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
+            <Link to={`/foros/p/${lastCreatedPostId}`} className="foros-btn-primary-sm">
+              <span>Ver publicación</span>
+              <HomeIcon name="arrow-right" size={13} />
+            </Link>
+            <button
+              type="button"
+              className="foros-btn-follow-outline"
+              onClick={() => setLastCreatedPostId(null)}
+              aria-label="Cerrar aviso"
+            >
+              <HomeIcon name="x" size={13} />
+            </button>
+          </div>
+        </div>
+      )}
+
+      {showCompose && (
+        <section className="home-panel" aria-label="Crear nueva publicación en el foro">
+          <header className="home-panel__header">
+            <div>
+              <p className="home-eyebrow">Participá en la comunidad</p>
+              <h2>Nueva publicación</h2>
+            </div>
+          </header>
+          <QuestionForm
+            availableSubjects={composeSubjects}
+            initialSubjectCode={feedSubjectFilter !== 'ALL' ? feedSubjectFilter : undefined}
+            onCancel={() => setShowCompose(false)}
+            onSuccess={postId => {
+              setShowCompose(false);
+              setLastCreatedPostId(postId);
+              setFeedback('¡Publicación compartida con la comunidad!');
+            }}
+          />
+        </section>
+      )}
 
       <div className="foros-tabs-bar">
         <div className="foros-tabs" role="tablist" aria-label="Secciones de foros">
@@ -493,7 +599,7 @@ export default function ForosPage() {
                   );
                 })}
 
-                {!loading && contextSubjects.length === 0 && (
+                {!loading && !followsLoading && contextSubjects.length === 0 && (
                   <p className="foros-widget__empty">
                     Todavía no seguís materias.{' '}
                     <button type="button" className="foros-widget__inline-link" onClick={() => selectTab('explorar')}>
@@ -510,21 +616,28 @@ export default function ForosPage() {
                   <span className="foros-amber-dot" aria-hidden="true" />
                   <h2>Consultas para ayudar</h2>
                 </div>
-                <span className="foros-amber-count foros-tabular">{unansweredQuestions.length}</span>
+                <span className="foros-amber-count foros-tabular">{unansweredTotal}</span>
               </div>
 
               <p className="foros-widget__sub">
-                Compañeros de tus materias que todavía no recibieron respuesta:
+                Compañeros de los foros que seguís que todavía no recibieron respuesta:
               </p>
 
-              {unansweredQuestions.length === 0 ? (
+              {!followsLoading && followed.length === 0 ? (
+                <div className="foros-help-done">
+                  <HomeIcon name="bookmark" size={16} />
+                  <span>Seguí materias o cátedras para ver consultas sin respuesta de tus compañeros.</span>
+                </div>
+              ) : unansweredLoading ? (
+                <p className="foros-widget__empty">Buscando consultas sin respuesta…</p>
+              ) : unansweredQuestions.length === 0 ? (
                 <div className="foros-help-done">
                   <HomeIcon name="check-circle" size={16} />
-                  <span>¡Todas las consultas visibles ya tienen al menos una respuesta!</span>
+                  <span>¡Todas las consultas de los foros que seguís ya tienen al menos una respuesta!</span>
                 </div>
               ) : (
                 <div className="foros-help-list">
-                  {unansweredQuestions.slice(0, 4).map(({ post }) => (
+                  {unansweredQuestions.slice(0, 4).map(post => (
                     <Link
                       key={post.id}
                       to={`/foros/p/${post.id}`}

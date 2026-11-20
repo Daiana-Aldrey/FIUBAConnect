@@ -162,6 +162,16 @@ public class ForumController {
         return posts.list(new ListCriteria(subject_code, professorship_id, topic_id, type, tag, sort, page, size), appUser.getId());
     }
 
+    @GetMapping("/posts/unanswered-followed")
+    @Operation(summary = "Consultas sin respuesta en materias o cátedras seguidas")
+    public PageResponse<PostSummaryDto> getUnansweredFollowed(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "4") int size,
+            @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+        return posts.unansweredFollowed(appUser.getId(), page, size);
+    }
+
     @PostMapping("/posts")
     @Operation(summary = "Crear publicación con tags arbitrarios (estilo #hashtag) y links opcionales")
     public ResponseEntity<?> createPost(@AuthenticationPrincipal OidcUser user, @RequestBody CreatePostRequest req) {

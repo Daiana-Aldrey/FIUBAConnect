@@ -99,6 +99,11 @@ public class ForumGraphFeedService {
                 FROM academic ac JOIN forum_subject_codes fsc ON fsc.code = ac.subject_code
                 UNION ALL
                 SELECT subject_code, 2.0, 'FOLLOWED', true FROM followed_subjects WHERE user_id = :u
+                UNION ALL
+                SELECT pr.subject_code, 2.0, 'FOLLOWED', true
+                FROM followed_professorships fp
+                JOIN professorships pr ON pr.id = fp.professorship_id
+                WHERE fp.user_id = :u
             ), my_subjects AS (
                 SELECT code, MAX(w) AS w, (array_agg(why ORDER BY w DESC))[1] AS why,
                        BOOL_OR(is_primary) AS is_primary

@@ -130,6 +130,20 @@ class ForumGraphFeedIntegrationTest {
         assertThat(first.at("/recommendation_reason").asText()).isEqualTo("Porque seguís Algoritmos");
     }
 
+    @Test void feedPrioritizesFollowedProfessorshipsBySubject() throws Exception {
+        create("author", "FEED-OTRA", "Estequiometría");
+        long profId = db.queryForObject(
+                "INSERT INTO professorships (subject_code, name) VALUES ('FEED', 'Cátedra Test') RETURNING id",
+                Long.class);
+        long followed = create("author", "FEED", "Duda de cátedra");
+        db.update("INSERT INTO followed_professorships (user_id, professorship_id) VALUES (?, ?)", viewer, profId);
+
+        JsonNode first = feed("feed-viewer").at("/items/0");
+        assertThat(first.at("/post/id").asLong()).isEqualTo(followed);
+        assertThat(first.at("/reason_kind").asText()).isEqualTo("SUBJECT");
+        assertThat(first.at("/recommendation_reason").asText()).isEqualTo("Porque seguís Algoritmos");
+    }
+
     @Test void feedUsesTagAffinityAcrossSubjects() throws Exception {
         create("author", "FEED-OTRA", "Sin relación", "titulacion");
         long related = create("author", "FEED-OTRA", "Otra duda de valgrind", "valgrind");
@@ -222,6 +236,60 @@ class ForumGraphFeedIntegrationTest {
             assertThat(items.get(1).at("/post/id").asLong()).isEqualTo(enabledNewer);
             assertThat(items.get(1).at("/recommendation_reason").asText()).isEqualTo("De materia habilitada");
         }
+    }
+
+    @Test void unansweredFollowedReturnsOnlyUnansweredQuestionsFromFollowedSpaces() throws Exception {
+        String career = "TFU";
+        String plan = "2026";
+        db.update("INSERT INTO departments (code, name) VALUES ('TF', 'Depto Test') ON CONFLICT DO NOTHING");
+        db.update("INSERT INTO careers (code, name, department_code) VALUES (?, 'Ingeniería Test', 'TF') ON CONFLICT DO NOTHING", career);
+        db.update("INSERT INTO academic_plans (career_code, code, name) VALUES (?, ?, 'Plan Test') ON CONFLICT DO NOTHING", career, plan);
+        db.update("INSERT INTO academic_subjects (career_code, plan_code, code, name, credits, is_cbc, requires_cbc, min_approved_credits) "
+                + "VALUES (?, ?, 'FEED-OTRA', 'Química', 6, false, false, 0) ON CONFLICT DO NOTHING", career, plan);
+        db.update("INSERT INTO forum_subject_codes (code, forum_subject_code) VALUES ('FEED-OTRA', 'FEED-OTRA') ON CONFLICT DO NOTHING");
+        db.update("INSERT INTO academic_profiles (user_id, career_code, plan_code) VALUES (?, ?, ?) ON CONFLICT DO NOTHING", viewer, career, plan);
+        db.update("INSERT INTO academic_subject_courses (user_id, career_code, plan_code, subject_code, state) VALUES (?, ?, ?, 'FEED-OTRA', 'IN_PROGRESS')", viewer, career, plan);
+
+        db.update("INSERT INTO forum_subjects (code, name) VALUES ('FEED-CAT', 'Física') ON CONFLICT DO NOTHING");
+        long followedProf = db.queryForObject(
+                "INSERT INTO professorships (subject_code, name) VALUES ('FEED-CAT', 'Cátedra Seguida') RETURNING id", Long.class);
+        long otherProf = db.queryForObject(
+                "INSERT INTO professorships (subject_code, name) VALUES ('FEED-CAT', 'Otra Cátedra') RETURNING id", Long.class);
+
+        db.update("INSERT INTO followed_subjects (user_id, subject_code) VALUES (?, 'FEED')", viewer);
+        db.update("INSERT INTO followed_professorships (user_id, professorship_id) VALUES (?, ?)", viewer, followedProf);
+
+        // Debe aparecer: consulta sin respuesta en materia seguida
+        long unansweredFollowedSubject = create("author", "FEED", "Duda sin respuesta en seguida");
+        // Debe aparecer: consulta sin respuesta en cátedra seguida
+        long unansweredFollowedProf = db.queryForObject(
+                "INSERT INTO posts (author_id, type, subject_code, professorship_id, title, body) VALUES (?, 'QUESTION', 'FEED-CAT', ?, 'Duda en cátedra seguida', 'Cuerpo') RETURNING id",
+                Long.class, author, followedProf);
+        // NO debe aparecer: otra cátedra no seguida de FEED-CAT
+        db.update("INSERT INTO posts (author_id, type, subject_code, professorship_id, title, body) VALUES (?, 'QUESTION', 'FEED-CAT', ?, 'Duda en otra cátedra', 'Cuerpo')",
+                author, otherProf);
+        // NO debe aparecer: materia en curso NO seguida
+        create("author", "FEED-OTRA", "Duda en materia cursando no seguida");
+        // NO debe aparecer: consulta propia
+        create("viewer", "FEED", "Mi propia duda");
+        // NO debe aparecer: material sin comentarios
+        db.update("INSERT INTO posts (author_id, type, subject_code, title, body) VALUES (?, 'MATERIAL', 'FEED', 'Apunte', 'Cuerpo')",
+                author);
+        // NO debe aparecer: consulta ya respondida
+        long answered = create("author", "FEED", "Ya respondida");
+        mvc.perform(post("/forums/posts/" + answered + "/comments")
+                .with(login("feed-viewer")).with(csrf()).contentType(APPLICATION_JSON)
+                .content("{\"body\":\"Respuesta\"}"))
+                .andExpect(status().isCreated());
+
+        String body = mvc.perform(get("/forums/posts/unanswered-followed").with(login("feed-viewer")))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.total_elements").value(2))
+                .andExpect(jsonPath("$.items.length()").value(2))
+                .andReturn().getResponse().getContentAsString();
+        JsonNode items = json.readTree(body).get("items");
+        assertThat(java.util.List.of(items.get(0).get("id").asLong(), items.get(1).get("id").asLong()))
+                .containsExactlyInAnyOrder(unansweredFollowedSubject, unansweredFollowedProf);
     }
 
     private JsonNode feed(String googleId) throws Exception {

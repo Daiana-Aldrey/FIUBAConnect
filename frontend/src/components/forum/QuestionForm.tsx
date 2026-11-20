@@ -2,12 +2,18 @@ import { http } from '../../api/http';
 import { useEffect, useState, type FormEvent, type KeyboardEvent } from 'react';
 import { useAutoDismiss } from '../../hooks/useAutoDismiss';
 import { HomeIcon, ChevronDownIcon } from '../Icons';
+import SubjectSelect from '../SubjectSelect';
 import ForumRichEditor from './ForumRichEditor';
 import '../../styles/interests.css';
 import '../../styles/foros.css';
 
 interface ProfessorshipOption {
   id: number;
+  name: string;
+}
+
+export interface SubjectSelectItem {
+  code: string;
   name: string;
 }
 
@@ -29,20 +35,26 @@ export function tagSlug(value: string) {
 }
 
 interface QuestionFormProps {
-  preselectedSubjectCode: string;
+  preselectedSubjectCode?: string;
+  initialSubjectCode?: string;
   preselectedProfessorshipId?: number;
   availableProfessorships?: ProfessorshipOption[];
-  onSuccess?: () => void;
+  availableSubjects?: SubjectSelectItem[];
+  onSuccess?: (createdPostId: number) => void;
   onCancel?: () => void;
 }
 
 export default function QuestionForm({
   preselectedSubjectCode,
+  initialSubjectCode,
   preselectedProfessorshipId,
   availableProfessorships,
+  availableSubjects,
   onSuccess,
   onCancel,
 }: QuestionFormProps) {
+  const [subjectCode, setSubjectCode] = useState(preselectedSubjectCode ?? initialSubjectCode ?? '');
+  const [subjects, setSubjects] = useState<SubjectSelectItem[]>(availableSubjects ?? []);
   const [title, setTitle] = useState('');
   const [content, setContent] = useState('');
   const [professorships, setProfessorships] = useState<ProfessorshipOption[]>([]);
@@ -64,13 +76,45 @@ export default function QuestionForm({
   const [formError, setFormError] = useState('');
 
   useEffect(() => {
+    if (preselectedSubjectCode !== undefined) {
+      setSubjectCode(preselectedSubjectCode);
+    } else if (initialSubjectCode !== undefined) {
+      setSubjectCode(initialSubjectCode);
+    }
+  }, [preselectedSubjectCode, initialSubjectCode]);
+
+  useEffect(() => {
+    if (preselectedSubjectCode) return;
+    if (availableSubjects && availableSubjects.length > 0) {
+      setSubjects(availableSubjects);
+      return;
+    }
+    let cancelled = false;
+    http.get<SubjectSelectItem[]>('/api/forums/subjects')
+      .then(data => {
+        if (!cancelled && Array.isArray(data)) setSubjects(data);
+      })
+      .catch(() => undefined);
+    return () => {
+      cancelled = true;
+    };
+  }, [preselectedSubjectCode, availableSubjects]);
+
+  useEffect(() => {
     if (preselectedProfessorshipId) {
       setProfessorshipId(String(preselectedProfessorshipId));
       setProfessorships([]);
       return;
     }
 
-    if (availableProfessorships?.length) {
+    if (!subjectCode) {
+      setProfessorships([]);
+      setLoadingProfessorships(false);
+      setProfessorshipsError(false);
+      return;
+    }
+
+    if (preselectedSubjectCode === subjectCode && availableProfessorships?.length) {
       setProfessorships(availableProfessorships);
       setLoadingProfessorships(false);
       setProfessorshipsError(false);
@@ -81,7 +125,7 @@ export default function QuestionForm({
     setProfessorships([]);
     setLoadingProfessorships(true);
     setProfessorshipsError(false);
-    http.get<ProfessorshipOption[]>(`/api/forums/subjects/${encodeURIComponent(preselectedSubjectCode)}/professorships`)
+    http.get<ProfessorshipOption[]>(`/api/forums/subjects/${encodeURIComponent(subjectCode)}/professorships`)
       .then(data => {
         if (!cancelled) setProfessorships(Array.isArray(data) ? data : []);
       })
@@ -97,14 +141,19 @@ export default function QuestionForm({
     return () => {
       cancelled = true;
     };
-  }, [preselectedSubjectCode, preselectedProfessorshipId, availableProfessorships]);
+  }, [subjectCode, preselectedSubjectCode, preselectedProfessorshipId, availableProfessorships]);
 
   // Cargar temas de la materia y tags existentes de esa materia
   useEffect(() => {
+    if (!subjectCode) {
+      setTopicTags([]);
+      setExistingTags([]);
+      return;
+    }
     let cancelled = false;
 
     // Temas de la materia
-    http.get<{ id: number; name: string }[]>(`/api/forums/subjects/${encodeURIComponent(preselectedSubjectCode)}/topics`)
+    http.get<{ id: number; name: string }[]>(`/api/forums/subjects/${encodeURIComponent(subjectCode)}/topics`)
       .then(data => {
         if (!cancelled) {
           setTopicTags(data.map(t => ({ id: t.id, slug: tagSlug(t.name), display_name: t.name, usage_count: 0 })));
@@ -115,7 +164,7 @@ export default function QuestionForm({
       });
 
     // Tags más usados de la materia
-    http.get<TagOption[]>(`/api/forums/tags?subject_code=${encodeURIComponent(preselectedSubjectCode)}&limit=15`)
+    http.get<TagOption[]>(`/api/forums/tags?subject_code=${encodeURIComponent(subjectCode)}&limit=15`)
       .then(data => {
         if (!cancelled) setExistingTags(data);
       })
@@ -126,7 +175,7 @@ export default function QuestionForm({
     return () => {
       cancelled = true;
     };
-  }, [preselectedSubjectCode]);
+  }, [subjectCode]);
 
   // Autocompletado de tags globales mientras se escribe
   useEffect(() => {
@@ -173,6 +222,7 @@ export default function QuestionForm({
   const descriptionTooLong = content.length > 4000;
 
   const canSubmit =
+    subjectCode.trim().length > 0 &&
     title.trim().length > 0 &&
     content.trim().length > 0 &&
     !descriptionTooLong;
@@ -211,6 +261,7 @@ export default function QuestionForm({
 
     if (!canSubmit) {
       const missing: string[] = [];
+      if (!subjectCode.trim()) missing.push('materia');
       if (!title.trim()) missing.push('título');
       if (!content.trim()) missing.push('detalle');
       setFormError(`Falta completar: ${missing.join(', ')}.`);
@@ -223,7 +274,7 @@ export default function QuestionForm({
 
     try {
       const payload = {
-        subject_code: preselectedSubjectCode,
+        subject_code: subjectCode,
         professorship_id: professorshipId ? Number(professorshipId) : null,
         title: title.trim(),
         body: content.trim(),
@@ -243,6 +294,8 @@ export default function QuestionForm({
         });
       }
 
+      if (!preselectedSubjectCode) setSubjectCode('');
+      if (!preselectedProfessorshipId) setProfessorshipId('');
       setTitle('');
       setContent('');
       setSelectedTags([]);
@@ -250,7 +303,7 @@ export default function QuestionForm({
       setLinks(['']);
       setFiles([]);
       setFeedback('¡Publicación compartida con la comunidad!');
-      onSuccess?.();
+      onSuccess?.(createdPost.id);
     } catch (err) {
       setFormError(err instanceof Error ? err.message : 'Error al crear la publicación.');
     } finally {
@@ -260,6 +313,70 @@ export default function QuestionForm({
 
   return (
     <form className="foros-form" onSubmit={handleSubmit} noValidate>
+      {!preselectedSubjectCode && (
+        <div className="foros-field">
+          <label htmlFor="question-form-subject" className="field-label">
+            Materia {!subjectCode && <span className="required-tag">Obligatorio</span>}
+          </label>
+          <SubjectSelect
+            id="question-form-subject"
+            required
+            value={subjectCode}
+            subjects={subjects.map(s => ({ id: s.code, name: s.name, detail: s.code }))}
+            placeholder="Elegí la materia…"
+            onChange={nextCode => {
+              setSubjectCode(nextCode);
+              setProfessorshipId('');
+              setFormError('');
+            }}
+          />
+        </div>
+      )}
+
+      {!preselectedProfessorshipId && (
+        <label className="foros-field">
+          <span className="field-label">
+            Cátedra <span className="opcional-tag">Opcional</span>
+          </span>
+          <div className="foros-select-wrapper">
+            <select
+              className="foros-select"
+              value={professorshipId}
+              disabled={!subjectCode || loadingProfessorships}
+              onChange={e => {
+                setProfessorshipId(e.target.value);
+                setFormError('');
+              }}
+            >
+              <option value="">
+                {!subjectCode
+                  ? 'Primero elegí una materia'
+                  : loadingProfessorships
+                    ? 'Cargando cátedras…'
+                    : professorshipsError
+                      ? 'No se pudieron cargar las cátedras'
+                      : professorships.length === 0
+                        ? 'Foro general de la materia'
+                        : 'Sin cátedra específica (Foro general)'}
+              </option>
+              {professorships.map(professorship => (
+                <option key={professorship.id} value={professorship.id}>
+                  {professorship.name}
+                </option>
+              ))}
+            </select>
+            <span className="foros-select-icon">
+              <ChevronDownIcon />
+            </span>
+          </div>
+          {professorshipsError && (
+            <p className="forum-field-error-slot" role="status">
+              No se pudieron cargar las cátedras. Recargá la página e intentá nuevamente.
+            </p>
+          )}
+        </label>
+      )}
+
       {/* Campo Título */}
       <label className="foros-field">
         <span className="field-label">
@@ -373,47 +490,6 @@ export default function QuestionForm({
           )}
         </div>
       </div>
-
-      {!preselectedProfessorshipId && (
-        <label className="foros-field">
-          <span className="field-label">
-            Cátedra (opcional){!professorshipId && <span className="opcional-tag">Opcional</span>}
-          </span>
-          <div className="foros-select-wrapper">
-            <select
-              className="foros-select"
-              value={professorshipId}
-              onChange={e => {
-                setProfessorshipId(e.target.value);
-                setFormError('');
-              }}
-            >
-              <option value="" disabled>
-                {loadingProfessorships
-                  ? 'Cargando cátedras…'
-                  : professorshipsError
-                    ? 'No se pudieron cargar las cátedras'
-                    : professorships.length === 0
-                      ? 'No hay cátedras disponibles'
-                      : 'Elegí una cátedra'}
-              </option>
-              {professorships.map(professorship => (
-                <option key={professorship.id} value={professorship.id}>
-                  {professorship.name}
-                </option>
-              ))}
-            </select>
-            <span className="foros-select-icon">
-              <ChevronDownIcon />
-            </span>
-          </div>
-          {professorshipsError && (
-            <p className="forum-field-error-slot" role="status">
-              No se pudieron cargar las cátedras. Recargá la página e intentá nuevamente.
-            </p>
-          )}
-        </label>
-      )}
 
       {/* Campo Contenido */}
       <div className="foros-field">

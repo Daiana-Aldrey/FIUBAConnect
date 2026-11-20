@@ -146,6 +146,36 @@ public class ForumPostService {
         return new PageResponse<>(withTags(items), page, size, totalElements, totalPages);
     }
 
+    /** Consultas sin respuesta de compañeros en materias o cátedras seguidas por el estudiante. */
+    @Transactional(readOnly = true)
+    public PageResponse<PostSummaryDto> unansweredFollowed(Long userId, int page, int size) {
+        int pageSize = size <= 0 || size > 20 ? 4 : size;
+        int pageNumber = Math.max(page, 0);
+        String where = "WHERE COALESCE(p.type, 'QUESTION') <> 'MATERIAL' "
+                + "AND NOT EXISTS (SELECT 1 FROM comments c WHERE c.post_id = p.id) "
+                + "AND p.author_id <> ? "
+                + "AND ( "
+                + "    p.subject_code IN (SELECT subject_code FROM followed_subjects WHERE user_id = ?) "
+                + "    OR p.professorship_id IN (SELECT professorship_id FROM followed_professorships WHERE user_id = ?) "
+                + ") "
+                + "AND NOT EXISTS ( "
+                + "    SELECT 1 FROM user_blocks ub "
+                + "    WHERE (ub.blocker_id = ? AND ub.blocked_id = p.author_id) "
+                + "       OR (ub.blocker_id = p.author_id AND ub.blocked_id = ?) "
+                + ") ";
+        Integer total = db.queryForObject(
+                "SELECT COUNT(*) " + ForumPostQueries.FROM_POSTS_COUNT + where,
+                Integer.class, userId, userId, userId, userId, userId);
+        int totalElements = total == null ? 0 : total;
+        List<PostSummaryDto> items = totalElements == 0 ? List.of() : withTags(db.query(
+                "SELECT " + SUMMARY_COLUMNS + " " + FROM_POSTS + where
+                        + "ORDER BY p.created_at DESC, p.id DESC LIMIT ? OFFSET ?",
+                ForumPostMapper::summary,
+                userId, userId, userId, userId, userId, userId, pageSize, pageNumber * pageSize));
+        int totalPages = (int) Math.ceil((double) totalElements / pageSize);
+        return new PageResponse<>(items, pageNumber, pageSize, totalElements, totalPages);
+    }
+
     /** Detalle de una publicación. Registra la visita en el grafo de recomendación. */
     @Transactional
     public PostDetailDto detail(Long postId, Long userId) {

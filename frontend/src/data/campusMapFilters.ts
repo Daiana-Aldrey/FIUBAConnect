@@ -5,8 +5,8 @@ export type CampusCategoryFilter = Exclude<CampusPlaceGroup, 'oficina'>;
 export type CampusFilter = 'todos' | CampusCategoryFilter;
 
 export const campusCategoryColors: Record<CampusPlaceGroup, string> = {
-  aula: '#2563eb', laboratorio: '#16a34a', departamento: '#d97706',
-  oficina: '#64748b', comunes: '#0891b2', servicio: '#7c3aed',
+  aula: '#3B82F6', laboratorio: '#10B981', departamento: '#F59E0B',
+  oficina: '#64748B', comunes: '#06B6D4', servicio: '#8B5CF6',
 };
 
 export const campusCategoryLabels: Record<CampusPlaceGroup, string> = {

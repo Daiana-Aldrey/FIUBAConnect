@@ -35,7 +35,7 @@ public final class AssistantDtos {
     public enum SourceType { SUBJECT, MATERIAL, POST, RESOURCE }
 
     /** Subtipo de RESOURCE; determina la ruta. Null para los demás SourceType. */
-    public enum ResourceKind { PROFESSORSHIP, ACADEMIC_EVENT, WORK_GROUP, REVIEW, COURSE_EXCHANGE, ACADEMIC_STATUS, NOTIFICATION, CONNECTION }
+    public enum ResourceKind { PROFESSORSHIP, ACADEMIC_EVENT, WORK_GROUP, REVIEW, COURSE_EXCHANGE, ACADEMIC_STATUS, NOTIFICATION, CONNECTION, CAMPUS_MAP }
 
     public enum ChatRole { USER, ASSISTANT }
 
@@ -52,7 +52,8 @@ public final class AssistantDtos {
         VIEW_REVIEWS,           // /vida-universitaria/reviews
         VIEW_CONNECTIONS,       // /conexiones
         VIEW_NOTIFICATIONS,     // /notificaciones
-        EDIT_PROFILE            // /perfil/datos-personales
+        EDIT_PROFILE,           // /perfil/datos-personales
+        VIEW_CAMPUS_MAP         // /vida-universitaria/mapa
     }
 
     // ---------------------------------------------------------------- records

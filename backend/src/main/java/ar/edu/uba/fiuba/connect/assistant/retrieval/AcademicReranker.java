@@ -51,7 +51,7 @@ public class AcademicReranker {
             "ejercicio", "ejercicios", "resuelto", "resueltos", "referencia", "referencias",
             "opinion", "opiniones", "opinas", "opina", "opinan", "opinar", "opino",
             "resena", "resenas", "review", "reviews",
-            "docente", "docentes", "profesor", "profesores", "profe", "profes",
+            "docente", "docentes", "profesor", "profesores", "profe", "profes", "ayudante", "ayudantes", "jtp",
             "calificacion", "calificaciones", "calificar",
             "recomendas", "recomenda", "recomiendas", "recomienda", "recomiendan", "recomiendo",
             "recomendar", "recomendacion", "recomendaciones",

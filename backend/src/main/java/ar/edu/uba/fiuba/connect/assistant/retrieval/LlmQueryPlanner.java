@@ -34,7 +34,7 @@ public class LlmQueryPlanner {
             Sos un planificador de búsqueda para FIUBA Connect. Tu única tarea es clasificar la consulta del estudiante
             y devolver EXCLUSIVAMENTE un JSON válido (sin markdown, sin texto extra) con esta estructura exacta:
             {
-              "intent": "PROFESSORSHIPS | REVIEWS | WORK_GROUPS | ELIGIBILITY_AND_PREREQUISITES | SCHEDULES | AGENDA | FORUMS_AND_MATERIALS | COURSE_EXCHANGES | PLATFORM_NAVIGATION | PERSONAL_NOTIFICATIONS | PERSONAL_CONNECTIONS",
+              "intent": "PROFESSORSHIPS | REVIEWS | WORK_GROUPS | ELIGIBILITY_AND_PREREQUISITES | SCHEDULES | AGENDA | FORUMS_AND_MATERIALS | COURSE_EXCHANGES | PLATFORM_NAVIGATION | PERSONAL_NOTIFICATIONS | PERSONAL_CONNECTIONS | CAMPUS_MAP",
               "subjectQuery": "nombre o código de la materia mencionada o heredada del historial, o null",
               "chairOrProfessorQuery": "apellido/nombre de cátedra o docente mencionado o heredado, o null",
               "isFollowUp": true o false
@@ -50,6 +50,7 @@ public class LlmQueryPlanner {
             - AGENDA: fechas académicas, inscripciones, calendario, eventos, agenda personal, oportunidades, charlas, talleres, actividades, pasantías o becas.
             - PERSONAL_NOTIFICATIONS: estado personal en tiempo real de notificaciones no leídas o materias/cátedras seguidas por el usuario ("¿Cuántas notificaciones sin leer tengo?", "¿Qué materias sigo?").
             - PERSONAL_CONNECTIONS: estado personal en tiempo real de solicitudes de conexión pendientes o conexiones del usuario ("¿Tengo solicitudes de conexión pendientes?", "¿Cuántas conexiones tengo?").
+            - CAMPUS_MAP: ubicación de aulas, laboratorios, gabinetes, biblioteca, comedor, baños, departamentos, salones o pisos dentro del edificio de la facultad (Sede Paseo Colón), ej. "¿Dónde queda el aula 201?", "¿En qué piso está el aula E3?", "¿Dónde quedan las aulas L?".
             - FORUMS_AND_MATERIALS: apuntes, parciales, finales, resúmenes, guías de ejercicios o dudas/consultas del foro.
             - PLATFORM_NAVIGATION: preguntas sobre dónde o en qué sección de FIUBA Connect realizar acciones propias de la plataforma (ej. "¿Dónde puedo planificar mi cursada?", "¿Dónde veo mi situación académica?", "¿Dónde subo apuntes o consulto en el foro?", "¿Dónde dejo reviews?", "¿Dónde veo la agenda o las oportunidades/talleres?", "¿Dónde configuro mis notificaciones o sigo materias?", "¿Dónde veo mis conexiones o solicitudes?", "¿Dónde edito mi perfil, carrera, avatar o redes sociales?").
 
@@ -202,6 +203,9 @@ public class LlmQueryPlanner {
         }
         if (JdbcRetrievalService.isPersonalConnectionQuery(norm)) {
             return DomainIntent.PERSONAL_CONNECTIONS;
+        }
+        if (CampusMapCatalog.isCampusMapQuery(norm)) {
+            return DomainIntent.CAMPUS_MAP;
         }
         if (JdbcRetrievalService.isWorkGroupIntentQuery(norm)) {
             return DomainIntent.WORK_GROUPS;

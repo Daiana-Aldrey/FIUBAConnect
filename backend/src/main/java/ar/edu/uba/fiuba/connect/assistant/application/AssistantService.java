@@ -16,6 +16,7 @@ import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.RetrievalSe
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.SourceRouteResolver;
 import ar.edu.uba.fiuba.connect.assistant.grounding.GroundedAnswerGenerator;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.AcademicReranker;
+import ar.edu.uba.fiuba.connect.assistant.retrieval.CampusMapCatalog;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.JdbcRetrievalService;
 import ar.edu.uba.fiuba.connect.assistant.routing.FrontendSourceRouteResolver;
 import org.springframework.http.HttpStatus;
@@ -90,8 +91,12 @@ public class AssistantService {
         String normQuery = AcademicReranker.normalize(cleanQuery);
         JdbcRetrievalService.PlatformNavigationTarget navigation = JdbcRetrievalService.resolvePlatformNavigation(normQuery);
         boolean personalAcademicPlanRequired = JdbcRetrievalService.isPersonalAcademicPlanRequiredQuery(normQuery);
+        boolean campusMapQuery = CampusMapCatalog.isCampusMapQuery(normQuery);
+        boolean personalInstructorQuery = JdbcRetrievalService.isPersonalAssignedInstructorQuery(normQuery);
         boolean emptyResultConfirmed = !hasSufficientContext && (
                 navigation != null
+                        || personalInstructorQuery
+                        || campusMapQuery
                         || JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)
                         || JdbcRetrievalService.isReviewIntentQuery(normQuery)
                         || JdbcRetrievalService.isCommissionExchangeQuery(normQuery)
@@ -122,7 +127,14 @@ public class AssistantService {
         }
 
         if (!hasSufficientContext && safeActions.isEmpty()) {
-            if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
+            if (campusMapQuery) {
+                safeActions = List.of(new PlatformAction(
+                        "Ver mapa de la facultad",
+                        "Explorá los planos piso por piso de Sede Paseo Colón.",
+                        "/vida-universitaria/mapa",
+                        PlatformActionType.VIEW_CAMPUS_MAP
+                ));
+            } else if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
                 safeActions = List.of(new PlatformAction(
                         "Buscar grupo de trabajo",
                         "Encontrá compañeros para armar un grupo de TP.",

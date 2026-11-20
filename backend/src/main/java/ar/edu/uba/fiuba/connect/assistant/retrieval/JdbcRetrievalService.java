@@ -113,7 +113,7 @@ public class JdbcRetrievalService implements RetrievalService {
 
         boolean navigationIntent = intent == QueryPlan.DomainIntent.PLATFORM_NAVIGATION
                 || isPlatformNavigationQuery(normalizedQuery);
-        if (navigationIntent) {
+        if (navigationIntent || isPersonalAssignedInstructorQuery(normalizedQuery)) {
             return new RetrievalResult(List.of(), false, false);
         }
 
@@ -147,6 +147,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 || academicProfileStatusQuery
                 || personalNotificationQuery
                 || personalConnectionQuery
+                || intent == QueryPlan.DomainIntent.CAMPUS_MAP
                 || calendarIntent
                 || workGroupIntent
                 || reviewIntent
@@ -306,6 +307,17 @@ public class JdbcRetrievalService implements RetrievalService {
                 candidates.addAll(fetchPersonalConnectionsSummary(safeContext.userId()));
                 rankTerms = List.of();
             }
+            case CAMPUS_MAP -> {
+                CampusMapCatalog.MapSearchResult mapResult = CampusMapCatalog.defaultCatalog().search(query);
+                if (mapResult.kind() == CampusMapCatalog.MatchKind.NOT_FOUND
+                        || mapResult.kind() == CampusMapCatalog.MatchKind.MAP_NAVIGATION
+                        || mapResult.candidates().isEmpty()) {
+                    return new RetrievalResult(List.of(), false, false, mapResult.missingRoomCode());
+                }
+                RetrievalResult mapRanked = reranker.rankAndFilter(
+                        mapResult.candidates(), List.of(), historyTerms, safeContext, routeResolver, false, 20);
+                return withResolvedSubject(mapRanked, mapResult.seriesLabel());
+            }
             case ELIGIBILITY_AND_PREREQUISITES -> {
                 if (academicProfileStatusQuery) {
                     if (safeContext.complete()) {
@@ -459,12 +471,11 @@ public class JdbcRetrievalService implements RetrievalService {
             }
         }
 
-        int maxResults = (intent == QueryPlan.DomainIntent.PROFESSORSHIPS
-                || intent == QueryPlan.DomainIntent.SCHEDULES
-                || intent == QueryPlan.DomainIntent.REVIEWS
-                || intent == QueryPlan.DomainIntent.COURSE_EXCHANGES)
-                ? EXTENDED_MAX_RESULTS
-                : AcademicReranker.MAX_RESULTS;
+        int maxResults = switch (intent) {
+            case CAMPUS_MAP -> 20;
+            case PROFESSORSHIPS, SCHEDULES, REVIEWS, COURSE_EXCHANGES -> EXTENDED_MAX_RESULTS;
+            default -> AcademicReranker.MAX_RESULTS;
+        };
         RetrievalResult ranked = reranker.rankAndFilter(
                 candidates, rankTerms, historyTerms, safeContext, routeResolver, ambiguous, maxResults);
         return withResolvedSubject(ranked, resolvedSubjectName);
@@ -794,6 +805,18 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.matches("^(datos personales|mi perfil|mi informacion|mis datos|mi contexto|contexto personal|mi avatar|mis intereses|intereses y preferencias)$"))) {
             return buildProfileNavigationTarget(normalizedQuery);
         }
+        if (CampusMapCatalog.isCampusMapOnboardingQuery(normalizedQuery)) {
+            return new PlatformNavigationTarget(
+                    "Podés buscar aulas, laboratorios, departamentos y servicios de Sede Paseo Colón desde la sección **Mapa de la facultad** en **Vida universitaria** de FIUBA Connect.\n\n"
+                            + "Ahí vas a encontrar los planos interactivos piso por piso con buscador inteligente, filtros por categoría y selector vertical de niveles.",
+                    new PlatformAction(
+                            "Ver mapa de la facultad",
+                            "Explorá los planos piso por piso y buscá aulas, laboratorios o departamentos.",
+                            "/vida-universitaria/mapa",
+                            PlatformActionType.VIEW_CAMPUS_MAP
+                    )
+            );
+        }
         boolean asksWhereOrHowToUse = normalizedQuery.matches(".*\\b(donde|en que seccion|que seccion|pasos para|como (hago|puedo|veo|miro|consulto|reviso|agrego|sumo|anoto|armo|busco|encuentro|subo|cargo|comparto|aporto|publico|dejo|escribo|creo|edito|modifico|actualizo|cambio|personalizo|califico|realizo|gestiono|uso)|como se (crea|publica|sube|carga|comparte|edita|cambia|actualiza|hace|usa)|hay alguna seccion|tiene alguna seccion)\\b.*")
                 && !normalizedQuery.contains("donde se cursa")
                 && !normalizedQuery.contains("donde cursa");
@@ -828,6 +851,13 @@ public class JdbcRetrievalService implements RetrievalService {
             return new PlatformNavigationTarget(
                     "Podés leer calificaciones de otros estudiantes y dejar tu opinión desde la sección **Reviews de docentes y cátedras** en Vida Universitaria de FIUBA Connect.",
                     new PlatformAction("Ver reviews de docentes y cátedras", "Leé las opiniones de otros estudiantes sobre docentes y cátedras.", "/vida-universitaria/reviews", PlatformActionType.VIEW_REVIEWS)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(mapa( de la facultad)?|plano(s)?( de la facultad)?)\\b.*")
+                && !normalizedQuery.matches(".*\\b(aula|aulas|gabinete|biblioteca|comedor|departamento|salon|banos?|bano|[1-5]\\d{2}|e\\d{1,2}|l\\d{1,2})\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés consultar los planos piso por piso y buscar aulas, laboratorios y espacios de la sede Paseo Colón desde la sección **Mapa de la facultad** en Vida Universitaria de FIUBA Connect.",
+                    new PlatformAction("Ver mapa de la facultad", "Explorá los planos piso por piso de Sede Paseo Colón.", "/vida-universitaria/mapa", PlatformActionType.VIEW_CAMPUS_MAP)
             );
         }
         if (normalizedQuery.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*")) {
@@ -2864,6 +2894,23 @@ public class JdbcRetrievalService implements RetrievalService {
             return false;
         }
         return normalizedQuery.matches(".*\\b(tengo solicitudes?|cuantas? solicitudes?|solicitudes? de conexion( pendientes?)?|solicitudes? pendientes?|quien me mando solicitud|mis solicitudes( de conexion)?|cuantas? conexiones?|tengo conexiones?|mis conexiones?|quienes son mis conexiones?)\\b.*");
+    }
+
+    /**
+     * Detecta consultas personales sobre el profesor o ayudante particular asignado al estudiante
+     * ("¿Quién es mi profesor?", "¿Quién es mi ayudante?"), dato que no existe en FIUBA Connect.
+     */
+    public static boolean isPersonalAssignedInstructorQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return false;
+        }
+        String roles = "(ayudante|ayudantes|jtp|profesor|profesora|profesores|profesoras|profe|profes|docente|docentes)";
+        return normalizedQuery.matches(
+                ".*\\b((quien|quienes|cual|cuales) (es|son|fue|fueron|va a ser|seria) (mi|mis) " + roles
+                        + "|(quien|quienes|cual|cuales) (es|son|fue|fueron|va a ser|seria) (?:(?:el|la|los|las|un|una) )?" + roles
+                        + " (?:de|en) (mi|mis) (curso|cursos|comision|comisiones|catedra|catedras|cursada|materia|materias)"
+                        + "|(quien|quienes) (?:me |nos )?(da|dan|dicta|dictan|toca|toco)(?: clases?| la materia| el curso)?"
+                        + "|(que|cual) " + roles + " (?:me |nos )?(toca|toco|da))\\b.*");
     }
 
     public static boolean isPrerequisiteQuery(String normalizedQuery) {

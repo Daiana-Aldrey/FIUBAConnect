@@ -21,7 +21,8 @@ public record QueryPlan(
         COURSE_EXCHANGES,
         PLATFORM_NAVIGATION,
         PERSONAL_NOTIFICATIONS,
-        PERSONAL_CONNECTIONS
+        PERSONAL_CONNECTIONS,
+        CAMPUS_MAP
     }
 
     public static QueryPlan defaultPlan() {

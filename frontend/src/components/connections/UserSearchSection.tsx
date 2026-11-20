@@ -5,7 +5,7 @@ import UserAvatar from '../UserAvatar';
 import ConnectionActions from './ConnectionActions';
 import { campusLabels, shiftLabels } from './labels';
 import { connectionsApi, type ConnectionStatusDTO, type UserSearchPageDTO } from '../../api/connections';
-import { fetchCareers, type Career } from '../../api/profile';
+import { fetchCareers, isCareerEnabled, type Career } from '../../api/profile';
 import { MIN_SEARCH_LENGTH } from '../../utils/search';
 
 const DEBOUNCE_MS = 350;
@@ -165,9 +165,14 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
           }}
         >
           <option value="">Todas las carreras</option>
-          {careers.map(option => (
-            <option key={option.code} value={option.code}>{option.name}</option>
-          ))}
+          {careers.map(option => {
+            const enabled = isCareerEnabled(option);
+            return (
+              <option key={option.code} value={option.code} disabled={!enabled}>
+                {enabled ? option.name : `${option.name} (próximamente)`}
+              </option>
+            );
+          })}
         </select>
       </form>
 

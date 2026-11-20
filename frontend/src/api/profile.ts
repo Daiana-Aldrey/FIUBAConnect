@@ -4,6 +4,12 @@ export interface Career {
   name: string;
 }
 
+export const ENABLED_CAREER_CODE = '036';
+
+export function isCareerEnabled(career: Pick<Career, 'code'>): boolean {
+  return career.code === ENABLED_CAREER_CODE;
+}
+
 export interface PersonalProfile {
   institutionalEmail: string;
   padron: string | number | null;

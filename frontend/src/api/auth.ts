@@ -95,6 +95,7 @@ export function googleLoginUrl(): string {
 export async function fetchCurrentUser(signal?: AbortSignal): Promise<CurrentUser | null> {
   const response = await fetch('/api/auth/me', {
     credentials: 'include',
+    cache: 'no-store',
     headers: { Accept: 'application/json' },
     signal,
   });

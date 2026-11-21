@@ -72,6 +72,18 @@ public class Post {
     @Column(name = "outdated", nullable = false)
     private boolean outdated;
 
+    @Column(name = "parent_id")
+    private Long parentId;
+
+    @Column(name = "root_id")
+    private Long rootId;
+
+    @Column(name = "depth", nullable = false)
+    private int depth;
+
+    @Column(name = "accepted", nullable = false)
+    private boolean accepted;
+
     public boolean isOutdated() { return outdated; }
 
     protected Post() {}
@@ -86,4 +98,5 @@ public class Post {
     public String getBody() { return body; }
     public MaterialKind getMaterialKind() { return materialKind; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
+    public Long getRootId() { return rootId; }
 }

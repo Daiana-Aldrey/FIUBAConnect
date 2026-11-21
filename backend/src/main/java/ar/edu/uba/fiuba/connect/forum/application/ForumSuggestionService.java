@@ -43,11 +43,11 @@ public class ForumSuggestionService {
             + "), candidate_tags AS ("
             + "SELECT pt.post_id, tg.slug FROM post_tags pt JOIN tags tg ON tg.id = pt.tag_id "
             + "JOIN posts p2 ON p2.id = pt.post_id "
-            + "WHERE p2.subject_code = ? AND p2.id <> ? AND tg.slug NOT IN ('consulta', 'material', 'general') "
+            + "WHERE p2.subject_code = ? AND p2.id <> ? AND p2.parent_id IS NULL AND tg.slug NOT IN ('consulta', 'material', 'general') "
             + "UNION "
             + "SELECT p2.id AS post_id, " + normalizeTopicSql("t2.name") + " AS slug FROM posts p2 "
             + "JOIN topics t2 ON t2.id = p2.topic_id AND t2.subject_code = p2.subject_code "
-            + "WHERE p2.subject_code = ? AND p2.id <> ? AND LOWER(TRIM(t2.name)) <> 'general'"
+            + "WHERE p2.subject_code = ? AND p2.id <> ? AND p2.parent_id IS NULL AND LOWER(TRIM(t2.name)) <> 'general'"
             + "), matched_posts AS ("
             + "SELECT ct.post_id, COUNT(DISTINCT ct.slug) AS shared_tags "
             + "FROM candidate_tags ct JOIN source_tags st ON st.slug = ct.slug "
@@ -63,7 +63,7 @@ public class ForumSuggestionService {
             + "SELECT " + ForumPostQueries.SUMMARY_COLUMNS + ", mp.shared_tags "
             + ForumPostQueries.FROM_POSTS
             + "JOIN matched_posts mp ON mp.post_id = p.id "
-            + "WHERE (" + EFFECTIVE_TYPE + ") = ? AND p.subject_code = ? AND p.id <> ?";
+            + "WHERE (" + EFFECTIVE_TYPE + ") = ? AND p.subject_code = ? AND p.id <> ? AND p.parent_id IS NULL";
 
     private static final String QUESTIONS_SQL = "SELECT * FROM (" + CANDIDATE_POSTS + ") s "
             + "WHERE s.likes_count >= s.dislikes_count "
@@ -83,13 +83,13 @@ public class ForumSuggestionService {
 
     public Suggestions forPost(Long postId, Long userId) {
         List<Map<String, Object>> rows = jdbcTemplate.queryForList(
-                "SELECT COALESCE(p.type, 'QUESTION') AS type, p.subject_code, p.professorship_id "
+                "SELECT COALESCE(p.type, 'QUESTION') AS type, p.subject_code, p.professorship_id, p.parent_id "
                         + "FROM posts p WHERE p.id = ?", postId);
         if (rows.isEmpty()) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Publicación no encontrada");
         }
         Map<String, Object> post = rows.get(0);
-        if ("MATERIAL".equals(post.get("type"))) {
+        if (post.get("parent_id") != null || "MATERIAL".equals(post.get("type"))) {
             return new Suggestions(List.of(), List.of(), List.of());
         }
         String subjectCode = (String) post.get("subject_code");

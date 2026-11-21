@@ -291,7 +291,7 @@ public class ActivityService {
         String placeholders = placeholders(commentIds.size());
         Map<Long, CommentDetails> out = new HashMap<>();
         jdbc.query(
-                "SELECT id, post_id, body FROM comments WHERE id IN (" + placeholders + ")",
+                "SELECT id, root_id AS post_id, body FROM posts WHERE id IN (" + placeholders + ")",
                 rs -> {
                     long id = rs.getLong("id");
                     long postId = rs.getLong("post_id");

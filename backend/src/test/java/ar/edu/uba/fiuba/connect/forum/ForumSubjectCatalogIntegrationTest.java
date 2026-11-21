@@ -168,7 +168,8 @@ class ForumSubjectCatalogIntegrationTest {
     }
 
     @Test void demoDataLoadsOnceUsingRealProfessorshipsAndTopics() {
-        db.update("INSERT INTO professorships (subject_code, name) VALUES ('TA044', 'Cátedra Merlino')");
+        db.update("INSERT INTO professorships (subject_code, name) VALUES ('TA044', 'Cátedra Merlino') "
+                + "ON CONFLICT (subject_code, name) DO NOTHING");
         ForumDemoSeed demo = new ForumDemoSeed(db, transaction);
         demo.run();
         demo.run();
@@ -176,7 +177,7 @@ class ForumSubjectCatalogIntegrationTest {
                 SELECT t.name FROM posts p JOIN topics t ON t.id = p.topic_id JOIN professorships pr ON pr.id = p.professorship_id
                 WHERE p.title = '¿Cuándo usar LEFT JOIN en vez de INNER JOIN?'""", String.class)).isEqualTo("SQL");
         assertThat(db.queryForObject("SELECT COUNT(*) FROM posts WHERE title = '¿Cuándo usar LEFT JOIN en vez de INNER JOIN?'", Integer.class)).isEqualTo(1);
-        assertThat(db.queryForObject("SELECT COUNT(*) FROM comments", Integer.class)).isPositive();
+        assertThat(db.queryForObject("SELECT COUNT(*) FROM posts WHERE type = 'COMMENT'", Integer.class)).isPositive();
     }
 
     @Test void unknownSubjectIsNotFound() throws Exception {

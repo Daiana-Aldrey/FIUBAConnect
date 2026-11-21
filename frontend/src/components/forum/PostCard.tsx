@@ -100,13 +100,15 @@ export default function PostCard({ post, showSubject, reason, activeTag, onTagCl
           </Link>
           <span aria-hidden="true">·</span>
           <span>{formatForumDate(post.created_at)}</span>
-          <span aria-hidden="true">·</span>
-          <span className="foros-tabular">
-            {post.comments_count} {post.comments_count === 1 ? 'comentario' : 'comentarios'}
-          </span>
         </div>
 
         <div className="foros-card-actions">
+          {post.comments_count > 0 && (
+            <span className="foros-reply-count" aria-label={`${post.comments_count} ${post.comments_count === 1 ? (isMaterial ? 'comentario' : 'respuesta') : (isMaterial ? 'comentarios' : 'respuestas')}`}>
+              <HomeIcon name="message" size={14} />
+              <span className="foros-tabular">{post.comments_count}</span>
+            </span>
+          )}
           <RatingButtons
             contentType={ratingContentType(post.type)}
             contentId={post.id}

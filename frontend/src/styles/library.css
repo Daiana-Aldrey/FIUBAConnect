@@ -3,8 +3,8 @@
    ============================================================================ */
 
 .lib-page {
-  --lib-primary: #123c35;
-  --lib-dark: #0d2e28;
+  --lib-primary: var(--color-primary, #10302c);
+  --lib-dark: var(--color-accent, #1f5a47);
   --lib-tint: #ecfdf5;
   --lib-shadow-soft: 0 1px 3px 0 rgba(13, 46, 40, 0.06), 0 1px 2px -1px rgba(13, 46, 40, 0.04);
   --lib-shadow-card: 0 4px 16px -2px rgba(13, 46, 40, 0.07), 0 2px 6px -2px rgba(13, 46, 40, 0.04);
@@ -1867,8 +1867,8 @@
   white-space: nowrap;
 }
 .lib-viewer__tab--active {
-  background: #123c35;
-  border-color: #123c35;
+  background: var(--color-primary, #10302c);
+  border-color: var(--color-primary, #10302c);
   color: #ffffff;
 }
 

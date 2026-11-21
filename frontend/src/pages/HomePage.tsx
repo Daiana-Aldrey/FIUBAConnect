@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
 import { fetchAgenda, type AgendaEvent } from '../api/agenda';
 import { fetchAcademicProgress, fetchAcademicStatus, type AcademicStatus } from '../api/academic';
@@ -12,6 +12,10 @@ import { KIND_LABELS, listLibraryItems, type LibraryItem } from '../api/library'
 import LibraryKindIcon from '../components/library/LibraryKindIcon';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import { useModalDialog } from '../hooks/useModalDialog';
+import WelcomeTutorialModal, {
+  clearWelcomeTutorialPending,
+  isWelcomeTutorialPending,
+} from '../components/WelcomeTutorialModal';
 import '../styles/home.css';
 
 interface ActivityItemDto {
@@ -304,10 +308,17 @@ export default function HomePage() {
   const initialFirstName = cachedProfile?.firstName?.trim() || cachedAuth?.givenName?.trim() || '';
   const initialUserKey = cachedProfile?.institutionalEmail || cachedAuth?.email || 'default';
 
+  const location = useLocation();
+  const navigate = useNavigate();
+  const locationState = location.state as { showWelcomeTutorial?: boolean } | null;
+
   const [firstName, setFirstName] = useState(initialFirstName);
   const [userKey, setUserKey] = useState(initialUserKey);
   const [widgets, setWidgets] = useState<WidgetVisibility>(() => readWidgets(initialUserKey));
   const [customizeOpen, setCustomizeOpen] = useState(false);
+  const [tutorialOpen, setTutorialOpen] = useState(
+    () => Boolean(locationState?.showWelcomeTutorial) || isWelcomeTutorialPending(initialUserKey),
+  );
   const [toastMessage, setToastMessage] = useAutoDismiss<string | null>(null, 3500);
 
   const [agenda, setAgenda] = useState<AgendaEvent[]>([]);
@@ -342,6 +353,9 @@ export default function HomePage() {
         if (profile.institutionalEmail) {
           setUserKey(profile.institutionalEmail);
           setWidgets(readWidgets(profile.institutionalEmail));
+          if (isWelcomeTutorialPending(profile.institutionalEmail)) {
+            setTutorialOpen(true);
+          }
         }
       })
       .catch(() => {
@@ -352,6 +366,9 @@ export default function HomePage() {
             if (auth.email) {
               setUserKey(auth.email);
               setWidgets(readWidgets(auth.email));
+              if (isWelcomeTutorialPending(auth.email)) {
+                setTutorialOpen(true);
+              }
             }
           })
           .catch(() => undefined);
@@ -431,6 +448,14 @@ export default function HomePage() {
 
   function toggleActivityGroup(id: string) {
     setExpandedGroups(prev => ({ ...prev, [id]: !prev[id] }));
+  }
+
+  function handleCloseTutorial() {
+    clearWelcomeTutorialPending(userKey);
+    setTutorialOpen(false);
+    if (locationState?.showWelcomeTutorial) {
+      navigate(location.pathname, { replace: true, state: null });
+    }
   }
 
   const percentage = academicStatus?.creditProgress?.percentage ?? 0;
@@ -776,6 +801,13 @@ export default function HomePage() {
           initialVisibility={widgets}
           onSave={saveWidgets}
           onClose={() => setCustomizeOpen(false)}
+        />
+      )}
+
+      {tutorialOpen && !customizeOpen && (
+        <WelcomeTutorialModal
+          firstName={firstName}
+          onClose={handleCloseTutorial}
         />
       )}
     </div>

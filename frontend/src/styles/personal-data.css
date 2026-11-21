@@ -128,16 +128,18 @@
 }
 
 .personal-actions button[type="submit"] {
-  background: #1c3129;
-  border-color: #1c3129;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: #ffffff;
   font-weight: 700;
   padding: 14px 28px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.personal-actions button[type="submit"]:hover {
-  background: #274439;
+.personal-actions button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .personal-actions button.personal-back {
@@ -153,8 +155,8 @@
 .personal-onboarding {
   --color-text: #0f172a;
   --color-muted: #1e2725;
-  --color-accent: #1c3129;
-  --color-primary: #1c3129;
+  --color-accent: #1f5a47;
+  --color-primary: #10302c;
   --home-surface: #ffffff;
   --home-border: #94a3b8;
   color: var(--color-text);
@@ -283,14 +285,20 @@
 
 .personal-edit-button {
   flex-shrink: 0;
-  border: 1px solid #1c3129;
+  border: 1px solid var(--color-primary);
   border-radius: 9px;
   padding: 12px 20px;
-  background: #1c3129;
+  background: var(--color-primary);
   color: #ffffff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.personal-edit-button:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .personal-read-grid {
@@ -550,8 +558,8 @@
   gap: 6px;
   padding: 8px 16px;
   border-radius: 8px;
-  border: 1px solid #1c3129;
-  background: #1c3129;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
   color: #ffffff;
   font-size: 13px;
   font-weight: 600;
@@ -560,8 +568,8 @@
 }
 
 .personal-modal-confirm-btn:hover:not(:disabled) {
-  background: #274439;
-  border-color: #274439;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .personal-modal-cancel-btn:disabled,

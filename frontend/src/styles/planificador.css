@@ -3,8 +3,8 @@
    ========================================================================== */
 
 :root {
-  --brand: #1c3a27;
-  --brand-2: #2d6a4f;
+  --brand: var(--color-primary, #10302c);
+  --brand-2: var(--color-accent, #1f5a47);
   --ink: #111827;
   --paper: #f8faf9;
   --muted: #1e2725;
@@ -110,9 +110,20 @@
   cursor: pointer;
   border: 1px solid var(--brand);
   background: var(--brand);
-  color: white;
+  color: #ffffff;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.15s ease;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--brand-2);
+  border-color: var(--brand-2);
+  color: #ffffff;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .button-secondary {

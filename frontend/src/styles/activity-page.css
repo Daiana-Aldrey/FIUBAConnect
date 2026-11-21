@@ -68,12 +68,12 @@
 .activity-tab--active {
   background: var(--color-primary);
   border-color: var(--color-primary);
-  color: var(--color-primary-text);
+  color: #ffffff;
 }
 
 .activity-tab--active:hover {
-  background: #163e36;
-  border-color: #163e36;
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   color: #ffffff;
 }
 
@@ -1025,14 +1025,15 @@
   padding: 9px 16px;
   border-radius: 10px;
   background: var(--color-primary);
-  color: var(--color-primary-text);
+  color: #ffffff;
   text-decoration: none;
   font-size: 0.86rem;
   font-weight: 600;
+  transition: background 0.15s ease;
 }
 
 .activity-modal__primary:hover {
-  background: #163e36;
+  background: var(--color-accent);
   color: #ffffff;
 }
 

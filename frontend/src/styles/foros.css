@@ -1266,16 +1266,16 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  border: 1px solid #1e5348;
-  background: #1e5348;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
   color: #ffffff;
   font-weight: 600;
   transition: all 0.15s ease;
 }
 
-.foros-btn-sm:hover {
-  background: #153e36;
-  border-color: #153e36;
+.foros-btn-sm:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 /* Callout en SubjectForumPage */
 .foros-in-progress-callout {
@@ -1417,15 +1417,15 @@
 }
 
 .foros-follow-btn:not(.button-secondary) {
-  background: var(--brand, #1c3a27);
-  border: 1px solid var(--brand, #1c3a27);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
   color: #ffffff;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .foros-follow-btn:not(.button-secondary):hover {
-  background: var(--brand-2, #2d6a4f);
-  border-color: var(--brand-2, #2d6a4f);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   transform: translateY(-1px);
 }
 
@@ -1438,9 +1438,9 @@
 }
 
 .foros-new-post-btn:hover,
-.action-group .save-plan-btn:hover {
-  background: var(--brand-2, #2d6a4f);
-  border-color: var(--brand-2, #2d6a4f);
+.action-group .save-plan-btn:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   transform: translateY(-1px);
 }
 

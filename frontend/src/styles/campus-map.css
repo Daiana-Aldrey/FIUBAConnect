@@ -823,7 +823,7 @@
   padding: 9px 14px;
   border: 0;
   border-radius: 9px;
-  background: #0F382E;
+  background: var(--color-primary);
   color: #FFFFFF;
   font-family: inherit;
   font-size: 13px;
@@ -833,11 +833,11 @@
 }
 
 .campus-place-copy-btn:hover {
-  background: #164B3E;
+  background: var(--color-accent);
 }
 
 .campus-place-copy-btn.is-copied {
-  background: #164B3E;
+  background: var(--color-accent);
 }
 
 .campus-place-copy-btn svg {

@@ -28,6 +28,7 @@ export default function CommentThread({ rootId, parentId, rootTitle, isMaterial 
   const [sending, setSending] = useState(false);
   const [formError, setFormError] = useState('');
   const [success, setSuccess] = useState(false);
+  const [expandedCardId, setExpandedCardId] = useState<number | null>(null);
 
   const load = useCallback(async (nextPage: number) => {
     setLoading(true);
@@ -126,6 +127,8 @@ export default function CommentThread({ rootId, parentId, rootTitle, isMaterial 
                 rootId={rootId}
                 rootTitle={rootTitle}
                 onMutated={refresh}
+                isActiveExpanded={expandedCardId === comment.id}
+                onExpandedChange={setExpandedCardId}
               />
             ))}
       </div>

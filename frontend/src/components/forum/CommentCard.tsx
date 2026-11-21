@@ -22,9 +22,9 @@ interface Props {
   variant?: 'card' | 'row';
   /** Permite desplegar el subárbol (se desactiva en la página del comentario, que ya lista las respuestas). */
   expandable?: boolean;
-  /** Recorta el cuerpo largo en el listado del post (la página del comentario lo muestra completo). */
-  clampBody?: boolean;
   onMutated: () => void;
+  onExpandedChange?: (id: number | null) => void;
+  isActiveExpanded?: boolean;
 }
 
 function formatDateTime(iso: string) {
@@ -32,7 +32,8 @@ function formatDateTime(iso: string) {
 }
 
 export default function CommentCard({
-  comment, rootId, rootTitle, indent = 0, variant = 'card', expandable = true, clampBody = true, onMutated,
+  comment, rootId, rootTitle, indent = 0, variant = 'card', expandable = true, onMutated,
+  onExpandedChange, isActiveExpanded = false,
 }: Props) {
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -48,10 +49,8 @@ export default function CommentCard({
   const [replyPage, setReplyPage] = useState(0);
   const [replyTotal, setReplyTotal] = useState(0);
   const [loadingReplies, setLoadingReplies] = useState(false);
-  const [showFullBody, setShowFullBody] = useState(false);
 
   const threadUrl = `/foros/p/${comment.id}`;
-  const shouldClamp = clampBody && comment.body.length > 240;
 
   async function loadReplies(page: number) {
     setLoadingReplies(true);
@@ -60,6 +59,7 @@ export default function CommentCard({
       setReplies(prev => page === 0 ? data.items : [...prev, ...data.items]);
       setReplyPage(page);
       setReplyTotal(data.total_elements);
+      if (!expanded) onExpandedChange?.(comment.id);
       setExpanded(true);
     } catch {
       setError('No se pudieron cargar las respuestas.');
@@ -68,14 +68,21 @@ export default function CommentCard({
     }
   }
 
+  function collapse() {
+    setExpanded(false);
+    // No pisar el hilo activo si se colapsa otro distinto del que tiene el botón flotante.
+    if (isActiveExpanded) onExpandedChange?.(null);
+  }
+
   async function toggleExpanded() {
     if (expanded) {
-      setExpanded(false);
+      collapse();
       return;
     }
     if (replies.length === 0 || replyTotal > replies.length) {
       await loadReplies(0);
     } else {
+      onExpandedChange?.(comment.id);
       setExpanded(true);
     }
   }
@@ -134,8 +141,8 @@ export default function CommentCard({
   return (
     <article
       id={`comentario-${comment.id}`}
-      className={`foros-comment-card${comment.accepted ? ' foros-comment-card--accepted' : ''}`}
-      style={indent ? { marginLeft: `${indent * 22}px` } : undefined}
+      className={`foros-comment-card${comment.accepted ? ' foros-comment-card--accepted' : ''}${indent > 0 ? ' foros-comment-card--nested' : ''}`}
+      style={indent ? { marginLeft: `${indent * 16}px` } : undefined}
     >
       <header className="foros-comment-card__header">
         <div className="foros-author">
@@ -176,14 +183,7 @@ export default function CommentCard({
       {editing ? (
         <CommentEditor initialBody={comment.body} onCancel={() => setEditing(false)} onSave={saveEdit} />
       ) : (
-        <div className={`foros-comment-card__body${shouldClamp && !showFullBody ? ' foros-comment-card__body--clamped' : ''}`}>
-          <ForumRichText content={comment.body} />
-        </div>
-      )}
-      {shouldClamp && (
-        <button type="button" className="foros-comment-expand" onClick={() => setShowFullBody(value => !value)}>
-          {showFullBody ? 'Ver menos' : 'Ver respuesta completa'}
-        </button>
+        <div className="foros-comment-card__body"><ForumRichText content={comment.body} /></div>
       )}
 
       <div className="foros-comment-card__footer">
@@ -243,7 +243,7 @@ export default function CommentCard({
         </form>
       )}
 
-      {variant === 'card' && !expanded && comment.preview_replies.length > 0 && (
+      {variant === 'card' && comment.preview_replies.length > 0 && (
         <div className="foros-comment-previews">
           {comment.preview_replies.map(child => (
             <CommentCard
@@ -267,7 +267,7 @@ export default function CommentCard({
 
       {variant === 'card' && expanded && (
         <div className="foros-comment-expanded">
-          {replies.map(child => (
+          {replies.filter(child => !comment.preview_replies.some(preview => preview.id === child.id)).map(child => (
             <CommentCard
               key={child.id}
               comment={child}
@@ -285,6 +285,12 @@ export default function CommentCard({
             </button>
           )}
         </div>
+      )}
+
+      {variant === 'card' && expanded && isActiveExpanded && (
+        <button type="button" className="foros-comment-floating-collapse" onClick={collapse}>
+          Ocultar respuestas
+        </button>
       )}
 
       {share && (

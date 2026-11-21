@@ -23,6 +23,15 @@
   color: var(--color-accent, #7c3aed);
 }
 
+.foros-breadcrumb--button {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-bottom: 6px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 /* -- BARRA DE HERRAMIENTAS, BÚSQUEDA Y FILTROS -- */
    
 .foros-toolbar {
@@ -431,23 +440,6 @@
   color: var(--color-text);
   margin: 0;
   min-width: 0;
-}
-
-.foros-comment-card__body--clamped {
-  position: relative;
-  max-height: 7.75em;
-  overflow: hidden;
-}
-
-.foros-comment-card__body--clamped::after {
-  content: '';
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 2.4em;
-  background: linear-gradient(to bottom, transparent, var(--app-surface));
-  pointer-events: none;
 }
 
 .foros-card-actions {
@@ -3773,9 +3765,39 @@
   flex-direction: column;
   gap: 10px;
   margin-top: 10px;
-  padding-left: 12px;
-  border-left: 2px solid var(--app-border);
 }
+
+/* Evita que el scroll anchoring del navegador elija la primera respuesta como ancla. */
+.foros-comment-expanded {
+  overflow-anchor: none;
+}
+
+/* Los respondidos llevan su propio margen; sumar padding acá duplicaba la indentación. */
+.foros-comment-card--nested {
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid var(--app-border);
+  border-radius: 0 10px 10px 0;
+}
+
+.foros-comment-floating-collapse {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.foros-comment-floating-collapse:hover { background: var(--app-bg, #f8fafc); }
 
 .foros-comment-expand {
   align-self: flex-start;

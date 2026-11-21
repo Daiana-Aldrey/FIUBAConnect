@@ -78,6 +78,28 @@ function formatDateTime(iso: string) {
   }).format(new Date(iso));
 }
 
+/** “Volver” real al origen (feed, búsqueda, activity, post anterior); si no hay historial interno, va a la materia. */
+function BackToSource({ fallbackTo, subjectCode }: { fallbackTo: string; subjectCode: string }) {
+  const navigate = useNavigate();
+  const { key } = useLocation();
+  const style = { display: 'inline-flex', alignItems: 'center', gap: 6 } as const;
+
+  if (key === 'default') {
+    return (
+      <Link to={fallbackTo} className="foros-breadcrumb" style={style}>
+        <HomeIcon name="arrow-left" size={14} /> Volver a {subjectCode}
+      </Link>
+    );
+  }
+
+  return (
+    <button type="button" className="foros-breadcrumb foros-breadcrumb--button" style={style}
+      onClick={() => navigate(-1)}>
+      <HomeIcon name="arrow-left" size={14} /> Volver
+    </button>
+  );
+}
+
 function asCommentCard(post: PostDetail): ForumComment {
   return {
     id: post.id,
@@ -200,9 +222,7 @@ export default function PostDetailPage() {
         {reportDialog}
         <div className="foros-thread-container">
           <nav className="foros-comment-nav">
-            <Link to={backLink} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-              <HomeIcon name="arrow-left" size={14} /> Volver a {post.subject.code}
-            </Link>
+            <BackToSource fallbackTo={backLink} subjectCode={post.subject.code} />
             {post.context_post && (
               <Link to={`/foros/p/${post.context_post.id}`} className="foros-comment-nav__original">
                 Ver publicación original
@@ -229,7 +249,6 @@ export default function PostDetailPage() {
             rootId={rootId}
             rootTitle={post.context_post?.title || ''}
             expandable={false}
-            clampBody={false}
             onMutated={() => { void load(); }}
           />
 
@@ -259,9 +278,7 @@ export default function PostDetailPage() {
       <div className="home-page foros-page">
         {reportDialog}
         <div className="foros-thread-container">
-          <Link to={backLink} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <HomeIcon name="arrow-left" size={14} /> Volver a {post.subject.code}
-          </Link>
+          <BackToSource fallbackTo={backLink} subjectCode={post.subject.code} />
 
           <article className="foros-thread-card">
             <header className="foros-thread-header">
@@ -347,9 +364,7 @@ export default function PostDetailPage() {
       {reportDialog}
       <header className="foros-reader-topbar">
         <div className="foros-reader-topbar__left">
-          <Link to={backLink} className="foros-breadcrumb" style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}>
-            <HomeIcon name="arrow-left" size={14} /> Volver a {post.subject.code}
-          </Link>
+          <BackToSource fallbackTo={backLink} subjectCode={post.subject.code} />
           <div className="foros-reader-title-box">
             <span className={`foros-reader-icon foros-reader-icon--${!isMaterial ? 'blue' : 'green'}`} aria-hidden="true">
               <HomeIcon name={!isMaterial ? 'message' : 'file'} size={22} />

@@ -39,6 +39,23 @@ const CLOTHING_LIST = [
   'shirtVNeck',
 ];
 
+// Cejas de DiceBear avataaars (independientes del género)
+const EYEBROWS_LIST = [
+  'default',
+  'defaultNatural',
+  'flatNatural',
+  'raisedExcited',
+  'raisedExcitedNatural',
+  'sadConcerned',
+  'sadConcernedNatural',
+  'unibrowNatural',
+  'upDown',
+  'upDownNatural',
+  'angry',
+  'angryNatural',
+  'frownNatural',
+];
+
 const GLASSES_LIST = [
   'prescription01',
   'prescription02',
@@ -167,6 +184,7 @@ export default function AvatarStep({
   // Índices
   const [hairIndex, setHairIndex] = useState(0);
   const [clothingIndex, setClothingIndex] = useState(0);
+  const [eyebrowIndex, setEyebrowIndex] = useState(0);
   const [expressionIndex, setExpressionIndex] = useState(0);
 
   // Accesorios
@@ -265,6 +283,13 @@ export default function AvatarStep({
         if (cIdx !== -1) setClothingIndex(cIdx);
       }
 
+      // Cejas
+      const eyebrows = params.get('eyebrows');
+      if (eyebrows) {
+        const eyeIdx = EYEBROWS_LIST.indexOf(eyebrows);
+        if (eyeIdx !== -1) setEyebrowIndex(eyeIdx);
+      }
+
       // Sombrero o Cabello
       const top = params.get('top');
       if (top) {
@@ -315,6 +340,7 @@ export default function AvatarStep({
     setFacialHairColor(DEFAULTS.facialHairColor);
     setHairIndex(0);
     setClothingIndex(0);
+    setEyebrowIndex(0);
     setExpressionIndex(0);
     setGlassesStep(DEFAULTS.glassesStep);
     setHatStep(0);
@@ -419,6 +445,7 @@ export default function AvatarStep({
 
     setHairIndex(Math.floor(Math.random() * AVATAAARS_ALL_HAIR.length));
     setClothingIndex(Math.floor(Math.random() * CLOTHING_LIST.length));
+    setEyebrowIndex(Math.floor(Math.random() * EYEBROWS_LIST.length));
     setExpressionIndex(Math.floor(Math.random() * EXPRESSIONS.length));
 
     setGlassesStep(Math.floor(Math.random() * (GLASSES_LIST.length + 1)));
@@ -448,7 +475,7 @@ export default function AvatarStep({
       const selectedClothing = CLOTHING_LIST[clothingIndex % CLOTHING_LIST.length];
       params.append('clothing', selectedClothing);
 
-      if (gender === 'female') params.append('eyebrows', 'defaultNatural');
+      params.append('eyebrows', EYEBROWS_LIST[eyebrowIndex % EYEBROWS_LIST.length]);
 
       if (hatStep > 0) {
         params.append('top', HATS_LIST[(hatStep - 1) % HATS_LIST.length]);
@@ -774,6 +801,17 @@ export default function AvatarStep({
                 onClick={() => setClothingIndex((prev) => (prev + 1) % CLOTHING_LIST.length)}
               >
                 👕 Ropa ({clothingIndex + 1}/{CLOTHING_LIST.length})
+              </button>
+            </div>
+
+            <strong>Cejas</strong>
+            <div className="choice-chips wide">
+              <button
+                type="button"
+                className="active"
+                onClick={() => setEyebrowIndex((prev) => (prev + 1) % EYEBROWS_LIST.length)}
+              >
+                🤨 Cejas ({eyebrowIndex + 1}/{EYEBROWS_LIST.length})
               </button>
             </div>
           </>

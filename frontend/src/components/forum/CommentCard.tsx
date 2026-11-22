@@ -142,7 +142,7 @@ export default function CommentCard({
     <article
       id={`comentario-${comment.id}`}
       className={`foros-comment-card${comment.accepted ? ' foros-comment-card--accepted' : ''}${indent > 0 ? ' foros-comment-card--nested' : ''}`}
-      style={indent ? { marginLeft: `${indent * 16}px` } : undefined}
+      style={indent ? ({ '--comment-indent': indent } as React.CSSProperties) : undefined}
     >
       <header className="foros-comment-card__header">
         <div className="foros-author">

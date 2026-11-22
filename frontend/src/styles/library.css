@@ -2106,7 +2106,14 @@
     align-items: stretch;
   }
   .lib-modal__footer-right {
+    flex-wrap: wrap;
     justify-content: flex-end;
+  }
+  .lib-modal__footer-right > button {
+    flex: 1 1 auto;
+  }
+  .lib-toolbar__right {
+    width: 100%;
   }
   .lib-toolbar__subject {
     flex: 1 1 100%;
@@ -2124,5 +2131,11 @@
   .lib-modal__footer {
     padding-left: 16px;
     padding-right: 16px;
+  }
+}
+
+@media (max-width: 420px) {
+  .lib-type-grid {
+    grid-template-columns: minmax(0, 1fr);
   }
 }

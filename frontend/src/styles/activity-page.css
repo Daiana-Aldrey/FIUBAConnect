@@ -1056,4 +1056,9 @@
   .activity-row__right {
     align-self: flex-end;
   }
+
+  .activity-modal__foot {
+    flex-wrap: wrap;
+    padding: 14px 16px;
+  }
 }

@@ -1,5 +1,5 @@
 -- ============================================================================
--- V30__academic_subject_plan_semester.sql
+-- V34__academic_subject_plan_semester.sql
 -- Agrega el cuatrimestre del plan en el que se cursa cada materia obligatoria
 -- (Plan 2023, Res. CD 526/2023, segundo ciclo: tercer a décimo cuatrimestre).
 -- Las materias del CBC, las electivas y el Trabajo Integrador Final quedan en NULL.

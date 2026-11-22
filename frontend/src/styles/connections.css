@@ -372,11 +372,14 @@
 
 @media (max-width: 700px) {
   .connections-tabs { flex-wrap: wrap; }
+  .connections-card { max-width: none; padding: 16px; }
   .connections-list .connections-card { padding: 12px; }
   .connections-list .connections-card-header { align-items: center; }
-  .connections-list .connections-card-actions { flex-direction: row; }
+  .connections-list .connections-card-actions { flex-direction: row; flex-wrap: wrap; }
   .suggested-carousel-track .suggested-card { flex-basis: 100%; }
   .connections-status { display: none; }
+  .user-search__input-wrapper { flex: 1 1 100%; }
+  .user-search__form .btn { width: 100%; }
 }
 /* ===== Buscador de estudiantes ===== */
 .user-search__form {

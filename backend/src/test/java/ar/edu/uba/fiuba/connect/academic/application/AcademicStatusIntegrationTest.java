@@ -203,14 +203,16 @@ class AcademicStatusIntegrationTest {
                 saved.approvedSubjects().get(0).approvedOn());
         assertEquals(1, service.getStatus("progress-one").approvedCount());
 
-        progressService.updateProgress("progress-one",
-                new AcademicProgressUpdate("test-plan", java.util.List.of()));
+        // Una materia aprobada no se puede borrar del historial
+        var borrar = org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> progressService.updateProgress("progress-one",
+                        new AcademicProgressUpdate("test-plan", java.util.List.of())));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, borrar.getStatusCode());
 
-        var empty = progressService.getProgress("progress-one");
-
-        assertTrue(empty.historyLoaded());
-        assertTrue(empty.approvedSubjects().isEmpty());
-        assertEquals(0, service.getStatus("progress-one").approvedCount());
+        var sigue = progressService.getProgress("progress-one");
+        assertEquals(1, sigue.approvedSubjects().size());
+        assertEquals(1, service.getStatus("progress-one").approvedCount());
     }
 
     @Test
@@ -635,20 +637,19 @@ class AcademicStatusIntegrationTest {
                 .andExpect(jsonPath("$.subjects[1].category")
                         .value("Materias Obligatorias"));
 
-        // Vaciar el historial debe reiniciar los créditos.
-        progressService.updateProgress(
-                "credits-categories-test",
-                new AcademicProgressUpdate(
-                        "test-plan",
-                        java.util.List.of()
-                )
-        );
+        // Una materia aprobada no se puede quitar: vaciar el historial es rechazado y los créditos se mantienen.
+        var vaciar = org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> progressService.updateProgress(
+                        "credits-categories-test",
+                        new AcademicProgressUpdate("test-plan", java.util.List.of())));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, vaciar.getStatusCode());
 
-        var cleared = service.getStatus("credits-categories-test");
+        var kept = service.getStatus("credits-categories-test");
 
-        assertEquals(0, cleared.approvedCredits());
-        assertEquals(0, cleared.approvedCount());
-        assertEquals(2, cleared.subjects().size());
+        assertEquals(10, kept.approvedCredits());
+        assertEquals(2, kept.approvedCount());
+        assertEquals(2, kept.subjects().size());
     }
 
 

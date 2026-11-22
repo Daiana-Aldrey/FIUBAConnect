@@ -9,6 +9,9 @@ import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatMessage;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.PlatformAction;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.PlatformActionType;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.RetrievalResult;
+import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.PersonFinder;
+import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.PlanAnswerer;
+import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.PersonMatch;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.AcademicContextResolver;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.ActionRouter;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.AnswerGenerator;
@@ -19,12 +22,16 @@ import ar.edu.uba.fiuba.connect.assistant.retrieval.AcademicReranker;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.CampusMapCatalog;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.JdbcRetrievalService;
 import ar.edu.uba.fiuba.connect.assistant.routing.FrontendSourceRouteResolver;
+import ar.edu.uba.fiuba.connect.assistant.routing.PersonSearchIntent;
+import ar.edu.uba.fiuba.connect.assistant.routing.PrivacyGuard;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * Orquestador principal de consultas al asistente académico (HU 28).
@@ -39,17 +46,43 @@ public class AssistantService {
     private final AnswerGenerator answerGenerator;
     private final ActionRouter actionRouter;
     private final SourceRouteResolver routeResolver;
+    private final PersonFinder personFinder;
+    private final PlanAnswerer planAnswerer;
+
+    private static final int MAX_PERSON_RESULTS = 5;
 
     public AssistantService(AcademicContextResolver contextResolver,
                             RetrievalService retrievalService,
                             AnswerGenerator answerGenerator,
                             ActionRouter actionRouter,
                             SourceRouteResolver routeResolver) {
+        this(contextResolver, retrievalService, answerGenerator, actionRouter, routeResolver, null);
+    }
+
+    public AssistantService(AcademicContextResolver contextResolver,
+                            RetrievalService retrievalService,
+                            AnswerGenerator answerGenerator,
+                            ActionRouter actionRouter,
+                            SourceRouteResolver routeResolver,
+                            PersonFinder personFinder) {
+        this(contextResolver, retrievalService, answerGenerator, actionRouter, routeResolver, personFinder, null);
+    }
+
+    @Autowired
+    public AssistantService(AcademicContextResolver contextResolver,
+                            RetrievalService retrievalService,
+                            AnswerGenerator answerGenerator,
+                            ActionRouter actionRouter,
+                            SourceRouteResolver routeResolver,
+                            PersonFinder personFinder,
+                            PlanAnswerer planAnswerer) {
         this.contextResolver = contextResolver;
         this.retrievalService = retrievalService;
         this.answerGenerator = answerGenerator;
         this.actionRouter = actionRouter;
         this.routeResolver = routeResolver;
+        this.personFinder = personFinder;
+        this.planAnswerer = planAnswerer;
     }
 
     public AssistantQueryResponse query(Long userId, AssistantQueryRequest request) {
@@ -66,16 +99,55 @@ public class AssistantService {
 
         List<ChatMessage> history = sanitizeHistory(request.history());
 
+        Optional<String> refusal = PrivacyGuard.refusalFor(cleanQuery);
+        if (refusal.isPresent()) {
+            return new AssistantQueryResponse(refusal.get(), false, List.of(), List.of(), false, false, false);
+        }
+
         AcademicContext resolved = contextResolver.resolve(userId);
         AcademicContext context = resolved != null ? resolved : AcademicContext.empty(userId);
+
+        if (personFinder != null) {
+            Optional<String> personName = PersonSearchIntent.extractName(cleanQuery);
+            if (personName.isPresent()) {
+                return personSearchResponse(userId, personName.get(), context);
+            }
+        }
+
+        if (planAnswerer != null) {
+            Optional<String> planAnswer = planAnswerer.answer(userId, cleanQuery);
+            if (planAnswer.isPresent()) {
+                return new AssistantQueryResponse(
+                        planAnswer.get(),
+                        true,
+                        List.of(),
+                        List.of(new PlatformAction(
+                                "Ver situación académica",
+                                "Revisá tus materias aprobadas, correlativas y cuáles podés cursar.",
+                                "/situacion-academica",
+                                PlatformActionType.VIEW_ACADEMIC_STATUS)),
+                        false,
+                        context.complete(),
+                        false
+                );
+            }
+        }
 
         RetrievalResult rawRetrieval = retrievalService.retrieve(cleanQuery, history, context);
         List<AssistantSource> rawSources = rawRetrieval != null && rawRetrieval.sources() != null
                 ? rawRetrieval.sources()
                 : List.of();
 
+        // Si la consulta de reseñas nombra una materia del plan, solo se usan reseñas de esa materia
+        String scopeCode = null;
+        if (planAnswerer != null && JdbcRetrievalService.isReviewIntentQuery(AcademicReranker.normalize(cleanQuery))) {
+            scopeCode = planAnswerer.subjectCodeIn(userId, cleanQuery).orElse(null);
+        }
+        final String reviewScope = scopeCode;
+
         List<AssistantSource> validSources = rawSources.stream()
                 .filter(s -> s != null && routeResolver.isValidRoute(s.route()))
+                .filter(s -> inSubjectScope(s.route(), reviewScope))
                 .toList();
 
         boolean hasSufficientContext = rawRetrieval != null
@@ -203,6 +275,73 @@ public class AssistantService {
                 context.complete(),
                 emptyResultConfirmed
         );
+    }
+
+    /**
+     * Búsqueda de estudiantes por nombre: devuelve lo que encontraría el buscador de Conexiones,
+     * con un link al perfil público de cada uno. No usa el recuperador de contenido.
+     */
+    private AssistantQueryResponse personSearchResponse(Long userId, String normalizedName, AcademicContext context) {
+        String displayName = PersonSearchIntent.toDisplayName(normalizedName);
+        List<PersonMatch> matches = personFinder.findByName(userId, normalizedName).stream()
+                .limit(MAX_PERSON_RESULTS)
+                .toList();
+
+        List<PlatformAction> actions = new ArrayList<>();
+        String answer;
+
+        if (matches.isEmpty()) {
+            answer = "No encontré estudiantes con un nombre parecido a **" + displayName
+                    + "** en FIUBA Connect.\n\n"
+                    + "Probá con otra escritura del nombre. También podés buscar en **Conexiones**, "
+                    + "que muestra coincidencias por nombre.";
+            actions.add(new PlatformAction(
+                    "Buscar en Conexiones",
+                    "Buscá estudiantes por nombre.",
+                    "/conexiones",
+                    PlatformActionType.VIEW_CONNECTIONS
+            ));
+        } else {
+            StringBuilder answerBuilder = new StringBuilder("Encontré ")
+                    .append(matches.size())
+                    .append(matches.size() == 1 ? " estudiante" : " estudiantes")
+                    .append(" con un nombre parecido a **").append(displayName).append("**:\n\n");
+
+            for (PersonMatch match : matches) {
+                answerBuilder.append("- **").append(match.name()).append("**");
+                if (match.careerName() != null && !match.careerName().isBlank()) {
+                    answerBuilder.append(" · ").append(match.careerName());
+                }
+                answerBuilder.append('\n');
+
+                actions.add(new PlatformAction(
+                        "Ver perfil de " + match.name(),
+                        "Abrí el perfil público de la persona.",
+                        "/perfil/" + match.userId(),
+                        PlatformActionType.VIEW_PROFILE
+                ));
+            }
+            answer = answerBuilder.toString();
+        }
+
+        return new AssistantQueryResponse(
+                answer,
+                !matches.isEmpty(),
+                List.of(),
+                List.copyOf(actions),
+                false,
+                context.complete(),
+                matches.isEmpty()
+        );
+    }
+
+    /** Una fuente de reseñas por materia (route con subjectCode=...) solo entra si es de la materia pedida. */
+    public static boolean inSubjectScope(String route, String subjectCode) {
+        if (subjectCode == null || route == null || !route.contains("subjectCode=")) {
+            return true;
+        }
+        return route.contains("subjectCode=" + subjectCode + "&")
+                || route.endsWith("subjectCode=" + subjectCode);
     }
 
     static List<ChatMessage> sanitizeHistory(List<ChatMessage> rawHistory) {

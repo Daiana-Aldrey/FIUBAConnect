@@ -72,7 +72,8 @@
       "is_cbc": false,
       "requires_cbc": true,
       "category": "Materias Obligatorias",
-      "total_hours": 128
+      "total_hours": 128,
+      "plan_semester": 3
     },
     {
       "code": "TB021",
@@ -82,7 +83,8 @@
       "is_cbc": false,
       "requires_cbc": true,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 3
     },
     {
       "code": "TB022",
@@ -92,7 +94,8 @@
       "is_cbc": false,
       "requires_cbc": true,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 3
     },
     {
       "code": "CB002",
@@ -102,7 +105,8 @@
       "is_cbc": false,
       "requires_cbc": true,
       "category": "Materias Obligatorias",
-      "total_hours": 128
+      "total_hours": 128,
+      "plan_semester": 4
     },
     {
       "code": "TB023",
@@ -112,7 +116,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 4
     },
     {
       "code": "CB100",
@@ -122,7 +127,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 4
     },
     {
       "code": "CB003",
@@ -132,7 +138,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 5
     },
     {
       "code": "TB024",
@@ -142,7 +149,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 5
     },
     {
       "code": "TA043",
@@ -152,7 +160,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 5
     },
     {
       "code": "TB025",
@@ -162,7 +171,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 5
     },
     {
       "code": "TA044",
@@ -172,7 +182,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 6
     },
     {
       "code": "CB051",
@@ -182,7 +193,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 64
+      "total_hours": 64,
+      "plan_semester": 6
     },
     {
       "code": "TA045",
@@ -192,7 +204,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 128
+      "total_hours": 128,
+      "plan_semester": 6
     },
     {
       "code": "TA046",
@@ -202,7 +215,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 128
+      "total_hours": 128,
+      "plan_semester": 6
     },
     {
       "code": "TA047",
@@ -212,7 +226,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 7
     },
     {
       "code": "TC017",
@@ -222,7 +237,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 7
     },
     {
       "code": "TB026",
@@ -232,7 +248,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 7
     },
     {
       "code": "TA048",
@@ -242,7 +259,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 7
     },
     {
       "code": "CB024",
@@ -252,7 +270,8 @@
       "is_cbc": false,
       "requires_cbc": true,
       "category": "Materias Obligatorias",
-      "total_hours": 64
+      "total_hours": 64,
+      "plan_semester": 8
     },
     {
       "code": "TC018",
@@ -262,7 +281,8 @@
       "is_cbc": false,
       "requires_cbc": true,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 8
     },
     {
       "code": "TA049",
@@ -272,7 +292,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 128
+      "total_hours": 128,
+      "plan_semester": 8
     },
     {
       "code": "TA050",
@@ -282,7 +303,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 8
     },
     {
       "code": "TA051",
@@ -292,7 +314,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 128
+      "total_hours": 128,
+      "plan_semester": 9
     },
     {
       "code": "TC019",
@@ -302,7 +325,8 @@
       "is_cbc": false,
       "requires_cbc": false,
       "category": "Materias Obligatorias",
-      "total_hours": 96
+      "total_hours": 96,
+      "plan_semester": 10
     },
     {
       "code": "P23-TIF",

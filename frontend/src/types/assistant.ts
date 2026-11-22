@@ -30,7 +30,8 @@ export type PlatformActionType =
   | 'VIEW_CONNECTIONS'
   | 'VIEW_NOTIFICATIONS'
   | 'EDIT_PROFILE'
-  | 'VIEW_CAMPUS_MAP';
+  | 'VIEW_CAMPUS_MAP'
+  | 'VIEW_PROFILE';
 
 export interface EligibleSubject {
   code: string;

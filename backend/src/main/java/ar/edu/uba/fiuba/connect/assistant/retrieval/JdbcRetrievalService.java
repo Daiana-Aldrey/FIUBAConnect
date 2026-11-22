@@ -22,6 +22,7 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -321,7 +322,8 @@ public class JdbcRetrievalService implements RetrievalService {
             case ELIGIBILITY_AND_PREREQUISITES -> {
                 if (academicProfileStatusQuery) {
                     if (safeContext.complete()) {
-                        candidates.addAll(buildAcademicProfileStatusCandidates(safeContext, subjectNames));
+                        candidates.addAll(buildAcademicProfileStatusCandidates(safeContext,
+                        withAcademicNames(safeContext, subjectNames)));
                         rankTerms = List.of();
                     }
                 } else if (isPersonalAcademicPlanRequiredQuery(normalizedQuery) && !safeContext.complete()) {
@@ -1075,6 +1077,20 @@ public class JdbcRetrievalService implements RetrievalService {
                 0,
                 0.95
         ));
+    }
+
+    /**
+     * Nombres de las materias del plan del estudiante. Las materias académicas (códigos del plan)
+     * pisan a las del catálogo de foros, que usan otros códigos.
+     */
+    private Map<String, String> withAcademicNames(AcademicContext context, Map<String, String> base) {
+        Map<String, String> merged = new HashMap<>(base == null ? Map.of() : base);
+        jdbc.query("SELECT code, name FROM academic_subjects WHERE career_code = ? AND plan_code = ?",
+                (rs, i) -> {
+                    merged.put(rs.getString("code"), rs.getString("name"));
+                    return null;
+                }, context.careerCode(), context.planCode());
+        return merged;
     }
 
     private static String formatSubjectCodesWithNames(Set<String> codes, Map<String, String> subjectNames) {
@@ -2440,7 +2456,8 @@ public class JdbcRetrievalService implements RetrievalService {
 
         String sql = "SELECT id, title, description, start_date "
                 + "FROM academic_events "
-                + "WHERE " + String.join(" OR ", clauses) + " "
+                + "WHERE (" + String.join(" OR ", clauses) + ") "
+                + "AND COALESCE(end_date, start_date) >= CURRENT_DATE "
                 + "ORDER BY start_date ASC LIMIT " + CANDIDATE_LIMIT_PER_KIND;
 
         try {

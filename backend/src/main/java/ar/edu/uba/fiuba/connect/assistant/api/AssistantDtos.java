@@ -53,7 +53,8 @@ public final class AssistantDtos {
         VIEW_CONNECTIONS,       // /conexiones
         VIEW_NOTIFICATIONS,     // /notificaciones
         EDIT_PROFILE,           // /perfil/datos-personales
-        VIEW_CAMPUS_MAP         // /vida-universitaria/mapa
+        VIEW_CAMPUS_MAP,        // /vida-universitaria/mapa
+        VIEW_PROFILE            // /perfil/{userId} (perfil público de un estudiante)
     }
 
     // ---------------------------------------------------------------- records

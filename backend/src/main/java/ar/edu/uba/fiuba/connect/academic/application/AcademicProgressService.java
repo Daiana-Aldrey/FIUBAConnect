@@ -11,9 +11,12 @@ import org.springframework.web.server.ResponseStatusException;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -177,6 +180,65 @@ public class AcademicProgressService {
         }
     }
 
+    /**
+     * Una materia aprobada no se puede cambiar: el pedido debe traerla igual (misma nota y fecha),
+     * sin pasarla a cursada ni marcarla o desmarcarla como recursada.
+     */
+    private void assertApprovedUnchanged(Student student, String plan,
+                                         List<AcademicProgressUpdate.Approved> approved,
+                                         List<AcademicProgressUpdate.Course> courses,
+                                         Set<String> retakes) {
+        // Las CBC aprobadas automáticamente (sin nota ni fecha) las maneja el sistema, no el estudiante
+        var stored = db.query("""
+                SELECT a.subject_code, a.grade, a.approved_on FROM academic_approved_subjects a
+                JOIN academic_subjects s ON s.career_code = a.career_code
+                  AND s.plan_code = a.plan_code AND s.code = a.subject_code
+                WHERE a.user_id = ? AND a.career_code = ? AND a.plan_code = ?
+                  AND NOT (s.is_cbc AND a.grade IS NULL AND a.approved_on IS NULL)
+                """, (rs, row) -> new AcademicProgressUpdate.Approved(
+                rs.getString(1), rs.getObject(2) == null ? null : rs.getInt(2),
+                rs.getDate(3) == null ? null : rs.getDate(3).toLocalDate()),
+                student.id(), student.career(), plan);
+
+        if (stored.isEmpty()) {
+            return;
+        }
+
+        Set<String> storedRetakes = new HashSet<>(db.queryForList("""
+                SELECT subject_code FROM academic_subject_retakes
+                WHERE user_id = ? AND career_code = ? AND plan_code = ?
+                """, String.class, student.id(), student.career(), plan));
+
+        Map<String, AcademicProgressUpdate.Approved> requested = new HashMap<>();
+        for (var item : approved) {
+            requested.put(item.subjectCode(), item);
+        }
+        Set<String> requestedCourses = new HashSet<>();
+        for (var item : courses) {
+            requestedCourses.add(item.subjectCode());
+        }
+
+        for (var old : stored) {
+            String code = old.subjectCode();
+            var now = requested.get(code);
+            boolean changed = now == null
+                    || !Objects.equals(now.grade(), old.grade())
+                    || !Objects.equals(now.approvedOn(), old.approvedOn())
+                    || requestedCourses.contains(code)
+                    || retakes.contains(code) != storedRetakes.contains(code);
+
+            if (changed) {
+                String name = db.queryForList("""
+                        SELECT name FROM academic_subjects
+                        WHERE career_code = ? AND plan_code = ? AND code = ?
+                        """, String.class, student.career(), plan, code)
+                        .stream().findFirst().orElse(code);
+                throw new ResponseStatusException(HttpStatus.CONFLICT,
+                        "No se puede modificar " + name + ": una materia aprobada no se puede cambiar");
+            }
+        }
+    }
+
     @Transactional
     public void updateProgress(String googleId, AcademicProgressUpdate request) {
         Student student = studentWithCareer(googleId);
@@ -253,6 +315,8 @@ public class AcademicProgressService {
         // Evitar escrituras simultáneas del historial del mismo usuario.
         db.queryForObject("SELECT id FROM users WHERE id = ? FOR UPDATE",
                 Long.class, student.id());
+
+        assertApprovedUnchanged(student, plan, approved, courses, retakes);
 
         Profile current = profile(student.id());
         boolean switching = current == null || !student.career().equals(current.career())

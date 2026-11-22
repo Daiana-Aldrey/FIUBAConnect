@@ -3245,6 +3245,13 @@
   color: var(--color-muted);
 }
 
+.foros-explore-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .foros-explore-card__link {
   display: inline-flex;
   align-items: center;

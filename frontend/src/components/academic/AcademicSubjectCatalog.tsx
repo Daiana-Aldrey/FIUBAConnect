@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import type { AcademicSubject } from '../../api/academic';
 import { MIN_SEARCH_HINT, isQueryTooShort } from '../../utils/search';
 
@@ -19,6 +19,12 @@ export interface SubjectDraft {
 interface Props {
   subjects: AcademicSubject[];
   draft: Record<string, SubjectDraft>;
+  // Materias con cambios sin guardar (se marcan con borde ámbar)
+  changedCodes: Set<string>;
+  // Materias ya aprobadas y guardadas: no se pueden modificar
+  lockedCodes: Set<string>;
+  // Al cambiar, lleva a la materia: quita filtros, abre su solapa y hace scroll
+  focusRequest: { code: string } | null;
   invalidCode: string | null;
   errorMessage?: string;
   disabled: boolean;
@@ -77,6 +83,9 @@ function toggled(set: Set<string>, key: string) {
 export default function AcademicSubjectCatalog({
   subjects,
   draft,
+  changedCodes,
+  lockedCodes,
+  focusRequest,
   invalidCode,
   errorMessage,
   disabled,
@@ -107,6 +116,34 @@ export default function AcademicSubjectCatalog({
   });
   const [expandedCategories, setExpandedCategories] = useState<Set<string>>(new Set());
   const [expandedSubjects, setExpandedSubjects] = useState<Set<string>>(new Set());
+
+  // Scroll pendiente hasta que la materia esté renderizada (después de abrir su solapa)
+  const pendingScroll = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!focusRequest) return;
+    const subject = subjects.find(item => item.code === focusRequest.code);
+    if (!subject) return;
+
+    setSearch('');
+    setCategory('all');
+    setFilter('all');
+    setOpenCategories(previous => new Set(previous).add(subject.category));
+    setExpandedCategories(previous => new Set(previous).add(subject.category));
+    setExpandedSubjects(previous => new Set(previous).add(subject.code));
+    pendingScroll.current = subject.code;
+  }, [focusRequest]);
+
+  useEffect(() => {
+    const code = pendingScroll.current;
+    if (!code) return;
+
+    const element = document.getElementById(`academic-subject-${code}`);
+    if (!element) return;
+
+    pendingScroll.current = null;
+    element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  });
 
   // Si una materia tiene datos inválidos, se despliega para que se vea el error
   useEffect(() => {
@@ -336,6 +373,8 @@ export default function AcademicSubjectCatalog({
                         blockers={requirements(subject)}
                         approvedCodes={approvedCodes}
                         expanded={expandedSubjects.has(subject.code)}
+                        changed={changedCodes.has(subject.code)}
+                        locked={lockedCodes.has(subject.code)}
                         invalid={invalidCode === subject.code}
                         errorMessage={invalidCode === subject.code ? errorMessage : undefined}
                         disabled={disabled}
@@ -384,6 +423,8 @@ interface SubjectRowProps {
   blockers: string[];
   approvedCodes: Set<string>;
   expanded: boolean;
+  changed: boolean;
+  locked: boolean;
   invalid: boolean;
   errorMessage?: string;
   disabled: boolean;
@@ -399,6 +440,8 @@ function SubjectRow({
   blockers,
   approvedCodes,
   expanded,
+  changed,
+  locked,
   invalid,
   errorMessage,
   disabled,
@@ -435,7 +478,9 @@ function SubjectRow({
       id={`academic-subject-${subject.code}`}
       className={`academic-subject${
         invalid ? ' academic-subject--invalid' : ''
-      }${expanded ? ' academic-subject--expanded' : ''}`}
+      }${expanded ? ' academic-subject--expanded' : ''}${
+        changed ? ' academic-subject--changed' : ''
+      }`}
     >
       <div className="academic-subject-row">
         <button
@@ -473,7 +518,7 @@ function SubjectRow({
         <select
           aria-label={`Mi estado en ${subject.name}`}
           value={state}
-          disabled={disabled || blocked}
+          disabled={disabled || locked || blocked}
           onChange={event => {
             const next = event.target.value as PersonalStatus;
             // Al aprobar o terminar la cursada se muestran los campos de nota y fecha
@@ -504,6 +549,10 @@ function SubjectRow({
             Aprobada
           </option>
         </select>
+
+        {locked && (
+          <span className="academic-subject-locked">Aprobada: no se puede modificar</span>
+        )}
       </div>
 
       {expanded && (
@@ -527,7 +576,7 @@ function SubjectRow({
                   max={10}
                   step={1}
                   value={entry?.grade ?? ''}
-                  disabled={disabled || !gradeEnabled}
+                  disabled={disabled || locked || !gradeEnabled}
                   onChange={event =>
                     onChange(subject.code, state, {
                       grade: event.target.value
@@ -547,7 +596,7 @@ function SubjectRow({
                   type="date"
                   value={entry?.date ?? ''}
                   max={today}
-                  disabled={disabled || !gradeEnabled}
+                  disabled={disabled || locked || !gradeEnabled}
                   onChange={event =>
                     onChange(subject.code, state, {
                       date: event.target.value || null,

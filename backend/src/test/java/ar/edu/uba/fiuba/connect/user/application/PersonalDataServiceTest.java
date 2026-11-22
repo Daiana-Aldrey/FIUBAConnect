@@ -138,4 +138,22 @@ class PersonalDataServiceTest {
         verify(personalDataRepository).findByUserGoogleId("g-123");
         verifyNoInteractions(userRepository);
     }
+
+    @Test
+    void updateProfileRequiresPadronWhenNotYetSaved() {
+        User user = User.register("g-123", "test@fi.uba.ar", "Ada", "Lovelace");
+        PersonalData data = user.getPersonalData();
+        Career career = mock(Career.class);
+        when(personalDataRepository.findByUserGoogleId("g-123")).thenReturn(Optional.of(data));
+        when(careerService.findByCode("036")).thenReturn(Optional.of(career));
+
+        ProfileDtos.UpdateProfileRequest req = new ProfileDtos.UpdateProfileRequest(
+                "   ", "Ada", "Lovelace", "036", null, null);
+
+        ProfileValidationException ex = assertThrows(
+                ProfileValidationException.class,
+                () -> service.updateProfile("g-123", req)
+        );
+        assertEquals("padron", ex.getField());
+    }
 }

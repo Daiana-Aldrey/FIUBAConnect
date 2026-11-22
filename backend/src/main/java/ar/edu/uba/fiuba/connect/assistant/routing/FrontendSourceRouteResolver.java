@@ -33,6 +33,7 @@ public class FrontendSourceRouteResolver implements SourceRouteResolver {
     private static final List<Pattern> VALID_ROUTES = List.of(
             Pattern.compile("/home"),
             Pattern.compile("/vida-universitaria"),
+            Pattern.compile("/vida-universitaria/mapa"),
             Pattern.compile("/vida-universitaria/reviews"),
             Pattern.compile("/situacion-academica"),
             Pattern.compile("/agenda"),
@@ -129,6 +130,13 @@ public class FrontendSourceRouteResolver implements SourceRouteResolver {
         return config ? "/notificaciones?config=true" : "/notificaciones";
     }
 
+    /** Ruta del mapa interactivo de Sede Paseo Colón con piso y ambiente opcionales. */
+    public static String campusMapRoute(String floorId, String placeId) {
+        return withQueryParams("/vida-universitaria/mapa",
+                "floor", floorId,
+                "place", placeId);
+    }
+
     private static String resourceRoute(ResourceKind kind,
                                         String id,
                                         String subjectCode,
@@ -155,6 +163,13 @@ public class FrontendSourceRouteResolver implements SourceRouteResolver {
             case ACADEMIC_STATUS -> "/situacion-academica";
             case NOTIFICATION -> "/notificaciones";
             case CONNECTION -> "/conexiones";
+            case CAMPUS_MAP -> {
+                if (hasText(id) && id.contains(":")) {
+                    int sep = id.indexOf(':');
+                    yield campusMapRoute(id.substring(0, sep), id.substring(sep + 1));
+                }
+                yield "/vida-universitaria/mapa";
+            }
         };
     }
 

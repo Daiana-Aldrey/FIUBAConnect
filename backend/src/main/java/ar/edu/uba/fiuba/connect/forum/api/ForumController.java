@@ -3,6 +3,7 @@ package ar.edu.uba.fiuba.connect.forum.api;
 import ar.edu.uba.fiuba.connect.forum.application.ForumAccessService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService.FeedResponse;
+import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService.FeedSort;
 import ar.edu.uba.fiuba.connect.forum.application.ForumPostService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumPostService.ListCriteria;
 import ar.edu.uba.fiuba.connect.forum.application.ForumPostService.NewPost;
@@ -47,7 +48,7 @@ public class ForumController {
 
     static final int MAX_TITLE = 200;
     static final int MAX_BODY = 4000;
-    static final int MAX_COMMENT = 2000;
+    static final int MAX_COMMENT = 4000;
 
     private final ForumSubjectRepository forumSubjectRepository;
     private final ProfessorshipRepository professorshipRepository;
@@ -134,9 +135,10 @@ public class ForumController {
     @Operation(summary = "Feed personalizado \"Para vos\" basado en el grafo de conocimiento")
     public FeedResponse getFeed(@RequestParam(defaultValue = "0") int page,
                                 @RequestParam(defaultValue = "10") int size,
+                                @RequestParam(defaultValue = "RELEVANT") FeedSort sort,
                                 @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
-        return feed.feed(appUser.getId(), page, size);
+        return feed.feed(appUser.getId(), page, size, sort);
     }
 
     // ------------------------------------------------------------------ publicaciones
@@ -158,6 +160,16 @@ public class ForumController {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "subject_code es obligatorio");
         }
         return posts.list(new ListCriteria(subject_code, professorship_id, topic_id, type, tag, sort, page, size), appUser.getId());
+    }
+
+    @GetMapping("/posts/unanswered-followed")
+    @Operation(summary = "Consultas sin respuesta en materias o cátedras seguidas")
+    public PageResponse<PostSummaryDto> getUnansweredFollowed(
+            @RequestParam(defaultValue = "0") int page,
+            @RequestParam(defaultValue = "4") int size,
+            @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+        return posts.unansweredFollowed(appUser.getId(), page, size);
     }
 
     @PostMapping("/posts")
@@ -227,10 +239,41 @@ public class ForumController {
     // ------------------------------------------------------------------ comentarios
 
     @GetMapping("/posts/{id}/comments")
-    @Operation(summary = "Listar comentarios de una publicación")
-    public List<CommentDto> getPostComments(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
+    @Operation(summary = "Listar comentarios/respuestas directas con paginación por relevancia")
+    public PageResponse<CommentDto> getPostComments(@PathVariable Long id,
+                                                    @RequestParam(defaultValue = "0") int page,
+                                                    @RequestParam(defaultValue = "10") int size,
+                                                    @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
-        return posts.comments(id, appUser.getId());
+        return posts.comments(id, appUser.getId(), page, size);
+    }
+
+    @GetMapping("/posts/{commentId}/replies")
+    @Operation(summary = "Listar el subárbol de un comentario en orden de creación y jerarquía")
+    public PageResponse<CommentDto> getCommentReplies(@PathVariable Long commentId,
+                                                      @RequestParam(defaultValue = "0") int page,
+                                                      @RequestParam(defaultValue = "10") int size,
+                                                      @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+        return posts.commentReplies(commentId, appUser.getId(), page, size);
+    }
+
+    @PostMapping("/posts/{rootId}/comments/{commentId}/accept")
+    @Operation(summary = "Marcar una respuesta directa como aceptada (solo autor de la publicación)")
+    public ResponseEntity<Void> acceptComment(@PathVariable Long rootId, @PathVariable Long commentId,
+                                              @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+        posts.setAccepted(rootId, commentId, appUser, true);
+        return ResponseEntity.noContent().build();
+    }
+
+    @DeleteMapping("/posts/{rootId}/comments/{commentId}/accept")
+    @Operation(summary = "Quitar la marca de respuesta aceptada")
+    public ResponseEntity<Void> unacceptComment(@PathVariable Long rootId, @PathVariable Long commentId,
+                                                @AuthenticationPrincipal OidcUser user) {
+        User appUser = access.requireCompleted(user.getSubject());
+        posts.setAccepted(rootId, commentId, appUser, false);
+        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/posts/{id}/comments")
@@ -310,8 +353,16 @@ public class ForumController {
     public record LinkDto(Long id, String url) {}
     public record FileDto(Long id, String file_name, String file_path, String mime_type, long size_bytes) {}
     public record TagRefDto(String slug, String name) {}
-    public record CommentDto(Long id, AuthorDto author, String body, OffsetDateTime created_at, boolean can_delete,
-                             int likes_count, int dislikes_count, String vote_by_me) {}
+    public record CommentDto(Long id, Long parent_id, Long root_id, int depth, AuthorDto author, String body,
+                             OffsetDateTime created_at, boolean can_delete, boolean accepted, boolean can_accept,
+                             int likes_count, int dislikes_count, String vote_by_me, int replies_count,
+                             int descendants_count, List<CommentDto> preview_replies) {
+        public CommentDto withPreviewReplies(List<CommentDto> previews) {
+            return new CommentDto(id, parent_id, root_id, depth, author, body, created_at, can_delete, accepted,
+                    can_accept, likes_count, dislikes_count, vote_by_me, replies_count, descendants_count, previews);
+        }
+    }
+    public record CommentContextDto(Long id, AuthorDto author, String body, OffsetDateTime created_at) {}
     public record PostSummaryDto(Long id, String type, String title, String excerpt, AuthorDto author, OffsetDateTime created_at,
                                  SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind,
                                  int comments_count, int likes_count, int dislikes_count, String vote_by_me, boolean outdated,
@@ -325,7 +376,8 @@ public class ForumController {
                                 OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic,
                                 String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me,
                                 List<LinkDto> links, List<FileDto> files, boolean outdated, boolean can_mark_outdated,
-                                List<TagRefDto> tags) {}
+                                List<TagRefDto> tags, Long parent_id, Long root_id, int depth, boolean accepted,
+                                boolean can_accept, boolean can_delete, PostRef context_post, CommentContextDto context_parent) {}
     public record PageResponse<T>(List<T> items, int page, int size, int total_elements, int total_pages) {}
     public record CreatePostRequest(String subject_code, Long professorship_id, String title, String body,
                                     List<String> tags, List<String> links) {}

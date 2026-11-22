@@ -1,6 +1,6 @@
 import PageHeading from '../components/PageHeading';
 // src/pages/SubjectForumPage.tsx
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { http } from '../api/http';
 import ForumSearchInput from '../components/forum/ForumSearchInput';
@@ -9,16 +9,22 @@ import ForumTopicTags from '../components/forum/ForumTopicTags';
 import PostCard from '../components/forum/PostCard';
 import QuestionForm from '../components/forum/QuestionForm';
 import type { PostsPage } from '../components/forum/types';
-import { ChevronDownIcon, HomeIcon } from '../components/Icons';
+import { ChevronDownIcon, GridIcon, HomeIcon, UsersIcon } from '../components/Icons';
 import { type ForumCategory } from '../components/forum/forumCategory';
 import '../styles/home.css';
 import '../styles/planificador.css';
 import '../styles/foros.css';
 
 type ProfessorshipForum = { id: number; name: string; professors: string[]; posts_count: number };
-type SubjectForum = { code: string; name: string; category: ForumCategory; academic_state?: string | null };
+type SubjectForum = {
+  code: string;
+  name: string;
+  category: ForumCategory;
+  posts_count?: number;
+  academic_state?: string | null;
+};
 
-const PAGE_SIZE = 10;
+const PAGE_SIZE = 8;
 
 export default function SubjectForumPage() {
   const { subjectCode } = useParams();
@@ -37,6 +43,8 @@ export default function SubjectForumPage() {
   const [postsRefresh, setPostsRefresh] = useState(0);
   const [forum, setForum] = useState<SubjectForum | null>(null);
   const [professorships, setProfessorships] = useState<ProfessorshipForum[] | null>(null);
+  const [followedProfIds, setFollowedProfIds] = useState<Set<number>>(() => new Set());
+  const [scope, setScope] = useState<'all' | 'general'>('all');
   const [isFollowing, setIsFollowing] = useState(false);
 
   useEffect(() => {
@@ -51,6 +59,17 @@ export default function SubjectForumPage() {
       .catch(() => { if (!cancelled) setProfessorships([]); });
     http.get<{ following: boolean }>(`/api/notifications/follows/subjects/${code}`)
       .then(data => { if (!cancelled) setIsFollowing(Boolean(data.following)); })
+      .catch(() => undefined);
+    http.get<Array<{ type: string; id: number | null }>>('/api/notifications/follows/mine')
+      .then(items => {
+        if (cancelled || !Array.isArray(items)) return;
+        const ids = new Set(
+          items
+            .filter(item => item.type === 'PROFESSORSHIP' && typeof item.id === 'number')
+            .map(item => item.id as number),
+        );
+        setFollowedProfIds(ids);
+      })
       .catch(() => undefined);
     return () => {
       cancelled = true;
@@ -69,6 +88,15 @@ export default function SubjectForumPage() {
     }
   };
 
+  const generalForum = useMemo(
+    () => professorships?.find(p => /^foro general\b/i.test(p.name.trim())) ?? null,
+    [professorships],
+  );
+
+  useEffect(() => {
+    setScope('all');
+  }, [subjectCode]);
+
   useEffect(() => {
     if (!subjectCode || query) return;
     let cancelled = false;
@@ -80,6 +108,9 @@ export default function SubjectForumPage() {
       size: String(PAGE_SIZE),
       sort,
     });
+    if (scope === 'general' && generalForum) {
+      params.set('professorship_id', String(generalForum.id));
+    }
     if (tag) params.set('tag', tag);
     if (type) params.set('type', type);
 
@@ -90,13 +121,44 @@ export default function SubjectForumPage() {
     return () => {
       cancelled = true;
     };
-  }, [subjectCode, query, tag, type, sort, page, postsRefresh]);
+  }, [subjectCode, query, tag, type, sort, page, postsRefresh, scope, generalForum]);
 
   const selectTag = (slug: string) => {
     setTag(current => (current === slug ? '' : slug));
     setQuery('');
     setPage(0);
   };
+
+  const officialChairs = useMemo(() => {
+    if (!professorships) return null;
+    return professorships
+      .filter(p => !generalForum || p.id !== generalForum.id)
+      .sort((a, b) => {
+        const aFollowed = followedProfIds.has(a.id) ? 1 : 0;
+        const bFollowed = followedProfIds.has(b.id) ? 1 : 0;
+        if (aFollowed !== bFollowed) return bFollowed - aFollowed;
+        if (a.posts_count !== b.posts_count) return b.posts_count - a.posts_count;
+        return a.name.localeCompare(b.name, 'es');
+      });
+  }, [professorships, generalForum, followedProfIds]);
+
+  const professorshipsPostsSum = useMemo(
+    () => (professorships ? professorships.reduce((sum, p) => sum + p.posts_count, 0) : 0),
+    [professorships],
+  );
+
+  const totalSubjectPosts = useMemo(() => {
+    if (typeof forum?.posts_count === 'number') {
+      return Math.max(forum.posts_count, professorshipsPostsSum);
+    }
+    return professorships ? professorshipsPostsSum : (postsPage?.total_elements ?? 0);
+  }, [forum?.posts_count, professorships, professorshipsPostsSum]);
+
+  const generalForumPostsCount = useMemo(() => {
+    if (!generalForum) return 0;
+    const unassignedMaterials = Math.max(0, totalSubjectPosts - professorshipsPostsSum);
+    return generalForum.posts_count + unassignedMaterials;
+  }, [generalForum, totalSubjectPosts, professorshipsPostsSum]);
 
   const subjectName = forum?.name || postsPage?.items[0]?.subject.name || `Materia ${subjectCode}`;
   const hasActiveFilters = Boolean(query || tag || type);
@@ -162,25 +224,129 @@ export default function SubjectForumPage() {
       )}
 
       {professorships && professorships.length > 0 && (
-        <nav className="foros-chip-row" aria-label="Cátedras de la materia">
-          <span className="foros-chip-row__label">Cátedras</span>
-          {professorships.map(p => (
-            <Link
-              key={p.id}
-              to={`/foros/c/${p.id}`}
-              className="foros-chip"
-              title={p.professors.length > 0 ? p.professors.join(', ') : 'Docentes a confirmar'}
+        <section className="foros-chairs-section" aria-label="Espacios y cátedras de la materia">
+          <div className="foros-scope-grid">
+            <button
+              type="button"
+              className={`foros-scope-card${scope === 'all' ? ' foros-scope-card--active' : ''}`}
+              aria-pressed={scope === 'all'}
+              onClick={() => {
+                setScope('all');
+                setPage(0);
+              }}
             >
-              {p.name}
-              <span className="foros-chip__count">{p.posts_count}</span>
-            </Link>
-          ))}
-        </nav>
+              <span className="foros-scope-card__icon">
+                <GridIcon size={18} />
+              </span>
+              <span className="foros-scope-card__text">
+                <strong className="foros-scope-card__title">Todas las publicaciones</strong>
+                <span className="foros-scope-card__desc">
+                  Vista unificada de todas las cátedras y el foro general
+                </span>
+              </span>
+              <span
+                className="foros-scope-card__count foros-tabular"
+                aria-label={`${totalSubjectPosts} publicaciones totales`}
+              >
+                {totalSubjectPosts}
+              </span>
+            </button>
+
+            {generalForum && (
+              <button
+                type="button"
+                className={`foros-scope-card${scope === 'general' ? ' foros-scope-card--active' : ''}`}
+                aria-pressed={scope === 'general'}
+                onClick={() => {
+                  setScope('general');
+                  setQuery('');
+                  setPage(0);
+                }}
+              >
+                <span className="foros-scope-card__icon">
+                  <UsersIcon size={18} />
+                </span>
+                <span className="foros-scope-card__text">
+                  <strong className="foros-scope-card__title">{generalForum.name}</strong>
+                  <span className="foros-scope-card__desc">
+                    {generalForum.professors.length > 0
+                      ? generalForum.professors.join(', ')
+                      : 'Comunidad General FIUBA · Consultas comunes'}
+                  </span>
+                </span>
+                <span
+                  className="foros-scope-card__count foros-tabular"
+                  aria-label={`${generalForumPostsCount} publicaciones`}
+                >
+                  {generalForumPostsCount}
+                </span>
+              </button>
+            )}
+          </div>
+
+          {officialChairs && officialChairs.length > 0 && (
+            <>
+              <div className="foros-chairs-divider" role="separator">
+                <span>Cátedras oficiales</span>
+              </div>
+              <nav className="foros-chairs-grid" aria-label="Listado de cátedras oficiales">
+                {officialChairs.map(p => {
+                  const profList = p.professors.length > 0 ? p.professors.join(', ') : 'Docentes a confirmar';
+                  const isFollowedChair = followedProfIds.has(p.id);
+                  const hasPosts = p.posts_count > 0;
+                  return (
+                    <Link
+                      key={p.id}
+                      to={`/foros/c/${p.id}`}
+                      className="foros-chair-card"
+                      title={profList}
+                    >
+                      <div className="foros-chair-card__body">
+                        <div className="foros-chair-card__top">
+                          <div className="foros-chair-card__heading">
+                            <span className="foros-chair-card__name">{p.name}</span>
+                            {isFollowedChair && (
+                              <span className="foros-chair-card__badge">★ Tu cátedra</span>
+                            )}
+                          </div>
+                          <span
+                            className={`foros-chair-card__count foros-tabular${hasPosts ? ' foros-chair-card__count--active' : ''}`}
+                            aria-label={`${p.posts_count} publicaciones`}
+                          >
+                            {p.posts_count}
+                          </span>
+                        </div>
+                        <p className="foros-chair-card__profs">{profList}</p>
+                      </div>
+                      <div className="foros-chair-card__footer">
+                        <span className="foros-chair-card__meta">
+                          {hasPosts
+                            ? `${p.posts_count} ${p.posts_count === 1 ? 'publicación' : 'publicaciones'}`
+                            : 'Sin publicaciones aún'}
+                        </span>
+                        <span className="foros-chair-card__cta">
+                          {hasPosts ? 'Ver aportes' : 'Iniciar hilo'}
+                        </span>
+                      </div>
+                    </Link>
+                  );
+                })}
+              </nav>
+            </>
+          )}
+        </section>
       )}
 
       <section className="home-panel" aria-labelledby="subject-posts-heading">
         <header className="home-panel__header">
-          <h2 id="subject-posts-heading">Publicaciones</h2>
+          <h2 id="subject-posts-heading">
+            {scope === 'general' && generalForum ? `Publicaciones · ${generalForum.name}` : 'Publicaciones'}
+          </h2>
+          {scope === 'general' && generalForum && (
+            <Link to={`/foros/c/${generalForum.id}`} className="home-text-button">
+              Ir al espacio completo →
+            </Link>
+          )}
           {hasActiveFilters && (
             <button
               type="button"

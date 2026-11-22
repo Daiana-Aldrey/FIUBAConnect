@@ -2,6 +2,7 @@ package ar.edu.uba.fiuba.connect.groups.infrastructure;
 
 import ar.edu.uba.fiuba.connect.groups.domain.OwnedPublication;
 import ar.edu.uba.fiuba.connect.groups.domain.WorkGroup;
+import ar.edu.uba.fiuba.connect.reviews.ReviewsData.SubjectOption;
 import java.util.List;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
@@ -12,6 +13,53 @@ public class WorkGroupRepository {
 
     public WorkGroupRepository(JdbcTemplate db) {
         this.db = db;
+    }
+
+    public List<SubjectOption> findInProgressSubjects(long userId) {
+        return db.query("""
+            SELECT s.id, s.code, s.name, c.name AS career, p.name AS plan
+            FROM academic_subjects s
+            JOIN careers c ON c.code = s.career_code
+            JOIN academic_plans p ON p.career_code = s.career_code AND p.code = s.plan_code
+            JOIN academic_subject_courses asc_cur
+              ON asc_cur.career_code = s.career_code
+             AND asc_cur.plan_code = s.plan_code
+             AND asc_cur.subject_code = s.code
+            LEFT JOIN academic_profiles ap
+              ON ap.user_id = asc_cur.user_id
+             AND ap.career_code = asc_cur.career_code
+            WHERE asc_cur.user_id = ?
+              AND asc_cur.state = 'IN_PROGRESS'
+              AND (ap.plan_code IS NULL OR asc_cur.plan_code = ap.plan_code)
+              AND p.enabled
+              AND EXISTS (SELECT 1 FROM course_sections cs WHERE cs.subject_id = s.id)
+            ORDER BY s.name, c.name, p.name, s.id
+            """, (rs, row) -> new SubjectOption(
+                rs.getLong("id"),
+                rs.getString("code"),
+                rs.getString("name"),
+                rs.getString("career"),
+                rs.getString("plan")), userId);
+    }
+
+    public boolean isSubjectInProgress(long userId, long subjectId) {
+        return Boolean.TRUE.equals(db.queryForObject("""
+            SELECT EXISTS (
+                SELECT 1
+                FROM academic_subjects s
+                JOIN academic_subject_courses asc_cur
+                  ON asc_cur.career_code = s.career_code
+                 AND asc_cur.plan_code = s.plan_code
+                 AND asc_cur.subject_code = s.code
+                LEFT JOIN academic_profiles ap
+                  ON ap.user_id = asc_cur.user_id
+                 AND ap.career_code = asc_cur.career_code
+                WHERE s.id = ?
+                  AND asc_cur.user_id = ?
+                  AND asc_cur.state = 'IN_PROGRESS'
+                  AND (ap.plan_code IS NULL OR asc_cur.plan_code = ap.plan_code)
+            )
+            """, Boolean.class, subjectId, userId));
     }
 
     public boolean sectionExists(long subjectId, long sectionId) {

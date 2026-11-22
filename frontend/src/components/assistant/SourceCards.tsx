@@ -20,6 +20,7 @@ function iconFor(source: AssistantSource): HomeIconName {
   if (source.resourceKind === 'REVIEW') return 'bookmark';
   if (source.resourceKind === 'ACADEMIC_STATUS') return 'book';
   if (source.resourceKind === 'NOTIFICATION') return 'bell';
+  if (source.resourceKind === 'CAMPUS_MAP') return 'map-pin';
   return 'campus';
 }
 

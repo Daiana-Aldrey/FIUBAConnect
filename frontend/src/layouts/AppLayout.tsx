@@ -1,7 +1,9 @@
+import { useEffect, useState } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar';
 import LogoutButton from '../components/LogoutButton';
 import HeaderNotificationsMenu from '../components/HeaderNotificationsMenu';
+import { HomeIcon } from '../components/Icons';
 import AssistantWidget from '../components/assistant/AssistantWidget';
 import { NotificationsProvider } from '../features/notifications/NotificationsProvider';
 import '../styles/app-layout.css';
@@ -9,6 +11,19 @@ import '../styles/app-layout.css';
 /** Marco de las pantallas internas. Login y registro conservan OnboardingLayout. */
 export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
   const { pathname } = useLocation();
+  const [navOpen, setNavOpen] = useState(false);
+
+  useEffect(() => setNavOpen(false), [pathname]);
+
+  useEffect(() => {
+    if (!navOpen) return;
+    const closeOnEscape = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') setNavOpen(false);
+    };
+    window.addEventListener('keydown', closeOnEscape);
+    return () => window.removeEventListener('keydown', closeOnEscape);
+  }, [navOpen]);
+
   const pageTitle = pathname === '/vida-universitaria/mapa' ? 'Mapa de la facultad'
     : pathname === '/vida-universitaria/reviews' ? 'Reviews de cátedras'
     : pathname === '/vida-universitaria' ? 'Vida universitaria'
@@ -30,11 +45,23 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
     <NotificationsProvider>
       <div className="app-shell">
         <a className="app-skip-link" href="#app-content">Ir al contenido</a>
-        <AppSidebar />
+        <AppSidebar open={navOpen} onClose={() => setNavOpen(false)} />
+        {navOpen && <button type="button" className="app-nav-backdrop" aria-label="Cerrar menú" onClick={() => setNavOpen(false)} />}
         <div className="app-workspace">
           <header className="app-topbar">
+            <button
+              type="button"
+              className="app-menu-toggle"
+              aria-label="Abrir menú de navegación"
+              aria-controls="app-sidebar"
+              aria-expanded={navOpen}
+              onClick={() => setNavOpen(true)}
+            >
+              <HomeIcon name="menu" size={18} />
+              <span className="app-menu-toggle__label">Menú</span>
+            </button>
             <nav className="app-breadcrumb" aria-label="Ubicación">
-              <span>FIUBA Connect</span><span aria-hidden="true">/</span><strong>{pageTitle}</strong>
+              <span className="app-breadcrumb__root">FIUBA Connect</span><span className="app-breadcrumb__root" aria-hidden="true">/</span><strong>{pageTitle}</strong>
             </nav>
             <div className="app-topbar__actions">
               <span className="app-year">{new Date().getFullYear()}</span>

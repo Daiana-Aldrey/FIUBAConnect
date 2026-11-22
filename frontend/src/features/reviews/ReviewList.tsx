@@ -5,13 +5,14 @@ import RatingButtons from '../../components/forum/RatingButtons';
 
 interface Props {
   result: ReviewsResult;
+  busy?: boolean;
   onDelete: (review: Review) => void;
   onEdit: (review: Review) => void;
   sort: string;
   onSort: (sort: 'recent' | 'rating') => void;
   onPage: (page: number) => void;
 }
-export default function ReviewList({ result, sort, onSort, onPage, onEdit, onDelete }: Props) {
+export default function ReviewList({ result, busy = false, sort, onSort, onPage, onEdit, onDelete }: Props) {
   const { summary, reviews, page, size } = result;
   const recentReviews = reviews.filter(review => !review.old);
   const previousReviews = result.oldReviews ?? reviews.filter(review => review.old);
@@ -28,7 +29,7 @@ export default function ReviewList({ result, sort, onSort, onPage, onEdit, onDel
       </article>
     </li>;
   }
-  return <section className="reviews-card reviews-comments" aria-labelledby="reviews-comments-title">
+  return <section className={`reviews-card reviews-comments${busy ? ' reviews-comments--busy' : ''}`} aria-busy={busy} aria-labelledby="reviews-comments-title">
     <div className="reviews-list-header"><h2 id="reviews-comments-title">Opiniones de estudiantes</h2>
       <div className="reviews-sort" role="group" aria-label="Ordenar opiniones">
         <button type="button" aria-pressed={sort === 'recent'} onClick={() => onSort('recent')}>Más recientes</button>

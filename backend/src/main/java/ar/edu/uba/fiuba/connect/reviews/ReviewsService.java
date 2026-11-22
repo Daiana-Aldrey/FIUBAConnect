@@ -10,7 +10,11 @@ import org.springframework.web.server.ResponseStatusException;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
 import java.time.ZoneId;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import static ar.edu.uba.fiuba.connect.reviews.ReviewsData.*;
 
 @Service
@@ -30,13 +34,74 @@ public class ReviewsService {
     }
 
     public List<SectionOption> sections(long subjectId) {
-        return db.query("""
-            SELECT DISTINCT ON (cs.course_code) cs.id,cs.course_code,p.year,p.semester,
-              ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id=cs.id ORDER BY sp.professor) AS professors
-            FROM course_sections cs JOIN academic_periods p ON p.id=cs.academic_period_id
-            WHERE cs.subject_id=? ORDER BY cs.course_code,p.year DESC,p.semester DESC,cs.id DESC
-            """, (rs, row) -> new SectionOption(rs.getLong(1), rs.getString(2), new Period(rs.getInt(3), rs.getInt(4)),
-                java.util.Arrays.asList((String[]) rs.getArray("professors").getArray())), subjectId);
+        record SectionRow(long id, String code, Period period, List<String> professors, long reviewCount, Double rating) {}
+        var rows = db.query("""
+            WITH latest AS (
+                SELECT DISTINCT ON (cs.course_code) cs.id, cs.course_code, p.year, p.semester,
+                  ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id=cs.id ORDER BY sp.professor) AS professors
+                FROM course_sections cs JOIN academic_periods p ON p.id=cs.academic_period_id
+                WHERE cs.subject_id=?
+                ORDER BY cs.course_code, p.year DESC, p.semester DESC, cs.id DESC
+            ),
+            stats AS (
+                SELECT cs.course_code,
+                       count(r.id) AS review_count,
+                       avg(r.rating)::float8 AS rating
+                FROM course_sections cs
+                LEFT JOIN section_reviews r ON r.section_id = cs.id
+                WHERE cs.subject_id=?
+                GROUP BY cs.course_code
+            )
+            SELECT l.id, l.course_code, l.year, l.semester, l.professors,
+                   COALESCE(s.review_count, 0) AS review_count, s.rating
+            FROM latest l
+            LEFT JOIN stats s ON s.course_code = l.course_code
+            ORDER BY (s.rating IS NULL) ASC, s.rating DESC, COALESCE(s.review_count, 0) DESC, l.course_code ASC
+            """, (rs, row) -> new SectionRow(
+                rs.getLong("id"),
+                rs.getString("course_code"),
+                new Period(rs.getInt("year"), rs.getInt("semester")),
+                java.util.Arrays.asList((String[]) rs.getArray("professors").getArray()),
+                rs.getLong("review_count"),
+                (Double) rs.getObject("rating")
+            ), subjectId, subjectId);
+
+        if (rows.isEmpty()) return List.of();
+
+        String placeholders = String.join(",", Collections.nCopies(rows.size(), "?"));
+        Object[] sectionIds = rows.stream().map(SectionRow::id).toArray();
+        Map<Long, List<Schedule>> schedulesBySection = new HashMap<>();
+        db.query("""
+            SELECT section_id, day_of_week, start_time, end_time, class_type
+            FROM section_schedules
+            WHERE section_id IN (""" + placeholders + """
+            )
+            ORDER BY section_id,
+                     CASE day_of_week
+                       WHEN 'LUN' THEN 1 WHEN 'MONDAY' THEN 1
+                       WHEN 'MAR' THEN 2 WHEN 'TUESDAY' THEN 2
+                       WHEN 'MIE' THEN 3 WHEN 'WEDNESDAY' THEN 3
+                       WHEN 'JUE' THEN 4 WHEN 'THURSDAY' THEN 4
+                       WHEN 'VIE' THEN 5 WHEN 'FRIDAY' THEN 5
+                       WHEN 'SAB' THEN 6 WHEN 'SATURDAY' THEN 6
+                       ELSE 7
+                     END,
+                     start_time, id
+            """, rs -> {
+            long secId = rs.getLong("section_id");
+            schedulesBySection.computeIfAbsent(secId, k -> new ArrayList<>()).add(new Schedule(
+                rs.getString("day_of_week"),
+                rs.getTime("start_time").toLocalTime().toString(),
+                rs.getTime("end_time").toLocalTime().toString(),
+                rs.getString("class_type")
+            ));
+        }, sectionIds);
+
+        return rows.stream()
+            .map(r -> new SectionOption(
+                r.id(), r.code(), r.period(), r.professors(), r.reviewCount(), r.rating(),
+                schedulesBySection.getOrDefault(r.id(), List.of())))
+            .toList();
     }
 
     public record SectionPeriod(long sectionId, Period period) {}

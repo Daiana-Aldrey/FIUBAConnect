@@ -11,12 +11,20 @@ import './review-form.css';
 
 type SectionPeriod = { sectionId: number; period: Period };
 
-export default function ReviewForm({ onCancel, onPublished }: {
-  onCancel: () => void; onPublished: (subjectId: string, sectionId: string) => void;
+export default function ReviewForm({
+  initialSubjectId = '',
+  initialSectionId = '',
+  onCancel,
+  onPublished,
+}: {
+  initialSubjectId?: string;
+  initialSectionId?: string;
+  onCancel: () => void;
+  onPublished: (subjectId: string, sectionId: string) => void;
 }) {
   const dialog = useModalDialog();
-  const [subjectId, setSubjectId] = useState('');
-  const [sectionId, setSectionId] = useState('');
+  const [subjectId, setSubjectId] = useState(initialSubjectId);
+  const [sectionId, setSectionId] = useState(initialSubjectId ? initialSectionId : '');
   const [periodId, setPeriodId] = useState('');
   const subjects = useReviewsResource<ReviewSubject[]>('/api/reviews/subjects');
   const sections = useReviewsResource<ReviewSection[]>(subjectId ? `/api/reviews/subjects/${subjectId}/sections` : null);

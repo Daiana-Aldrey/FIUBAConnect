@@ -1,10 +1,11 @@
 :root {
   --color-aside: #10302c;          /* Panel izquierdo */
-  --color-aside-text: #c9d3cf;
-  --color-aside-muted: #6f8a83;
+  --color-aside-text: #d7e0dc;
+  --color-aside-muted: #b0c4be;
   --color-bg: #ffffff;             /* Fondo del contenido */
   --color-text: #141c1b;
-  --color-muted: #5b605f;
+  --color-muted: #1e2725;
+  --color-text-muted: #1e2725;
   --color-border: #b3b4b2;
   --color-primary: #10302c;        /* Botón principal */
   --color-primary-text: #e4ebe8;
@@ -44,6 +45,13 @@ body {
   color: var(--color-text);
   background: #c8c8c6;
   -webkit-font-smoothing: antialiased;
+  overflow-x: clip;
+}
+
+img,
+video,
+canvas {
+  max-width: 100%;
 }
 
 .toast-notification {
@@ -101,6 +109,21 @@ body {
   color: #166534;
   background: #f0fdf4;
   border-color: #bbf7d0;
+}
+
+.toast-notification a,
+.toast-notification a:visited,
+.inline-success-message a,
+.inline-success-message a:visited {
+  color: inherit;
+  font-weight: 700;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+}
+
+.toast-notification a:hover,
+.inline-success-message a:hover {
+  opacity: 0.85;
 }
 
 .toast-notification__close {
@@ -383,7 +406,14 @@ body {
 
 .btn--primary {
   background: var(--color-primary);
-  color: var(--color-primary-text);
+  border-color: var(--color-primary);
+  color: #ffffff;
+}
+
+.btn--primary:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+  color: #ffffff;
 }
 
 .btn--secondary {
@@ -396,6 +426,7 @@ body {
 @media (max-width: 900px) {
   .onboarding {
     grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
     height: auto;
     overflow: auto;
   }
@@ -412,6 +443,27 @@ body {
 
   .onboarding__main {
     padding: 32px 24px 24px;
+  }
+}
+
+@media (max-width: 700px) {
+  .toast-notification {
+    left: 12px;
+    right: 12px;
+    top: 12px;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .toast-notification--bottom {
+    top: auto;
+    bottom: 12px;
+  }
+
+  .onboarding__footer {
+    flex-wrap: wrap;
+    gap: 12px;
   }
 }
 

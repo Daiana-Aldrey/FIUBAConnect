@@ -3,6 +3,7 @@ package ar.edu.uba.fiuba.connect.groups.application;
 import ar.edu.uba.fiuba.connect.groups.domain.OwnedPublication;
 import ar.edu.uba.fiuba.connect.groups.domain.WorkGroup;
 import ar.edu.uba.fiuba.connect.groups.infrastructure.WorkGroupRepository;
+import ar.edu.uba.fiuba.connect.reviews.ReviewsData.SubjectOption;
 import java.util.List;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
@@ -27,6 +28,11 @@ public class WorkGroupService {
         }
     }
 
+    @Transactional(readOnly = true)
+    public List<SubjectOption> subjects(String googleId) {
+        return groups.findInProgressSubjects(access.student(googleId));
+    }
+
     public List<OwnedPublication> mine(String googleId) {
         return groups.findOwned(access.student(googleId));
     }
@@ -38,16 +44,21 @@ public class WorkGroupService {
         }
     }
 
-    private void requireSection(long subjectId, long sectionId) {
+    private void requireSectionAndInProgress(long studentId, long subjectId, long sectionId) {
         if (!groups.sectionExists(subjectId, sectionId)) {
             throw new ResponseStatusException(HttpStatus.NOT_FOUND, "La comisión no corresponde a la materia");
+        }
+        if (!groups.isSubjectInProgress(studentId, subjectId)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Solo podés buscar o publicar grupos para materias que estés cursando");
         }
     }
 
     @Transactional
     public Group publish(String googleId, long subjectId, long sectionId, int memberCount, int capacity, String proposal, String availability) {
         long owner = access.student(googleId);
-        requireSection(subjectId, sectionId);
+        requireSectionAndInProgress(owner, subjectId, sectionId);
         String schedule = availability == null || availability.isBlank() ? null : availability.strip();
         if (memberCount >= capacity) {
             throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "Indicá al menos una vacante para publicar");
@@ -59,7 +70,7 @@ public class WorkGroupService {
     @Transactional(readOnly = true)
     public List<Group> list(String googleId, long subjectId, long sectionId) {
         long viewer = access.student(googleId);
-        requireSection(subjectId, sectionId);
+        requireSectionAndInProgress(viewer, subjectId, sectionId);
         return groups.findVisible(subjectId, sectionId, viewer).stream().map(group -> Group.forStudent(group, viewer)).toList();
     }
 }

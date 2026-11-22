@@ -36,8 +36,8 @@
 
 .personal-form > p:not(.toast-notification) {
   margin: 10px 0 30px;
-  color: #475569;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: 14px;
 }
 
 .personal-fields {
@@ -70,7 +70,7 @@
 
 .personal-fields input::placeholder,
 .personal-fields textarea::placeholder {
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .personal-fields input:disabled,
@@ -102,8 +102,8 @@
 
 .personal-char-counter {
   justify-self: end;
-  color: #475569;
-  font-size: 12px;
+  color: var(--color-muted);
+  font-size: 12.5px;
   font-weight: 400;
 }
 
@@ -128,16 +128,18 @@
 }
 
 .personal-actions button[type="submit"] {
-  background: #1c3129;
-  border-color: #1c3129;
+  background: var(--color-primary);
+  border-color: var(--color-primary);
   color: #ffffff;
   font-weight: 700;
   padding: 14px 28px;
   box-shadow: 0 2px 6px rgba(0, 0, 0, 0.15);
+  transition: background 0.15s ease, border-color 0.15s ease;
 }
 
-.personal-actions button[type="submit"]:hover {
-  background: #274439;
+.personal-actions button[type="submit"]:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .personal-actions button.personal-back {
@@ -152,9 +154,9 @@
 /* Onboarding (Alto Contraste) */
 .personal-onboarding {
   --color-text: #0f172a;
-  --color-muted: #475569;
-  --color-accent: #1c3129;
-  --color-primary: #1c3129;
+  --color-muted: #1e2725;
+  --color-accent: #1f5a47;
+  --color-primary: #10302c;
   --home-surface: #ffffff;
   --home-border: #94a3b8;
   color: var(--color-text);
@@ -194,7 +196,7 @@
 
 .personal-networks > p {
   margin-bottom: 20px;
-  color: #475569;
+  color: var(--color-muted);
 }
 
 .personal-network-row {
@@ -248,7 +250,7 @@
 }
 
 .personal-form .personal-network-row input::placeholder {
-  color: #64748b;
+  color: var(--color-muted);
 }
 
 .personal-form .personal-network-remove {
@@ -278,19 +280,25 @@
 
 .personal-summary-top p:last-child,
 .personal-read-section p {
-  color: #475569;
+  color: var(--color-muted);
 }
 
 .personal-edit-button {
   flex-shrink: 0;
-  border: 1px solid #1c3129;
+  border: 1px solid var(--color-primary);
   border-radius: 9px;
   padding: 12px 20px;
-  background: #1c3129;
+  background: var(--color-primary);
   color: #ffffff;
   font: inherit;
   font-weight: 600;
   cursor: pointer;
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+
+.personal-edit-button:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 
 .personal-read-grid {
@@ -302,8 +310,8 @@
 
 .personal-read-grid dt {
   margin-bottom: 8px;
-  color: #475569;
-  font-size: 13px;
+  color: var(--color-muted);
+  font-size: 13.5px;
 }
 
 .personal-read-grid dd {
@@ -367,6 +375,12 @@
     padding: 20px;
   }
 
+  .personal-onboarding {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
+
   .personal-onboarding .personal-form {
     padding: 18px;
   }
@@ -401,7 +415,7 @@
 
 .profile-avatar-empty {
   margin: 0;
-  color: #475569;
+  color: var(--color-muted);
 }
 
 .profile-avatar-actions {
@@ -438,4 +452,129 @@
 .personal-tabs__tab--active {
   border-bottom-color: #1e5348;
   color: #1e5348;
+}
+
+/* Modal de confirmación de padrón */
+.personal-modal-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 2000;
+  display: grid;
+  place-items: center;
+  padding: 20px;
+  background: rgba(16, 48, 44, 0.45);
+  backdrop-filter: blur(2px);
+  animation: fadeInPersonalModal 0.15s ease-out;
+}
+
+@keyframes fadeInPersonalModal {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.personal-modal-card {
+  width: min(100%, 420px);
+  padding: 24px;
+  border-radius: 16px;
+  background: #ffffff;
+  border: 1px solid var(--app-border);
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.15);
+  animation: scaleInPersonalModal 0.18s ease-out;
+}
+
+@keyframes scaleInPersonalModal {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+.personal-modal-card header {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.personal-modal-icon-badge {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: #fef3c7;
+  color: #b45309;
+  flex-shrink: 0;
+}
+
+.personal-modal-card h2 {
+  margin: 0;
+  font: 700 17px/1.3 var(--font-heading);
+  color: #0f172a;
+}
+
+.personal-modal-card p {
+  margin: 0 0 22px;
+  color: #475569;
+  font-size: 13.5px;
+  line-height: 1.5;
+}
+
+.personal-modal-card strong {
+  color: #0f172a;
+}
+
+.personal-modal-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+.personal-modal-cancel-btn {
+  padding: 8px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 8px;
+  background: #ffffff;
+  color: #0f172a;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.personal-modal-cancel-btn:hover:not(:disabled) {
+  background: var(--app-soft-green);
+  border-color: var(--color-accent);
+}
+
+.personal-modal-confirm-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 16px;
+  border-radius: 8px;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
+  color: #ffffff;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.15s ease;
+}
+
+.personal-modal-confirm-btn:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
+}
+
+.personal-modal-cancel-btn:disabled,
+.personal-modal-confirm-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }

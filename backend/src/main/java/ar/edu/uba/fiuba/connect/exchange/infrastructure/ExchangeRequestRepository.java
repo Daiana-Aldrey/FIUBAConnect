@@ -16,7 +16,7 @@ public interface ExchangeRequestRepository extends JpaRepository<ExchangeRequest
 
     Optional<ExchangeRequestEntity> findByIdAndUser_GoogleId(Long id, String googleId);
 
-    boolean existsByUser_IdAndSubject_IdAndAcademicPeriod_IdAndStatusIn(
+    List<ExchangeRequestEntity> findByUser_IdAndSubject_IdAndAcademicPeriod_IdAndStatusIn(
             Long userId, Long subjectId, Long academicPeriodId, Collection<ExchangeStatus> statuses);
 
     @Query("""

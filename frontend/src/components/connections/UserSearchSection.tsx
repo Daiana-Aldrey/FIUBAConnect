@@ -1,13 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { HomeIcon } from '../Icons';
+import UserAvatar from '../UserAvatar';
 import ConnectionActions from './ConnectionActions';
 import { campusLabels, shiftLabels } from './labels';
 import { connectionsApi, type ConnectionStatusDTO, type UserSearchPageDTO } from '../../api/connections';
-import { fetchCareers, resolveAvatarUrl, type Career } from '../../api/profile';
+import { fetchCareers, isCareerEnabled, type Career } from '../../api/profile';
+import { MIN_SEARCH_LENGTH } from '../../utils/search';
 
 const DEBOUNCE_MS = 350;
-const MIN_QUERY_LENGTH = 2;
+const MIN_QUERY_LENGTH = MIN_SEARCH_LENGTH;
 
 interface UserSearchSectionProps {
   /** Se llama cuando se envía, cancela, acepta o rechaza una solicitud desde los resultados. */
@@ -163,9 +165,14 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
           }}
         >
           <option value="">Todas las carreras</option>
-          {careers.map(option => (
-            <option key={option.code} value={option.code}>{option.name}</option>
-          ))}
+          {careers.map(option => {
+            const enabled = isCareerEnabled(option);
+            return (
+              <option key={option.code} value={option.code} disabled={!enabled}>
+                {enabled ? option.name : `${option.name} (próximamente)`}
+              </option>
+            );
+          })}
         </select>
       </form>
 
@@ -194,7 +201,6 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
       {canSearch && !loading && results.length > 0 && (
         <ul className="user-search__list">
           {results.map(result => {
-            const avatar = resolveAvatarUrl(result.avatarUrl);
             const details = [
               result.careerName,
               result.campus ? `Sede ${campusLabels[result.campus] ?? result.campus}` : null,
@@ -203,9 +209,13 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
             return (
               <li key={result.userId} className="user-search__row">
                 <Link className="user-search__profile" to={`/perfil/${result.userId}`}>
-                  <span className="user-search__avatar">
-                    {avatar ? <img src={avatar} alt="" /> : result.name.charAt(0).toUpperCase()}
-                  </span>
+                  <UserAvatar
+                    as="span"
+                    className="user-search__avatar"
+                    name={result.name}
+                    avatarUrl={result.avatarUrl}
+                    fallbackMode="single"
+                  />
                   <span className="user-search__info">
                     <span className="user-search__name-line">
                       <strong>{result.name}</strong>

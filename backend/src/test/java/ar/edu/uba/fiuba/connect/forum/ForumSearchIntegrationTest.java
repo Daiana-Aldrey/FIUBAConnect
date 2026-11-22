@@ -114,13 +114,17 @@ class ForumSearchIntegrationTest {
         post("QUESTION", "SRC", acero, limites, "De Acero", "x");
         long otherProfessorship = post("QUESTION", "SRC", otra, limites, "De Otra", "x");
         long general = post("MATERIAL", "SRC", null, limites, "General", "x");
+        long foroGeneral = id("INSERT INTO professorships (subject_code, name) VALUES ('SRC', 'Foro General · Test') RETURNING id");
         post("QUESTION", "SRC", otra, derivadas, "Otro tema", "x");
         post("QUESTION", "SRC-OTRA", otherProf, otherTopic, "Otra materia", "x");
         mvc.perform(get("/forums/search").param("subject_code", "SRC").param("professorship_id", String.valueOf(otra))
                 .param("topic_id", String.valueOf(limites)).with(login()))
-            .andExpect(jsonPath("$.items.length()").value(2))
-            .andExpect(jsonPath("$.items[0].id").value(general))
-            .andExpect(jsonPath("$.items[1].id").value(otherProfessorship));
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(otherProfessorship));
+        mvc.perform(get("/forums/search").param("subject_code", "SRC").param("professorship_id", String.valueOf(foroGeneral))
+                .param("topic_id", String.valueOf(limites)).with(login()))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(general));
     }
 
     @Test void relevanceTiesAreBrokenByRating() throws Exception {
@@ -265,8 +269,8 @@ class ForumSearchIntegrationTest {
     }
 
     @Test void sortsByRating() throws Exception {
-        long titleMatch = post("MATERIAL", "SRC", null, limites, "Epsilon", "x");
-        long betterRated = post("MATERIAL", "SRC", null, limites, "Otro material", "Sobre epsilon");
+        long titleMatch = post("MATERIAL", "SRC", acero, limites, "Epsilon", "x");
+        long betterRated = post("MATERIAL", "SRC", acero, limites, "Otro material", "Sobre epsilon");
         vote(titleMatch, voter1, "LIKE");
         vote(titleMatch, voter2, "DISLIKE");
         vote(betterRated, voter1, "LIKE");
@@ -441,7 +445,11 @@ class ForumSearchIntegrationTest {
     }
 
     private long comment(long post, String body) {
-        return id("INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, ?) RETURNING id", post, voter1, body);
+        return id("""
+            INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, parent_id, root_id, depth)
+            SELECT ?, 'COMMENT', p.subject_code, p.professorship_id, p.topic_id, NULL, ?, p.id, p.id, 1
+            FROM posts p WHERE p.id = ? RETURNING id
+            """, voter1, body, post);
     }
 
     private void vote(long post, long voter, String vote) {

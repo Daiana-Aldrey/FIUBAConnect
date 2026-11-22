@@ -5,11 +5,15 @@ export function useModalDialog(initialFocus?: RefObject<HTMLElement>) {
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     const modal = dialog.current;
-    const previousOverflow = document.body.style.overflow;
+    const root = document.documentElement;
+    const previousOverflow = root.style.overflow;
+    root.style.overflow = 'hidden';
     modal?.showModal();
-    initialFocus?.current?.focus();
-    document.body.style.overflow = 'hidden';
-    return () => { modal?.close(); document.body.style.overflow = previousOverflow; };
+    initialFocus?.current?.focus({ preventScroll: true });
+    return () => {
+      modal?.close();
+      root.style.overflow = previousOverflow;
+    };
   }, [initialFocus]);
   return dialog;
 }

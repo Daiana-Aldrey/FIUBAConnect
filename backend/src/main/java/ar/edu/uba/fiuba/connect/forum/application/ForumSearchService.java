@@ -54,15 +54,15 @@ public class ForumSearchService {
 
     private static final String ITEMS = "WITH items AS ("
             + "SELECT COALESCE(p.type, 'QUESTION') AS kind, p.id, p.id AS post_id, p.title, p.title AS searchable_title, p.body, p.author_id, p.created_at, p.subject_code, p.professorship_id, p.topic_id, p.material_kind, p.outdated, "
-            + "(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, "
+            + "(SELECT COUNT(*) FROM posts c WHERE c.root_id = p.id) AS comments_count, "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'LIKE') AS likes_count, "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'DISLIKE') AS dislikes_count "
-            + "FROM posts p "
+            + "FROM posts p WHERE p.parent_id IS NULL "
             + "UNION ALL "
             + "SELECT 'ANSWER', c.id, p.id, p.title, '', c.body, c.author_id, c.created_at, p.subject_code, p.professorship_id, p.topic_id, NULL, false, 0, "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type = 'COMMENT' AND cr.content_id = c.id AND cr.vote_type = 'LIKE'), "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type = 'COMMENT' AND cr.content_id = c.id AND cr.vote_type = 'DISLIKE') "
-            + "FROM comments c JOIN posts p ON p.id = c.post_id WHERE COALESCE(p.type, 'QUESTION') = 'QUESTION'"
+            + "FROM posts c JOIN posts p ON p.id = c.root_id WHERE COALESCE(p.type, 'QUESTION') = 'QUESTION'"
             + "), my_subjects AS ("
             + """
             SELECT DISTINCT fsc.forum_subject_code AS code
@@ -112,8 +112,10 @@ public class ForumSearchService {
             whereParams.add(criteria.subjectCode());
         }
         if (criteria.professorshipId() != null) {
-            // Igual que el foro de cátedra: incluye los materiales generales de la materia.
-            where.append(" AND (i.professorship_id = ? OR (i.professorship_id IS NULL AND i.kind = 'MATERIAL'))");
+            // Solo el Foro General incluye materiales generales sin cátedra asignada.
+            where.append(" AND (i.professorship_id = ? OR (i.professorship_id IS NULL AND i.kind = 'MATERIAL'"
+                    + " AND EXISTS (SELECT 1 FROM professorships fg WHERE fg.id = ? AND LOWER(fg.name) LIKE 'foro general%')))");
+            whereParams.add(criteria.professorshipId());
             whereParams.add(criteria.professorshipId());
         }
         if (criteria.topicId() != null) {

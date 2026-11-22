@@ -18,6 +18,8 @@ interface RatingButtonsProps {
   initialVoteByMe?: Vote;
   onChange?: (summary: RatingSummary, voteByMe: Vote) => void;
   disabled?: boolean;
+  /** Oculta el texto "Sin valoraciones aún" (útil en comentarios). */
+  hideEmptyLabel?: boolean;
 }
 
 export default function RatingButtons({
@@ -27,6 +29,7 @@ export default function RatingButtons({
   initialVoteByMe = null,
   onChange,
   disabled = false,
+  hideEmptyLabel = false,
 }: RatingButtonsProps) {
   const [summary, setSummary] = useState<RatingSummary>({
     likes: initialSummary?.likes ?? 0,
@@ -103,7 +106,7 @@ export default function RatingButtons({
   if (summary.noRatings && voteByMe === null && !disabled) {
     return (
       <span className="rating-buttons" aria-label="Valorar contenido">
-        <span className="rating-empty">Sin valoraciones aún</span>
+        {!hideEmptyLabel && <span className="rating-empty">Sin valoraciones aún</span>}
         <button
           type="button"
           className="rating-button"
@@ -138,7 +141,7 @@ export default function RatingButtons({
         disabled={saving || disabled}
       >
         <ThumbsUpIcon size={14} />
-        <span>{summary.likes}</span>
+        <span className="rating-button__count">{summary.likes}</span>
       </button>
       <button
         type="button"
@@ -149,7 +152,7 @@ export default function RatingButtons({
         disabled={saving || disabled}
       >
         <ThumbsDownIcon size={14} />
-        <span>{summary.dislikes}</span>
+        <span className="rating-button__count">{summary.dislikes}</span>
       </button>
     </span>
   );

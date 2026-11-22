@@ -1,4 +1,5 @@
 import PageHeading from '../components/PageHeading';
+import UserAvatar from '../components/UserAvatar';
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
@@ -57,9 +58,12 @@ export default function PublicProfilePage() {
     <section className="public-profile-page" aria-labelledby="public-profile-title">
       <Link className="connections-back" to="/conexiones"><HomeIcon name="chevron-left" size={16} />Volver a conexiones</Link>
       <header className="public-profile-hero">
-        <div className="public-profile-avatar">
-          {profile.avatarUrl ? <img src={profile.avatarUrl} alt="" /> : profile.name.charAt(0).toUpperCase()}
-        </div>
+        <UserAvatar
+          className="public-profile-avatar"
+          name={profile.name}
+          avatarUrl={profile.avatarUrl}
+          fallbackMode="single"
+        />
         <div className="public-profile-heading">
           <PageHeading id="public-profile-title" eyebrow="Perfil académico" title={profile.name} description={profile.careerCode && <>Estudiante de Ingeniería · Carrera {profile.careerCode}</>} />
         </div>

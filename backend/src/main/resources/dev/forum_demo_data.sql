@@ -51,8 +51,11 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION pg_temp.cmt(post bigint, author text, body text, days int) RETURNS bigint LANGUAGE sql AS $$
-  INSERT INTO comments (post_id, author_id, body, created_at)
-  SELECT post, pg_temp.uid(author), body, now() - make_interval(days => days) WHERE post IS NOT NULL
+  INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body,
+                     created_at, parent_id, root_id, depth)
+  SELECT pg_temp.uid(author), 'COMMENT', p.subject_code, p.professorship_id, p.topic_id, NULL, body,
+         now() - make_interval(days => days), post, post, 1
+  FROM posts p WHERE p.id = post
   RETURNING id $$;
 
 -- Votos: los primeros `likes` usuarios demo votan LIKE y los siguientes `dislikes` votan DISLIKE.
@@ -146,8 +149,8 @@ BEGIN
   PERFORM pg_temp.vote_post(p, 3, 0);
 
   p := pg_temp.post('nicolas', 'QUESTION', 'CB100', 'Cátedra Schmidt', 'Recursión', 'Torres de Hanoi: no entiendo la cantidad de movimientos',
-       '¿Por qué son 2^n - 1 movimientos?', NULL, 35);
-  c := pg_temp.cmt(p, 'camila', 'T(n) = 2·T(n-1) + 1 con T(1) = 1. Si lo desarrollás llegás a 2^n - 1.', 34); PERFORM pg_temp.vote_cmt(c, 4, 0);
+       '¿Por qué son $2^n - 1$ movimientos?', NULL, 35);
+  c := pg_temp.cmt(p, 'camila', 'La recurrencia es $T(n) = 2 \cdot T(n-1) + 1$ con $T(1) = 1$. Si lo desarrollás llegás a $2^n - 1$.', 34); PERFORM pg_temp.vote_cmt(c, 4, 0);
   PERFORM pg_temp.vote_post(p, 2, 0);
 
   p := pg_temp.post('valentina', 'MATERIAL', 'CB100', NULL, 'Recursión', 'Ejercicios de recursión resueltos paso a paso',
@@ -167,7 +170,7 @@ BEGIN
 
   p := pg_temp.post('sofia', 'QUESTION', 'CB100', 'Cátedra Juarez', 'Complejidad algorítmica', '¿Por qué la búsqueda binaria es O(log n)?',
        'Entiendo que parte a la mitad, pero no cómo se llega al logaritmo.', NULL, 9);
-  c := pg_temp.cmt(p, 'lucia', 'Después de k pasos quedan n/2^k elementos. Termina cuando n/2^k = 1, o sea k = log2(n).', 9); PERFORM pg_temp.vote_cmt(c, 5, 0);
+  c := pg_temp.cmt(p, 'lucia', 'Después de $k$ pasos quedan $\frac{n}{2^k}$ elementos. Termina cuando $\frac{n}{2^k} = 1$, o sea $k = \log_2(n)$.', 9); PERFORM pg_temp.vote_cmt(c, 5, 0);
   PERFORM pg_temp.vote_post(p, 3, 0);
 
   p := pg_temp.post('tomas', 'QUESTION', 'CB100', 'Cátedra Mendez', 'Hashing', '¿Qué pasa cuando dos claves caen en la misma posición del hash?',
@@ -239,16 +242,16 @@ BEGIN
   ---------------------------------------------------------------- CB003 Probabilidad y Estadística
   p := pg_temp.post('valentina', 'QUESTION', 'CB003', 'Cátedra Sosa', 'Distribuciones', '¿Cuándo uso Binomial y cuándo Poisson?',
        'En los ejercicios de llegadas de clientes a veces usan una y a veces la otra.', NULL, 4);
-  c := pg_temp.cmt(p, 'tomas', 'Binomial: cantidad de éxitos en n ensayos independientes. Poisson: cantidad de eventos en un intervalo de tiempo o espacio, con tasa conocida.', 4); PERFORM pg_temp.vote_cmt(c, 6, 0);
-  c := pg_temp.cmt(p, 'lucia', 'Y si n es grande y p chico, la Binomial se aproxima con una Poisson de λ = n·p.', 3); PERFORM pg_temp.vote_cmt(c, 4, 0);
+  c := pg_temp.cmt(p, 'tomas', 'Binomial: cantidad de éxitos en $n$ ensayos independientes. Poisson: cantidad de eventos en un intervalo de tiempo o espacio, con tasa conocida.', 4); PERFORM pg_temp.vote_cmt(c, 6, 0);
+  c := pg_temp.cmt(p, 'lucia', 'Y si $n$ es grande y $p$ chico, la Binomial se aproxima con una Poisson de $\lambda = n \cdot p$.', 3); PERFORM pg_temp.vote_cmt(c, 4, 0);
   PERFORM pg_temp.vote_post(p, 4, 0);
   p := pg_temp.post('julian', 'QUESTION', 'CB003', 'Cátedra Bello', 'Tests de hipótesis', '¿Qué significa un p-valor de 0,03?',
        'No sé si rechazar la hipótesis nula con un nivel de significación del 5%.', NULL, 12);
-  c := pg_temp.cmt(p, 'sofia', 'Es la probabilidad, bajo H0, de observar algo tan extremo como tu muestra. Como 0,03 < 0,05, rechazás H0 al 5%.', 11); PERFORM pg_temp.vote_cmt(c, 5, 0);
+  c := pg_temp.cmt(p, 'sofia', 'Es la probabilidad, bajo $H_0$, de observar algo tan extremo como tu muestra. Como $0.03 < 0.05$, rechazás $H_0$ al $5\%$.', 11); PERFORM pg_temp.vote_cmt(c, 5, 0);
   PERFORM pg_temp.vote_post(p, 3, 0);
   p := pg_temp.post('camila', 'QUESTION', 'CB003', 'Cátedra Sosa', 'Teoremas límite', '¿Para qué sirve el Teorema Central del Límite en los ejercicios?',
        'Me piden la probabilidad de que el promedio de 50 mediciones supere un valor.', NULL, 18);
-  c := pg_temp.cmt(p, 'martin', 'El promedio de muchas variables independientes es aproximadamente normal: lo estandarizás con media μ y desvío σ/√n.', 17); PERFORM pg_temp.vote_cmt(c, 4, 0);
+  c := pg_temp.cmt(p, 'martin', 'El promedio de muchas variables independientes es aproximadamente normal: lo estandarizás con media $\mu$ y desvío $\frac{\sigma}{\sqrt{n}}$.', 17); PERFORM pg_temp.vote_cmt(c, 4, 0);
   p := pg_temp.post('nicolas', 'MATERIAL', 'CB003', NULL, 'Distribuciones', 'Tabla resumen de distribuciones discretas y continuas',
        'Esperanza, varianza y función de densidad de Bernoulli, Binomial, Poisson, Exponencial y Normal.', 'RESUMEN', 25);
   PERFORM pg_temp.vote_post(p, 7, 0);
@@ -259,11 +262,11 @@ BEGIN
   ---------------------------------------------------------------- CB001 Análisis Matemático II
   p := pg_temp.post('sofia', 'QUESTION', 'CB001', 'Cátedra Zitto', 'Extremos', '¿Cómo clasifico un punto crítico con el hessiano?',
        'Encontré los puntos críticos pero no sé decidir si son máximos, mínimos o puntos silla.', NULL, 6);
-  c := pg_temp.cmt(p, 'julian', 'Con el determinante del hessiano: si es positivo y fxx > 0 es mínimo, si fxx < 0 es máximo; si es negativo, punto silla.', 6); PERFORM pg_temp.vote_cmt(c, 5, 0);
+  c := pg_temp.cmt(p, 'julian', 'Con el determinante del hessiano: si es positivo y $f_{xx} > 0$ es mínimo, si $f_{xx} < 0$ es máximo; si es negativo, punto silla.', 6); PERFORM pg_temp.vote_cmt(c, 5, 0);
   PERFORM pg_temp.vote_post(p, 3, 0);
   p := pg_temp.post('tomas', 'QUESTION', 'CB001', 'Cátedra Lopez', 'Integrales dobles y triples', '¿Cuándo conviene pasar a coordenadas polares?',
        'La región es un círculo y la integral en cartesianas me queda horrible.', NULL, 15);
-  c := pg_temp.cmt(p, 'camila', 'Cuando la región o el integrando tienen simetría circular. No te olvides del jacobiano r.', 14); PERFORM pg_temp.vote_cmt(c, 6, 0);
+  c := pg_temp.cmt(p, 'camila', 'Cuando la región o el integrando tienen simetría circular. No te olvides del jacobiano $r$.', 14); PERFORM pg_temp.vote_cmt(c, 6, 0);
   PERFORM pg_temp.vote_post(p, 4, 0);
   p := pg_temp.post('martin', 'MATERIAL', 'CB001', NULL, 'Integrales dobles y triples', 'Guía resuelta de integrales múltiples',
        'Cambios de variable a polares, cilíndricas y esféricas con dibujos de las regiones.', 'EJERCICIO_RESUELTO', 30);

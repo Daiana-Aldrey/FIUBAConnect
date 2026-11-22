@@ -2875,5 +2875,113 @@ class AssistantAcceptanceCriteriaTest {
                     .doesNotContain("evil.example")
                     .doesNotContain("javascript:");
         }
+
+        @Test
+        @DisplayName("Responde ubicaciones reales del mapa (E, L, 100-500) y niega aulas inexistentes como 199")
+        void campusMapQueriesReturnMappedRoomsAndDenyMissingOnes() {
+            AcademicContextResolver contextResolver = mock(AcademicContextResolver.class);
+            when(contextResolver.resolve(any())).thenReturn(AssistantFixtures.alumnoSinMaterias());
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            AnswerGenerator generator = new GroundedAnswerGenerator(new DeterministicLlmProvider());
+            AssistantService service = new AssistantService(
+                    contextResolver, retrieval, generator, actionRouter, routeResolver);
+
+            AssistantQueryResponse aula201 = service.query(1L, new AssistantQueryRequest("¿Dónde queda el aula 201?", List.of()));
+            assertThat(aula201.hasSufficientContext()).isTrue();
+            assertThat(aula201.answer()).contains("Aula 201").contains("2.º piso");
+            assertThat(aula201.sources())
+                    .anySatisfy(s -> assertThat(s.route()).startsWith("/vida-universitaria/mapa?floor=piso-2"));
+
+            AssistantQueryResponse aulaE3 = service.query(1L, new AssistantQueryRequest("¿En qué piso está el aula E3?", List.of()));
+            assertThat(aulaE3.hasSufficientContext()).isTrue();
+            assertThat(aulaE3.answer()).contains("Aula E3").contains("Subsuelo");
+
+            AssistantQueryResponse aulaL11 = service.query(1L, new AssistantQueryRequest("¿Dónde está el aula L11?", List.of()));
+            assertThat(aulaL11.hasSufficientContext()).isTrue();
+            assertThat(aulaL11.answer()).contains("Aula L11").contains("1.º piso");
+
+            AssistantQueryResponse aulas100 = service.query(1L, new AssistantQueryRequest("¿En qué piso quedan las aulas del 100?", List.of()));
+            assertThat(aulas100.hasSufficientContext()).isTrue();
+            assertThat(aulas100.answer())
+                    .contains("1.º piso")
+                    .contains("Aula 103")
+                    .doesNotContain("Aula 199");
+
+            AssistantQueryResponse aulasE = service.query(1L, new AssistantQueryRequest("¿Dónde quedan las aulas E?", List.of()));
+            assertThat(aulasE.hasSufficientContext()).isTrue();
+            assertThat(aulasE.answer()).contains("Subsuelo").contains("Aula E1").contains("Aula E3");
+
+            AssistantQueryResponse missing199 = service.query(1L, new AssistantQueryRequest("¿Dónde queda el aula 199?", List.of()));
+            assertThat(missing199.hasSufficientContext()).isFalse();
+            assertThat(missing199.emptyResultConfirmed()).isTrue();
+            assertThat(missing199.answer()).contains("No cuento con información").contains("199");
+            assertThat(missing199.suggestedActions())
+                    .anySatisfy(a -> {
+                        assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_CAMPUS_MAP);
+                        assertThat(a.route()).isEqualTo("/vida-universitaria/mapa");
+                    });
+
+            for (String onboardingQuery : List.of(
+                    "¿Cómo encuentro mi aula?",
+                    "¿Dónde está el departamento?",
+                    "¿Dónde veo el mapa de la facultad?")) {
+                AssistantQueryResponse navResp = service.query(1L, new AssistantQueryRequest(onboardingQuery, List.of()));
+                assertThat(navResp.emptyResultConfirmed()).isTrue();
+                assertThat(navResp.answer())
+                        .contains("Mapa de la facultad")
+                        .doesNotContain("No cuento con información");
+                assertThat(navResp.suggestedActions())
+                        .anySatisfy(a -> {
+                            assertThat(a.actionType()).isEqualTo(PlatformActionType.VIEW_CAMPUS_MAP);
+                            assertThat(a.route()).isEqualTo("/vida-universitaria/mapa");
+                        });
+            }
+
+            AssistantQueryResponse deptoComp = service.query(1L, new AssistantQueryRequest("¿Dónde está el departamento de computación?", List.of()));
+            assertThat(deptoComp.hasSufficientContext()).isTrue();
+            assertThat(deptoComp.answer()).contains("Departamento de Computación").contains("4.º piso");
+        }
+
+        @Test
+        @DisplayName("Consultas personales sobre mi profesor o mi ayudante responden falta de contexto sin matchear foros ni reviews")
+        @SuppressWarnings("unchecked")
+        void personalProfessorOrTaQueriesDoNotMatchForumsOrReviews() {
+            AcademicContextResolver contextResolver = mock(AcademicContextResolver.class);
+            when(contextResolver.resolve(any())).thenReturn(AssistantFixtures.alumnoCursandoSoYAyp2());
+
+            JdbcTemplate jdbc = mock(JdbcTemplate.class);
+            when(jdbc.query(anyString(), any(RowMapper.class), any(Object[].class)))
+                    .thenReturn(List.of(new CandidateDocument(
+                            "999",
+                            SourceType.POST,
+                            null,
+                            "Duda sobre el profesor y ayudante",
+                            "Alguien conoce al profesor de prácticas?",
+                            "75.08",
+                            "Sistemas Operativos",
+                            "Consulta",
+                            false,
+                            3,
+                            0.9)));
+
+            JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
+            AnswerGenerator generator = new GroundedAnswerGenerator(new DeterministicLlmProvider());
+            AssistantService service = new AssistantService(
+                    contextResolver, retrieval, generator, actionRouter, routeResolver);
+
+            for (String q : List.of(
+                    "¿Quién es mi ayudante?",
+                    "¿Quién es mi profesor?",
+                    "¿Quiénes son mis docentes?",
+                    "¿Quién es el profesor de mi curso?",
+                    "¿Quién es el ayudante de mi comisión?")) {
+                AssistantQueryResponse resp = service.query(1L, new AssistantQueryRequest(q, List.of()));
+                assertThat(resp.hasSufficientContext()).isFalse();
+                assertThat(resp.sources()).isEmpty();
+                assertThat(resp.emptyResultConfirmed()).isTrue();
+                assertThat(resp.answer()).contains("No cuento con contexto");
+            }
+        }
     }
 }

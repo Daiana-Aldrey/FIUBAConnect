@@ -43,6 +43,7 @@ class WorkGroupIntegrationTest {
         long section = section(subject, "01", 2026);
         long other = section(subject, "02", 2026);
         db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('owner',true), ('reader',true)");
+        enrollInProgress(subject, "owner", "reader");
         mvc.perform(post("/work-groups").with(oidcLogin().idToken(t -> t.subject("owner"))).with(csrf())
                 .contentType("application/json").content(publication(subject, section)))
             .andExpect(status().isCreated()).andExpect(jsonPath("$.mine").value(true));
@@ -65,6 +66,7 @@ class WorkGroupIntegrationTest {
         long subject = subject();
         long section = section(subject, "01", 2026);
         db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('owner',true)");
+        enrollInProgress(subject, "owner");
         var session = oidcLogin().idToken(t -> t.subject("owner"));
         mvc.perform(get("/work-groups").param("subjectId", "" + subject).param("sectionId", "" + section))
             .andExpect(status().isUnauthorized());
@@ -142,6 +144,7 @@ class WorkGroupIntegrationTest {
         db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('late', true)");
         long sectionId = db.queryForObject("SELECT section_id FROM work_groups WHERE id=?", Long.class, group);
         long subjectId = db.queryForObject("SELECT subject_id FROM course_sections WHERE id=?", Long.class, sectionId);
+        enrollInProgress(subjectId, "late", "applicant", "outsider");
         String listing = "/work-groups?subjectId=" + subjectId + "&sectionId=" + sectionId;
         mvc.perform(get(listing).with(oidcLogin().idToken(t -> t.subject("late"))))
             .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());
@@ -171,13 +174,55 @@ class WorkGroupIntegrationTest {
         mvc.perform(post("/work-groups/" + group + "/requests").with(other).with(csrf())).andExpect(status().isConflict());
     }
 
+    @Test void restrictsSubjectsListingAndPublishingToInProgressSubjects() throws Exception {
+        long inProgressSubject = subject();
+        long inProgressSection = section(inProgressSubject, "01", 2026);
+        long completedSubject = db.queryForObject(
+            "INSERT INTO academic_subjects (career_code,plan_code,code,name) VALUES ('036','review-test','COMP','Materia finalizada') RETURNING id",
+            Long.class);
+        long completedSection = section(completedSubject, "01", 2026);
+
+        db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('student-wg',true)");
+        enrollInProgress(inProgressSubject, "student-wg");
+        db.update("""
+            INSERT INTO academic_subject_courses (user_id, career_code, plan_code, subject_code, state)
+            SELECT id, '036', 'review-test', 'COMP', 'COMPLETED' FROM users WHERE google_id = 'student-wg'
+            """);
+
+        var session = oidcLogin().idToken(t -> t.subject("student-wg"));
+        mvc.perform(get("/work-groups/subjects").with(session))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$.length()").value(1))
+            .andExpect(jsonPath("$[0].id").value(inProgressSubject));
+
+        mvc.perform(get("/work-groups").param("subjectId", "" + completedSubject).param("sectionId", "" + completedSection).with(session))
+            .andExpect(status().isForbidden());
+
+        mvc.perform(post("/work-groups").with(session).with(csrf())
+                .contentType("application/json").content(publication(completedSubject, completedSection)))
+            .andExpect(status().isForbidden());
+    }
+
     private long openGroup() throws Exception {
         long subject = subject();
         long section = section(subject, "01", 2026);
         db.update("INSERT INTO users (google_id,onboarding_completed) VALUES ('owner',true),('applicant',true),('outsider',true),('pending',false)");
+        enrollInProgress(subject, "owner", "applicant", "outsider");
         mvc.perform(post("/work-groups").with(oidcLogin().idToken(t -> t.subject("owner"))).with(csrf())
             .contentType("application/json").content(publication(subject, section))).andExpect(status().isCreated());
         return db.queryForObject("SELECT id FROM work_groups WHERE section_id=?", Long.class, section);
+    }
+
+    private void enrollInProgress(long subjectId, String... googleIds) {
+        for (String googleId : googleIds) {
+            db.update("""
+                INSERT INTO academic_subject_courses (user_id, career_code, plan_code, subject_code, state)
+                SELECT u.id, s.career_code, s.plan_code, s.code, 'IN_PROGRESS'
+                FROM users u, academic_subjects s
+                WHERE u.google_id = ? AND s.id = ?
+                ON CONFLICT (user_id, career_code, plan_code, subject_code) DO UPDATE SET state = 'IN_PROGRESS'
+                """, googleId, subjectId);
+        }
     }
 
     private String publication(long subject, long section) {

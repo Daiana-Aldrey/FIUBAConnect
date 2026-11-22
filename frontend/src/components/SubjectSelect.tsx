@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react';
+import { MIN_SEARCH_HINT, isQueryTooShort } from '../utils/search';
 import './subject-select.css';
 
 export interface SubjectOption { id: string; name: string; detail?: string }
@@ -18,8 +19,11 @@ export default function SubjectSelect({ id, value, subjects: providedSubjects, o
   const [active, setActive] = useState(0);
   const selected = providedSubjects.find(subject => subject.id === value);
   const label = (subject: SubjectOption) => subject.detail ? `${subject.name} · ${subject.detail}` : subject.name;
+  const searchTooShort = isQueryTooShort(query);
   const words = normalize(query).trim().split(/\s+/).filter(Boolean);
-  const matches = providedSubjects.filter(subject => words.every(word => normalize(label(subject)).includes(word)));
+  const matches = searchTooShort
+    ? []
+    : providedSubjects.filter(subject => words.every(word => normalize(label(subject)).includes(word)));
   const subjects: SubjectOption[] = !required && words.length === 0 ? [{ id: '', name: placeholder }, ...matches] : matches;
   function show(text = '') { setQuery(text); setActive(0); setOpen(true); }
   function close() { setOpen(false); trigger.current?.focus(); }
@@ -103,7 +107,11 @@ export default function SubjectSelect({ id, value, subjects: providedSubjects, o
           <strong>{subject.name}</strong>{subject.detail && <small>{subject.detail}</small>}
         </div>)}
       </div>
-      {subjects.length === 0 && <p className="subject-select-empty" role="status">No encontramos materias con esa búsqueda.</p>}
+      {subjects.length === 0 && (
+        <p className="subject-select-empty" role="status">
+          {searchTooShort ? MIN_SEARCH_HINT : 'No encontramos materias con esa búsqueda.'}
+        </p>
+      )}
     </div>}
   </div>;
 }

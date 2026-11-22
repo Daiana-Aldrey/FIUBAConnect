@@ -136,8 +136,8 @@
 .academic-category-bar--in-progress { background: #8a86d6; }
 
 .academic-category-summary {
-  color: #65746d;
-  font-size: .85rem;
+  color: var(--color-muted);
+  font-size: .9rem;
   font-weight: 400;
   white-space: nowrap;
 }
@@ -157,6 +157,41 @@
   border-top: 1px solid #e2e8e4;
 }
 
+/* Barra de guardado: queda visible al final de la página mientras se editan materias. */
+.academic-page .academic-save-bar {
+  position: sticky;
+  bottom: 16px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-top: 20px;
+  padding: 12px 16px;
+  border: 1px solid #dae4dd;
+  border-radius: 12px;
+  background: #fff;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
+}
+
+.academic-page .academic-save-status {
+  font-size: 0.9rem;
+  color: #5b6b62;
+}
+
+.academic-page .academic-semester-heading {
+  margin: 0;
+  padding: 10px 16px 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5b6b62;
+  background: #f5f8f6;
+  border-top: 1px solid #edf1ee;
+}
+
 .academic-subject {
   min-width: 0;
   border-top: 1px solid #edf1ee;
@@ -165,6 +200,27 @@
 .academic-subject:first-child { border-top: 0; }
 
 .academic-subject--expanded { background: #f7faf8; }
+
+.academic-subject-locked {
+  display: block;
+  margin-top: 4px;
+  font-size: 0.8rem;
+  color: #5b6b62;
+}
+
+/* Materia con cambios sin guardar: borde izquierdo ámbar (la regla de error va después y tiene prioridad). */
+.academic-subject--changed { box-shadow: inset 4px 0 0 #d97706; }
+
+.academic-page .academic-save-count {
+  padding: 0;
+  border: 0;
+  background: none;
+  font: inherit;
+  font-weight: 600;
+  color: #b45309;
+  text-decoration: underline;
+  cursor: pointer;
+}
 
 .academic-subject-row {
   display: grid;
@@ -197,12 +253,12 @@
 
 .academic-subject-name span,
 .academic-subject-credits {
-  color: #65746d;
+  color: var(--color-muted);
   font-weight: 400;
 }
 
 .academic-subject-credits {
-  font-size: .85rem;
+  font-size: .9rem;
   text-align: right;
 }
 
@@ -355,17 +411,27 @@
 }
 
 .academic-notice--blocked,
-.academic-empty-eligible {
-  background: #fff0df;
-  color: #8b551f;
+/* Aviso informativo (no es un error): celeste y discreto. */
+.academic-page .academic-empty-eligible {
+  margin: 8px 0 0;
+  padding: 6px 10px;
+  border-left: 3px solid #7dd3fc;
+  border-radius: 6px;
+  background: #f0f9ff;
+  color: #0c4a6e;
+  font-size: .85rem;
+  line-height: 1.4;
 }
 
-.academic-empty-eligible {
-  max-width: 4cm;
-  padding: 8px 10px;
-  border-radius: 9px;
-  font-size: .75rem;
-  line-height: 1.35;
+/* Easter egg: felicitación al completar las obligatorias. */
+.academic-page .academic-congrats {
+  margin: 0 0 16px;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: linear-gradient(90deg, #fef3c7, #dcfce7);
+  color: #14532d;
+  font-weight: 600;
+  text-align: center;
 }
 
 @media (max-width: 900px) {
@@ -416,6 +482,37 @@
 
   .academic-page .academic-panel {
     padding: 18px;
+  }
+}
+
+@media (max-width: 480px) {
+  .academic-category-header {
+    padding: 14px 12px;
+    gap: 10px;
+  }
+
+  .academic-category-summary {
+    grid-row: 2;
+    grid-column: 2 / -1;
+    white-space: normal;
+  }
+
+  .academic-category-bar {
+    grid-row: 3;
+  }
+
+  .academic-subject-row {
+    padding: 10px 12px;
+    gap: 10px;
+  }
+
+  .academic-save-bar {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .academic-save-bar .button {
+    width: 100%;
   }
 }
 

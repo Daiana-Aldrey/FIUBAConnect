@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from 'react';
 import SocialNetworksFields from './SocialNetworksFields';
-import type { Career, PersonalProfile, SocialNetwork } from '../api/profile';
+import { isCareerEnabled, type Career, type PersonalProfile, type SocialNetwork } from '../api/profile';
 import { Icon } from '../components/Icons';
 
 const BIO_MAX_LENGTH = 300;
@@ -69,8 +69,10 @@ export default function PersonalDataForm({
             name="padron"
             value={padron}
             onChange={(e) => setPadron(e.target.value)}
-            disabled={Boolean(profile?.padron)} 
-            placeholder={profile?.padron ? '' : ''}
+            disabled={Boolean(profile?.padron)}
+            required={!profile?.padron}
+            pattern=".*\S.*"
+            title="Ingresá tu padrón"
           />
         </label>
 
@@ -121,11 +123,14 @@ export default function PersonalDataForm({
             <option value="" disabled>
               Seleccioná tu carrera
             </option>
-            {careers.map((career) => (
-              <option key={career.code} value={career.code}>
-                {career.name}
-              </option>
-            ))}
+            {careers.map((career) => {
+              const enabled = isCareerEnabled(career);
+              return (
+                <option key={career.code} value={career.code} disabled={!enabled}>
+                  {enabled ? career.name : `${career.name} (próximamente)`}
+                </option>
+              );
+            })}
           </select>
         </label>
 

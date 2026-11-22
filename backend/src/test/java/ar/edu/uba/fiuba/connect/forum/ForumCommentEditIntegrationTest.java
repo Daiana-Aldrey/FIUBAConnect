@@ -58,9 +58,10 @@ class ForumCommentEditIntegrationTest {
             INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, material_kind)
             VALUES (?, 'MATERIAL', 'EDT', ?, 'Apunte', 'Contenido', 'APUNTE') RETURNING id
             """, Long.class, authorId, topicId);
-        commentId = db.queryForObject(
-            "INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, 'Original') RETURNING id",
-            Long.class, postId, authorId);
+        commentId = db.queryForObject("""
+            INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, parent_id, root_id, depth)
+            VALUES (?, 'COMMENT', 'EDT', ?, NULL, 'Original', ?, ?, 1) RETURNING id
+            """, Long.class, authorId, topicId, postId, postId);
     }
 
     @Test
@@ -75,7 +76,7 @@ class ForumCommentEditIntegrationTest {
     void onlyTheAuthorCanEditAndBodyIsValidated() throws Exception {
         edit("edit-other", "{\"body\":\"Ajeno\"}").andExpect(status().isForbidden());
         edit("edit-author", "{\"body\":\"   \"}").andExpect(status().isBadRequest());
-        edit("edit-author", "{\"body\":\"" + "a".repeat(2001) + "\"}").andExpect(status().isBadRequest());
+        edit("edit-author", "{\"body\":\"" + "a".repeat(4001) + "\"}").andExpect(status().isBadRequest());
         assertEquals("Original", body());
     }
 
@@ -86,6 +87,6 @@ class ForumCommentEditIntegrationTest {
     }
 
     private String body() {
-        return db.queryForObject("SELECT body FROM comments WHERE id = ?", String.class, commentId);
+        return db.queryForObject("SELECT body FROM posts WHERE id = ?", String.class, commentId);
     }
 }

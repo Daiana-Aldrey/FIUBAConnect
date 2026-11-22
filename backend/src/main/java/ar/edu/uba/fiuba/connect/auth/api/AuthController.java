@@ -4,6 +4,8 @@ import ar.edu.uba.fiuba.connect.user.application.UserService;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
+import org.springframework.http.CacheControl;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.Authentication;
@@ -51,7 +53,9 @@ public class AuthController {
             new SecurityContextLogoutHandler().logout(request, response, authentication);
             return ResponseEntity.status(HttpStatus.UNAUTHORIZED).build();
         }
-        return ResponseEntity.ok(new MeResponse(
+        HttpHeaders headers = new HttpHeaders();
+        headers.setCacheControl(CacheControl.noStore());
+        return ResponseEntity.ok().headers(headers).body(new MeResponse(
                 user.getAttribute("sub"),
                 user.getAttribute("email"),
                 user.getAttribute("email_verified"),

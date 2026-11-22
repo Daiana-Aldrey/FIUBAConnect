@@ -1,6 +1,7 @@
 import PageHeading from '../components/PageHeading';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
+import { HomeIcon } from '../components/Icons';
 import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
 import OnboardingLayout from '../components/OnboardingLayout';
@@ -10,6 +11,7 @@ import {
   fetchPersonalProfile,
   fetchCareers,
   fetchSocialNetworks,
+  isCareerEnabled,
   saveSocialNetworks,
   type SocialNetwork,
   savePersonalProfile,
@@ -31,6 +33,26 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
   const [editing, setEditing] = useState(false);
   const [savedNetworks, setSavedNetworks] = useState<SocialNetwork[]>([]);
   const [socialNetworks, setSocialNetworks] = useState<SocialNetwork[]>([]);
+  const [pendingSave, setPendingSave] = useState<{
+    padron: string;
+    firstName: string;
+    lastName: string;
+    careerCode: string;
+    phone: string;
+    bio: string;
+    networksToSave: SocialNetwork[];
+  } | null>(null);
+
+  useEffect(() => {
+    if (!pendingSave) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape' && !saving) {
+        setPendingSave(null);
+      }
+    };
+    document.addEventListener('keydown', onKeyDown);
+    return () => document.removeEventListener('keydown', onKeyDown);
+  }, [pendingSave, saving]);
 
   useEffect(() => {
     let active = true;
@@ -88,6 +110,12 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
     const phone = String(fields.get('phone') ?? '').trim();
     const bio = String(fields.get('bio') ?? '').trim();
     const padron = String(fields.get('padron') ?? '').trim();
+    const effectivePadron = profile?.padron ? String(profile.padron).trim() : padron;
+
+    if (!effectivePadron) {
+      setSaveError('El padrón es obligatorio.');
+      return;
+    }
 
     if (firstName.length < 3 || firstName.length > 30) {
       setSaveError('El nombre debe tener entre 3 y 30 caracteres.');
@@ -99,8 +127,8 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       return;
     }
 
-    if (!careers.some((career) => career.code === careerCode)) {
-      setSaveError('Seleccioná una carrera válida.');
+    if (!careers.some((career) => career.code === careerCode && isCareerEnabled(career))) {
+      setSaveError('Seleccioná una carrera habilitada.');
       return;
     }
 
@@ -139,6 +167,25 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
       }
     }
 
+    const payload = {
+      padron: effectivePadron,
+      firstName,
+      lastName,
+      careerCode,
+      phone,
+      bio,
+      networksToSave,
+    };
+
+    if (!profile?.padron) {
+      setPendingSave(payload);
+      return;
+    }
+
+    await performSave(payload);
+  }
+
+  async function performSave(payload: NonNullable<typeof pendingSave>) {
     setSaving(true);
     setSaveError('');
     setSuccess('');
@@ -147,20 +194,21 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
 
     try {
       const result = await savePersonalProfile({
-        padron,
-        firstName,
-        lastName,
-        careerCode,
-        phone,
-        bio,
+        padron: payload.padron,
+        firstName: payload.firstName,
+        lastName: payload.lastName,
+        careerCode: payload.careerCode,
+        phone: payload.phone,
+        bio: payload.bio,
       });
 
       setProfile(result.profile);
       window.dispatchEvent(new Event('profileUpdated'));
       personalDataSaved = true;
-      const updatedNetworks = await saveSocialNetworks(networksToSave);
+      const updatedNetworks = await saveSocialNetworks(payload.networksToSave);
       setSocialNetworks(updatedNetworks);
       setSavedNetworks(updatedNetworks);
+      setPendingSave(null);
       setSuccess(result.message);
 
       if (onboarding) {
@@ -171,6 +219,7 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
         setEditing(false);
       }
     } catch (error) {
+      setPendingSave(null);
       const message =
         error instanceof Error ? error.message : 'Error al guardar el perfil.';
 
@@ -210,6 +259,16 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
         />
       )}
 
+      {!loading && !error && !onboarding && !editing && (
+        <section className="home-panel personal-form">
+          <h2>Situación académica</h2>
+          <p>Cargá tus materias aprobadas y en curso, y consultá tu avance en la carrera.</p>
+          <Link className="btn btn--secondary" to="/situacion-academica">
+            Ver situación académica
+          </Link>
+        </section>
+      )}
+
       {!loading && !error && success && !editing && !onboarding && (
         <p className="personal-feedback personal-feedback-success toast-notification toast-notification--success" role="status">
           {success}
@@ -242,6 +301,54 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
             setEditing(false);
           }}
         />
+      )}
+
+      {pendingSave && (
+        <div
+          className="personal-modal-backdrop"
+          role="presentation"
+          onMouseDown={() => {
+            if (!saving) setPendingSave(null);
+          }}
+        >
+          <div
+            className="personal-modal-card"
+            role="alertdialog"
+            aria-modal="true"
+            aria-labelledby="confirm-padron-title"
+            onMouseDown={(e) => e.stopPropagation()}
+          >
+            <header>
+              <div className="personal-modal-icon-badge">
+                <HomeIcon name="lock" size={20} />
+              </div>
+              <h2 id="confirm-padron-title">¿Confirmás tu padrón?</h2>
+            </header>
+            <p>
+              Ingresaste el padrón <strong>{pendingSave.padron}</strong>. Una vez guardado, no vas
+              a poder modificarlo más adelante.
+            </p>
+            <div className="personal-modal-actions">
+              <button
+                type="button"
+                className="personal-modal-cancel-btn"
+                disabled={saving}
+                onClick={() => setPendingSave(null)}
+              >
+                Cancelar
+              </button>
+              <button
+                type="button"
+                className="personal-modal-confirm-btn"
+                disabled={saving}
+                onClick={() => void performSave(pendingSave)}
+              >
+                <HomeIcon name="check-circle" size={15} />
+                <span>{saving ? 'Guardando…' : 'Sí, confirmar padrón'}</span>
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </>
   );

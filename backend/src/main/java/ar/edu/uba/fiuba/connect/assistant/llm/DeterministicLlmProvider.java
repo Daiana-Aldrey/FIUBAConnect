@@ -54,11 +54,17 @@ public class DeterministicLlmProvider implements LlmProvider {
                 || JdbcRetrievalService.isPersonalConnectionQuery(normQuery)) {
             return buildPersonalStatusAnswer(normQuery, sources);
         }
-        boolean eligibilityQuery = AcademicReranker.isCourseEligibilityQuery(normQuery);
+        boolean eligibilityQuery = AcademicReranker.isCourseEligibilityQuery(normQuery)
+                && (!JdbcRetrievalService.isPrerequisiteQuery(normQuery)
+                || normQuery.matches(".*\\b(me faltan|me quedan|puedo cursar|me puedo anotar|puedo anotarme)\\b.*"));
         if (eligibilityQuery && context != null && context.complete() && context.hasEligibleSubjects()) {
             return buildEligibleSubjectsAnswer(context, sources);
         }
 
+        boolean isCampusMap = sources.stream().anyMatch(s -> s.resourceKind() == ResourceKind.CAMPUS_MAP);
+        if (isCampusMap) {
+            return buildCampusMapAnswer(sources, retrieval.resolvedSubjectName());
+        }
         boolean reviewIntent = JdbcRetrievalService.isReviewIntentQuery(normQuery);
         boolean workGroupIntent = JdbcRetrievalService.isWorkGroupIntentQuery(normQuery);
         boolean exchangeIntent = JdbcRetrievalService.isCommissionExchangeQuery(normQuery);
@@ -176,6 +182,26 @@ public class DeterministicLlmProvider implements LlmProvider {
         }
 
         sb.append("\nPodés abrir las tarjetas de abajo para ir al foro o cátedra de cada materia o revisar el detalle completo en **Situación Académica**.");
+        return sb.toString();
+    }
+
+    private static String buildCampusMapAnswer(List<AssistantSource> sources, String seriesLabel) {
+        StringBuilder sb = new StringBuilder();
+        if (seriesLabel != null && !seriesLabel.isBlank()) {
+            sb.append("Aulas y espacios registrados en **").append(seriesLabel)
+                    .append("** del plano de **FIUBA Connect** (Sede Paseo Colón):\n\n");
+        } else {
+            sb.append("Ubicación en el plano de **FIUBA Connect** (Sede Paseo Colón):\n\n");
+        }
+        for (int i = 0; i < sources.size(); i++) {
+            AssistantSource s = sources.get(i);
+            sb.append("- [").append(i + 1).append("] **").append(s.title()).append("**");
+            if (s.snippet() != null && !s.snippet().isBlank()) {
+                sb.append(": ").append(s.snippet());
+            }
+            sb.append('\n');
+        }
+        sb.append("\nPodés abrir cualquiera de las tarjetas de abajo para ver el espacio señalado directamente en **Mapa de la facultad**.");
         return sb.toString();
     }
 

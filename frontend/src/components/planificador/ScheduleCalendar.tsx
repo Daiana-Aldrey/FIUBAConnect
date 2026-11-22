@@ -16,7 +16,6 @@ interface ScheduleCalendarProps {
   targetSubjectsCount: number
   blockedDayCount: number
   timeRestrictionCount: number
-  modality: string
 }
 
 function Badge({ children, tone = "neutral" }: { children: React.ReactNode; tone?: string }) {
@@ -36,7 +35,6 @@ export default function ScheduleCalendar({
   targetSubjectsCount,
   blockedDayCount,
   timeRestrictionCount,
-  modality,
 }: ScheduleCalendarProps) {
   const activePlan = plans[option]
 
@@ -99,63 +97,68 @@ export default function ScheduleCalendar({
               Mis restricciones
             </strong>
             <span style={{ fontSize: "12px", color: "#374151", fontWeight: 600 }}>
-              {targetSubjectsCount} materias · {blockedDayCount} días · {timeRestrictionCount} franjas{modality ? ` · ${modality}` : ""}
+              {targetSubjectsCount} materias · {blockedDayCount} días · {timeRestrictionCount} franjas
             </span>
           </div>
         </button>
       </div>
 
-      <div className="plan-cards">
-        {plans.map((plan, index) => (
-          <button
-            key={plan.name}
-            className={`plan-card ${option === index ? "selected" : ""}`}
-            onClick={() => onSelectOption(index)}
-            style={{
-              padding: "16px 18px",
-              borderRadius: "12px",
-              border: option === index ? "2px solid #1c3a27" : "1px solid #d1d5db",
-              background: option === index ? "#f8faf9" : "#ffffff",
-            }}
-          >
-            <span className="radio"><i /></span>
-            <div style={{ width: "100%" }}>
-              <div className="plan-card-title">
-                <strong style={{ fontSize: "15px", color: "#111827" }}>{plan.name}</strong>
-                <Badge tone={index === 0 ? "green" : "neutral"}>{plan.label}</Badge>
-              </div>
+      {plans.length > 0 ? (
+        <div className="plan-cards">
+          {plans.map((plan, index) => (
+            <button
+              key={plan.name}
+              className={`plan-card ${option === index ? "selected" : ""}`}
+              onClick={() => onSelectOption(index)}
+              style={{
+                padding: "16px 18px",
+                borderRadius: "12px",
+                border: option === index ? "2px solid #1c3a27" : "1px solid #d1d5db",
+                background: option === index ? "#f8faf9" : "#ffffff",
+              }}
+            >
+              <span className="radio"><i /></span>
+              <div style={{ width: "100%" }}>
+                <div className="plan-card-title">
+                  <strong style={{ fontSize: "15px", color: "#111827" }}>{plan.name}</strong>
+                  <Badge tone={index === 0 ? "green" : "neutral"}>{plan.label}</Badge>
+                </div>
 
-              <p style={{ fontSize: "12.5px", color: "#374151", fontWeight: 500, margin: "4px 0 12px 0" }}>
-                {plan.description}
-              </p>
+                <p style={{ fontSize: "12.5px", color: "#374151", fontWeight: 500, margin: "4px 0 12px 0" }}>
+                  {plan.description}
+                </p>
 
-              <div className="plan-metrics" style={{ display: "flex", gap: "20px", marginTop: "8px" }}>
-                <span>
-                  <small style={{ display: "block", fontSize: "10px", color: "#4b5563", fontWeight: 700, letterSpacing: "0.04em" }}>
-                    CARGA SEMANAL
-                  </small>
-                  <b style={{ fontSize: "13px", color: "#111827", fontWeight: 700 }}>{plan.hours}</b>
-                </span>
-                <span>
-                  <small style={{ display: "block", fontSize: "10px", color: "#4b5563", fontWeight: 700, letterSpacing: "0.04em" }}>
-                    CURSADA
-                  </small>
-                  <b style={{ fontSize: "13px", color: "#111827", fontWeight: 700 }}>{plan.days}</b>
-                </span>
+                <div className="plan-metrics" style={{ display: "flex", gap: "20px", marginTop: "8px" }}>
+                  <span>
+                    <small style={{ display: "block", fontSize: "10px", color: "#4b5563", fontWeight: 700, letterSpacing: "0.04em" }}>
+                      CARGA SEMANAL
+                    </small>
+                    <b style={{ fontSize: "13px", color: "#111827", fontWeight: 700 }}>{plan.hours}</b>
+                  </span>
+                  <span>
+                    <small style={{ display: "block", fontSize: "10px", color: "#4b5563", fontWeight: 700, letterSpacing: "0.04em" }}>
+                      CURSADA
+                    </small>
+                    <b style={{ fontSize: "13px", color: "#111827", fontWeight: 700 }}>{plan.days}</b>
+                  </span>
+                </div>
               </div>
-            </div>
-          </button>
-        ))}
-        {plans.length === 0 && (
-          <p role="status">
-            {loading
-              ? "Calculando opciones…"
-              : targetSubjectsCount === 0
-              ? "Configurá la cantidad de materias en «Mis restricciones» para generar alternativas."
-              : "No hay planes disponibles para la oferta y restricciones actuales."}
+            </button>
+          ))}
+        </div>
+      ) : loading ? (
+        <div className="plan-cards">
+          <p role="status" style={{ margin: 0, padding: "16px 18px", fontSize: "14px", color: "var(--muted)" }}>
+            Calculando opciones…
           </p>
-        )}
-      </div>
+        </div>
+      ) : (
+        <p className="inline-error-message" role="alert" style={{ marginBottom: "20px" }}>
+          {targetSubjectsCount === 0
+            ? "Configurá la cantidad de materias en «Mis restricciones» para generar alternativas."
+            : "No hay planes disponibles para la oferta y restricciones actuales."}
+        </p>
+      )}
 
       <section className="calendar card">
         <div className="calendar-top">

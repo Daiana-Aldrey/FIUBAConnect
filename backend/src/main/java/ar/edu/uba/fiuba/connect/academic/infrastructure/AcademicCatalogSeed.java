@@ -59,15 +59,16 @@ public class AcademicCatalogSeed implements CommandLineRunner {
                     item.path("min_approved_credits").asInt(),
                     item.path("is_cbc").asBoolean(),
                     item.path("requires_cbc").asBoolean(),
-                    item.path("category").asText()
+                    item.path("category").asText(),
+                    item.hasNonNull("plan_semester") ? item.path("plan_semester").asInt() : null
             });
         }
 
         db.batchUpdate("""
                 INSERT INTO academic_subjects
                     (career_code, plan_code, code, name, credits, total_hours, min_approved_credits,
-                     is_cbc, requires_cbc, category)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                     is_cbc, requires_cbc, category, plan_semester)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 """, subjects);
 
         List<Object[]> prerequisites = new ArrayList<>();

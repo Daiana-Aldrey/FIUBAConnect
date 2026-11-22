@@ -66,6 +66,31 @@ public final class AssistantPrompts {
                     + "En la plataforma no se registra en qué comisión particular estás inscripto ni qué docentes tenés asignados. "
                     + "Si buscás opiniones sobre cátedras o querés consultar en tu materia, podés revisar **Reviews de docentes y cátedras** o los **Foros**.";
 
+    public static final String NO_PERSONAL_COMMISSION_ANSWER =
+            "No cuento con contexto ni información suficiente en **FIUBA Connect** para saber en qué comisión estás inscripto ni cuál es tu horario asignado.\n\n"
+                    + "En la plataforma no se registra tu inscripción particular a una comisión, aunque podés consultar comisiones por materia o armar tu cursada en el **Planificador**.";
+
+    public static final String CONVERSATIONAL_HELP_ANSWER =
+            "¡Hola! Soy el asistente académico de **FIUBA Connect**.\n\n"
+                    + "Puedo ayudarte a consultar:\n"
+                    + "- **Tu situación académica**: materias aprobadas, en curso, habilitadas, créditos, promedio, notas y correlativas.\n"
+                    + "- **Foros, cátedras y reviews**: apuntes, parciales, finales, horarios y opiniones de cátedras.\n"
+                    + "- **Planificación y vida universitaria**: grupos de trabajo, cambios de comisión, agenda, oportunidades y mapa de Sede Paseo Colón.\n"
+                    + "- **Tu cuenta**: notificaciones sin leer, materias seguidas, conexiones y búsqueda de estudiantes.";
+
+    public static String buildPersonalDataGapAnswer(String normQuery) {
+        if (normQuery != null && normQuery.matches(".*\\b(padron|legajo|dni|mail|correo|email|telefono|celular|nombre|apellido|usuario|carrera|contrasena|clave|bio|intereses|cuenta|sesion)\\b.*")) {
+            return "No muestro ni modifico tus datos privados de cuenta desde el asistente.\n\n"
+                    + "Podés consultar o actualizar tu información personal, padrón, carrera e intereses desde la sección **Datos personales** de tu perfil en **FIUBA Connect**.";
+        }
+        if (normQuery != null && normQuery.matches(".*\\b(promedio|notas?|finales?|recursad\\w*|recurse|analitico|certificado|constancia)\\b.*")) {
+            return "No cuento con ese dato académico puntual en el asistente en este momento.\n\n"
+                    + "Podés revisar o cargar tus materias aprobadas, notas y avance en la sección **Situación Académica** de **FIUBA Connect**.";
+        }
+        return "No cuento con acceso a esa información personal desde el asistente en **FIUBA Connect**.\n\n"
+                + "Podés revisar tus datos en **Datos personales** o tu historial en **Situación Académica**.";
+    }
+
     public static final String NO_CAMPUS_MAP_PLACE_ANSWER =
             "No cuento con información sobre ese aula o espacio en el mapa de **FIUBA Connect** (Sede Paseo Colón).\n\n"
                     + "Para evitar inventar ubicaciones, solo informo aulas y espacios que figuran cargados en el plano de la facultad. "

@@ -31,8 +31,13 @@ public final class PersonSearchIntent {
     /** Sustantivos que describen a la persona, no forman parte del nombre ("chica", "persona", ...). */
     private static final Set<String> DESCRIPTORS = Set.of(
             "persona", "personas", "alguien", "chica", "chico", "chicas", "chicos", "mujer", "hombre",
-            "nena", "nene", "amiga", "amigo", "compa", "companero", "companera", "estudiante",
+            "nena", "nene", "amiga", "amigo", "amigas", "amigos", "compa", "companero", "companera",
+            "companeros", "companeras", "estudiante", "estudiantes", "gente",
             "senora", "senor", "flaca", "flaco", "pibe", "piba");
+
+    /** Descriptores plurales o colectivos que indican búsqueda genérica de gente, no de alguien puntual por nombre. */
+    private static final Set<String> PLURAL_DESCRIPTORS = Set.of(
+            "personas", "chicas", "chicos", "amigas", "amigos", "companeros", "companeras", "estudiantes", "gente");
 
     /** Palabras que cortan el nombre ("... ayudame a encontrarlo", "... por favor"). */
     private static final Set<String> STOP = Set.of(
@@ -40,13 +45,16 @@ public final class PersonSearchIntent {
             "encontrarlo", "encontrala", "buscarlo", "buscala", "ubicarlo", "ubicala",
             "quiero", "necesito", "puedes", "podes", "podrias", "me", "y");
 
-    /** Si aparece alguna, la consulta es de otro dominio (materias, grupos, foros...) y no de una persona. */
+    /** Si aparece alguna, la consulta es de otro dominio (materias, grupos, foros...) y no de un nombre propio. */
     private static final Set<String> DOMAIN = Set.of(
             "materia", "materias", "grupo", "grupos", "trabajo", "cursada", "comision", "aula", "profesor",
             "profesora", "catedra", "foro", "foros", "parcial", "parciales", "final", "examen", "mapa",
             "evento", "eventos", "horario", "horarios", "tp", "practica", "apunte", "apuntes", "resena",
             "resenas", "review", "reviews", "nota", "notas", "inscripcion", "correlativa", "correlativas",
-            "credito", "creditos", "plan", "carrera", "cuatrimestre");
+            "credito", "creditos", "plan", "carrera", "cuatrimestre",
+            "para", "estudiar", "cursar", "trabajar", "armar", "conocer", "rendir", "preparar", "repasar",
+            "facultad", "informatica", "sistemas", "operativos", "datos", "redes", "algebra", "analisis",
+            "fisica", "quimica", "programacion", "algoritmos", "probabilidad", "estadistica", "ingenieria");
 
     private static final Pattern NAME = Pattern.compile("[a-z]+(?: [a-z]+){0,3}");
 
@@ -55,6 +63,9 @@ public final class PersonSearchIntent {
      */
     public static Optional<String> extractName(String rawQuery) {
         String text = AcademicReranker.normalize(rawQuery);
+        if (text.matches("^(?:como|donde)\\b.*")) {
+            return Optional.empty();
+        }
         Matcher matcher = TRIGGER.matcher(text);
         if (!matcher.find()) {
             return Optional.empty();
@@ -68,6 +79,9 @@ public final class PersonSearchIntent {
             if (NAME_MARKERS.contains(tokens.get(i))) {
                 lastMarker = i;
             }
+        }
+        if (lastMarker < 0 && tokens.stream().anyMatch(PLURAL_DESCRIPTORS::contains)) {
+            return Optional.empty();
         }
         List<String> words = tokens.subList(lastMarker + 1, tokens.size());
 
@@ -88,6 +102,9 @@ public final class PersonSearchIntent {
         }
 
         if (name.isEmpty() || name.size() > 4 || name.stream().anyMatch(DOMAIN::contains)) {
+            return Optional.empty();
+        }
+        if (lastMarker < 0 && name.size() >= 2 && ("de".equals(name.get(0)) || "del".equals(name.get(0)))) {
             return Optional.empty();
         }
 

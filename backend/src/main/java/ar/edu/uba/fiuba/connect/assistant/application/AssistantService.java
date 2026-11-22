@@ -103,6 +103,12 @@ public class AssistantService {
         if (refusal.isPresent()) {
             return new AssistantQueryResponse(refusal.get(), false, List.of(), List.of(), false, false, false);
         }
+        if (personFinder != null) {
+            Optional<String> namedTarget = PrivacyGuard.extractNamedDataSubject(cleanQuery);
+            if (namedTarget.isPresent() && !personFinder.findByName(userId, namedTarget.get()).isEmpty()) {
+                return new AssistantQueryResponse(PrivacyGuard.DATA_REFUSAL, false, List.of(), List.of(), false, false, false);
+            }
+        }
 
         AcademicContext resolved = contextResolver.resolve(userId);
         AcademicContext context = resolved != null ? resolved : AcademicContext.empty(userId);
@@ -165,9 +171,14 @@ public class AssistantService {
         boolean personalAcademicPlanRequired = JdbcRetrievalService.isPersonalAcademicPlanRequiredQuery(normQuery);
         boolean campusMapQuery = CampusMapCatalog.isCampusMapQuery(normQuery);
         boolean personalInstructorQuery = JdbcRetrievalService.isPersonalAssignedInstructorQuery(normQuery);
+        boolean personalCommissionQuery = JdbcRetrievalService.isPersonalCommissionEnrollmentQuery(normQuery);
+        boolean personalDataGapQuery = JdbcRetrievalService.isPersonalDataGapQuery(normQuery)
+                || JdbcRetrievalService.isUnsupportedPersonalOrOutOfContextQuery(normQuery);
         boolean emptyResultConfirmed = !hasSufficientContext && (
                 navigation != null
                         || personalInstructorQuery
+                        || personalCommissionQuery
+                        || personalDataGapQuery
                         || campusMapQuery
                         || JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)
                         || JdbcRetrievalService.isReviewIntentQuery(normQuery)
@@ -246,6 +257,24 @@ public class AssistantService {
                         "/situacion-academica",
                         PlatformActionType.VIEW_ACADEMIC_STATUS
                 ));
+            } else if (personalCommissionQuery) {
+                safeActions = List.of(new PlatformAction(
+                        "Armar mi cursada",
+                        "Planificá horarios y comisiones del cuatrimestre.",
+                        "/planificador",
+                        PlatformActionType.PLAN_SCHEDULE
+                ));
+            } else if (personalDataGapQuery) {
+                boolean profileGap = normQuery.matches(".*\\b(padron|legajo|dni|mail|correo|email|telefono|celular|nombre|apellido|usuario|carrera|contrasena|clave|bio|intereses|cuenta|sesion)\\b.*");
+                safeActions = List.of(profileGap
+                        ? new PlatformAction("Editar mi perfil",
+                                "Actualizá tus datos personales, carrera, avatar y redes sociales.",
+                                "/perfil/datos-personales",
+                                PlatformActionType.EDIT_PROFILE)
+                        : new PlatformAction("Ver situación académica",
+                                "Revisá tus materias aprobadas, notas y avance.",
+                                "/situacion-academica",
+                                PlatformActionType.VIEW_ACADEMIC_STATUS));
             } else {
                 safeActions = defaultNoContextActions();
             }

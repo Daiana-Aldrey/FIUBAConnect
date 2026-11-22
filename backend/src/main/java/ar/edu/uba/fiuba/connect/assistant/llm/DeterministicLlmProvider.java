@@ -54,7 +54,9 @@ public class DeterministicLlmProvider implements LlmProvider {
                 || JdbcRetrievalService.isPersonalConnectionQuery(normQuery)) {
             return buildPersonalStatusAnswer(normQuery, sources);
         }
-        boolean eligibilityQuery = AcademicReranker.isCourseEligibilityQuery(normQuery);
+        boolean eligibilityQuery = AcademicReranker.isCourseEligibilityQuery(normQuery)
+                && (!JdbcRetrievalService.isPrerequisiteQuery(normQuery)
+                || normQuery.matches(".*\\b(me faltan|me quedan|puedo cursar|me puedo anotar|puedo anotarme)\\b.*"));
         if (eligibilityQuery && context != null && context.complete() && context.hasEligibleSubjects()) {
             return buildEligibleSubjectsAnswer(context, sources);
         }

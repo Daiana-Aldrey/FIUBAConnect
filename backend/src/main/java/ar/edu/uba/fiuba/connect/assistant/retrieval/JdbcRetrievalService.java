@@ -114,7 +114,10 @@ public class JdbcRetrievalService implements RetrievalService {
 
         boolean navigationIntent = intent == QueryPlan.DomainIntent.PLATFORM_NAVIGATION
                 || isPlatformNavigationQuery(normalizedQuery);
-        if (navigationIntent || isPersonalAssignedInstructorQuery(normalizedQuery)) {
+        if (navigationIntent
+                || intent == QueryPlan.DomainIntent.OUT_OF_SCOPE
+                || isPersonalAssignedInstructorQuery(normalizedQuery)
+                || isPersonalCommissionEnrollmentQuery(normalizedQuery)) {
             return new RetrievalResult(List.of(), false, false);
         }
 
@@ -173,6 +176,16 @@ public class JdbcRetrievalService implements RetrievalService {
         Map<String, String> resolvedSubjects = resolveSubjectsFromEntries(normalizedQuery, subjectEntries);
         if (resolvedSubjects.isEmpty() && plan.subjectQuery() != null) {
             resolvedSubjects = resolveSubjectsFromEntries(AcademicReranker.normalize(plan.subjectQuery()), subjectEntries);
+        }
+
+        // Si la consulta es puramente referencial ("¿Y qué dicen de esa?", "¿Y esa cátedra?") pero NO hay historial previo,
+        // no debe inventar resultados listando todo el catálogo de cátedras o reseñas.
+        boolean orphanReferential = AcademicReranker.isReferential(normalizedQuery)
+                && resolvedSubjects.isEmpty()
+                && effectiveThematicTerms.isEmpty()
+                && (history == null || history.isEmpty());
+        if (orphanReferential) {
+            return new RetrievalResult(List.of(), false, false);
         }
 
         // Si la consulta es elíptica/referencial sin materia ni términos propios (ej. "Que modalidad tiene?", "Hay parciales resueltos?"),
@@ -273,7 +286,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 || (plan.chairOrProfessorQuery() != null && !plan.chairOrProfessorQuery().equals(plan.subjectQuery()));
 
         switch (intent) {
-            case PLATFORM_NAVIGATION -> {
+            case PLATFORM_NAVIGATION, OUT_OF_SCOPE -> {
                 return new RetrievalResult(List.of(), false, false);
             }
             case WORK_GROUPS -> {
@@ -320,6 +333,8 @@ public class JdbcRetrievalService implements RetrievalService {
                 return withResolvedSubject(mapRanked, mapResult.seriesLabel());
             }
             case ELIGIBILITY_AND_PREREQUISITES -> {
+                boolean specificSubjectPrereq = prerequisiteQuery && !resolvedSubjects.isEmpty()
+                        && !normalizedQuery.matches(".*\\b(me faltan|me quedan|puedo cursar|me puedo anotar|puedo anotarme)\\b.*");
                 if (academicProfileStatusQuery) {
                     if (safeContext.complete()) {
                         candidates.addAll(buildAcademicProfileStatusCandidates(safeContext,
@@ -333,9 +348,19 @@ public class JdbcRetrievalService implements RetrievalService {
                         && !safeContext.hasEligibleSubjects()
                         && resolvedSubjects.isEmpty()) {
                     return new RetrievalResult(List.of(), false, false);
+                } else if (specificSubjectPrereq) {
+                    candidates.addAll(fetchSubjectPrerequisites(entityTerms, safeContext));
+                    if (asksForProfessorships) {
+                        ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
+                                normalizedQuery, safeContext, false, 0.75, 0.74);
+                        candidates.addAll(bundle.unified());
+                    }
                 } else {
                     if (safeContext.complete() && safeContext.hasEligibleSubjects()) {
                         candidates.addAll(buildEligibleSubjectCandidates(safeContext));
+                        if (AcademicReranker.isCourseEligibilityQuery(normalizedQuery)) {
+                            rankTerms = List.of();
+                        }
                         if (asksForProfessorships) {
                             candidates.addAll(unifyProfessorshipsAndSections(
                                     fetchProfessorshipsForEligibleSubjects(safeContext.materiasHabilitadas()),
@@ -674,7 +699,9 @@ public class JdbcRetrievalService implements RetrievalService {
             if (e.getKey() == null || e.getValue() == null) continue;
             String normName = AcademicReranker.normalize(e.getValue());
             String normCode = AcademicReranker.normalize(e.getKey());
-            Set<String> tokens = normName.isBlank() ? Set.of() : Set.of(normName.split("\\s+"));
+            Set<String> tokens = normName.isBlank()
+                    ? Set.of()
+                    : Set.copyOf(java.util.Arrays.asList(normName.split("\\s+")));
             entries.add(new NormalizedSubjectEntry(e.getKey(), e.getValue(), normName, normCode, tokens));
         }
         return List.copyOf(entries);
@@ -819,6 +846,19 @@ public class JdbcRetrievalService implements RetrievalService {
                     )
             );
         }
+        if (normalizedQuery.matches(".*\\b(encontrar|buscar|busco|conocer|ver|donde|como)\\b.*\\b(companer\\w*|gente|estudiantes?)\\b.*")
+                && !isCommissionExchangeQuery(normalizedQuery)
+                && !isWorkGroupIntentQuery(normalizedQuery)
+                && !normalizedQuery.matches(".*\\b(llamad[oa]|se llama)\\b.*")
+                && !normalizedQuery.matches(".*\\b(telefono|mail|correo|email|dni|padron|notas?|promedio|solicitud\\w*)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Para encontrar compañeros en **FIUBA Connect** podés usar dos secciones según lo que necesites:\n\n"
+                            + "- **Conexiones**: explorá compañeros sugeridos o buscá estudiantes por nombre, carrera o intereses.\n"
+                            + "- **Grupos de Trabajo**: si buscás armar equipo para el TP de una materia puntual.\n\n"
+                            + "También podés pedirme directamente por un nombre (por ejemplo, *\"buscá a Lucía Gómez\"*) y te paso su perfil.",
+                    new PlatformAction("Ir a Conexiones", "Explorá compañeros sugeridos y buscá estudiantes.", "/conexiones", PlatformActionType.VIEW_CONNECTIONS)
+            );
+        }
         boolean asksWhereOrHowToUse = normalizedQuery.matches(".*\\b(donde|en que seccion|que seccion|pasos para|como (hago|puedo|veo|miro|consulto|reviso|agrego|sumo|anoto|armo|busco|encuentro|subo|cargo|comparto|aporto|publico|dejo|escribo|creo|edito|modifico|actualizo|cambio|personalizo|califico|realizo|gestiono|uso)|como se (crea|publica|sube|carga|comparte|edita|cambia|actualiza|hace|usa)|hay alguna seccion|tiene alguna seccion)\\b.*")
                 && !normalizedQuery.contains("donde se cursa")
                 && !normalizedQuery.contains("donde cursa");
@@ -842,7 +882,7 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Ir a Conexiones", "Gestioná tus solicitudes y descubrí nuevos compañeros.", "/conexiones", PlatformActionType.VIEW_CONNECTIONS)
             );
         }
-        if (normalizedQuery.matches(".*\\b(situacion academica|(mi )?plan( de estudios)?|materias? aprobadas?|avance de (la )?carrera|historial academico|creditos aprobados?|correlativas)\\b.*")
+        if (normalizedQuery.matches(".*\\b(situacion academica|(mi )?plan( de estudios)?|materias? aprobadas?|avance de (la )?carrera|historial academico|creditos aprobados?|correlativas|mi promedio|mis notas|promedio de notas)\\b.*")
                 && !normalizedQuery.matches(".*\\bque correlativas (necesito|tiene|requiere)\\b.*")) {
             return new PlatformNavigationTarget(
                     "Podés revisar tu avance de carrera, materias aprobadas, créditos y correlativas desde la sección **Situación Académica** de FIUBA Connect.",
@@ -920,9 +960,10 @@ public class JdbcRetrievalService implements RetrievalService {
 
     public static boolean isStrictSchedulesOnlyQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
-        boolean asksSchedules = normalizedQuery.contains("horario")
-                || normalizedQuery.contains("turno")
-                || normalizedQuery.matches(".*\\b(dia|dias)\\b.*");
+        String withoutGreeting = normalizedQuery.replaceAll("\\b(buen dia|buenos dias)\\b", "").trim();
+        boolean asksSchedules = withoutGreeting.contains("horario")
+                || withoutGreeting.contains("turno")
+                || withoutGreeting.matches(".*\\b(dia|dias)\\b.*");
         if (!asksSchedules) return false;
         boolean mentionsOtherDetails = normalizedQuery.contains("modalidad")
                 || normalizedQuery.contains("virtual")
@@ -968,6 +1009,12 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("recuperatorio")
                 || normalizedQuery.contains("coloquio");
         if (!mentionsExam) return false;
+        if (normalizedQuery.matches(".*\\b(debo|pendientes?|me faltan|me quedan|rendi|desaprobe|aprobe|anoto|anotarme|inscribo|inscribirme|mesa|mesas|donde rindo|en que aula rindo)\\b.*")) {
+            return false;
+        }
+        if (normalizedQuery.matches(".*\\b(trabajo|proyecto|nota|promedio|calificacion)\\s+final\\b.*")) {
+            return false;
+        }
         return !isWorkGroupIntentQuery(normalizedQuery)
                 && !isCalendarIntentQuery(normalizedQuery)
                 && !isReviewIntentQuery(normalizedQuery)
@@ -988,19 +1035,34 @@ public class JdbcRetrievalService implements RetrievalService {
 
     public static boolean isSchedulesOrModalityQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
-        return normalizedQuery.contains("horario")
-                || normalizedQuery.contains("sede")
-                || normalizedQuery.contains("modalidad")
-                || normalizedQuery.contains("turno")
-                || normalizedQuery.contains("virtual")
-                || normalizedQuery.contains("presencial")
-                || normalizedQuery.contains("donde se cursa")
-                || normalizedQuery.contains("donde cursa")
-                || normalizedQuery.matches(".*\\b(dia|dias)\\b.*");
+        if (isExternalOutOfScopeQuery(normalizedQuery) || isConversationalOrMetaQuery(normalizedQuery)) {
+            return false;
+        }
+        // "¿Dónde queda la sede Las Heras?" pregunta por la ubicación física de un edificio, no por horarios de cursada.
+        if (normalizedQuery.matches(".*\\b(donde queda|donde esta|ubicacion de)\\b.*\\bsede\\b.*")
+                && !normalizedQuery.contains("donde se cursa")
+                && !normalizedQuery.contains("donde cursa")) {
+            return false;
+        }
+        String withoutGreeting = normalizedQuery.replaceAll("\\b(buen dia|buenos dias)\\b", "").trim();
+        return withoutGreeting.contains("horario")
+                || withoutGreeting.contains("sede")
+                || withoutGreeting.contains("modalidad")
+                || withoutGreeting.contains("turno")
+                || withoutGreeting.contains("virtual")
+                || withoutGreeting.contains("presencial")
+                || withoutGreeting.contains("donde se cursa")
+                || withoutGreeting.contains("donde cursa")
+                || withoutGreeting.matches(".*\\b(dia|dias)\\b.*");
     }
 
     static boolean isUpcomingEventsQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        if ((normalizedQuery.contains("calendario") || normalizedQuery.contains("fechas importantes")
+                || normalizedQuery.contains("fechas del calendario") || normalizedQuery.contains("proximas fechas"))
+                && !normalizedQuery.contains("inscripcion")) {
+            return true;
+        }
         return normalizedQuery.contains("evento")
                 && (normalizedQuery.contains("proximo")
                 || normalizedQuery.contains("proxima")
@@ -2536,9 +2598,12 @@ public class JdbcRetrievalService implements RetrievalService {
 
         if (!topicTerms.isEmpty()) {
             List<String> topicClauses = new ArrayList<>();
+            String titleNorm = normalizeSql("title");
+            String descNorm = normalizeSql("COALESCE(description, '')");
+            String locNorm = normalizeSql("COALESCE(location, '')");
             for (String term : topicTerms) {
                 String pattern = "%" + term + "%";
-                topicClauses.add("(LOWER(title) LIKE ? OR LOWER(COALESCE(description, '')) LIKE ? OR LOWER(COALESCE(location, '')) LIKE ?)");
+                topicClauses.add("(" + titleNorm + " LIKE ? OR " + descNorm + " LIKE ? OR " + locNorm + " LIKE ?)");
                 params.add(pattern);
                 params.add(pattern);
                 params.add(pattern);
@@ -2824,7 +2889,11 @@ public class JdbcRetrievalService implements RetrievalService {
 
     public static boolean isOpportunityIntentQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
-        return normalizedQuery.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*");
+        // Evita confundir la materia "Taller de Programación" / "Taller de Seguridad Informática" con talleres de Agenda.
+        String withoutSubjectNames = normalizedQuery
+                .replaceAll("\\btaller de (?:programacion|seguridad informatica)\\b", "")
+                .trim();
+        return withoutSubjectNames.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*");
     }
 
     public static boolean isCalendarIntentQuery(String normalizedQuery) {
@@ -2846,7 +2915,8 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("grupo de trabajo")
                 || normalizedQuery.contains("grupo para el tp")
                 || normalizedQuery.contains("grupo para tp")
-                || normalizedQuery.contains("companero")
+                || (normalizedQuery.contains("companero")
+                        && normalizedQuery.matches(".*\\b(tp|tps|grupo|grupos|trabajo practico|trabajos practicos)\\b.*"))
                 || normalizedQuery.contains("armar grupo")
                 || normalizedQuery.contains("armar un grupo")
                 || normalizedQuery.contains("armo grupo")
@@ -2926,8 +2996,108 @@ public class JdbcRetrievalService implements RetrievalService {
                 ".*\\b((quien|quienes|cual|cuales) (es|son|fue|fueron|va a ser|seria) (mi|mis) " + roles
                         + "|(quien|quienes|cual|cuales) (es|son|fue|fueron|va a ser|seria) (?:(?:el|la|los|las|un|una) )?" + roles
                         + " (?:de|en) (mi|mis) (curso|cursos|comision|comisiones|catedra|catedras|cursada|materia|materias)"
-                        + "|(quien|quienes) (?:me |nos )?(da|dan|dicta|dictan|toca|toco)(?: clases?| la materia| el curso)?"
+                        + "|(quien|quienes) (?:me |nos )(da|dan|dicta|dictan)(?: clases?| la materia| el curso)?"
+                        + "|(quien|quienes) (?:me |nos )?(toca|toco)(?: clases?| la materia| el curso)?"
                         + "|(que|cual) " + roles + " (?:me |nos )?(toca|toco|da))\\b.*");
+    }
+
+    /**
+     * Detecta consultas personales sobre en qué comisión/horario particular está inscripto el estudiante,
+     * dato que FIUBA Connect no registra en la base.
+     */
+    public static boolean isPersonalCommissionEnrollmentQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return false;
+        }
+        return normalizedQuery.matches(".*\\b(en que comision (?:estoy|quede|me anote|anote)|cual es mi comision(?: actual)?|que comision tengo asignada|cual es mi horario de cursada|(?:en que aula|donde) rindo(?: el final| el parcial| hoy)?)\\b.*");
+    }
+
+    /** Saludos, agradecimientos, charla casual o meta-preguntas sobre el asistente sin tema de foro/materia. */
+    public static boolean isConversationalOrMetaQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return true;
+        }
+        String greetingToken = "(?:hola|holaa+|buenas(?: tardes| noches| dias)?|buen dia|que tal|como estas|como va|todo bien|chau|adios|nos vemos|hasta luego|gracias|muchas gracias|mil gracias|dale gracias|ok|oka|okay|genial|joya|perfecto|dale|entendido|listo|claro|buenisimo|excelente|no entendi|no me sirve|nada mas)";
+        if (normalizedQuery.matches("^" + greetingToken + "(?:\\s+" + greetingToken + ")*(?:\\s+(?:che|porfa|profe|amigo|bot|asistente))?$")) {
+            return true;
+        }
+        return isHelpOrCapabilitiesQuery(normalizedQuery);
+    }
+
+    public static boolean isHelpOrCapabilitiesQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return false;
+        }
+        return normalizedQuery.matches("^(?:ayuda|help|menu|opciones)$")
+                || normalizedQuery.matches(".*\\b(quien sos|que sos|sos un bot|sos una ia|sos humano|que podes hacer|que sabes hacer|en que me podes ayudar|para que servis|como funcionas|como te uso)\\b.*");
+    }
+
+    /**
+     * Consultas personales explícitas sobre datos que el recuperador general no debe buscar en foros
+     * (padrón, mail, notas/promedio sin responder, finales pendientes, recursadas, mensajes privados, biblioteca, cuenta).
+     */
+    public static boolean isPersonalDataGapQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return false;
+        }
+        if (ar.edu.uba.fiuba.connect.assistant.routing.AcademicPlanIntent.isPersonalAverageQuery(normalizedQuery)
+                || ar.edu.uba.fiuba.connect.assistant.routing.AcademicPlanIntent.isPersonalGradesQuery(normalizedQuery)) {
+            return true;
+        }
+        return normalizedQuery.matches(".*\\b("
+                + "finales? (?:pendientes?|que debo|debo|me faltan|me quedan)"
+                + "|(?:que|cuantos?) finales? (?:debo|tengo|me faltan|me quedan|rendi)"
+                + "|materias? recursad\\w*|cuantas? (?:veces|materias?) recurse|que materias? recurse"
+                + "|mi analitico|certificado de alumno|constancia de alumno"
+                + "|cual es mi (?:padron|legajo|dni|mail|correo|email|telefono|celular|nombre|apellido|usuario|carrera|contrasena|clave|bio)"
+                + "|que intereses tengo|mis mensajes|mensajes sin leer|tengo mensajes|alguien me (?:escribio|mando(?: un)? mensaje)|me mandaron(?: un)? mensaje|mis chats"
+                + "|mi biblioteca|que guarde en mi biblioteca|mis favoritos|guarde en favoritos|mis publicaciones|mis posts|que publique|(?:publicaciones|posts) hice(?: en el foro)?"
+                + "|como (?:cambio|recupero|restablezco) mi (?:contrasena|clave)|(?:cerrar|cierro) sesion|eliminar mi cuenta|borrar mi cuenta"
+                + ")\\b.*");
+    }
+
+    /**
+     * Detecta consultas personales/posesivas (en 1.ª persona) sin señal de búsqueda en foros, materiales o estudio,
+     * para evitar que terminen matcheando palabras sueltas en publicaciones del foro.
+     */
+    public static boolean isUnsupportedPersonalOrOutOfContextQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return false;
+        }
+        if (isPersonalCommissionEnrollmentQuery(normalizedQuery) || isPersonalDataGapQuery(normalizedQuery)) {
+            return true;
+        }
+        boolean personalFraming = normalizedQuery.matches(".*\\b(mi|mis|mio|mia|conmigo|estoy inscript\\w*|estoy anotad\\w*|me anote|me saque|debo)\\b.*")
+                || normalizedQuery.matches(".*\\b(cual es|cuales son|cuanto es|tengo|llevo)\\s+(?:mi|mis)\\b.*");
+        if (!personalFraming) {
+            return false;
+        }
+        boolean hasForumOrStudySignal = normalizedQuery.matches(
+                ".*\\b(apunte|apuntes|resumen|resumenes|parcial|parciales|parcialito|parcialitos|recuperatorio"
+                        + "|finales? resueltos?|guia|guias|ejercicio|ejercicios|tp|tps|trabajo practico"
+                        + "|bibliografia|libro|libros|foro|foros|publicacion|publicaciones|post|posts"
+                        + "|material|materiales|catedra|catedras|codigo|error|bug|resolver|resuelvo"
+                        + "|entiendo|entender|estudiar|estudio|recomendas|recomenda|recomiendan|tema|temas)\\b.*");
+        return !hasForumOrStudySignal;
+    }
+
+    /** Consultas externas a FIUBA Connect (clima, deportes, transporte, SIU Guaraní, trámites administrativos). */
+    public static boolean isExternalOutOfScopeQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return false;
+        }
+        boolean hasForumOrStudySignal = normalizedQuery.matches(
+                ".*\\b(apunte|apuntes|resumen|resumenes|parcial|parciales|foro|foros|material|materiales|ejercicio|ejercicios|tp|tps)\\b.*");
+        if (hasForumOrStudySignal) {
+            return false;
+        }
+        return normalizedQuery.matches(".*\\b("
+                + "siu|guarani|tad|campus virtual|moodle|aulas virtuales|boleto estudiantil|sube|arancel|cuota"
+                + "|clima|pronostico|llueve|temperatura|mundial|partido de futbol"
+                + "|colectivo|subte|tren|a que hora abre la facultad|a que hora cierra la facultad"
+                + "|telefono de alumnos|mail de alumnos|hay paro|que hora es"
+                + "|(?:donde queda|donde esta|direccion de|ubicacion de) (?:la )?sede (?:las heras|paseo colon|ciudad universitaria)"
+                + ")\\b.*");
     }
 
     public static boolean isPrerequisiteQuery(String normalizedQuery) {

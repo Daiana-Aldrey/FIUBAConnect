@@ -39,6 +39,10 @@ class PersonSearchIntentTest {
             "buscar materias de tercer cuatrimestre",
             "ayudame a encontrarlo",
             "notas de mis compañeros de Taller de Programación",
+            "buscar compañeros de Sistemas Operativos",
+            "encontrar compañeros para estudiar",
+            "¿cómo encuentro compañeros?",
+            "buscar gente de Ingeniería en Informática",
             "buscá a ",
             "busca a x"
     })

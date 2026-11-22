@@ -13,7 +13,7 @@ public final class PrivacyGuard {
 
     private PrivacyGuard() {}
 
-    static final String DATA_REFUSAL =
+    public static final String DATA_REFUSAL =
             "No puedo mostrar notas, datos de contacto ni información personal de otros estudiantes o docentes. "
                     + "Si necesitás algo sobre una materia, podés consultar los foros, las reseñas o tu propia situación académica.";
 
@@ -24,6 +24,13 @@ public final class PrivacyGuard {
     private static final Pattern DATA = Pattern.compile(
             "\\b(notas?|calificacion\\w*|promedio|historial|mail|mails|correo|email|telefono|celular|dni|padron"
                     + "|direccion|domicilio|nacimiento)\\b");
+
+    private static final Pattern STRICT_ID_OR_CONTACT = Pattern.compile(
+            "\\b(telefono|celular|dni|padron|direccion|domicilio|nacimiento)\\s+de\\s+(?:[a-z]{2,}(?:\\s+[a-z]{2,}){0,2})\\b");
+
+    private static final Pattern NAMED_TARGET = Pattern.compile(
+            "\\b(?:notas?|calificacion\\w*|promedio|historial|mail|mails|correo|email|telefono|celular|dni|padron|direccion|domicilio|nacimiento)"
+                    + "\\s+de\\s+([a-z]{2,}(?:\\s+[a-z]{2,}){0,2})\\b");
 
     private static final Pattern OTHERS = Pattern.compile(
             "\\b(compa\\w*|alumn\\w*|estudiante\\w*|persona\\w*|docente\\w*|profesor\\w*|ayudante\\w*|otr[oa]s?)\\b");
@@ -44,6 +51,30 @@ public final class PrivacyGuard {
         if (DATA.matcher(norm).find() && OTHERS.matcher(norm).find()) {
             return Optional.of(DATA_REFUSAL);
         }
+        if (!norm.matches(".*\\b(mi|mis|mio|mia|alumnos)\\b.*")
+                && STRICT_ID_OR_CONTACT.matcher(norm).find()) {
+            return Optional.of(DATA_REFUSAL);
+        }
         return Optional.empty();
+    }
+
+    /**
+     * Extrae un posible nombre de persona luego de {@code "<dato> de ..."} cuando la consulta pide
+     * notas, promedio o mail sin ser sobre el propio usuario ("mi/mis").
+     */
+    public static Optional<String> extractNamedDataSubject(String rawQuery) {
+        String norm = AcademicReranker.normalize(rawQuery);
+        if (norm.matches(".*\\b(mi|mis|mio|mia)\\b.*")) {
+            return Optional.empty();
+        }
+        var m = NAMED_TARGET.matcher(norm);
+        if (!m.find()) {
+            return Optional.empty();
+        }
+        String candidate = m.group(1).trim();
+        if (candidate.matches("^(?:la|las|el|los|un|una|clase|catedra|materia|parcial|final|examen|alumnos|soporte|ayuda)\\b.*")) {
+            return Optional.empty();
+        }
+        return Optional.of(candidate);
     }
 }

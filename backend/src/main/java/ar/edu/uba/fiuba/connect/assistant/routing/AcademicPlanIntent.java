@@ -28,7 +28,7 @@ public final class AcademicPlanIntent {
     /** "tercer cuatrimestre" o numérico: "4to cuatrimestre", "4° cuatrimestre" (normalizado: "4 cuatrimestre"). */
     private static final Pattern SEMESTER = Pattern.compile(
             "\\b(?:(primer|primero|segundo|tercer|tercero|cuarto|quinto|sexto|septimo|octavo|noveno|decimo)"
-                    + "|(\\d{1,2})(?:er|ro|do|to|mo|vo|no)?) cuatrimestre\\b");
+                    + "|(\\d{1,2})(?:er|ro|do|to|mo|vo|no|o|a)?) cuatrimestre\\b");
 
     /** Palabras de calendario: si aparecen, "N cuatrimestre" habla de fechas y no del plan. */
     private static final Pattern CALENDAR = Pattern.compile(
@@ -40,6 +40,23 @@ public final class AcademicPlanIntent {
     private static final Pattern CREDITS_LEFT = Pattern.compile(
             "\\bcredit\\w*\\b.*\\b(falt\\w*|pendient\\w*|terminar|recib\\w*)\\b"
                     + "|\\b(falt\\w*|pendient\\w*|terminar|recib\\w*)\\b.*\\bcredit\\w*\\b");
+
+    private static final Pattern PERSONAL_AVERAGE = Pattern.compile(
+            "\\b((?:cual es|que|cuanto es|como viene|decime|mostrame|ver|calcular|calcula|calculo)?\\s*mi promedio"
+                    + "|que promedio (?:tengo|llevo|me da|tengo cargado)"
+                    + "|promedio (?:tengo|llevo|me da|de mis notas|general tengo)"
+                    + "|cual es el promedio de mis notas)\\b");
+
+    private static final Pattern PERSONAL_GRADES = Pattern.compile(
+            "\\b((?:cuales son|que|mostrame|ver|decime|cual es)\\s+(?:mis notas|mi nota)"
+                    + "|mis notas(?:\\s+(?:cargadas|aprobadas|de\\b.*))?"
+                    + "|que notas? (?:tengo|saque|me saque|tuve|cargue|aprobe)"
+                    + "|cual (?:es|fue) mi nota(?:\\s+(?:en|de)\\b.*)?"
+                    + "|con cuanto (?:aprobe|pase|me saque en)\\b.*"
+                    + "|como me fue en\\b.*)\\b");
+
+    private static final Pattern NAV_WHERE_OR_HOW = Pattern.compile(
+            "\\b(donde|en que seccion|que seccion|como (?:cargo|edito|modifico|actualizo))\\b");
 
     /**
      * Cuatrimestre del plan (1 a 10) si la consulta pide las materias de un cuatrimestre.
@@ -74,6 +91,22 @@ public final class AcademicPlanIntent {
     /** "cuántos créditos me faltan para terminar la carrera". */
     public static boolean isRemainingCreditsQuery(String normalizedQuery) {
         return normalizedQuery != null && CREDITS_LEFT.matcher(normalizedQuery).find();
+    }
+
+    /** "¿Cuál es mi promedio?", "¿Qué promedio llevo?". Excluye preguntas de navegación ("¿Dónde veo mi promedio?"). */
+    public static boolean isPersonalAverageQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || NAV_WHERE_OR_HOW.matcher(normalizedQuery).find()) {
+            return false;
+        }
+        return PERSONAL_AVERAGE.matcher(normalizedQuery).find();
+    }
+
+    /** "¿Cuáles son mis notas?", "Mostrame mis notas de Álgebra", "¿Con cuánto aprobé Física?". */
+    public static boolean isPersonalGradesQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || NAV_WHERE_OR_HOW.matcher(normalizedQuery).find()) {
+            return false;
+        }
+        return PERSONAL_GRADES.matcher(normalizedQuery).find();
     }
 
     private static final Pattern PROFESSOR = Pattern.compile("\\b(profesor\\w*|docente\\w*|ayudante\\w*)\\b");

@@ -1234,7 +1234,7 @@ public class JdbcRetrievalService implements RetrievalService {
         for (String term : terms) {
             String like = "%" + term + "%";
             clauses.add("(" + titleNorm + " LIKE ? OR " + bodyNorm + " LIKE ? OR " + subjectNorm + " LIKE ? OR lower(p.subject_code) LIKE ?"
-                    + " OR EXISTS (SELECT 1 FROM comments c WHERE c.post_id = p.id AND " + commentNorm + " LIKE ?)"
+                    + " OR EXISTS (SELECT 1 FROM posts c WHERE c.root_id = p.id AND " + commentNorm + " LIKE ?)"
                     + " OR EXISTS (SELECT 1 FROM professorships p_chair LEFT JOIN professorship_professors pp ON pp.professorship_id = p_chair.id"
                     + " WHERE p_chair.id = p.professorship_id AND (" + profNameNorm + " LIKE ? OR " + teacherNameNorm + " LIKE ?)))");
             params.add(like);
@@ -1260,7 +1260,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 + POST_NET_VOTES_SQL
                 + "FROM posts p "
                 + "JOIN forum_subjects fs ON fs.code = p.subject_code "
-                + "WHERE " + String.join(" OR ", clauses) + " "
+                + "WHERE p.parent_id IS NULL AND (" + String.join(" OR ", clauses) + ") "
                 + "ORDER BY p.outdated ASC, net_votes DESC, p.created_at DESC "
                 + "LIMIT " + CANDIDATE_LIMIT_PER_KIND;
 
@@ -1320,7 +1320,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 + POST_NET_VOTES_SQL
                 + "FROM posts p "
                 + "JOIN forum_subjects fs ON fs.code = p.subject_code "
-                + "WHERE " + whereClause + " "
+                + "WHERE p.parent_id IS NULL AND (" + whereClause + ") "
                 + "ORDER BY p.outdated ASC, "
                 + "CASE WHEN p.material_kind = 'EXAMEN_RESUELTO' THEN 0 WHEN p.material_kind = 'EJERCICIO_RESUELTO' THEN 1 ELSE 2 END ASC, "
                 + "net_votes DESC, p.created_at DESC "

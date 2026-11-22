@@ -1,6 +1,5 @@
 package ar.edu.uba.fiuba.connect.notification.domain;
 
-import ar.edu.uba.fiuba.connect.forum.domain.Comment;
 import ar.edu.uba.fiuba.connect.forum.domain.Post;
 import ar.edu.uba.fiuba.connect.user.domain.User;
 import jakarta.persistence.*;
@@ -44,7 +43,7 @@ public class Notification {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "comment_id")
-    private Comment comment;
+    private Post comment;
 
     @Column(name = "read_at")
     private OffsetDateTime readAt;
@@ -62,7 +61,7 @@ public class Notification {
                                       User actor,
                                       String referenceId,
                                       Post post,
-                                      Comment comment) {
+                                      Post comment) {
         Notification n = new Notification();
         n.user = user;
         n.type = type;
@@ -96,7 +95,7 @@ public class Notification {
     public String getReferenceId() { return referenceId; }
     public User getActor() { return actor; }
     public Post getPost() { return post; }
-    public Comment getComment() { return comment; }
+    public Post getComment() { return comment; }
     public OffsetDateTime getReadAt() { return readAt; }
     public OffsetDateTime getCreatedAt() { return createdAt; }
 }

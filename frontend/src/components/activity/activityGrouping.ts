@@ -148,6 +148,10 @@ function getItemPostId(item: ActivityItemDto): number | null {
 function resolveLink(item: ActivityItemDto): { linkTo: string; linkLabel: string } {
   const postId = getItemPostId(item);
   switch (item.actionType) {
+    case 'COMMENT_CREATED':
+      return item.targetType === 'COMMENT' && item.targetId
+        ? { linkTo: `/foros/p/${item.targetId}`, linkLabel: 'Ver respuesta' }
+        : { linkTo: postId ? `/foros/p/${postId}` : '/foros', linkLabel: 'Ir a la publicación original' };
     case 'CONNECTION_REQUEST_SENT':
     case 'CONNECTION_ACCEPTED':
     case 'CONNECTION_REJECTED':

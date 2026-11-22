@@ -147,7 +147,8 @@ public class ForumGraphFeedService {
                     JOIN tags tg ON tg.id = pt.tag_id
                     WHERE pt.post_id = p.id
                 ) ta ON true
-                WHERE p.author_id <> :u
+                WHERE p.parent_id IS NULL
+                  AND p.author_id <> :u
                   AND p.created_at > now() - make_interval(days => :maxAge)
                   AND NOT EXISTS (SELECT 1 FROM user_blocks ub
                                   WHERE (ub.blocker_id = :u AND ub.blocked_id = p.author_id)

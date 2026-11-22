@@ -50,7 +50,7 @@ function formatDate(iso: string) {
 }
 
 function resultLink(r: SearchResult) {
-  return r.kind === 'ANSWER' ? `/foros/p/${r.post_id}#comentario-${r.id}` : `/foros/p/${r.post_id}`;
+  return r.kind === 'ANSWER' ? `/foros/p/${r.id}` : `/foros/p/${r.post_id}`;
 }
 
 /** Consultas, respuestas y materiales del foro que contienen el texto buscado. */
@@ -170,10 +170,12 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
                 <span>Por <span className="foros-author-link">{r.author.name}</span></span>
                 <span>·</span>
                 <time dateTime={r.created_at}>Publicado el {formatDate(r.created_at)}</time>
-                {r.kind !== 'ANSWER' && (
+                {r.kind !== 'ANSWER' && r.comments_count > 0 && (
                   <>
                     <span>·</span>
-                    <span>{r.comments_count} {r.comments_count === 1 ? 'respuesta' : 'respuestas'}</span>
+                    <span className="foros-reply-count" aria-label={`${r.comments_count} ${r.comments_count === 1 ? 'respuesta' : 'respuestas'}`}>
+                      <HomeIcon name="message" size={14} /> {r.comments_count}
+                    </span>
                   </>
                 )}
                 <span>·</span>

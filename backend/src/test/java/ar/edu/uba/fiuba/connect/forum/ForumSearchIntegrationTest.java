@@ -445,7 +445,11 @@ class ForumSearchIntegrationTest {
     }
 
     private long comment(long post, String body) {
-        return id("INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, ?) RETURNING id", post, voter1, body);
+        return id("""
+            INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, parent_id, root_id, depth)
+            SELECT ?, 'COMMENT', p.subject_code, p.professorship_id, p.topic_id, NULL, ?, p.id, p.id, 1
+            FROM posts p WHERE p.id = ? RETURNING id
+            """, voter1, body, post);
     }
 
     private void vote(long post, long voter, String vote) {

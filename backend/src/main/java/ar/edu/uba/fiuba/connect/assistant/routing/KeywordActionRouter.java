@@ -255,6 +255,8 @@ public class KeywordActionRouter implements ActionRouter {
             case VIEW_CAMPUS_MAP -> new PlatformAction("Ver mapa de la facultad",
                     "Explorá los planos piso por piso de Sede Paseo Colón.",
                     "/vida-universitaria/mapa", type);
+            case VIEW_PROFILE -> new PlatformAction("Buscar estudiantes",
+                    "Encontrá personas por nombre en Conexiones.", "/conexiones", type);
         };
     }
 

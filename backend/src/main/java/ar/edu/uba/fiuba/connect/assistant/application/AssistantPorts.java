@@ -80,4 +80,25 @@ public final class AssistantPorts {
         List<PlatformAction> suggest(String query, List<ChatMessage> history, AcademicContext context,
                                      List<AssistantSource> sources);
     }
+
+    /**
+     * Responde consultas estructuradas del plan (cuatrimestre, correlativas, créditos) desde la base.
+     * Devuelve vacío si la consulta no es de ese tipo.
+     */
+    public interface PlanAnswerer {
+        Optional<String> answer(Long userId, String query);
+
+        /** Código de la materia del plan que nombra la consulta, o vacío si no nombra ninguna. */
+        default Optional<String> subjectCodeIn(Long userId, String query) {
+            return Optional.empty();
+        }
+    }
+
+    /** Búsqueda de estudiantes por nombre con las mismas reglas de privacidad del buscador de Conexiones. */
+    public interface PersonFinder {
+        List<PersonMatch> findByName(Long userId, String name);
+    }
+
+    /** Estudiante encontrado: solo los datos que muestra el buscador de Conexiones. */
+    public record PersonMatch(Long userId, String name, String careerName) {}
 }

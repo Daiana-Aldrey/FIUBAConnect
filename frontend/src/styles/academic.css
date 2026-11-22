@@ -411,11 +411,15 @@
 }
 
 .academic-notice--blocked,
-/* Aviso informativo (no es un error): texto azul sin caja. */
+/* Aviso informativo (no es un error): celeste y discreto. */
 .academic-page .academic-empty-eligible {
   margin: 8px 0 0;
-  color: #1d4ed8;
-  font-size: .9rem;
+  padding: 6px 10px;
+  border-left: 3px solid #7dd3fc;
+  border-radius: 6px;
+  background: #f0f9ff;
+  color: #0c4a6e;
+  font-size: .85rem;
   line-height: 1.4;
 }
 

@@ -126,7 +126,8 @@ export default function SituacionAcademicaPage() {
 
   const planChanged = plan !== (status?.planCode ?? '');
   const editChanged = signature(draft) !== signature(saved);
-  const dirty = planChanged || editChanged;
+  // La barra de guardado es solo para cambios en las materias: el plan se guarda al elegirlo
+  const dirty = editChanged;
 
   // Materias cuyo estado, nota o fecha difiere de lo guardado (con plan distinto no aplica)
   const changedCodes = new Set(
@@ -212,6 +213,42 @@ export default function SituacionAcademicaPage() {
 
       return next;
     });
+  }
+
+  // Guarda el plan elegido y recarga la situación académica de ese plan
+  async function savePlanNow(nextPlan: string) {
+    if (!nextPlan) return;
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+    setInvalidCode(null);
+
+    try {
+      await selectAcademicPlan(nextPlan);
+
+      const [freshStatus, freshProgress] = await Promise.all([
+        fetchAcademicStatus(),
+        fetchAcademicProgress(),
+      ]);
+
+      const loaded = fromProgress(freshProgress);
+
+      setStatus(freshStatus);
+      setPlan(freshStatus.planCode ?? nextPlan);
+      setDraft(loaded);
+      setSaved(loaded);
+      setMessage('Plan guardado.');
+    } catch (err) {
+      setPlan(status?.planCode ?? '');
+      setError(
+        err instanceof Error
+          ? `No se pudo guardar el plan: ${err.message}`
+          : 'No se pudo guardar el plan. Revisá la conexión.'
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function save() {
@@ -373,10 +410,13 @@ export default function SituacionAcademicaPage() {
                   value={plan}
                   disabled={saving}
                   onChange={event => {
-                    setPlan(event.target.value);
+                    const next = event.target.value;
+                    setPlan(next);
                     setDraft({});
                     setSaved({});
                     setMessage('');
+                    // Elegir el plan se guarda al instante, sin pasar por la barra
+                    void savePlanNow(next);
                   }}
                 >
                   <option value="">Seleccioná un plan</option>
@@ -489,12 +529,6 @@ export default function SituacionAcademicaPage() {
                 />
               </>
             )}
-
-          {planChanged && plan && (
-            <p className="academic-notice">
-              Cambiaste el plan: guardá los cambios para aplicarlo.
-            </p>
-          )}
 
           {!planChanged && plan && !status.catalogAvailable && (
             <p className="academic-notice">

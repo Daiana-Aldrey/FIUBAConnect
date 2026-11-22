@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { AcademicSubject } from '../../api/academic';
 import { MIN_SEARCH_HINT, isQueryTooShort } from '../../utils/search';
 
@@ -39,6 +39,18 @@ const categoryOrder = [
 
 // Cantidad de materias visibles por solapa antes de "Ver más"
 const PREVIEW_COUNT = 5;
+
+// Cuatrimestres del plan (segundo ciclo) para subdividir las obligatorias
+const PLAN_SEMESTER_LABELS: Record<number, string> = {
+  3: 'Tercer cuatrimestre',
+  4: 'Cuarto cuatrimestre',
+  5: 'Quinto cuatrimestre',
+  6: 'Sexto cuatrimestre',
+  7: 'Séptimo cuatrimestre',
+  8: 'Octavo cuatrimestre',
+  9: 'Noveno cuatrimestre',
+  10: 'Décimo cuatrimestre',
+};
 
 // Para buscar sin importar mayúsculas ni acentos
 const plain = (text: string) =>
@@ -250,9 +262,11 @@ export default function AcademicSubjectCatalog({
       </p>
 
       {categories.map(group => {
+        // Dentro de la solapa: primero por cuatrimestre del plan y después por nombre
         const items = shown
           .filter(subject => subject.category === group)
           .sort((a, b) =>
+            (a.planSemester ?? 99) - (b.planSemester ?? 99) ||
             a.name.localeCompare(b.name, 'es-AR')
           );
 
@@ -302,27 +316,41 @@ export default function AcademicSubjectCatalog({
 
             {open && (
               <div className="academic-subject-list">
-                {visible.map(subject => (
-                  <SubjectRow
-                    key={subject.code}
-                    subject={subject}
-                    entry={draft[subject.code]}
-                    blockers={requirements(subject)}
-                    approvedCodes={approvedCodes}
-                    expanded={expandedSubjects.has(subject.code)}
-                    invalid={invalidCode === subject.code}
-                    errorMessage={invalidCode === subject.code ? errorMessage : undefined}
-                    disabled={disabled}
-                    today={today}
-                    onToggle={() =>
-                      setExpandedSubjects(previous => toggled(previous, subject.code))
-                    }
-                    onExpand={() =>
-                      setExpandedSubjects(previous => new Set(previous).add(subject.code))
-                    }
-                    onChange={onChange}
-                  />
-                ))}
+                {visible.map((subject, index) => {
+                  const semester = subject.planSemester;
+                  const startsSemester =
+                    semester != null &&
+                    semester !== visible[index - 1]?.planSemester;
+
+                  return (
+                    <Fragment key={subject.code}>
+                      {startsSemester && (
+                        <h4 className="academic-semester-heading">
+                          {PLAN_SEMESTER_LABELS[semester] ?? `Cuatrimestre ${semester}`}
+                        </h4>
+                      )}
+
+                      <SubjectRow
+                        subject={subject}
+                        entry={draft[subject.code]}
+                        blockers={requirements(subject)}
+                        approvedCodes={approvedCodes}
+                        expanded={expandedSubjects.has(subject.code)}
+                        invalid={invalidCode === subject.code}
+                        errorMessage={invalidCode === subject.code ? errorMessage : undefined}
+                        disabled={disabled}
+                        today={today}
+                        onToggle={() =>
+                          setExpandedSubjects(previous => toggled(previous, subject.code))
+                        }
+                        onExpand={() =>
+                          setExpandedSubjects(previous => new Set(previous).add(subject.code))
+                        }
+                        onChange={onChange}
+                      />
+                    </Fragment>
+                  );
+                })}
 
                 {!filtering && hidden > 0 && (
                   <button

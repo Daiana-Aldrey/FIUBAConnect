@@ -157,6 +157,18 @@
   border-top: 1px solid #e2e8e4;
 }
 
+.academic-page .academic-semester-heading {
+  margin: 0;
+  padding: 10px 16px 6px;
+  font-size: 0.8rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #5b6b62;
+  background: #f5f8f6;
+  border-top: 1px solid #edf1ee;
+}
+
 .academic-subject {
   min-width: 0;
   border-top: 1px solid #edf1ee;

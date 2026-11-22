@@ -12,6 +12,8 @@ export interface AcademicSubject {
   eligible: boolean;
   prerequisites: AcademicPrerequisite[];
   credits: number;
+  // Cuatrimestre del plan (3 a 10) en el que se cursa; null si no aplica
+  planSemester: number | null;
   category: string;
   blockingReasons: string[];
   minCredits: number;

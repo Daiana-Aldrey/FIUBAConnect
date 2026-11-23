@@ -157,24 +157,6 @@
   border-top: 1px solid #e2e8e4;
 }
 
-/* Barra de guardado: queda visible al final de la página mientras se editan materias. */
-.academic-page .academic-save-bar {
-  position: sticky;
-  bottom: 16px;
-  z-index: 5;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 12px;
-  flex-wrap: wrap;
-  margin-top: 20px;
-  padding: 12px 16px;
-  border: 1px solid #dae4dd;
-  border-radius: 12px;
-  background: #fff;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.08);
-}
-
 .academic-page .academic-save-status {
   font-size: 0.9rem;
   color: #5b6b62;
@@ -206,20 +188,6 @@
   margin-top: 4px;
   font-size: 0.8rem;
   color: #5b6b62;
-}
-
-/* Materia con cambios sin guardar: borde izquierdo ámbar (la regla de error va después y tiene prioridad). */
-.academic-subject--changed { box-shadow: inset 4px 0 0 #d97706; }
-
-.academic-page .academic-save-count {
-  padding: 0;
-  border: 0;
-  background: none;
-  font: inherit;
-  font-weight: 600;
-  color: #b45309;
-  text-decoration: underline;
-  cursor: pointer;
 }
 
 .academic-subject-row {
@@ -504,15 +472,6 @@
   .academic-subject-row {
     padding: 10px 12px;
     gap: 10px;
-  }
-
-  .academic-save-bar {
-    flex-direction: column;
-    align-items: stretch;
-  }
-
-  .academic-save-bar .button {
-    width: 100%;
   }
 }
 

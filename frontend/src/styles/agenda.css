@@ -41,7 +41,7 @@
 .agenda-event-card__actions button[aria-pressed="true"] { color: var(--color-accent); background: var(--app-soft-green); border-radius: 50%; }
 .agenda-event-action { font-size: 17px; }
 .agenda-modal-backdrop { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; padding: 20px; background: #10302c55; }
-.agenda-modal { width: min(100%, 480px); padding: 22px; border-radius: 12px; background: white; box-shadow: 0 12px 40px #10302c30; }
+.agenda-modal { width: min(100%, 480px); padding: 22px; border-radius: 12px; background: white; box-shadow: 0 12px 40px #10302c30; max-height: calc(100dvh - 40px); overflow-y: auto; }
 .agenda-confirmation { width: min(100%, 360px); padding: 22px; border-radius: 12px; background: white; box-shadow: 0 12px 40px #10302c30; }
 .agenda-confirmation h2 { margin: 0 0 10px; font: 700 17px var(--font-heading); }
 .agenda-confirmation p { margin: 0; color: var(--color-muted); font-size: 13.5px; line-height: 1.6; }

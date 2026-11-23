@@ -1091,7 +1091,6 @@ public class JdbcRetrievalService implements RetrievalService {
                     forumCode,
                     subject.name(),
                     "Materia habilitada",
-                    false,
                     0,
                     0.74
             ));
@@ -1135,7 +1134,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 null,
                 null,
                 "Situación académica",
-                false,
                 0,
                 0.95
         ));
@@ -1214,7 +1212,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 null,
                 null,
                 "Notificaciones",
-                false,
                 0,
                 0.95
         ));
@@ -1263,7 +1260,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 null,
                 null,
                 "Conexiones",
-                false,
                 0,
                 0.95
         ));
@@ -1334,12 +1330,12 @@ public class JdbcRetrievalService implements RetrievalService {
             return List.of();
         }
 
-        String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, p.outdated, "
+        String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, "
                 + POST_NET_VOTES_SQL
                 + "FROM posts p "
                 + "JOIN forum_subjects fs ON fs.code = p.subject_code "
                 + "WHERE p.parent_id IS NULL AND (" + String.join(" OR ", clauses) + ") "
-                + "ORDER BY p.outdated ASC, net_votes DESC, p.created_at DESC "
+                + "ORDER BY net_votes DESC, p.created_at DESC "
                 + "LIMIT " + CANDIDATE_LIMIT_PER_KIND;
 
         try {
@@ -1394,12 +1390,12 @@ public class JdbcRetrievalService implements RetrievalService {
 
     private List<CandidateDocument> queryExamMaterials(String whereClause, List<Object> params, String normalizedQuery) {
         boolean prefersSolved = normalizedQuery != null && normalizedQuery.contains("resuelt");
-        String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, p.outdated, "
+        String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, "
                 + POST_NET_VOTES_SQL
                 + "FROM posts p "
                 + "JOIN forum_subjects fs ON fs.code = p.subject_code "
                 + "WHERE p.parent_id IS NULL AND (" + whereClause + ") "
-                + "ORDER BY p.outdated ASC, "
+                + "ORDER BY "
                 + "CASE WHEN p.material_kind = 'EXAMEN_RESUELTO' THEN 0 WHEN p.material_kind = 'EJERCICIO_RESUELTO' THEN 1 ELSE 2 END ASC, "
                 + "net_votes DESC, p.created_at DESC "
                 + "LIMIT " + CANDIDATE_LIMIT_PER_KIND;
@@ -1457,7 +1453,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 rs.getString("subject_code"),
                 rs.getString("subject_name"),
                 badge,
-                rs.getBoolean("outdated"),
                 rs.getInt("net_votes"),
                 baseScore
         );
@@ -1505,7 +1500,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         code,
                         name,
                         "Materia",
-                        false,
                         0,
                         0.0
                 );
@@ -1585,7 +1579,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         rs.getString("subject_code"),
                         subjectName,
                         "Cátedra",
-                        false,
                         0,
                         baseScore
                 );
@@ -1633,7 +1626,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         subjectCode,
                         subjectName,
                         "Cátedra",
-                        false,
                         0,
                         0.74
                 );
@@ -1829,7 +1821,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 subjectCode,
                 subjectName,
                 "Comisión",
-                false,
                 0,
                 baseScore
         );
@@ -1964,7 +1955,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         doc.subjectCode(),
                         doc.subjectName(),
                         doc.badge(),
-                        doc.outdated(),
                         doc.netVotes(),
                         doc.baseLexicalScore()
                 ));
@@ -2041,8 +2031,7 @@ public class JdbcRetrievalService implements RetrievalService {
         String concise = header.isBlank() ? section.bodyOrSnippet() : "";
         return new CandidateDocument(
                 section.id(), section.type(), section.resourceKind(), section.title(),
-                concise, section.subjectCode(), section.subjectName(), section.badge(),
-                section.outdated(), section.netVotes(), section.baseLexicalScore());
+                concise, section.subjectCode(), section.subjectName(), section.badge(), section.netVotes(), section.baseLexicalScore());
     }
 
     private static CandidateDocument toSchedulesOnlySectionCandidate(CandidateDocument section) {
@@ -2207,7 +2196,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 target.subjectCode(),
                 target.subjectName(),
                 target.badge(),
-                target.outdated(),
                 target.netVotes(),
                 target.baseLexicalScore()
         );
@@ -2537,7 +2525,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         null,
                         null,
                         "Evento académico",
-                        false,
                         0,
                         0.0
                 );
@@ -2571,7 +2558,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         null,
                         null,
                         "Evento académico",
-                        false,
                         0,
                         0.75
                 );
@@ -2639,7 +2625,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         null,
                         null,
                         badge,
-                        false,
                         0,
                         0.85
                 );
@@ -2731,7 +2716,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         null,
                         null,
                         "Agenda personal",
-                        false,
                         0,
                         matchesTerm ? 0.82 : 0.76
                 );
@@ -2842,7 +2826,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         subjectCode,
                         subjectName,
                         "Cambio de comisión",
-                        false,
                         0,
                         0.85
                 );
@@ -3201,7 +3184,6 @@ public class JdbcRetrievalService implements RetrievalService {
                         forumCode != null && !forumCode.isBlank() ? forumCode : code,
                         name,
                         "Correlativas",
-                        false,
                         0,
                         0.82
                 );
@@ -3307,7 +3289,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 rs.getString("subject_code"),
                 subjectName,
                 "Grupo de trabajo",
-                false,
                 0,
                 baseScore
         );
@@ -3532,7 +3513,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 code,
                 subjectName,
                 "Guía comunitaria",
-                false,
                 0,
                 score);
     }
@@ -3580,7 +3560,6 @@ public class JdbcRetrievalService implements RetrievalService {
                 subjectCode,
                 subjectName,
                 "Reseña",
-                false,
                 0,
                 baseScore
         );

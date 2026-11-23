@@ -37,7 +37,6 @@ public class AcademicReranker {
     public static final double CURRENT_COURSE_BOOST = 0.25;
     public static final double APPROVED_COURSE_BOOST = 0.05;
     public static final double HISTORY_TOPIC_BOOST = 0.45;
-    public static final double OUTDATED_PENALTY = 0.15;
 
     /**
      * Palabras de tipo/intención que no identifican un tema o cátedra específica.
@@ -141,7 +140,6 @@ public class AcademicReranker {
             String subjectCode,
             String subjectName,
             String badge,
-            boolean outdated,
             int netVotes,
             double baseLexicalScore) {}
 
@@ -202,10 +200,6 @@ public class AcademicReranker {
             double score = candidate.baseLexicalScore() > 0.0
                     ? Math.min(1.0, candidate.baseLexicalScore())
                     : computeLexicalScore(candidate, normCandidate, terms);
-
-            if (candidate.outdated()) {
-                score -= OUTDATED_PENALTY;
-            }
 
             boolean historyBoosted = false;
             if (!safeHistoryTerms.isEmpty() && matchesAnyTerm(normCandidate, safeHistoryTerms)) {

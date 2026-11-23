@@ -15,7 +15,6 @@ type SearchResult = {
   excerpt: string;
   author: { id: number; name: string };
   created_at: string;
-  outdated: boolean;
   subject: { code: string; name: string };
   professorship: Option | null;
   topic: Option | null;
@@ -155,7 +154,6 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
                   {r.material_kind ? ` · ${formatMaterialKind(r.material_kind)}` : ''}
                 </span>
                 {r.topic && <span className="foros-badge foros-badge--topic">#{r.topic.name}</span>}
-                {r.outdated && <span className="foros-badge">Contenido desactualizado</span>}
                 <span>{r.professorship ? r.professorship.name : 'General de la materia'}</span>
               </span>
 

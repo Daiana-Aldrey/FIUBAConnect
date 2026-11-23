@@ -170,13 +170,11 @@ class AssistantAcceptanceCriteriaTest {
                     new CandidateDocument("101", SourceType.MATERIAL, null,
                             "Apunte completo de Sistemas Operativos",
                             "Apuntes de procesos y threads.",
-                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Apunte",
-                            false, 5, 0.0),
+                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Apunte", 5, 0.0),
                     new CandidateDocument("301", SourceType.MATERIAL, null,
                             "Apunte de SQL y Normalización - Base de Datos",
                             "Apuntes de álgebra relacional y formas normales.",
-                            AssistantFixtures.BD_CODE, "Base de Datos", "Apunte",
-                            false, 1, 0.0)
+                            AssistantFixtures.BD_CODE, "Base de Datos", "Apunte", 1, 0.0)
             );
 
             RetrievalResult result = reranker.rankAndFilter(
@@ -237,39 +235,39 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("101", SourceType.MATERIAL, null,
                                     "Parcial resuelto de Sistemas Operativos",
                                     "Resolución de semáforos y scheduling en Sistemas Operativos.",
-                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Ejercicio resuelto", false, 5, 0.0),
+                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Ejercicio resuelto", 5, 0.0),
                             new CandidateDocument("201", SourceType.POST, null,
                                     "Duda sobre semáforos en Sistemas Operativos",
                                     "Consulta en el foro sobre deadlock y semáforos.",
-                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Consulta", false, 2, 0.0)
+                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Consulta", 2, 0.0)
                     ));
             when(jdbc.query(contains("FROM forum_subjects fs"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument(AssistantFixtures.SO_CODE, SourceType.SUBJECT, null,
                                     "Sistemas Operativos (75.08)",
                                     "Foro y materiales de la materia Sistemas Operativos.",
-                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Materia", false, 0, 0.0)
+                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Materia", 0, 0.0)
                     ));
             when(jdbc.query(contains("FROM professorships pr"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("7", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Mendez - Sistemas Operativos",
                                     "Cátedra de Sistemas Operativos.",
-                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cátedra", false, 0, 0.0)
+                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cátedra", 0, 0.0)
                     ));
             when(jdbc.query(contains("FROM academic_events"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("55", SourceType.RESOURCE, ResourceKind.ACADEMIC_EVENT,
                                     "Fechas de parciales de Sistemas Operativos",
                                     "Calendario académico de evaluaciones.",
-                                    null, null, "Evento académico", false, 0, 0.0)
+                                    null, null, "Evento académico", 0, 0.0)
                     ));
             when(jdbc.query(contains("FROM work_groups wg"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("9", SourceType.RESOURCE, ResourceKind.WORK_GROUP,
                                     "Grupo de trabajo - Sistemas Operativos (2/4)",
                                     "Buscamos integrantes para el TP de Sistemas Operativos.",
-                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Grupo de trabajo", false, 0, 0.0)
+                                    AssistantFixtures.SO_CODE, "Sistemas Operativos", "Grupo de trabajo", 0, 0.0)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -297,7 +295,7 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("55", SourceType.RESOURCE, ResourceKind.ACADEMIC_EVENT,
                                     "Inscripción a materias 2do cuatrimestre",
                                     "Fecha: 2026-07-20. Online. Inscripción por SIU Guaraní.",
-                                    null, null, "Evento académico", false, 0, 0.75)
+                                    null, null, "Evento académico", 0, 0.75)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -321,7 +319,7 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("12", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Reseña cátedra Fontela - Ingeniería de Software I (5★)",
                                     "Calificación: 5/5★. Docentes: Carlos Fontela. Opinión: Excelente cátedra.",
-                                    "75.09", "Ingeniería de Software I", "Reseña", false, 0, 0.0)
+                                    "75.09", "Ingeniería de Software I", "Reseña", 0, 0.0)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -347,7 +345,7 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("9", SourceType.RESOURCE, ResourceKind.WORK_GROUP,
                                     "Grupo de trabajo - Algoritmos II (Cát. Wachenchauzer) (2/4)",
                                     "Buscamos compañeros para el trabajo práctico cuatrimestral. Disponibilidad: Miércoles noche.",
-                                    "75.07", "Algoritmos y Programación II", "Grupo de trabajo", false, 0, 0.72)
+                                    "75.07", "Algoritmos y Programación II", "Grupo de trabajo", 0, 0.72)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -381,7 +379,7 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("12", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Reseña cátedra Méndez - Algoritmos II (5★)",
                                     "Calificación: 5/5★. Docentes: Mariano Méndez. Opinión: Muy recomendada para aprender en profundidad.",
-                                    "75.07", "Algoritmos y Programación II", "Reseña", false, 0, 0.75)
+                                    "75.07", "Algoritmos y Programación II", "Reseña", 0, 0.75)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -477,13 +475,11 @@ class AssistantAcceptanceCriteriaTest {
                     new CandidateDocument("103", SourceType.MATERIAL, null,
                             "Parcial resuelto de Organización del Computador",
                             "Primer parcial resuelto de Orga.",
-                            AssistantFixtures.ORGA_CODE, "Organización del Computador", "Ejercicio resuelto",
-                            false, 4, 0.72),
+                            AssistantFixtures.ORGA_CODE, "Organización del Computador", "Ejercicio resuelto", 4, 0.72),
                     new CandidateDocument("101", SourceType.MATERIAL, null,
                             "Parcial resuelto de Sistemas Operativos",
                             "Primer parcial resuelto de SO.",
-                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Ejercicio resuelto",
-                            false, 2, 0.65)
+                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Ejercicio resuelto", 2, 0.65)
             );
         }
 
@@ -596,7 +592,7 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("7", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Beiró - Base de Datos",
                                     "Cátedra de Base de Datos (75.15), materia que podés cursar.",
-                                    "75.15", "Base de Datos", "Cátedra", false, 0, 0.74)
+                                    "75.15", "Base de Datos", "Cátedra", 0, 0.74)
                     ));
 
             AcademicContext ctx = new AcademicContext(
@@ -637,8 +633,7 @@ class AssistantAcceptanceCriteriaTest {
             List<CandidateDocument> weak = List.of(
                     new CandidateDocument("500", SourceType.POST, null,
                             "Consulta vieja sin relación", "Texto no coincidente.",
-                            AssistantFixtures.AM2_CODE, "Análisis Matemático II", "Consulta",
-                            true, 0, AcademicReranker.MIN_RELEVANCE_THRESHOLD - 0.05)
+                            AssistantFixtures.AM2_CODE, "Análisis Matemático II", "Consulta", 0, AcademicReranker.MIN_RELEVANCE_THRESHOLD - 0.05)
             );
 
             RetrievalResult result = reranker.rankAndFilter(
@@ -705,8 +700,7 @@ class AssistantAcceptanceCriteriaTest {
                     new CandidateDocument("7", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                             "Cátedra Mendez - Sistemas Operativos",
                             "Opiniones de la cátedra Mendez de Sistemas Operativos.",
-                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cátedra",
-                            false, 3, 0.0)
+                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cátedra", 3, 0.0)
             );
 
             List<String> terms = AcademicReranker.extractTerms("catedra fontela", List.of());
@@ -885,7 +879,7 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("12", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Reseña cátedra Méndez - Algoritmos II (5★)",
                                     "Calificación: 5/5★. Docentes: Mariano Méndez.",
-                                    "75.07", "Algoritmos y Programación II", "Reseña", false, 0, 0.75)
+                                    "75.07", "Algoritmos y Programación II", "Reseña", 0, 0.75)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -899,10 +893,10 @@ class AssistantAcceptanceCriteriaTest {
                     .thenReturn(List.of(
                             new CandidateDocument("12", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Reseña cátedra Méndez - Algoritmos II (5★)",
-                                    "Calificación: 5/5★.", "75.07", "Algoritmos y Programación II", "Reseña", false, 0, 0.75),
+                                    "Calificación: 5/5★.", "75.07", "Algoritmos y Programación II", "Reseña", 0, 0.75),
                             new CandidateDocument("99", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Reseña cátedra Acero - Análisis Matemático II (4★)",
-                                    "Calificación: 4/5★.", "61.03", "Análisis Matemático II", "Reseña", false, 0, 0.75)
+                                    "Calificación: 4/5★.", "61.03", "Análisis Matemático II", "Reseña", 0, 0.75)
                     ));
             JdbcRetrievalService retrieval2 = new JdbcRetrievalService(jdbc2, reranker, routeResolver);
             RetrievalResult filtered = retrieval2.retrieve(
@@ -944,14 +938,14 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("5", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Cátedra 01A - Algoritmos II",
                                     "Cátedra / comisión 01A para Algoritmos II. Horarios: LUN 18:00-22:00 (Teórica). Sede: PASEO_COLON (PRESENCIAL).",
-                                    "75.07", "Algoritmos II", "Cátedra", false, 0, 0.74)
+                                    "75.07", "Algoritmos II", "Cátedra", 0, 0.74)
                     ));
             when(jdbc.query(contains("FROM academic_subjects s"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("75.07", SourceType.SUBJECT, null,
                                     "Algoritmos II (75.07) — Correlativas",
                                     "Créditos de la materia: 6. Correlativas requeridas: Algoritmos I (75.06). Requiere CBC completo.",
-                                    "75.07", "Algoritmos II", "Correlativas", false, 0, 0.82)
+                                    "75.07", "Algoritmos II", "Correlativas", 0, 0.82)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -1032,12 +1026,12 @@ class AssistantAcceptanceCriteriaTest {
                     .thenReturn(List.of(
                             new CandidateDocument("31", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Fontela - Base de Datos", "Cátedra de Base de Datos.",
-                                    "75.15", "Base de Datos", "Cátedra", false, 0, 0.75)));
+                                    "75.15", "Base de Datos", "Cátedra", 0, 0.75)));
             when(jdbc.query(contains("FROM course_sections cs"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("41", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Cátedra 01 - Base de Datos", "Comisión de Base de Datos. Modalidad: PRESENCIAL.",
-                                    "75.15", "Base de Datos", "Cátedra", false, 0, 0.74)));
+                                    "75.15", "Base de Datos", "Cátedra", 0, 0.74)));
 
             var guide = org.mockito.Mockito.mock(ar.edu.uba.fiuba.connect.reviews.community.CommunityGuideSource.class);
             var general = new ar.edu.uba.fiuba.connect.reviews.community.GuideModel.Content(
@@ -1086,15 +1080,15 @@ class AssistantAcceptanceCriteriaTest {
                     .thenReturn(List.of(
                             new CandidateDocument("101", SourceType.POST, null,
                                     "Duda sobre tp final de Ciencia de Datos", "Consulta general sobre el trabajo práctico.",
-                                    "TA047", "Ciencia de Datos", "Consulta", false, 5, 0.90)));
+                                    "TA047", "Ciencia de Datos", "Consulta", 5, 0.90)));
             when(jdbc.query(contains("FROM professorships pr"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("61", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Martinelli - Ciencia de Datos", "Espacio de cátedra Martinelli.",
-                                    "TA047", "Ciencia de Datos", "Cátedra", false, 0, 0.75),
+                                    "TA047", "Ciencia de Datos", "Cátedra", 0, 0.75),
                             new CandidateDocument("62", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Rodriguez - Ciencia de Datos", "Espacio de cátedra Rodriguez.",
-                                    "TA047", "Ciencia de Datos", "Cátedra", false, 0, 0.75)));
+                                    "TA047", "Ciencia de Datos", "Cátedra", 0, 0.75)));
 
             var guide = org.mockito.Mockito.mock(ar.edu.uba.fiuba.connect.reviews.community.CommunityGuideSource.class);
             var general = new ar.edu.uba.fiuba.connect.reviews.community.GuideModel.Content(
@@ -1193,11 +1187,11 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("101", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Comisión 01 - Ciencia de Datos",
                                     "Comisión 01 para Ciencia de Datos. Docentes: MARTINELLI, JULIO. Horarios: LUN 18:00-22:00 (Teórica). Modalidad: VIRTUAL.",
-                                    "TA047", "Ciencia de Datos", "Comisión", false, 0, 0.84),
+                                    "TA047", "Ciencia de Datos", "Comisión", 0, 0.84),
                             new CandidateDocument("102", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Comisión 02 - Ciencia de Datos",
                                     "Comisión 02 para Ciencia de Datos. Docentes: RODRIGUEZ, JUAN. Horarios: MIE 18:00-22:00 (Teórica). Modalidad: VIRTUAL.",
-                                    "TA047", "Ciencia de Datos", "Comisión", false, 0, 0.84)
+                                    "TA047", "Ciencia de Datos", "Comisión", 0, 0.84)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -1262,7 +1256,7 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("501", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Comisión 01 - Modelación Numérica",
                                     "Comisión 01 para Modelación Numérica. Docentes: RE, MARIANO. Horarios: MAR 19:00-22:00 (Teórica). Sede: PASEO_COLON. Modalidad: PRESENCIAL.",
-                                    "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84)
+                                    "CB051", "Modelación Numérica", "Comisión", 0, 0.84)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -1313,7 +1307,7 @@ class AssistantAcceptanceCriteriaTest {
                     id, SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                     title + " - Modelación Numérica",
                     "Espacio de " + title + " para Modelación Numérica.",
-                    "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85);
+                    "CB051", "Modelación Numérica", "Cátedra", 0, 0.85);
         }
 
         @Test
@@ -1329,18 +1323,18 @@ class AssistantAcceptanceCriteriaTest {
                             new CandidateDocument("1", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Re - Modelación Numérica",
                                     "Espacio de cátedra Re para Modelación Numérica. Docentes del foro: Re Mariano.",
-                                    "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85)
+                                    "CB051", "Modelación Numérica", "Cátedra", 0, 0.85)
                     ));
             when(jdbc.query(contains("FROM course_sections cs"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("101", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Comisión 01 - Modelación Numérica",
                                     "Comisión 01 para Modelación Numérica. Docentes: Re Mariano (Profesor Titular), Gomez Ana (Ayudante 1ra). Horarios: MAR 19:00-22:00 (Teórica). Modalidad: PRESENCIAL.",
-                                    "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84),
+                                    "CB051", "Modelación Numérica", "Comisión", 0, 0.84),
                             new CandidateDocument("102", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Comisión 02 - Modelación Numérica",
                                     "Comisión 02 para Modelación Numérica. Docentes: Otero Gabriel (Profesor Adjunto), Re Lucas (JTP). Horarios: JUE 19:00-22:00 (Teórica). Modalidad: PRESENCIAL.",
-                                    "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84)
+                                    "CB051", "Modelación Numérica", "Comisión", 0, 0.84)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -1375,7 +1369,7 @@ class AssistantAcceptanceCriteriaTest {
                                     new CandidateDocument("77", SourceType.RESOURCE, ResourceKind.COURSE_EXCHANGE,
                                             "Cambio de comisión - Sistemas Operativos (01 → 02)",
                                             "Solicitud activa en Sistemas Operativos: ofrece Comisión 01 y busca Comisión 02.",
-                                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cambio de comisión", false, 0, 0.85)
+                                            AssistantFixtures.SO_CODE, "Sistemas Operativos", "Cambio de comisión", 0, 0.85)
                             );
                         }
                         return List.of();
@@ -1424,7 +1418,7 @@ class AssistantAcceptanceCriteriaTest {
                             return List.of(new CandidateDocument("91", SourceType.RESOURCE, ResourceKind.WORK_GROUP,
                                     "Grupo TP Algoritmos (Algo II)",
                                     "Grupo en Algoritmos II buscando 1 integrante(s) más (Comisión 01). Buscamos sumar alguien para TP1.",
-                                    AssistantFixtures.AYP2_CODE, "Algoritmos y Programación II", "Grupo de trabajo", false, 0, 0.85));
+                                    AssistantFixtures.AYP2_CODE, "Algoritmos y Programación II", "Grupo de trabajo", 0, 0.85));
                         }
                         return List.of();
                     });
@@ -1585,7 +1579,6 @@ class AssistantAcceptanceCriteriaTest {
                     when(rs.getString("body")).thenReturn("Ejercicios resueltos paso a paso de interpolación.");
                     when(rs.getString("subject_code")).thenReturn("CB051");
                     when(rs.getString("subject_name")).thenReturn("Modelación Numérica");
-                    when(rs.getBoolean("outdated")).thenReturn(false);
                     when(rs.getInt("net_votes")).thenReturn(12);
                     return List.of(mapper.mapRow(rs, 0));
                 }
@@ -1893,7 +1886,6 @@ class AssistantAcceptanceCriteriaTest {
                                 null,
                                 null,
                                 "Oportunidad · Taller",
-                                false,
                                 0,
                                 0.85
                         ));
@@ -2205,21 +2197,21 @@ class AssistantAcceptanceCriteriaTest {
                             return List.of(new CandidateDocument("11", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Vargas - Álgebra Lineal",
                                     "Espacio de Cátedra Vargas para Álgebra Lineal.",
-                                    "CB002", "Álgebra Lineal", "Cátedra", false, 0, 0.85));
+                                    "CB002", "Álgebra Lineal", "Cátedra", 0, 0.85));
                         }
                         return List.of(
                                 new CandidateDocument("1", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                         "Cátedra Balzarotti - Modelación Numérica",
                                         "Espacio de Cátedra Balzarotti para Modelación Numérica.",
-                                        "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85),
+                                        "CB051", "Modelación Numérica", "Cátedra", 0, 0.85),
                                 new CandidateDocument("3", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                         "Cátedra Garcia - Modelación Numérica",
                                         "Espacio de Cátedra Garcia para Modelación Numérica.",
-                                        "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85),
+                                        "CB051", "Modelación Numérica", "Cátedra", 0, 0.85),
                                 new CandidateDocument("8", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                         "Cátedra Tarela - Modelación Numérica",
                                         "Espacio de Cátedra Tarela para Modelación Numérica.",
-                                        "CB051", "Modelación Numérica", "Cátedra", false, 0, 0.85)
+                                        "CB051", "Modelación Numérica", "Cátedra", 0, 0.85)
                         );
                     });
             when(jdbc.query(contains("FROM course_sections cs"), any(RowMapper.class), any(Object[].class)))
@@ -2230,26 +2222,26 @@ class AssistantAcceptanceCriteriaTest {
                                     new CandidateDocument("201", SourceType.RESOURCE, ResourceKind.REVIEW,
                                             "Comisión 01B - Álgebra Lineal",
                                             "Comisión 01B para Álgebra Lineal. Docentes: VARGAS, DANIEL. Horarios: Lunes · 09:00–11:00 · Teórica; Miércoles · 11:00–13:00 · Práctica.",
-                                            "CB002", "Álgebra Lineal", "Comisión", false, 0, 0.84),
+                                            "CB002", "Álgebra Lineal", "Comisión", 0, 0.84),
                                     new CandidateDocument("202", SourceType.RESOURCE, ResourceKind.REVIEW,
                                             "Comisión 01A - Álgebra Lineal",
                                             "Comisión 01A para Álgebra Lineal. Docentes: VARGAS, DANIEL. Horarios: Lunes · 09:00–11:00 · Teórica; Miércoles · 11:00–13:00 · Práctica.",
-                                            "CB002", "Álgebra Lineal", "Comisión", false, 0, 0.84)
+                                            "CB002", "Álgebra Lineal", "Comisión", 0, 0.84)
                             );
                         }
                         return List.of(
                                 new CandidateDocument("105", SourceType.RESOURCE, ResourceKind.REVIEW,
                                         "Comisión 05 - Modelación Numérica",
                                         "Comisión 05 para Modelación Numérica. Docentes: GARCIA, JUAN. Horarios: LUN 18:00-22:00 (Teórica).",
-                                        "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84),
+                                        "CB051", "Modelación Numérica", "Comisión", 0, 0.84),
                                 new CandidateDocument("109", SourceType.RESOURCE, ResourceKind.REVIEW,
                                         "Comisión 09 - Modelación Numérica",
                                         "Comisión 09 para Modelación Numérica. Docentes: TARELA, PABLO. Horarios: MAR 18:00-22:00 (Teórica).",
-                                        "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84),
+                                        "CB051", "Modelación Numérica", "Comisión", 0, 0.84),
                                 new CandidateDocument("102", SourceType.RESOURCE, ResourceKind.REVIEW,
                                         "Comisión 02 - Modelación Numérica",
                                         "Comisión 02 para Modelación Numérica. Docentes: TARELA, PABLO. Horarios: JUE 18:00-22:00 (Teórica).",
-                                        "CB051", "Modelación Numérica", "Comisión", false, 0, 0.84)
+                                        "CB051", "Modelación Numérica", "Comisión", 0, 0.84)
                         );
                     });
 
@@ -2295,14 +2287,14 @@ class AssistantAcceptanceCriteriaTest {
                     .thenReturn(List.of(
                             new CandidateDocument("7", SourceType.RESOURCE, ResourceKind.PROFESSORSHIP,
                                     "Cátedra Vargas - Álgebra Lineal", "Espacio de Cátedra Vargas.",
-                                    "CB002", "Álgebra Lineal", "Cátedra", false, 0, 0.90)
+                                    "CB002", "Álgebra Lineal", "Cátedra", 0, 0.90)
                     ));
             when(jdbc.query(contains("FROM course_sections cs"), any(RowMapper.class), any(Object[].class)))
                     .thenReturn(List.of(
                             new CandidateDocument("210", SourceType.RESOURCE, ResourceKind.REVIEW,
                                     "Comisión 01B - Álgebra Lineal",
                                     "Comisión 01B para Álgebra Lineal (Vargas). Horarios: LUN 09:00-11:00.",
-                                    "CB002", "Álgebra Lineal", "Comisión", false, 0, 0.85)
+                                    "CB002", "Álgebra Lineal", "Comisión", 0, 0.85)
                     ));
 
             JdbcRetrievalService retrieval = new JdbcRetrievalService(jdbc, reranker, routeResolver);
@@ -2445,7 +2437,7 @@ class AssistantAcceptanceCriteriaTest {
                     .thenReturn(List.of(new CandidateDocument("51", SourceType.RESOURCE, ResourceKind.WORK_GROUP,
                             "Grupo de trabajo - Sistemas Operativos (Cát. 01) (2/4)",
                             "Buscamos integrantes para TP.", AssistantFixtures.SO_CODE, "Sistemas Operativos",
-                            "Grupo de trabajo", false, 0, 0.85)));
+                            "Grupo de trabajo", 0, 0.85)));
 
             AssistantQueryResponse wgWithResults = withCoursesService.query(
                     1L, new AssistantQueryRequest("¿Cómo busco grupo de trabajo?", List.of()));
@@ -2502,7 +2494,7 @@ class AssistantAcceptanceCriteriaTest {
                     .thenReturn(List.of(new CandidateDocument("88", SourceType.RESOURCE, ResourceKind.COURSE_EXCHANGE,
                             "Cambio de comisión - Física para Informáticos (01 → 02)",
                             "Solicitud activa en Física para Informáticos: ofrece Comisión 01 y busca Comisión 02.",
-                            "CB005", "Física para Informáticos", "Cambio de comisión", false, 0, 0.85)));
+                            "CB005", "Física para Informáticos", "Cambio de comisión", 0, 0.85)));
 
             AssistantQueryResponse exchangeWithResults = withoutCoursesService.query(
                     1L, new AssistantQueryRequest("¿Dónde pido cambio de comisión en Física para Informáticos?", List.of()));
@@ -2676,11 +2668,11 @@ class AssistantAcceptanceCriteriaTest {
                                     new CandidateDocument("701", SourceType.MATERIAL, null,
                                             "4 parciales y 3 recuperatorios resueltos de Catedra Vargas / Torlasco (2025-2026)",
                                             "buenas! subo los parciales que fuimos juntando en el grupo de whatsapp de la comision 01A.",
-                                            "CB002", "Álgebra Lineal", "Ejercicio resuelto", true, 5, 0.9),
+                                            "CB002", "Álgebra Lineal", "Ejercicio resuelto", 5, 0.9),
                                     new CandidateDocument("702", SourceType.MATERIAL, null,
                                             "Resumen completo 2do parcial y coloquio (TL, autovalores, subespacios, SVD)",
                                             "holaa, les paso el pdf con el resumen que arme cuando la curse el cuatri pasado.",
-                                            "CB002", "Álgebra Lineal", "Resumen", true, 3, 0.8)
+                                            "CB002", "Álgebra Lineal", "Resumen", 3, 0.8)
                             );
                         }
                         return List.of();
@@ -2961,7 +2953,6 @@ class AssistantAcceptanceCriteriaTest {
                             "75.08",
                             "Sistemas Operativos",
                             "Consulta",
-                            false,
                             3,
                             0.9)));
 

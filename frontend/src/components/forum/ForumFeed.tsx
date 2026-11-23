@@ -27,9 +27,6 @@ interface ForumFeedProps {
 type SortMode = 'RELEVANT' | 'RECENT';
 type TypeFilter = 'ALL' | 'QUESTION' | 'MATERIAL';
 
-const normalizeText = (value: string) =>
-  value.toLowerCase().normalize('NFD').replace(/\p{Diacritic}/gu, '');
-
 /**
  * Feed "Para vos": publicaciones ordenadas por el grafo de conocimiento del backend
  * (materias, #tags de interés, conexiones, calidad y frescura), cada una con su motivo.
@@ -45,9 +42,10 @@ export default function ForumFeed({
   onItemsLoaded,
 }: ForumFeedProps) {
   const [items, setItems] = useState<FeedItem[]>([]);
+  const [baseItems, setBaseItems] = useState<FeedItem[] | null>(null);
   const [page, setPage] = useState(0);
   const [hasMore, setHasMore] = useState(false);
-  const [totalElements, setTotalElements] = useState<number | null>(null);
+  const [totalElements, setTotalElements] = useState(0);
   const [totalPages, setTotalPages] = useState<number | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -55,10 +53,12 @@ export default function ForumFeed({
   const [sortMode, setSortMode] = useState<SortMode>('RELEVANT');
   const [typeFilter, setTypeFilter] = useState<TypeFilter>('ALL');
   const [searchQuery, setSearchQuery] = useState('');
+  const [appliedQuery, setAppliedQuery] = useState('');
 
   const onItemsLoadedRef = useRef(onItemsLoaded);
   onItemsLoadedRef.current = onItemsLoaded;
   const feedTopRef = useRef<HTMLDivElement | null>(null);
+  const requestId = useRef(0);
 
   const subjectFilter = controlledSubjectFilter ?? internalSubjectFilter;
   const setSubjectFilter = useCallback((next: string) => {
@@ -68,36 +68,52 @@ export default function ForumFeed({
     onSubjectFilterChange?.(next);
   }, [controlledSubjectFilter, onSubjectFilterChange]);
 
-  const load = useCallback((nextPage: number, nextSort: SortMode, scrollIntoView = false) => {
+  const trimmedSearch = searchQuery.trim();
+  const searchTooShort = isQueryTooShort(trimmedSearch);
+
+  useEffect(() => {
+    const timer = setTimeout(() => setAppliedQuery(searchTooShort ? '' : trimmedSearch), 300);
+    return () => clearTimeout(timer);
+  }, [trimmedSearch, searchTooShort]);
+
+  const filtersActive = appliedQuery !== '' || typeFilter !== 'ALL' || subjectFilter !== 'ALL';
+
+  const load = useCallback((nextPage: number, scrollIntoView = false) => {
+    const current = ++requestId.current;
+    const params = new URLSearchParams({ page: String(nextPage), size: String(pageSize), sort: sortMode });
+    if (appliedQuery) params.set('q', appliedQuery);
+    if (typeFilter !== 'ALL') params.set('type', typeFilter);
+    if (subjectFilter !== 'ALL') params.set('subject_code', subjectFilter);
     setLoading(true);
     setError(null);
-    return http.get<FeedResponse>(`/api/forums/feed?page=${nextPage}&size=${pageSize}&sort=${nextSort}`)
+    return http.get<FeedResponse>(`/api/forums/feed?${params}`)
       .then(data => {
+        if (current !== requestId.current) return;
         setItems(data.items);
         setHasMore(data.has_more);
         setPage(data.page);
-        setTotalElements(typeof data.total_elements === 'number' ? data.total_elements : null);
+        setTotalElements(data.total_elements ?? data.items.length);
         setTotalPages(typeof data.total_pages === 'number' ? data.total_pages : null);
-        if (nextPage === 0 && controlledSubjectFilter === undefined) {
-          setInternalSubjectFilter(prev =>
-            prev === 'ALL' || data.items.some(item => item.post.subject.code === prev) ? prev : 'ALL'
-          );
-        }
+        if (!filtersActive) setBaseItems(data.items);
         if (scrollIntoView) {
           feedTopRef.current?.scrollIntoView({ behavior: 'smooth', block: 'start' });
         }
       })
-      .catch(err => setError(err instanceof Error ? err.message : 'No se pudo cargar el feed.'))
-      .finally(() => setLoading(false));
-  }, [pageSize, controlledSubjectFilter]);
+      .catch(err => {
+        if (current === requestId.current) setError(err instanceof Error ? err.message : 'No se pudo cargar el feed.');
+      })
+      .finally(() => {
+        if (current === requestId.current) setLoading(false);
+      });
+  }, [pageSize, sortMode, appliedQuery, typeFilter, subjectFilter, filtersActive]);
 
   useEffect(() => {
-    void load(0, sortMode);
-  }, [load, sortMode]);
+    void load(0);
+  }, [load]);
 
   useEffect(() => {
-    onItemsLoadedRef.current?.(items);
-  }, [items]);
+    if (baseItems) onItemsLoadedRef.current?.(baseItems);
+  }, [baseItems]);
 
   const updateRating = (id: number, likes: number, dislikes: number, voteByMe: Vote) =>
     setItems(prev => prev.map(item => item.post.id === id
@@ -106,7 +122,7 @@ export default function ForumFeed({
 
   const subjectOptions = useMemo(() => {
     const map = new Map<string, { code: string; name: string; count: number }>();
-    for (const item of items) {
+    for (const item of baseItems ?? []) {
       const s = item.post.subject;
       const existing = map.get(s.code);
       if (existing) {
@@ -116,39 +132,13 @@ export default function ForumFeed({
       }
     }
     return Array.from(map.values());
-  }, [items]);
+  }, [baseItems]);
 
-  const trimmedSearch = searchQuery.trim();
-  const searchTooShort = isQueryTooShort(trimmedSearch);
-
-  const visibleItems = useMemo(() => {
-    const q = normalizeText(trimmedSearch);
-    const filtered = items.filter(item => {
-      const post = item.post;
-      if (subjectFilter !== 'ALL' && post.subject.code !== subjectFilter) return false;
-      if (typeFilter === 'MATERIAL' && post.type !== 'MATERIAL') return false;
-      if (typeFilter === 'QUESTION' && post.type === 'MATERIAL') return false;
-      if (q) {
-        if (searchTooShort) return false;
-        const haystack = normalizeText([
-          post.title,
-          post.excerpt,
-          post.subject.name,
-          post.subject.code,
-          post.professorship?.name ?? '',
-          post.author.name,
-          post.tags.map(t => t.name).join(' '),
-        ].join(' '));
-        if (!haystack.includes(q)) return false;
-      }
-      return true;
-    });
-    return compact ? filtered.slice(0, pageSize) : filtered;
-  }, [items, subjectFilter, typeFilter, trimmedSearch, searchTooShort, compact, pageSize]);
+  const visibleItems = searchTooShort ? [] : items;
 
   const activeSubjectLabel = subjectFilter !== 'ALL'
     ? (subjectNameByCode?.[subjectFilter]
-      ?? items.find(i => i.post.subject.code === subjectFilter)?.post.subject.name
+      ?? baseItems?.find(i => i.post.subject.code === subjectFilter)?.post.subject.name
       ?? subjectFilter)
     : null;
 
@@ -158,7 +148,7 @@ export default function ForumFeed({
     setSubjectFilter('ALL');
   };
 
-  if (loading && items.length === 0) {
+  if (loading && baseItems === null && !filtersActive) {
     return (
       <div className="home-empty home-empty--compact">
         <span className="home-icon-tile home-icon-tile--purple"><HomeIcon name="sparkle" size={22} /></span>
@@ -167,16 +157,16 @@ export default function ForumFeed({
     );
   }
 
-  if (error && items.length === 0) {
+  if (error && baseItems === null && !filtersActive) {
     return (
       <div className="home-empty home-empty--compact">
         <p className="inline-error-message" role="alert">{error}</p>
-        <button type="button" className="btn btn--secondary" onClick={() => void load(0, sortMode)}>Reintentar</button>
+        <button type="button" className="btn btn--secondary" onClick={() => void load(0)}>Reintentar</button>
       </div>
     );
   }
 
-  if (items.length === 0) {
+  if (!filtersActive && !searchTooShort && items.length === 0) {
     return (
       <div className="home-empty">
         <span className="home-icon-tile home-icon-tile--blue"><HomeIcon name="sparkle" size={24} /></span>
@@ -266,7 +256,7 @@ export default function ForumFeed({
             </div>
 
             <span className="foros-filter-bar__count foros-tabular">
-              {visibleItems.length === 1 ? '1 publicación' : `${visibleItems.length} publicaciones`}
+              {searchTooShort ? '0 publicaciones' : totalElements === 1 ? '1 publicación' : `${totalElements} publicaciones`}
             </span>
           </div>
         </div>
@@ -284,7 +274,7 @@ export default function ForumFeed({
               value={subjectFilter}
               onChange={event => setSubjectFilter(event.target.value)}
             >
-              <option value="ALL">Todas las materias ({items.length})</option>
+              <option value="ALL">Todas las materias ({baseItems?.length ?? 0})</option>
               {subjectOptions.map(subj => (
                 <option key={subj.code} value={subj.code}>
                   {subj.name} ({subj.count})
@@ -355,8 +345,8 @@ export default function ForumFeed({
       ) : (
         <footer className="foros-pagination">
           <span className="foros-pagination__info">
-            {totalPages !== null && totalElements !== null
-              ? `Página ${page + 1} de ${totalPages || 1} (${totalElements} ${totalElements === 1 ? 'resultado' : 'resultados'})`
+            {totalPages !== null
+              ? `Página ${page + 1} de ${totalPages || 1}`
               : `Página ${page + 1}`}
           </span>
           <div className="foros-pagination__actions">
@@ -364,7 +354,7 @@ export default function ForumFeed({
               type="button"
               className="btn btn--secondary"
               disabled={page === 0 || loading}
-              onClick={() => void load(Math.max(0, page - 1), sortMode, true)}
+              onClick={() => void load(Math.max(0, page - 1), true)}
             >
               Anterior
             </button>
@@ -372,7 +362,7 @@ export default function ForumFeed({
               type="button"
               className="btn btn--secondary"
               disabled={(totalPages !== null ? page + 1 >= totalPages : !hasMore) || loading}
-              onClick={() => void load(page + 1, sortMode, true)}
+              onClick={() => void load(page + 1, true)}
             >
               Siguiente
             </button>

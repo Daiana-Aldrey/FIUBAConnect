@@ -212,20 +212,11 @@ public class ContentRatingService {
                 if (!expected.equals(contentType.replace("POST_", ""))) {
                     throw new ResponseStatusException(BAD_REQUEST, "Tipo de publicación no coincide");
                 }
-                if (post.isOutdated()) {
-                    throw new ResponseStatusException(CONFLICT, "El contenido está desactualizado y no puede valorarse");
-                }
             }
             case "COMMENT" -> {
                 Post comment = postRepository.findById(contentId)
                         .filter(p -> p.getType() == PostType.COMMENT)
                         .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Comentario no encontrado"));
-                if (comment.getRootId() != null) {
-                    Post root = postRepository.findById(comment.getRootId()).orElse(null);
-                    if (root != null && root.isOutdated()) {
-                        throw new ResponseStatusException(CONFLICT, "El contenido está desactualizado y no puede valorarse");
-                    }
-                }
             }
             case "SECTION_REVIEW" -> {
                 Integer exists = jdbcTemplate.queryForObject(

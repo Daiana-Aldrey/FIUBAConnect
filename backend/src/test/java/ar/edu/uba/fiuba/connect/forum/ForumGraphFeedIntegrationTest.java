@@ -292,6 +292,49 @@ class ForumGraphFeedIntegrationTest {
                 .containsExactlyInAnyOrder(unansweredFollowedSubject, unansweredFollowedProf);
     }
 
+    @Test void feedFiltersBeforePaginating() throws Exception {
+        db.update("INSERT INTO followed_subjects (user_id, subject_code) VALUES (?, 'FEED')", viewer);
+        long dijkstra = create("author", "FEED", "Dijkstra con heap");
+        create("author", "FEED", "Grafos y DIJKSTRA");
+        create("author", "FEED", "Árboles AVL");
+        long otra = create("author", "FEED-OTRA", "Estequiometría");
+
+        JsonNode page = filtered(new String[] {"q", "dijkstra", "size", "1"});
+        assertThat(page.get("total_elements").asInt()).isEqualTo(2);
+        assertThat(page.get("total_pages").asInt()).isEqualTo(2);
+        assertThat(page.get("items").size()).isEqualTo(1);
+
+        JsonNode accents = filtered(new String[] {"q", "arboles"});
+        assertThat(accents.get("total_elements").asInt()).isEqualTo(1);
+
+        JsonNode both = filtered(new String[] {"q", "heap dijkstra"});
+        assertThat(both.at("/items/0/post/id").asLong()).isEqualTo(dijkstra);
+        assertThat(both.get("total_elements").asInt()).isEqualTo(1);
+
+        assertThat(filtered(new String[] {"type", "MATERIAL"}).get("total_elements").asInt()).isZero();
+        // En Relevantes, si hay publicaciones de materias propias, las de otras materias quedan afuera.
+        assertThat(filtered(new String[] {"type", "QUESTION"}).get("total_elements").asInt()).isEqualTo(3);
+
+        long chair = db.queryForObject(
+                "INSERT INTO professorships (subject_code, name) VALUES ('FEED', 'Cátedra Buchwald') RETURNING id", Long.class);
+        db.update("UPDATE posts SET professorship_id = ? WHERE id = ?", chair, dijkstra);
+        JsonNode byChair = filtered(new String[] {"q", "buchwald"});
+        assertThat(byChair.get("total_elements").asInt()).isEqualTo(1);
+        assertThat(byChair.at("/items/0/post/id").asLong()).isEqualTo(dijkstra);
+
+        assertThat(filtered(new String[] {"q", "feed-author"}).get("total_elements").asInt()).isEqualTo(3);
+
+        JsonNode subject = filtered(new String[] {"subject_code", "FEED-OTRA"});
+        assertThat(subject.get("total_elements").asInt()).isEqualTo(1);
+        assertThat(subject.at("/items/0/post/id").asLong()).isEqualTo(otra);
+    }
+
+    private JsonNode filtered(String[] params) throws Exception {
+        var request = get("/forums/feed").with(login("feed-viewer"));
+        for (int i = 0; i < params.length; i += 2) request = request.param(params[i], params[i + 1]);
+        return json.readTree(mvc.perform(request).andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
     private JsonNode feed(String googleId) throws Exception {
         return feed(googleId, "RELEVANT");
     }

@@ -117,7 +117,8 @@ public class JdbcRetrievalService implements RetrievalService {
         if (navigationIntent
                 || intent == QueryPlan.DomainIntent.OUT_OF_SCOPE
                 || isPersonalAssignedInstructorQuery(normalizedQuery)
-                || isPersonalCommissionEnrollmentQuery(normalizedQuery)) {
+                || isPersonalCommissionEnrollmentQuery(normalizedQuery)
+                || normalizedQuery.matches(".*\\b(?:borrar|eliminar|editar|modificar|sacar|quitar)\\b.*\\b(?:mi|mis|un|una|el|lo|la)\\b.*\\b(?:apunte|apuntes|publicacion|publicaciones|post|posts|material|resumen|comentario|comentarios)\\b.*\\b(?:subi|publique|escribi|cargue|hice|mio|mia)\\b.*")) {
             return new RetrievalResult(List.of(), false, false);
         }
 
@@ -128,6 +129,8 @@ public class JdbcRetrievalService implements RetrievalService {
                 || isPersonalNotificationQuery(normalizedQuery);
         boolean personalConnectionQuery = intent == QueryPlan.DomainIntent.PERSONAL_CONNECTIONS
                 || isPersonalConnectionQuery(normalizedQuery);
+        boolean personalLibraryQuery = intent == QueryPlan.DomainIntent.PERSONAL_LIBRARY
+                || isPersonalLibraryQuery(normalizedQuery);
         boolean calendarIntent = intent == QueryPlan.DomainIntent.AGENDA || isCalendarIntentQuery(normalizedQuery);
         boolean workGroupIntent = intent == QueryPlan.DomainIntent.WORK_GROUPS || isWorkGroupIntentQuery(normalizedQuery);
         boolean reviewIntent = intent == QueryPlan.DomainIntent.REVIEWS || isReviewIntentQuery(normalizedQuery);
@@ -151,6 +154,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 || academicProfileStatusQuery
                 || personalNotificationQuery
                 || personalConnectionQuery
+                || personalLibraryQuery
                 || intent == QueryPlan.DomainIntent.CAMPUS_MAP
                 || calendarIntent
                 || workGroupIntent
@@ -174,8 +178,50 @@ public class JdbcRetrievalService implements RetrievalService {
         Map<String, String> subjectNames = subjectCatalog != null ? subjectCatalog.subjectNames() : Map.of();
         List<NormalizedSubjectEntry> subjectEntries = subjectCatalog != null ? subjectCatalog.normalizedEntries() : List.of();
         Map<String, String> resolvedSubjects = resolveSubjectsFromEntries(normalizedQuery, subjectEntries);
-        if (resolvedSubjects.isEmpty() && plan.subjectQuery() != null) {
+        if (isModifiedUncataloguedSubjectQuery(normalizedQuery, resolvedSubjects)) {
+            resolvedSubjects = Map.of();
+        }
+        if (intent != QueryPlan.DomainIntent.CAMPUS_MAP
+                && resolvedSubjects.isEmpty()
+                && (hasExplicitUncataloguedSubjectMention(normalizedQuery)
+                        || hasUncataloguedSubjectCodeMention(normalizedQuery, resolvedSubjects)
+                        || hasUncataloguedModifiedSubject(normalizedQuery, subjectEntries))) {
+            return new RetrievalResult(List.of(), false, false);
+        }
+        boolean subjectFollowUpContext = plan.isFollowUp()
+                || AcademicReranker.isReferential(normalizedQuery)
+                || (effectiveThematicTerms.isEmpty() && (intent == QueryPlan.DomainIntent.SCHEDULES
+                        || intent == QueryPlan.DomainIntent.PROFESSORSHIPS
+                        || intent == QueryPlan.DomainIntent.REVIEWS
+                        || intent == QueryPlan.DomainIntent.FORUMS_AND_MATERIALS));
+        if (resolvedSubjects.isEmpty() && subjectFollowUpContext && history != null && !history.isEmpty()) {
+            for (int i = history.size() - 1; i >= 0; i--) {
+                ChatMessage msg = history.get(i);
+                if (msg == null || msg.role() != ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatRole.USER
+                        || msg.content() == null || msg.content().isBlank()) {
+                    continue;
+                }
+                String prevNorm = AcademicReranker.normalize(msg.content());
+                Map<String, String> prevResolved = resolveSubjectsFromEntries(prevNorm, subjectEntries);
+                if (isExternalOutOfScopeQuery(prevNorm)
+                        || isModifiedUncataloguedSubjectQuery(prevNorm, prevResolved)
+                        || (prevResolved.isEmpty() && hasExplicitUncataloguedSubjectMention(prevNorm))
+                        || hasUncataloguedSubjectCodeMention(prevNorm, prevResolved)
+                        || (prevResolved.isEmpty() && hasUncataloguedModifiedSubject(prevNorm, subjectEntries))) {
+                    return new RetrievalResult(List.of(), false, false);
+                }
+                break;
+            }
+        }
+        if (resolvedSubjects.isEmpty() && plan.isFollowUp() && plan.subjectQuery() != null
+                && !isModifiedUncataloguedSubjectQuery(normalizedQuery, resolvedSubjects)
+                && !hasExplicitUncataloguedSubjectMention(normalizedQuery)
+                && !hasUncataloguedSubjectCodeMention(normalizedQuery, resolvedSubjects)
+                && !hasUncataloguedModifiedSubject(normalizedQuery, subjectEntries)) {
             resolvedSubjects = resolveSubjectsFromEntries(AcademicReranker.normalize(plan.subjectQuery()), subjectEntries);
+        }
+        if (isModifiedUncataloguedSubjectQuery(normalizedQuery, resolvedSubjects)) {
+            resolvedSubjects = Map.of();
         }
 
         // Si la consulta es puramente referencial ("¿Y qué dicen de esa?", "¿Y esa cátedra?") pero NO hay historial previo,
@@ -190,26 +236,48 @@ public class JdbcRetrievalService implements RetrievalService {
 
         // Si la consulta es elíptica/referencial sin materia ni términos propios (ej. "Que modalidad tiene?", "Hay parciales resueltos?"),
         // heredamos la materia o términos temáticos del historial cuando el dominio corresponde a materias/cátedras/materiales.
-        boolean explicitFollowUp = plan.isFollowUp() || AcademicReranker.isReferential(normalizedQuery);
-        boolean currentIsExamMaterial = isExamMaterialQuery(normalizedQuery);
+        boolean explicitReferentialSubjectPronoun = normalizedQuery.matches(
+                ".*\\b(esa materia|esa|ese|ella|el|misma|mismo|de la misma|del mismo|de esa|de ese|esa catedra)\\b.*");
+        boolean asksSubjectAttributeFollowUp = normalizedQuery.matches(
+                ".*\\b(horarios?|sedes?|modalidad|reviews?|resenas?|opiniones?|promocion\\w*|apuntes?|parciales?|finales?|material\\w*)\\b.*");
+        boolean namesIndependentEntityOnY = normalizedQuery.startsWith("y ")
+                && !explicitReferentialSubjectPronoun
+                && !effectiveThematicTerms.isEmpty()
+                && !asksSubjectAttributeFollowUp;
         boolean allowsImplicitHistorySubject = intent == QueryPlan.DomainIntent.SCHEDULES
                 || intent == QueryPlan.DomainIntent.PROFESSORSHIPS
                 || intent == QueryPlan.DomainIntent.REVIEWS
                 || intent == QueryPlan.DomainIntent.FORUMS_AND_MATERIALS;
+        boolean startsWithFollowUpY = normalizedQuery.matches(
+                "^y\\s+(?:que|cual(?:es)?|como|donde|cuando|hay|tiene[ns]?|tenes|dicta[ns]?|cursa[ns]?|se|de|en|los|las|para|con|sin)\\b.*");
+        boolean explicitFollowUp = (!namesIndependentEntityOnY || startsWithFollowUpY)
+                && (plan.isFollowUp() || AcademicReranker.isReferential(normalizedQuery)
+                        || (allowsImplicitHistorySubject && startsWithFollowUpY));
+        boolean currentIsExamMaterial = isExamMaterialQuery(normalizedQuery);
         if (resolvedSubjects.isEmpty()
                 && (explicitFollowUp || (effectiveThematicTerms.isEmpty() && allowsImplicitHistorySubject))
                 && history != null) {
             int lastUserIdx = -1;
             boolean blockedByTopicChange = false;
+            boolean capturedPrevTerms = false;
             for (int i = history.size() - 1; i >= 0; i--) {
                 ChatMessage msg = history.get(i);
                 if (msg == null || msg.role() != ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.ChatRole.USER
                         || msg.content() == null || msg.content().isBlank()) {
                     continue;
                 }
-                lastUserIdx = i;
+                if (lastUserIdx < 0) {
+                    lastUserIdx = i;
+                }
                 String prevNorm = AcademicReranker.normalize(msg.content());
                 Map<String, String> prevResolved = resolveSubjectsFromEntries(prevNorm, subjectEntries);
+                if (isExternalOutOfScopeQuery(prevNorm)
+                        || isModifiedUncataloguedSubjectQuery(prevNorm, prevResolved)
+                        || (prevResolved.isEmpty() && hasExplicitUncataloguedSubjectMention(prevNorm))
+                        || hasUncataloguedSubjectCodeMention(prevNorm, prevResolved)) {
+                    blockedByTopicChange = true;
+                    break;
+                }
                 if (!prevResolved.isEmpty()) {
                     resolvedSubjects = prevResolved;
                     break;
@@ -233,16 +301,18 @@ public class JdbcRetrievalService implements RetrievalService {
                     blockedByTopicChange = true;
                     break;
                 }
-                if (effectiveThematicTerms.isEmpty() && !currentIsExamMaterial) {
+                if (!capturedPrevTerms && effectiveThematicTerms.isEmpty() && !currentIsExamMaterial) {
                     List<String> prevTerms = AcademicReranker.extractThematicTerms(
                             AcademicReranker.extractTerms(msg.content(), List.of()));
                     if (!prevTerms.isEmpty()) {
                         thematicTerms = prevTerms;
                         substantiveTerms = AcademicReranker.extractSubstantiveTerms(prevTerms);
                         effectiveThematicTerms = !substantiveTerms.isEmpty() ? substantiveTerms : prevTerms;
+                        capturedPrevTerms = true;
                     }
                 }
-                break;
+                // Si este turno previo fue otro seguimiento elíptico sin materia (p. ej. "¿y parciales resueltos?"),
+                // seguimos hacia atrás para recuperar la materia de la conversación.
             }
             if (resolvedSubjects.isEmpty() && !blockedByTopicChange) {
                 int minAssistantIdx = lastUserIdx >= 0 ? lastUserIdx + 1 : 0;
@@ -281,7 +351,21 @@ public class JdbcRetrievalService implements RetrievalService {
         List<String> guideNeedles = focusTerms != null
                 ? focusTerms.stream().filter(t -> !targetSubjects.containsKey(t.toUpperCase(java.util.Locale.ROOT))).toList()
                 : (!planTerms.isEmpty() ? planTerms : effectiveThematicTerms);
-        List<String> chairTerms = extractChairFilterTerms(plan, resolvedSubjects);
+        Set<String> resolvedAliasTokens = collectResolvedAliasTokens(targetSubjects, subjectEntries);
+        List<String> extraTopicTerms = extractExtraTopicTerms(targetSubjects, combinedThematic, resolvedAliasTokens);
+        if (extraTopicTerms.isEmpty()
+                && !targetSubjects.isEmpty()
+                && !isExamMaterialQuery(normalizedQuery)
+                && !isClearMaterialSearchQuery(normalizedQuery)
+                && !isWorkGroupIntentQuery(normalizedQuery)
+                && !isCommissionExchangeQuery(normalizedQuery)
+                && !isReviewIntentQuery(normalizedQuery)
+                && !asksForProfessorships
+                && !prerequisiteQuery
+                && normalizedQuery.matches(".*\\b(cuantos?|cuantas?|regimen|evaluacion|evalua|evaluan|se aprueba|obligatorio|obligatorios)\\b.*")) {
+            extraTopicTerms = extractExtraTopicTerms(targetSubjects, terms, resolvedAliasTokens);
+        }
+        List<String> chairTerms = extractChairFilterTerms(plan, resolvedSubjects, resolvedAliasTokens, normalizedQuery);
         boolean strictChairFilter = !resolvedSubjects.isEmpty()
                 || (plan.chairOrProfessorQuery() != null && !plan.chairOrProfessorQuery().equals(plan.subjectQuery()));
 
@@ -321,6 +405,10 @@ public class JdbcRetrievalService implements RetrievalService {
                 candidates.addAll(fetchPersonalConnectionsSummary(safeContext.userId()));
                 rankTerms = List.of();
             }
+            case PERSONAL_LIBRARY -> {
+                candidates.addAll(fetchPersonalLibraryItems(safeContext.userId(), targetSubjects, extraTopicTerms));
+                rankTerms = List.of();
+            }
             case CAMPUS_MAP -> {
                 CampusMapCatalog.MapSearchResult mapResult = CampusMapCatalog.defaultCatalog().search(query);
                 if (mapResult.kind() == CampusMapCatalog.MatchKind.NOT_FOUND
@@ -333,8 +421,15 @@ public class JdbcRetrievalService implements RetrievalService {
                 return withResolvedSubject(mapRanked, mapResult.seriesLabel());
             }
             case ELIGIBILITY_AND_PREREQUISITES -> {
-                boolean specificSubjectPrereq = prerequisiteQuery && !resolvedSubjects.isEmpty()
-                        && !normalizedQuery.matches(".*\\b(me faltan|me quedan|puedo cursar|me puedo anotar|puedo anotarme)\\b.*");
+                boolean personalEligibilityQuestion = normalizedQuery.matches(
+                        ".*\\b(me faltan|me quedan|puedo cursar|puede cursar|me puedo anotar|puedo anotarme|me puedo inscribir|puedo inscribir|habilitad\\w*|disponibles para cursar|que cursar|que me conviene)\\b.*");
+                boolean subjectEnablesQuestion = normalizedQuery.matches(
+                        ".*\\b(habilita|destraba|permite cursar|abre)\\b.*") && !personalEligibilityQuestion;
+                boolean subjectCreditsQuestion = !academicProfileStatusQuery && !personalEligibilityQuestion
+                        && normalizedQuery.contains("credito") && !resolvedSubjects.isEmpty();
+                boolean specificSubjectPrereq = (prerequisiteQuery || subjectCreditsQuestion)
+                        && !resolvedSubjects.isEmpty()
+                        && !personalEligibilityQuestion;
                 if (academicProfileStatusQuery) {
                     if (safeContext.complete()) {
                         candidates.addAll(buildAcademicProfileStatusCandidates(safeContext,
@@ -349,12 +444,43 @@ public class JdbcRetrievalService implements RetrievalService {
                         && resolvedSubjects.isEmpty()) {
                     return new RetrievalResult(List.of(), false, false);
                 } else if (specificSubjectPrereq) {
-                    candidates.addAll(fetchSubjectPrerequisites(entityTerms, safeContext));
-                    if (asksForProfessorships) {
+                    List<String> targetCodes = targetSubjects.keySet().stream()
+                            .map(c -> c.toLowerCase(java.util.Locale.ROOT))
+                            .toList();
+                    candidates.addAll(fetchSubjectPrerequisitesByCodes(targetSubjects.keySet(), safeContext));
+                    rankTerms = targetCodes;
+                    List<CandidateDocument> matchedSections = List.of();
+                    if (asksForProfessorships || plan.hasSecondaryIntent(QueryPlan.DomainIntent.SCHEDULES)) {
                         ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
                                 normalizedQuery, safeContext, false, 0.75, 0.74);
-                        candidates.addAll(bundle.unified());
+                        matchedSections = bundle.unified();
                     }
+                    if (plan.hasSecondaryIntent(QueryPlan.DomainIntent.REVIEWS)) {
+                        List<CandidateDocument> guideDocs = enrichGuideCandidatesWithSections(
+                                fetchCommunityGuideReviews(guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.80, chairTerms.isEmpty()),
+                                matchedSections);
+                        List<CandidateDocument> reviews = fetchReviewsForSubjectAndChair(
+                                entityTerms, targetSubjects, chairTerms, safeContext, 0.78);
+                        NegationFilteredChairs filteredChairs = applyChairScheduleAndNegationFilters(
+                                matchedSections, guideDocs, reviews, normalizedQuery);
+                        candidates.addAll(filteredChairs.primary());
+                        candidates.addAll(filteredChairs.guide());
+                        candidates.addAll(filteredChairs.reviews());
+                    } else if (!matchedSections.isEmpty()) {
+                        candidates.addAll(filterByNegations(matchedSections, normalizedQuery));
+                    }
+                } else if (subjectEnablesQuestion && resolvedSubjects.isEmpty()) {
+                    return new RetrievalResult(List.of(), false, false);
+                } else if (prerequisiteQuery && !personalEligibilityQuestion) {
+                    if (hasExplicitUncataloguedSubjectMention(normalizedQuery)) {
+                        return new RetrievalResult(List.of(), false, false);
+                    }
+                    List<String> prereqSubjectTerms = extractPrerequisiteSubjectTerms(effectiveThematicTerms);
+                    if (prereqSubjectTerms.isEmpty()) {
+                        return new RetrievalResult(List.of(), false, false);
+                    }
+                    candidates.addAll(fetchSubjectPrerequisites(prereqSubjectTerms, safeContext, prereqSubjectTerms.size() >= 2));
+                    rankTerms = prereqSubjectTerms;
                 } else {
                     if (safeContext.complete() && safeContext.hasEligibleSubjects()) {
                         candidates.addAll(buildEligibleSubjectCandidates(safeContext));
@@ -366,31 +492,50 @@ public class JdbcRetrievalService implements RetrievalService {
                                     fetchProfessorshipsForEligibleSubjects(safeContext.materiasHabilitadas()),
                                     fetchCourseSectionsForEligibleSubjects(safeContext.materiasHabilitadas())));
                         }
-                    }
-                    candidates.addAll(fetchSubjects(!substantiveTerms.isEmpty() ? substantiveTerms : entityTerms, safeContext, true));
-                    if (asksForProfessorships) {
-                        ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
-                                normalizedQuery, safeContext, false, 0.75, 0.74);
-                        candidates.addAll(bundle.unified());
-                    }
-                    if (prerequisiteQuery || plan.subjectQuery() != null) {
-                        candidates.addAll(fetchSubjectPrerequisites(entityTerms, safeContext));
+                    } else {
+                        candidates.addAll(fetchSubjects(!substantiveTerms.isEmpty() ? substantiveTerms : entityTerms, safeContext, true, targetSubjects));
+                        if (asksForProfessorships) {
+                            ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
+                                    normalizedQuery, safeContext, false, 0.75, 0.74);
+                            candidates.addAll(bundle.unified());
+                        }
+                        if (prerequisiteQuery || plan.subjectQuery() != null) {
+                            candidates.addAll(fetchSubjectPrerequisites(entityTerms, safeContext));
+                        }
                     }
                 }
             }
             case PROFESSORSHIPS -> {
-                boolean conciseListing = chairTerms.isEmpty();
+                boolean hasDayOrShiftFilter = hasScheduleDayOrShiftOrNegationFilter(normalizedQuery);
+                boolean mentionsCampusOrModality = normalizedQuery.matches(
+                        ".*\\b(paseo colon|las heras|sede|virtual\\w*|presencial\\w*|hibrid\\w*)\\b.*");
+                boolean conciseListing = chairTerms.isEmpty() && !hasDayOrShiftFilter && !mentionsCampusOrModality;
                 ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
                         normalizedQuery, safeContext, ambiguous, 0.85, 0.84, conciseListing);
-                candidates.addAll(toReviewsResources(bundle.unified()));
-                if (!conciseListing) {
-                    List<CandidateDocument> guideDocs = fetchCommunityGuideReviews(
-                            guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.86);
-                    candidates.addAll(enrichGuideCandidatesWithSections(guideDocs, bundle.sections()));
-                    if (candidates.isEmpty()) {
-                        candidates.addAll(fetchReviewsForSubjectAndChair(
-                                entityTerms, targetSubjects, chairTerms, safeContext, 0.82));
+                boolean hasNegations = !extractNegatedTerms(normalizedQuery).isEmpty();
+                if (!hasDayOrShiftFilter || !asksExplicitDayWithoutMatch(normalizedQuery, bundle.sections())) {
+                    List<CandidateDocument> primaryDocs = toReviewsResources(bundle.unified());
+                    List<CandidateDocument> guideDocs = (!conciseListing || hasNegations)
+                            ? enrichGuideCandidatesWithSections(
+                                    fetchCommunityGuideReviews(guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.86, chairTerms.isEmpty()),
+                                    bundle.sections())
+                            : List.of();
+                    List<CandidateDocument> reviews = hasNegations
+                            ? fetchReviewsForSubjectAndChair(entityTerms, targetSubjects, chairTerms, safeContext, 0.82)
+                            : List.of();
+                    NegationFilteredChairs filtered = applyChairScheduleAndNegationFilters(
+                            primaryDocs, guideDocs, reviews, normalizedQuery);
+                    candidates.addAll(filtered.primary());
+                    if (!conciseListing) {
+                        candidates.addAll(filtered.guide());
+                        if (candidates.isEmpty() && !hasNegations) {
+                            candidates.addAll(filterByNegations(fetchReviewsForSubjectAndChair(
+                                    entityTerms, targetSubjects, chairTerms, safeContext, 0.82), normalizedQuery));
+                        }
                     }
+                }
+                if (plan.hasSecondaryIntent(QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES) && !targetSubjects.isEmpty()) {
+                    candidates.addAll(fetchSubjectPrerequisitesByCodes(targetSubjects.keySet(), safeContext));
                 }
             }
             case SCHEDULES -> {
@@ -398,15 +543,26 @@ public class JdbcRetrievalService implements RetrievalService {
                 ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
                         normalizedQuery, safeContext, ambiguous, 0.85, 0.84, false, schedulesOnly);
                 if (schedulesOnly) {
-                    candidates.addAll(toReviewsResources(bundle.unified()));
-                } else {
+                    List<CandidateDocument> primaryDocs = toReviewsResources(bundle.unified());
+                    boolean hasNegations = !extractNegatedTerms(normalizedQuery).isEmpty();
+                    List<CandidateDocument> guideDocs = hasNegations
+                            ? fetchCommunityGuideReviews(guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.86, chairTerms.isEmpty())
+                            : List.of();
+                    List<CandidateDocument> reviews = hasNegations
+                            ? fetchReviewsForSubjectAndChair(entityTerms, targetSubjects, chairTerms, safeContext, 0.84)
+                            : List.of();
+                    candidates.addAll(applyChairScheduleAndNegationFilters(primaryDocs, guideDocs, reviews, normalizedQuery).primary());
+                } else if (!bundle.unified().isEmpty() || !asksExplicitDayWithoutMatch(normalizedQuery, bundle.sections())) {
                     List<CandidateDocument> guideDocs = fetchCommunityGuideReviews(
-                            guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.86);
+                            guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.86, chairTerms.isEmpty());
                     List<CandidateDocument> enrichedGuide = enrichGuideCandidatesWithSections(guideDocs, bundle.sections());
                     List<CandidateDocument> reviews = fetchReviewsForSubjectAndChair(
                             entityTerms, targetSubjects, chairTerms, safeContext, 0.84);
-
-                    List<CandidateDocument> unified = toReviewsResources(bundle.unified());
+                    NegationFilteredChairs filtered = applyChairScheduleAndNegationFilters(
+                            toReviewsResources(bundle.unified()), enrichedGuide, reviews, normalizedQuery);
+                    List<CandidateDocument> unified = filtered.primary();
+                    enrichedGuide = filtered.guide();
+                    reviews = filtered.reviews();
                     if (reviews.isEmpty() && (!unified.isEmpty() || !enrichedGuide.isEmpty())) {
                         unified = appendMissingCommunityRatingNote(unified);
                         if (unified.isEmpty()) {
@@ -416,6 +572,9 @@ public class JdbcRetrievalService implements RetrievalService {
                     candidates.addAll(unified);
                     candidates.addAll(enrichedGuide);
                     candidates.addAll(reviews);
+                }
+                if (plan.hasSecondaryIntent(QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES) && !targetSubjects.isEmpty()) {
+                    candidates.addAll(fetchSubjectPrerequisitesByCodes(targetSubjects.keySet(), safeContext));
                 }
             }
             case REVIEWS -> {
@@ -430,9 +589,13 @@ public class JdbcRetrievalService implements RetrievalService {
                 ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
                         normalizedQuery, safeContext, ambiguous, 0.80, 0.78, false);
                 List<CandidateDocument> guideDocs = fetchCommunityGuideReviews(
-                        guideNeedles, chairTerms, targetSubjects, subjectNames, topReviews, 0.84);
+                        guideNeedles, chairTerms, targetSubjects, subjectNames, topReviews, 0.84, chairTerms.isEmpty());
                 List<CandidateDocument> enrichedGuide = enrichGuideCandidatesWithSections(guideDocs, bundle.sections());
-                List<CandidateDocument> unified = toReviewsResources(bundle.unified());
+                NegationFilteredChairs filtered = applyChairScheduleAndNegationFilters(
+                        toReviewsResources(bundle.unified()), enrichedGuide, reviews, normalizedQuery);
+                List<CandidateDocument> unified = filtered.primary();
+                enrichedGuide = filtered.guide();
+                reviews = filtered.reviews();
                 if (reviews.isEmpty() && (!unified.isEmpty() || !enrichedGuide.isEmpty())) {
                     unified = appendMissingCommunityRatingNote(unified);
                     if (unified.isEmpty()) {
@@ -442,23 +605,51 @@ public class JdbcRetrievalService implements RetrievalService {
                 candidates.addAll(reviews);
                 candidates.addAll(enrichedGuide);
                 candidates.addAll(unified);
+                if (plan.hasSecondaryIntent(QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES) && !targetSubjects.isEmpty()) {
+                    List<String> targetCodes = targetSubjects.keySet().stream()
+                            .map(c -> c.toLowerCase(java.util.Locale.ROOT))
+                            .toList();
+                    candidates.addAll(fetchSubjectPrerequisites(targetCodes, safeContext));
+                }
             }
             case AGENDA -> {
                 if (isOpportunityIntentQuery(normalizedQuery)) {
-                    List<String> oppTerms = AcademicReranker.extractSubstantiveTerms(effectiveThematicTerms);
-                    candidates.addAll(fetchOpportunities(oppTerms));
+                    java.util.OptionalInt oppMonth = extractCalendarMonth(normalizedQuery);
+                    List<String> oppTerms = AcademicReranker.extractSubstantiveTerms(effectiveThematicTerms).stream()
+                            .filter(t -> !CALENDAR_MONTH_WORDS.contains(t))
+                            .toList();
+                    candidates.addAll(fetchOpportunities(oppTerms, oppMonth));
                     if (oppTerms.isEmpty()) {
                         rankTerms = List.of();
                     }
+                } else if (isPersonalAgendaQuery(normalizedQuery)) {
+                    candidates.addAll(fetchUserEvents(safeContext.userId(), List.of(), false));
+                    rankTerms = List.of();
                 } else {
-                    boolean upcomingWindowQuery = isUpcomingEventsQuery(normalizedQuery) || entityTerms.isEmpty();
-                    candidates.addAll(fetchUpcomingAcademicEvents());
-                    if (upcomingWindowQuery) {
+                    java.util.OptionalInt requestedMonth = extractCalendarMonth(normalizedQuery);
+                    boolean explicitQuarterOrPeriodQuery = normalizedQuery.matches(
+                            ".*\\b(?:cuatrimestre|cuatri|1c|2c|inscripcion\\w*|desinscripcion\\w*|prorroga\\w*|excepcion\\w*|parcial\\w*|integradora\\w*|recuperatori\\w*|encuesta\\w*|certificado\\w*|mesa\\w*|receso|feriado|baja)\\b.*");
+                    boolean upcomingWindowQuery = requestedMonth.isEmpty()
+                            && !explicitQuarterOrPeriodQuery
+                            && (isUpcomingEventsQuery(normalizedQuery)
+                                || (entityTerms.isEmpty() && targetSubjects.isEmpty()));
+                    if (requestedMonth.isPresent()) {
+                        candidates.addAll(fetchCalendarEventsByMonth(requestedMonth.getAsInt(), safeContext.userId()));
+                        rankTerms = List.of();
+                    } else if (upcomingWindowQuery) {
+                        candidates.addAll(fetchUpcomingAcademicEvents());
                         candidates.addAll(fetchUserEvents(safeContext.userId(), List.of(), true));
                         rankTerms = List.of();
+                    } else if (!targetSubjects.isEmpty()) {
+                        // Consulta de fecha específica de una materia (ej. "¿Cuándo es el parcial de Ciencia de Datos?"):
+                        // solo busca eventos personales guardados de esa materia, sin inventar ni devolver calendario genérico.
+                        candidates.addAll(fetchUserEvents(safeContext.userId(),
+                                focusTerms != null ? focusTerms : entityTerms, false));
                     } else {
-                        candidates.addAll(fetchAcademicEvents(entityTerms));
-                        candidates.addAll(fetchUserEvents(safeContext.userId(), entityTerms, false));
+                        List<String> calendarTerms = extractCalendarSearchTerms(effectiveThematicTerms, normalizedQuery);
+                        candidates.addAll(fetchCalendarPeriodEvents(calendarTerms, normalizedQuery));
+                        candidates.addAll(fetchUserEvents(safeContext.userId(), calendarTerms, false));
+                        rankTerms = calendarTerms;
                     }
                 }
             }
@@ -477,31 +668,76 @@ public class JdbcRetrievalService implements RetrievalService {
                     } else {
                         candidates.addAll(fetchExamMaterialsForSubjects(Set.of(), normalizedQuery));
                     }
+                } else if (isClearMaterialSearchQuery(normalizedQuery)) {
+                    if (!targetSubjects.isEmpty()) {
+                        candidates.addAll(fetchStudyMaterialsForSubjects(targetSubjects.keySet(), normalizedQuery, extraTopicTerms));
+                        rankTerms = buildFocusTerms(targetSubjects, List.of());
+                    } else if (!effectiveThematicTerms.isEmpty()) {
+                        candidates.addAll(fetchStudyMaterialsByTerms(effectiveThematicTerms, normalizedQuery));
+                    } else if (safeContext.hasCurrentCourses()) {
+                        Set<String> currentCodes = new LinkedHashSet<>();
+                        if (safeContext.forumSubjectsCursando() != null) currentCodes.addAll(safeContext.forumSubjectsCursando());
+                        if (safeContext.materiasCursando() != null) currentCodes.addAll(safeContext.materiasCursando());
+                        candidates.addAll(fetchStudyMaterialsForSubjects(currentCodes, normalizedQuery));
+                    } else {
+                        candidates.addAll(fetchStudyMaterialsForSubjects(Set.of(), normalizedQuery));
+                    }
+                } else if (!targetSubjects.isEmpty() && !extraTopicTerms.isEmpty()) {
+                    // Consulta específica sobre una materia (ej. "¿Se puede promocionar Ciencia de Datos?", "¿Hay algo de Kaggle?"):
+                    // busca EXCLUSIVAMENTE contenido de esa materia que coincida con el tema pedido.
+                    List<String> expandedTopic = expandTopicSearchTerms(extraTopicTerms);
+                    candidates.addAll(fetchPostsAndMaterials(expandedTopic, safeContext, false, targetSubjects));
+                    candidates.addAll(fetchReviews(expandedTopic, safeContext, 0.75, targetSubjects));
+                    List<CandidateDocument> guideDocs = fetchCommunityGuideReviews(
+                            expandedTopic, chairTerms, targetSubjects, subjectNames, false, 0.78, false);
+                    candidates.addAll(guideDocs);
+                    if (prerequisiteQuery || (normalizedQuery.contains("credito") && !academicProfileStatusQuery)) {
+                        candidates.addAll(fetchSubjectPrerequisitesByCodes(targetSubjects.keySet(), safeContext));
+                    }
+                    rankTerms = expandedTopic;
+                    if (!explicitFollowUp) {
+                        historyTerms = List.of();
+                    }
                 } else {
-                    candidates.addAll(fetchPostsAndMaterials(focusTerms != null ? focusTerms : searchTerms, safeContext, ambiguous));
-                    candidates.addAll(fetchSubjects(entityTerms, safeContext, ambiguous));
+                    boolean allowAmbiguousCourseFill = ambiguous && targetSubjects.isEmpty() && extraTopicTerms.isEmpty();
+                    List<String> postTerms = focusTerms != null ? focusTerms : searchTerms;
+                    candidates.addAll(fetchPostsAndMaterials(postTerms, safeContext, allowAmbiguousCourseFill, targetSubjects));
+                    candidates.addAll(fetchSubjects(entityTerms, safeContext, allowAmbiguousCourseFill, targetSubjects));
                     ChairBundle bundle = fetchChairBundle(entityTerms, targetSubjects, chairTerms, strictChairFilter,
-                            normalizedQuery, safeContext, ambiguous, 0.75, 0.74);
+                            normalizedQuery, safeContext, allowAmbiguousCourseFill, 0.75, 0.74);
                     candidates.addAll(bundle.unified());
-                    candidates.addAll(fetchReviews(focusTerms != null ? focusTerms : effectiveThematicTerms, safeContext, 0.75));
+                    candidates.addAll(fetchReviews(focusTerms != null ? focusTerms : effectiveThematicTerms, safeContext, 0.75, targetSubjects));
                     if (!targetSubjects.isEmpty() || isGuideIntentQuery(normalizedQuery)) {
                         List<CandidateDocument> guideDocs = fetchCommunityGuideReviews(
-                                guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.78);
+                                guideNeedles, chairTerms, targetSubjects, subjectNames, false, 0.78, targetSubjects.isEmpty() || extraTopicTerms.isEmpty());
                         candidates.addAll(enrichGuideCandidatesWithSections(guideDocs, bundle.sections()));
                     }
                     if (prerequisiteQuery && !effectiveThematicTerms.isEmpty()) {
                         candidates.addAll(fetchSubjectPrerequisites(entityTerms, safeContext));
                     }
-                    candidates.addAll(fetchAcademicEvents(focusTerms != null ? focusTerms : searchTerms));
-                    candidates.addAll(fetchWorkGroups(focusTerms != null ? focusTerms : searchTerms, safeContext));
+                    if (targetSubjects.isEmpty() || normalizedQuery.matches(".*\\b(fecha|fechas|evento|eventos|parcial|parciales|examen|examenes|calendario|agenda)\\b.*")) {
+                        candidates.addAll(fetchAcademicEvents(focusTerms != null ? focusTerms : searchTerms));
+                    }
+                    candidates.addAll(fetchWorkGroups(focusTerms != null ? focusTerms : searchTerms, safeContext, targetSubjects));
                 }
             }
+        }
+
+        if (!targetSubjects.isEmpty()
+                && intent != QueryPlan.DomainIntent.ELIGIBILITY_AND_PREREQUISITES
+                && intent != QueryPlan.DomainIntent.AGENDA
+                && intent != QueryPlan.DomainIntent.CAMPUS_MAP) {
+            candidates = filterCandidatesToSubjects(candidates, targetSubjects, loadSubjectCodeAliases());
         }
 
         int maxResults = switch (intent) {
             case CAMPUS_MAP -> 20;
             case PROFESSORSHIPS, SCHEDULES, REVIEWS, COURSE_EXCHANGES -> EXTENDED_MAX_RESULTS;
-            default -> AcademicReranker.MAX_RESULTS;
+            default -> (plan.hasSecondaryIntent(QueryPlan.DomainIntent.SCHEDULES)
+                    || plan.hasSecondaryIntent(QueryPlan.DomainIntent.REVIEWS)
+                    || plan.hasSecondaryIntent(QueryPlan.DomainIntent.PROFESSORSHIPS))
+                    ? EXTENDED_MAX_RESULTS
+                    : AcademicReranker.MAX_RESULTS;
         };
         RetrievalResult ranked = reranker.rankAndFilter(
                 candidates, rankTerms, historyTerms, safeContext, routeResolver, ambiguous, maxResults);
@@ -594,34 +830,173 @@ public class JdbcRetrievalService implements RetrievalService {
         if (!chairTerms.isEmpty()) {
             profs = fetchProfessorships(entityTerms, targetSubjects, chairTerms, context, ambiguous, profBaseScore);
             sections = fetchCourseSections(entityTerms, targetSubjects, chairTerms, context, sectionBaseScore);
-            if (!strictChairFilter && profs.isEmpty() && sections.isEmpty()
-                    && !mentionsProfessorshipOrCommission(normalizedQuery)
-                    && !isReviewIntentQuery(normalizedQuery)) {
-                profs = fetchProfessorships(entityTerms, Map.of(), List.of(), context, ambiguous, profBaseScore);
-                sections = fetchCourseSections(entityTerms, Map.of(), List.of(), context, sectionBaseScore);
-            }
         } else {
             profs = fetchProfessorships(entityTerms, targetSubjects, List.of(), context, ambiguous, profBaseScore);
             sections = fetchCourseSections(entityTerms, targetSubjects, List.of(), context, sectionBaseScore);
         }
+        boolean hasScheduleFilter = extractRequestedWeekdayLabel(normalizedQuery) != null
+                || extractRequestedShiftLabel(normalizedQuery) != null;
+        if (hasScheduleFilter) {
+            List<CandidateDocument> matchedSections = filterSectionsByRequestedDay(sections, normalizedQuery);
+            if (matchedSections.isEmpty()) {
+                return new ChairBundle(List.of(), List.of());
+            }
+            List<CandidateDocument> unified = unifyProfessorshipsAndSections(profs, matchedSections, conciseListing, schedulesOnly);
+            if (!profs.isEmpty()) {
+                Set<String> matchedProfKeys = new LinkedHashSet<>();
+                for (CandidateDocument sec : matchedSections) {
+                    matchedProfKeys.addAll(extractSectionProfessorTokens(sec));
+                }
+                List<CandidateDocument> filteredUnified = new ArrayList<>();
+                for (CandidateDocument doc : unified) {
+                    if (doc == null) continue;
+                    if (doc.resourceKind() == ResourceKind.PROFESSORSHIP) {
+                        Set<String> chairSurnames = extractChairSurnameTokens(doc);
+                        boolean hasSectionDetail = doc.bodyOrSnippet() != null && doc.bodyOrSnippet().contains("Comisión ");
+                        if (hasSectionDetail || chairSurnames.stream().anyMatch(matchedProfKeys::contains)) {
+                            filteredUnified.add(doc);
+                        }
+                    } else {
+                        filteredUnified.add(doc);
+                    }
+                }
+                unified = filteredUnified;
+            }
+            return new ChairBundle(unified, matchedSections);
+        }
         return new ChairBundle(unifyProfessorshipsAndSections(profs, sections, conciseListing, schedulesOnly), sections);
     }
 
-    private static List<String> extractChairFilterTerms(QueryPlan plan, Map<String, String> resolvedSubjects) {
-        if (plan == null || plan.chairOrProfessorQuery() == null || plan.chairOrProfessorQuery().isBlank()) {
-            return List.of();
-        }
+    private static List<String> extractChairFilterTerms(QueryPlan plan,
+                                                        Map<String, String> resolvedSubjects,
+                                                        Set<String> resolvedAliasTokens,
+                                                        String normalizedQuery) {
         Set<String> subjectTokens = collectSubjectNameTokens(resolvedSubjects);
-        List<String> extracted = AcademicReranker.extractSubstantiveTerms(
-                AcademicReranker.extractThematicTerms(
-                        AcademicReranker.extractTerms(plan.chairOrProfessorQuery(), List.of())));
+        if (resolvedAliasTokens != null) {
+            subjectTokens.addAll(resolvedAliasTokens);
+        }
+        Set<String> ignoredQueryWords = new LinkedHashSet<>(Set.of(
+                "hoy", "ayer", "ahora", "dicta", "dictan", "cursa", "cursan", "tiene", "tienen",
+                "suma", "suman", "vale", "valen", "otorga", "otorgan", "creditos", "credito",
+                "atiende", "atienden", "consultas", "consulta", "fuera", "clase", "clases",
+                "manana", "mananas", "tarde", "tardes", "noche", "noches",
+                "nocturno", "nocturnos", "nocturna", "nocturnas",
+                "matutino", "matutinos", "matutina", "matutinas",
+                "vespertino", "vespertinos", "vespertina", "vespertinas",
+                "virtual", "virtuales", "presencial", "presenciales",
+                "hibrido", "hibrida", "hibridos", "hibridas", "online", "distancia",
+                "paseo", "colon", "heras", "sede", "sedes", "campus",
+                "teoria", "teorica", "teoricas", "teorico", "teoricos",
+                "practica", "practicas", "practico", "practicos",
+                "obligatoria", "obligatorio", "obligatorias", "obligatorios",
+                "grabada", "grabadas", "grabado", "grabados",
+                "puntaje", "calificacion", "estrellas", "dificultad", "carga", "horaria",
+                "buen", "buena", "buenos", "buenas", "mejor", "mejores", "peor", "peores",
+                "facil", "faciles", "dificil", "dificiles", "recomendable", "recomendables",
+                "cursada", "cursadas", "modalidad", "modalidades",
+                "pide", "piden", "usa", "usan", "toma", "toman", "ven", "ve",
+                "hace", "hacen", "incluye", "incluyen", "requiere", "requieren",
+                "correlativa", "correlativas", "correlatividad", "correlatividades",
+                "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "sabados", "domingo", "domingos"));
+        ignoredQueryWords.addAll(extractNegatedTerms(normalizedQuery));
+        Set<String> phraseStopTokens = Set.of(
+                "de", "del", "en", "y", "o", "sobre", "con", "sin", "los", "las", "el", "la",
+                "para", "por", "que", "a", "al", "se");
         List<String> out = new ArrayList<>();
-        for (String term : extracted) {
-            if (!subjectTokens.contains(term)) {
-                out.add(term);
+        if (normalizedQuery != null && !normalizedQuery.isBlank()) {
+            var explicitChair = java.util.regex.Pattern.compile(
+                    "\\b(?:catedras?|profesor(?:a|es)?|profe|docentes?)\\s+(?:de\\s+|del\\s+|el\\s+|la\\s+)?"
+                            + "([a-z]{2,}(?:\\s+[a-z]{2,}){0,3})")
+                    .matcher(normalizedQuery);
+            Set<String> generic = Set.of(
+                    "mas", "mejor", "mejores", "virtual", "virtuales", "presencial", "presenciales",
+                    "recomendada", "recomendadas", "recomendas", "recomiendas", "disponible", "disponibles",
+                    "conviene", "convienen", "elijo", "elegir", "anoto", "anotar", "valen", "vale", "son");
+            while (explicitChair.find()) {
+                String[] rawTokens = explicitChair.group(1).split("\\s+");
+                for (String rawTok : rawTokens) {
+                    if (phraseStopTokens.contains(rawTok) || generic.contains(rawTok)
+                            || ignoredQueryWords.contains(rawTok)
+                            || matchesSubjectTokenOrTypo(rawTok, subjectTokens)
+                            || isSubjectCodeLike(rawTok)) {
+                        break;
+                    }
+                    List<String> valid = AcademicReranker.extractSubstantiveTerms(
+                            AcademicReranker.extractThematicTerms(
+                                    AcademicReranker.extractTerms(rawTok, List.of())));
+                    if (valid.isEmpty()) {
+                        break;
+                    }
+                    for (String term : valid) {
+                        if (!generic.contains(term) && !ignoredQueryWords.contains(term)
+                                && !matchesSubjectTokenOrTypo(term, subjectTokens)
+                                && !isSubjectCodeLike(term) && !out.contains(term)) {
+                            out.add(term);
+                        }
+                    }
+                }
+            }
+        }
+        if (out.isEmpty() && plan != null && plan.chairOrProfessorQuery() != null && !plan.chairOrProfessorQuery().isBlank()) {
+            List<String> extracted = AcademicReranker.extractSubstantiveTerms(
+                    AcademicReranker.extractThematicTerms(
+                            AcademicReranker.extractTerms(plan.chairOrProfessorQuery(), List.of())));
+            for (String term : extracted) {
+                if (!matchesSubjectTokenOrTypo(term, subjectTokens) && !ignoredQueryWords.contains(term)
+                        && !isSubjectCodeLike(term) && !out.contains(term)) {
+                    out.add(term);
+                }
             }
         }
         return List.copyOf(out);
+    }
+
+    private static boolean matchesSubjectTokenOrTypo(String token, Set<String> subjectTokens) {
+        if (token == null || subjectTokens == null || subjectTokens.isEmpty()) {
+            return false;
+        }
+        if (subjectTokens.contains(token)) {
+            return true;
+        }
+        if (token.length() < 5) {
+            return false;
+        }
+        for (String sTok : subjectTokens) {
+            if (sTok.length() >= 5 && SubjectFuzzyMatcher.damerauLevenshtein(sTok, token, 2) <= 2) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean isSubjectCodeLike(String token) {
+        return token != null && (token.matches("^(?:ta|tb|tc|cb|td)\\d{2,4}$")
+                || token.matches("^p23\\w*$")
+                || token.matches("^\\d{2}\\.\\d{2}$"));
+    }
+
+    private static boolean hasUncataloguedSubjectCodeMention(String normalizedQuery, Map<String, String> resolvedSubjects) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        var m = java.util.regex.Pattern.compile("\\b((?:ta|tb|tc|cb|td)\\d{2,4}|p23(?:[-\\s]+[a-z0-9]+|[a-z0-9]+)|(?:6[0-9]|7[0-9]|8[0-9]|9[0-9])\\.\\d{2})\\b").matcher(normalizedQuery);
+        while (m.find()) {
+            String raw = m.group(1).toUpperCase(java.util.Locale.ROOT);
+            String normalizedCode = raw.replaceAll("\\s+", "-");
+            if (resolvedSubjects == null
+                    || (!resolvedSubjects.containsKey(raw) && !resolvedSubjects.containsKey(normalizedCode))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean hasUncataloguedModifiedSubject(String normalizedQuery, List<NormalizedSubjectEntry> entries) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || entries == null || entries.isEmpty()) {
+            return false;
+        }
+        List<SubjectFuzzyMatcher.Entry> fuzzyEntries = entries.stream()
+                .map(e -> new SubjectFuzzyMatcher.Entry(e.code(), e.name(), e.normName(), e.normCode(), e.normNameTokens()))
+                .toList();
+        return SubjectFuzzyMatcher.hasUncataloguedModifiedSubject(normalizedQuery, fuzzyEntries);
     }
 
     private static Set<String> collectSubjectNameTokens(Map<String, String> resolved) {
@@ -678,8 +1053,34 @@ public class JdbcRetrievalService implements RetrievalService {
                     }
                 }
             }
-            List<NormalizedSubjectEntry> entries = buildNormalizedSubjectEntries(out);
-            SubjectCatalogCache fresh = new SubjectCatalogCache(Map.copyOf(out), entries, now + STATIC_CACHE_TTL_MS);
+            List<NormalizedSubjectEntry> entries = new ArrayList<>(buildNormalizedSubjectEntries(out));
+            try {
+                List<NormalizedSubjectEntry> aliasEntries = jdbc.query(
+                        "SELECT fsc.code AS alias_code, COALESCE(s.code, fsc.forum_subject_code) AS canonical_code, "
+                                + "COALESCE(s.name, fs.name) AS subject_name "
+                                + "FROM forum_subject_codes fsc "
+                                + "LEFT JOIN academic_subjects s ON upper(s.code) = upper(fsc.forum_subject_code) "
+                                + "LEFT JOIN forum_subjects fs ON upper(fs.code) = upper(fsc.forum_subject_code)",
+                        (rs, i) -> {
+                            String aliasCode = rs.getString("alias_code");
+                            String canonical = rs.getString("canonical_code");
+                            String subjectName = rs.getString("subject_name");
+                            if (aliasCode == null || canonical == null || subjectName == null) return null;
+                            String normName = AcademicReranker.normalize(subjectName);
+                            String normCode = AcademicReranker.normalize(aliasCode);
+                            Set<String> tokens = normName.isBlank()
+                                    ? Set.of()
+                                    : Set.copyOf(java.util.Arrays.asList(normName.split("\\s+")));
+                            return new NormalizedSubjectEntry(canonical, subjectName, normName, normCode, tokens);
+                        });
+                if (aliasEntries != null) {
+                    for (NormalizedSubjectEntry entry : aliasEntries) {
+                        if (entry != null) entries.add(entry);
+                    }
+                }
+            } catch (Exception ignored) {
+            }
+            SubjectCatalogCache fresh = new SubjectCatalogCache(Map.copyOf(out), List.copyOf(entries), now + STATIC_CACHE_TTL_MS);
             if (!out.isEmpty()) {
                 subjectCatalogCache = fresh;
             }
@@ -697,14 +1098,28 @@ public class JdbcRetrievalService implements RetrievalService {
         List<NormalizedSubjectEntry> entries = new ArrayList<>(subjectNames.size());
         for (Map.Entry<String, String> e : subjectNames.entrySet()) {
             if (e.getKey() == null || e.getValue() == null) continue;
-            String normName = AcademicReranker.normalize(e.getValue());
-            String normCode = AcademicReranker.normalize(e.getKey());
-            Set<String> tokens = normName.isBlank()
-                    ? Set.of()
-                    : Set.copyOf(java.util.Arrays.asList(normName.split("\\s+")));
-            entries.add(new NormalizedSubjectEntry(e.getKey(), e.getValue(), normName, normCode, tokens));
+            addNormalizedSubjectEntry(entries, e.getKey(), e.getValue(), e.getValue());
+            String shortName = SubjectFuzzyMatcher.shortNameWithoutParentheses(e.getValue());
+            if (shortName != null) {
+                addNormalizedSubjectEntry(entries, e.getKey(), e.getValue(), shortName);
+            }
+            for (String alias : SubjectFuzzyMatcher.colloquialAliasesFor(e.getValue())) {
+                addNormalizedSubjectEntry(entries, e.getKey(), e.getValue(), alias);
+            }
         }
         return List.copyOf(entries);
+    }
+
+    private static void addNormalizedSubjectEntry(List<NormalizedSubjectEntry> entries,
+                                                  String code,
+                                                  String displayName,
+                                                  String matchName) {
+        String normName = AcademicReranker.normalize(matchName);
+        String normCode = AcademicReranker.normalize(code);
+        Set<String> tokens = normName.isBlank()
+                ? Set.of()
+                : Set.copyOf(java.util.Arrays.asList(normName.split("\\s+")));
+        entries.add(new NormalizedSubjectEntry(code, displayName, normName, normCode, tokens));
     }
 
     /**
@@ -724,48 +1139,17 @@ public class JdbcRetrievalService implements RetrievalService {
         if (normalizedQuery == null || normalizedQuery.isBlank() || entries == null || entries.isEmpty()) {
             return Map.of();
         }
-        String padded = " " + normalizedQuery + " ";
-        record MatchSpan(NormalizedSubjectEntry entry, int spanLength, int start, int end) {}
-        List<MatchSpan> matched = new ArrayList<>();
-        for (NormalizedSubjectEntry entry : entries) {
-            String normName = entry.normName();
-            String normCode = entry.normCode();
-            int nameIdx = normName.length() >= 4 ? padded.indexOf(" " + normName + " ") : -1;
-            int codeIdx = normCode.length() >= 4 ? padded.indexOf(" " + normCode + " ") : -1;
-            if (nameIdx >= 0) {
-                matched.add(new MatchSpan(entry, normName.length(), nameIdx, nameIdx + normName.length() + 1));
-            } else if (codeIdx >= 0) {
-                matched.add(new MatchSpan(entry, normCode.length(), codeIdx, codeIdx + normCode.length() + 1));
-            }
+        List<SubjectFuzzyMatcher.Entry> fuzzyEntries = entries.stream()
+                .map(e -> new SubjectFuzzyMatcher.Entry(e.code(), e.name(), e.normName(), e.normCode(), e.normNameTokens()))
+                .toList();
+        if (hasExplicitUncataloguedSubjectMention(normalizedQuery)
+                || hasUncataloguedSubjectCodeMention(normalizedQuery, Map.of())) {
+            // Permite resolver otras materias reales en consultas mixtas (p. ej. "TA099 y CB002"),
+            // pero bloquea si el resultado hubiera sido solo el match falso del nombre no catalogado.
+            Map<String, String> exactOnly = SubjectFuzzyMatcher.resolveSubjects(normalizedQuery, fuzzyEntries);
+            return exactOnly;
         }
-        Map<String, String> out = new java.util.LinkedHashMap<>();
-        for (MatchSpan m : matched) {
-            String mNormName = m.entry().normName();
-            Set<String> mTokens = m.entry().normNameTokens();
-            boolean shadowed = matched.stream().anyMatch(other -> {
-                if (other == m) return false;
-                String otherNormName = other.entry().normName();
-                if (otherNormName.length() <= mNormName.length() && other.spanLength() <= m.spanLength()) {
-                    return false;
-                }
-                if ((" " + otherNormName + " ").contains(" " + mNormName + " ")) {
-                    return true;
-                }
-                boolean overlapsInQuery = m.start() < other.end() && other.start() < m.end()
-                        && other.spanLength() > m.spanLength();
-                if (overlapsInQuery) {
-                    return true;
-                }
-                Set<String> otherTokens = other.entry().normNameTokens();
-                return otherNormName.length() > mNormName.length()
-                        && !mTokens.isEmpty()
-                        && otherTokens.containsAll(mTokens);
-            });
-            if (!shadowed) {
-                out.put(m.entry().code(), m.entry().name());
-            }
-        }
-        return out;
+        return SubjectFuzzyMatcher.resolveSubjects(normalizedQuery, fuzzyEntries);
     }
 
     /** Códigos de materia resueltos (en minúscula) + términos que no forman parte del nombre de la materia. */
@@ -809,14 +1193,64 @@ public class JdbcRetrievalService implements RetrievalService {
         );
     }
 
-    public static PlatformNavigationTarget resolvePlatformNavigation(String normalizedQuery) {
+        private static final String MATERIAL_WORD =
+            "(?:material|materiales|apuntes?|parcial|parciales|final|finales|resumen|resumenes|guias?|archivos?|pdf|machetes?|zip|codigo|codigos|ejercicios?)";
+
+    /** Intención de aportar material a la plataforma, con distintas redacciones ("pasar un apunte a la página"). */
+    public static boolean isUploadMaterialIntent(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return false;
+        }
+        if (normalizedQuery.matches(".*\\b(?:subir|subo|sube|cargar|cargo|compartir|comparto|aportar|aporto|adjuntar|adjunto|publicar|publico)\\b.*\\b"
+                + MATERIAL_WORD + "\\b.*")) {
+            return true;
+        }
+        if (normalizedQuery.matches(".*\\b(?:pasar|paso|mandar|mando|enviar|envio|dejar|dejo|poner|pongo|agregar|agrego|sumar|sumo)\\b.*\\b"
+                + MATERIAL_WORD + "\\b.*\\b(?:pagina|plataforma|sitio|web|app|foro|foros|connect|demas|otros|comunidad|companeros)\\b.*")) {
+            return true;
+        }
+        if (normalizedQuery.matches(".*\\b" + MATERIAL_WORD + "\\b.*\\b(?:pasar|paso|mandar|mando|enviar|envio|dejar|dejo|poner|pongo|agregar|agrego|sumar|sumo|subir|subo|compartir|comparto|aportar|aporto)\\b.*\\b(?:pagina|plataforma|sitio|web|app|foro|foros|connect|demas|otros|comunidad|companeros)\\b.*")) {
+            return true;
+        }
+        if (normalizedQuery.matches(".*\\b" + MATERIAL_WORD + "\\b.*")
+                && normalizedQuery.matches(".*\\bpara que\\b.*\\b(?:vean|usen|accedan|puedan|lean)\\b.*")) {
+            return true;
+        }
+        return normalizedQuery.matches(".*\\bpara que (?:otros|otras|los demas|todos|mis companeros|la comunidad|los companeros)\\b.*\\b(?:vean|usen|accedan|puedan|tengan|lean)\\b.*")
+                && normalizedQuery.matches(".*\\b" + MATERIAL_WORD + "\\b.*")
+                || normalizedQuery.matches(".*\\b(?:otros|otras|los demas|todos|mis companeros|la comunidad)\\b.*\\b(?:vean|usen|accedan|puedan ver)\\b.*\\b"
+                + MATERIAL_WORD + "\\b.*");
+    }
+
+    public static PlatformNavigationTarget resolvePlatformNavigation(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isExternalOutOfScopeQuery(normalizedQuery)) {
             return null;
         }
-        if (normalizedQuery.matches(".*\\b(planificador|combinar horarios?|planific\\w*.*\\b(cursada|cuatrimestre|horarios?|materias?)\\b|armar (mis? |las? |los? |la |el )?(cursada|cuatrimestre|horarios?)|\\b(donde|como)\\b.*\\bplanific\\w*)\\b.*")) {
+        if (normalizedQuery.matches(".*\\b(planificador|combin(?:ar|o|acion)\\b.*\\b(?:horarios?|comision\\w*|materias?|cursada)|planific\\w*.*\\b(cursada|cuatrimestre|horarios?|materias?)\\b|(?:armar|armo|armamos) (?:mis? |las? |los? |la |el )?(?:cursada|cuatrimestre|horarios?)|\\b(donde|como)\\b.*\\bplanific\\w*|(?:no )?se (?:me )?(?:pise[ns]?|superponga[ns]?|choque[ns]?)\\b.*\\b(?:ninguna |alguna |las |los |mis )?(?:clase\\w*|comision\\w*|horario\\w*|teorica\\w*|practica\\w*|materia\\w*)|(?:clase\\w*|comision\\w*|horario\\w*|teorica\\w*|practica\\w*)\\b.*\\b(?:no )?se (?:me )?(?:pise[ns]?|superponga[ns]?|choque[ns]?))\\b.*")
+                && !isCommissionExchangeQuery(normalizedQuery)) {
             return new PlatformNavigationTarget(
-                    "Podés planificar tu cursada, combinar horarios y elegir comisiones desde la sección **Planificador** de FIUBA Connect.",
+                    "Podés planificar tu cursada, combinar horarios y elegir comisiones sin superposiciones desde la sección **Planificador** de FIUBA Connect.",
                     new PlatformAction("Armar mi cursada", "Planificá horarios y comisiones del cuatrimestre.", "/planificador", PlatformActionType.PLAN_SCHEDULE)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(mi biblioteca|en la biblioteca|biblioteca personal|guardad[oa]s? en (?:mi |la )?biblioteca|guarde en (?:mi |la )?biblioteca|mis favoritos|guardad[oa]s? en favoritos|guarde en favoritos|mis apuntes guardados|materiales? guardados?)\\b.*")
+                && !isPersonalLibraryQuery(normalizedQuery)
+                && !CampusMapCatalog.isCampusMapQuery(normalizedQuery.replaceAll("\\b(?:mi|la) biblioteca\\b", ""))) {
+            return new PlatformNavigationTarget(
+                    "Podés consultar, organizar y subir tus apuntes propios, enlaces y publicaciones guardadas del foro desde la sección **Mi biblioteca** de FIUBA Connect.",
+                    new PlatformAction("Ir a Mi biblioteca", "Revisá tus apuntes, archivos, enlaces y publicaciones guardadas.", "/biblioteca", PlatformActionType.VIEW_LIBRARY)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(mi actividad|historial de actividad|mis publicaciones|mis posts|que publique|(?:publicaciones|posts) (?:que )?hice(?: en el foro)?|mis comentarios|mis aportes)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés consultar el historial cronológico de tus publicaciones, comentarios, archivos subidos e intercambios desde la sección **Mi actividad** de FIUBA Connect.",
+                    new PlatformAction("Ver mi actividad", "Consultá tu historial de publicaciones, comentarios e intercambios.", "/actividad", PlatformActionType.VIEW_ACTIVITY)
+            );
+        }
+        if (normalizedQuery.matches(".*\\b(mis mensajes|mensajes privados|mensajes sin leer|tengo mensajes|alguien me (?:escribio|mando(?: un)? mensaje)|me mandaron(?: un)? mensaje|mis chats|bandeja de mensajes)\\b.*")) {
+            return new PlatformNavigationTarget(
+                    "Podés revisar y responder tus conversaciones privadas con otros estudiantes desde la sección **Mensajes** en **Conexiones** de FIUBA Connect.",
+                    new PlatformAction("Ir a Mensajes", "Revisá tus conversaciones privadas con otros estudiantes.", "/conexiones/chat", PlatformActionType.VIEW_CHAT)
             );
         }
         if (normalizedQuery.matches(".*\\b(configur\\w*|preferencias?|desactiv\\w*|activ\\w*|silenci\\w*|pausar).*\\b(notificacion\\w*|alertas?|avisos?|espacios? seguidos?)\\b.*")
@@ -859,9 +1293,11 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Ir a Conexiones", "Explorá compañeros sugeridos y buscá estudiantes.", "/conexiones", PlatformActionType.VIEW_CONNECTIONS)
             );
         }
-        boolean asksWhereOrHowToUse = normalizedQuery.matches(".*\\b(donde|en que seccion|que seccion|pasos para|como (hago|puedo|veo|miro|consulto|reviso|agrego|sumo|anoto|armo|busco|encuentro|subo|cargo|comparto|aporto|publico|dejo|escribo|creo|edito|modifico|actualizo|cambio|personalizo|califico|realizo|gestiono|uso)|como se (crea|publica|sube|carga|comparte|edita|cambia|actualiza|hace|usa)|hay alguna seccion|tiene alguna seccion)\\b.*")
+        boolean asksWhereOrHowToUse = normalizedQuery.matches(".*\\b(donde|en que seccion|que seccion|pasos para|como (hago|puedo|veo|miro|consulto|reviso|agrego|sumo|anoto|armo|busco|encuentro|subo|cargo|comparto|aporto|publico|dejo|escribo|creo|edito|modifico|actualizo|cambio|personalizo|califico|realizo|gestiono|uso)|como se (crea|publica|sube|carga|comparte|edita|cambia|actualiza|hace|usa)|hay alguna seccion|tiene alguna seccion|(?:quiero|queria|quisiera|necesito|me gustaria|puedo|podria|voy a|quiero poder|tengo ganas de|como hago para|hay forma de) (?:subir|compartir|aportar|cargar|adjuntar|publicar|pasar|mandar|enviar|dejar|poner|agregar|sumar)\\b.*\\b(?:material\\w*|apuntes?|resumen\\w*|parciales?|finales?|guias?|archivos?|pdf))\\b.*")
                 && !normalizedQuery.contains("donde se cursa")
                 && !normalizedQuery.contains("donde cursa");
+        asksWhereOrHowToUse = asksWhereOrHowToUse || isUploadMaterialIntent(normalizedQuery)
+                || normalizedQuery.matches(".*\\b(?:quiero|necesito|puedo|podria|como hago para|donde)\\b.*\\b(?:cargar|agregar|registrar|marcar|actualizar|completar)\\b.*\\bmaterias?\\b.*");
         if (!asksWhereOrHowToUse) {
             return null;
         }
@@ -882,7 +1318,7 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Ir a Conexiones", "Gestioná tus solicitudes y descubrí nuevos compañeros.", "/conexiones", PlatformActionType.VIEW_CONNECTIONS)
             );
         }
-        if (normalizedQuery.matches(".*\\b(situacion academica|(mi )?plan( de estudios)?|materias? aprobadas?|avance de (la )?carrera|historial academico|creditos aprobados?|correlativas|mi promedio|mis notas|promedio de notas)\\b.*")
+        if (normalizedQuery.matches(".*\\b(situacion academica|(mi )?plan( de estudios)?|materias? aprobadas?|materias? (?:que )?(?:ya )?(?:aprobe|curse|rendi)|avance de (la )?carrera|historial academico|creditos aprobados?|correlativas|mi promedio|mis notas|promedio de notas)\\b.*")
                 && !normalizedQuery.matches(".*\\bque correlativas (necesito|tiene|requiere)\\b.*")) {
             return new PlatformNavigationTarget(
                     "Podés revisar tu avance de carrera, materias aprobadas, créditos y correlativas desde la sección **Situación Académica** de FIUBA Connect.",
@@ -902,7 +1338,10 @@ public class JdbcRetrievalService implements RetrievalService {
                     new PlatformAction("Ver mapa de la facultad", "Explorá los planos piso por piso de Sede Paseo Colón.", "/vida-universitaria/mapa", PlatformActionType.VIEW_CAMPUS_MAP)
             );
         }
-        if (normalizedQuery.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*")) {
+        if (normalizedQuery.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*")
+                && !isWorkGroupIntentQuery(normalizedQuery)
+                && !normalizedQuery.contains("taller de mecanica")
+                && !CampusMapCatalog.isCampusMapQuery(normalizedQuery)) {
             return new PlatformNavigationTarget(
                     "Podés consultar las oportunidades, charlas, talleres y actividades vigentes desde la solapa **Oportunidades** de la sección **Agenda académica** en FIUBA Connect.",
                     new PlatformAction("Ver oportunidades en Agenda", "Explorá charlas, talleres y actividades vigentes.", FrontendSourceRouteResolver.agendaRoute(true, false), PlatformActionType.VIEW_AGENDA)
@@ -922,7 +1361,7 @@ public class JdbcRetrievalService implements RetrievalService {
             );
         }
         if (!isWorkGroupIntentQuery(normalizedQuery) && !isCommissionExchangeQuery(normalizedQuery)) {
-            boolean asksHowToUploadMaterial = normalizedQuery.matches(".*\\b((subir|subo|sube|cargar|cargo|compartir|comparto|aportar|aporto|adjuntar|adjunto|publicar|publico|publica)\\b.*\\b(material|materiales|apunte|apuntes|parcial|parciales|final|finales|resumen|resumenes|guia|guias|archivo|archivos|pdf)\\b|\\b(material|materiales|apunte|apuntes)\\b.*\\b(subir|sube|cargar|carga|compartir|comparte|aportar|publicar|publica))\\b.*");
+            boolean asksHowToUploadMaterial = isUploadMaterialIntent(normalizedQuery) || normalizedQuery.matches(".*\\b((subir|subo|sube|cargar|cargo|compartir|comparto|aportar|aporto|adjuntar|adjunto|publicar|publico|publica)\\b.*\\b(material|materiales|apunte|apuntes|parcial|parciales|final|finales|resumen|resumenes|guia|guias|archivo|archivos|pdf)\\b|\\b(material|materiales|apunte|apuntes)\\b.*\\b(subir|sube|cargar|carga|compartir|comparte|aportar|publicar|publica))\\b.*");
             if (asksHowToUploadMaterial) {
                 return new PlatformNavigationTarget(
                         "Para subir material en **FIUBA Connect**, seguí estos pasos:\n\n"
@@ -960,6 +1399,9 @@ public class JdbcRetrievalService implements RetrievalService {
 
     public static boolean isStrictSchedulesOnlyQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        if (isPrerequisiteQuery(normalizedQuery) || normalizedQuery.contains("credito")) {
+            return false;
+        }
         String withoutGreeting = normalizedQuery.replaceAll("\\b(buen dia|buenos dias)\\b", "").trim();
         boolean asksSchedules = withoutGreeting.contains("horario")
                 || withoutGreeting.contains("turno")
@@ -1015,6 +1457,9 @@ public class JdbcRetrievalService implements RetrievalService {
         if (normalizedQuery.matches(".*\\b(trabajo|proyecto|nota|promedio|calificacion)\\s+final\\b.*")) {
             return false;
         }
+        if (normalizedQuery.matches(".*\\b(cuando|cuantos?|cuantas?|regimen|promocion\\w*|asistencia|libre|programa|temario)\\b.*")) {
+            return false;
+        }
         return !isWorkGroupIntentQuery(normalizedQuery)
                 && !isCalendarIntentQuery(normalizedQuery)
                 && !isReviewIntentQuery(normalizedQuery)
@@ -1056,8 +1501,11 @@ public class JdbcRetrievalService implements RetrievalService {
                 || withoutGreeting.matches(".*\\b(dia|dias)\\b.*");
     }
 
-    static boolean isUpcomingEventsQuery(String normalizedQuery) {
-        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+    public static boolean isUpcomingEventsQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()
+                || extractCalendarMonth(normalizedQuery).isPresent()) {
+            return false;
+        }
         if ((normalizedQuery.contains("calendario") || normalizedQuery.contains("fechas importantes")
                 || normalizedQuery.contains("fechas del calendario") || normalizedQuery.contains("proximas fechas"))
                 && !normalizedQuery.contains("inscripcion")) {
@@ -1269,6 +1717,104 @@ public class JdbcRetrievalService implements RetrievalService {
         ));
     }
 
+    private List<CandidateDocument> fetchPersonalLibraryItems(Long userId,
+                                                              Map<String, String> targetSubjects,
+                                                              List<String> extraTopicTerms) {
+        if (userId == null) {
+            return List.of();
+        }
+        List<Object> params = new ArrayList<>();
+        params.add(userId);
+        StringBuilder where = new StringBuilder("li.owner_id = ?");
+        if (targetSubjects != null && !targetSubjects.isEmpty()) {
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "coalesce(li.subject_code, p.subject_code)", true, targetSubjects.keySet());
+            if (codeFilter != null) {
+                where.append(" AND ").append(codeFilter);
+            }
+        }
+        if (extraTopicTerms != null && !extraTopicTerms.isEmpty()) {
+            Set<String> ignoreWords = Set.of(
+                    "biblioteca", "personal", "favorito", "favoritos", "guardado", "guardados", "guardada", "guardadas",
+                    "guarde", "tengo", "apunte", "apuntes", "hilo", "hilos", "foro", "foros", "material", "materiales",
+                    "post", "posts", "publicacion", "publicaciones", "archivo", "archivos", "nota", "notas", "enlace", "enlaces");
+            List<String> strictTopics = extraTopicTerms.stream()
+                    .filter(t -> t != null && t.length() >= 3 && !ignoreWords.contains(t))
+                    .toList();
+            if (!strictTopics.isEmpty()) {
+                String titleNorm = normalizeSql("coalesce(li.title, '')");
+                String bodyNorm = normalizeSql("coalesce(li.body, '')");
+                String srcTitleNorm = normalizeSql("coalesce(li.source_title, p.title, '')");
+                List<String> topicClauses = new ArrayList<>();
+                for (String topic : expandTopicSearchTerms(strictTopics)) {
+                    String like = "%" + AcademicReranker.normalize(topic) + "%";
+                    topicClauses.add("(" + titleNorm + " LIKE ? OR " + bodyNorm + " LIKE ? OR " + srcTitleNorm + " LIKE ?)");
+                    params.add(like);
+                    params.add(like);
+                    params.add(like);
+                }
+                where.append(" AND (").append(String.join(" OR ", topicClauses)).append(')');
+            }
+        }
+        String sql = "SELECT li.id, li.kind, li.origin, li.title, li.body, li.url, li.file_name, li.material_kind, "
+                + "coalesce(li.subject_code, p.subject_code) AS subject_code, "
+                + "coalesce(fs.name, ps.name) AS subject_name, "
+                + "coalesce(p.title, li.source_title) AS source_post_title "
+                + "FROM library_items li "
+                + "LEFT JOIN forum_subjects fs ON fs.code = li.subject_code "
+                + "LEFT JOIN posts p ON p.id = li.source_post_id "
+                + "LEFT JOIN forum_subjects ps ON ps.code = p.subject_code "
+                + "WHERE " + where + " "
+                + "ORDER BY li.updated_at DESC, li.created_at DESC LIMIT 12";
+        try {
+            return jdbc.query(sql, (rs, i) -> {
+                long id = rs.getLong("id");
+                String title = rs.getString("title");
+                String body = rs.getString("body");
+                String origin = rs.getString("origin");
+                String materialKind = rs.getString("material_kind");
+                String fileName = rs.getString("file_name");
+                String url = rs.getString("url");
+                String subjectCode = rs.getString("subject_code");
+                String subjectName = rs.getString("subject_name");
+                String sourcePostTitle = rs.getString("source_post_title");
+
+                StringBuilder snippet = new StringBuilder();
+                snippet.append("COMMUNITY".equalsIgnoreCase(origin) ? "Guardado de la comunidad" : "Material propio");
+                if (materialKind != null && !materialKind.isBlank()) {
+                    snippet.append(" · ").append(formatMaterialBadge(materialKind));
+                }
+                if (body != null && !body.isBlank()) {
+                    snippet.append(". ").append(body.trim());
+                } else if (sourcePostTitle != null && !sourcePostTitle.isBlank() && !sourcePostTitle.equalsIgnoreCase(title)) {
+                    snippet.append(". Publicación: ").append(sourcePostTitle.trim());
+                } else if (fileName != null && !fileName.isBlank()) {
+                    snippet.append(". Archivo: ").append(fileName.trim());
+                } else if (url != null && !url.isBlank()) {
+                    snippet.append(". Enlace: ").append(url.trim());
+                }
+                String badge = materialKind != null && !materialKind.isBlank()
+                        ? formatMaterialBadge(materialKind)
+                        : "Mi biblioteca";
+                return new CandidateDocument(
+                        String.valueOf(id),
+                        SourceType.RESOURCE,
+                        ResourceKind.LIBRARY_ITEM,
+                        title,
+                        snippet.toString(),
+                        subjectCode,
+                        subjectName,
+                        badge,
+                        false,
+                        0,
+                        0.94
+                );
+            }, params.toArray());
+        } catch (DataAccessException e) {
+            log.warn("Error consultando biblioteca personal para el asistente: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
     private int queryIntOrZero(String sql, Object... args) {
         try {
             Integer val = jdbc.queryForObject(sql, Integer.class, args);
@@ -1298,7 +1844,8 @@ public class JdbcRetrievalService implements RetrievalService {
 
     private List<CandidateDocument> fetchPostsAndMaterials(List<String> terms,
                                                            AcademicContext context,
-                                                           boolean ambiguous) {
+                                                           boolean ambiguous,
+                                                           Map<String, String> targetSubjects) {
         List<String> clauses = new ArrayList<>();
         List<Object> params = new ArrayList<>();
 
@@ -1306,15 +1853,19 @@ public class JdbcRetrievalService implements RetrievalService {
         String bodyNorm = normalizeSql("p.body");
         String subjectNorm = normalizeSql("fs.name");
         String commentNorm = normalizeSql("c.body");
+        String topicNorm = normalizeSql("coalesce(t.name, '')");
         String profNameNorm = normalizeSql("p_chair.name");
         String teacherNameNorm = normalizeSql("coalesce(pp.professor_name, '')");
 
-        for (String term : terms) {
+        for (String rawTerm : terms) {
+            String term = AcademicReranker.normalize(rawTerm);
+            if (term.isEmpty()) continue;
             String like = "%" + term + "%";
-            clauses.add("(" + titleNorm + " LIKE ? OR " + bodyNorm + " LIKE ? OR " + subjectNorm + " LIKE ? OR lower(p.subject_code) LIKE ?"
+            clauses.add("(" + titleNorm + " LIKE ? OR " + bodyNorm + " LIKE ? OR " + topicNorm + " LIKE ? OR " + subjectNorm + " LIKE ? OR lower(p.subject_code) LIKE ?"
                     + " OR EXISTS (SELECT 1 FROM posts c WHERE c.root_id = p.id AND " + commentNorm + " LIKE ?)"
                     + " OR EXISTS (SELECT 1 FROM professorships p_chair LEFT JOIN professorship_professors pp ON pp.professorship_id = p_chair.id"
                     + " WHERE p_chair.id = p.professorship_id AND (" + profNameNorm + " LIKE ? OR " + teacherNameNorm + " LIKE ?)))");
+            params.add(like);
             params.add(like);
             params.add(like);
             params.add(like);
@@ -1334,11 +1885,20 @@ public class JdbcRetrievalService implements RetrievalService {
             return List.of();
         }
 
-        String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, p.outdated, "
+        String subjectFilterSql = "";
+        if (targetSubjects != null && !targetSubjects.isEmpty()) {
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "p.subject_code", true, targetSubjects.keySet());
+            if (codeFilter != null) {
+                subjectFilterSql = " AND " + codeFilter;
+            }
+        }
+
+        String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, t.name AS topic_name, p.outdated, "
                 + POST_NET_VOTES_SQL
                 + "FROM posts p "
                 + "JOIN forum_subjects fs ON fs.code = p.subject_code "
-                + "WHERE p.parent_id IS NULL AND (" + String.join(" OR ", clauses) + ") "
+                + "LEFT JOIN topics t ON t.id = p.topic_id "
+                + "WHERE p.parent_id IS NULL AND (" + String.join(" OR ", clauses) + ")" + subjectFilterSql + " "
                 + "ORDER BY p.outdated ASC, net_votes DESC, p.created_at DESC "
                 + "LIMIT " + CANDIDATE_LIMIT_PER_KIND;
 
@@ -1348,6 +1908,111 @@ public class JdbcRetrievalService implements RetrievalService {
             log.warn("Error consultando posts/materiales para el asistente: {}", e.getMessage());
             return List.of();
         }
+    }
+
+    private List<CandidateDocument> fetchStudyMaterialsForSubjects(java.util.Collection<String> subjectCodes,
+                                                                   String normalizedQuery) {
+        return fetchStudyMaterialsForSubjects(subjectCodes, normalizedQuery, List.of());
+    }
+
+    private List<CandidateDocument> fetchStudyMaterialsForSubjects(java.util.Collection<String> subjectCodes,
+                                                                   String normalizedQuery,
+                                                                   List<String> extraTopicTerms) {
+        List<Object> params = new ArrayList<>();
+        StringBuilder where = new StringBuilder("p.type = 'MATERIAL' AND ").append(buildStudyMaterialClause(normalizedQuery));
+        if (subjectCodes != null && !subjectCodes.isEmpty()) {
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "p.subject_code", true, subjectCodes);
+            if (codeFilter == null) {
+                return List.of();
+            }
+            where.append(" AND ").append(codeFilter);
+        }
+        if (extraTopicTerms != null && !extraTopicTerms.isEmpty()) {
+            Set<String> genericMaterialRequestWords = Set.of(
+                    "repasar", "estudiar", "practicar", "recordas", "recordar", "acordas", "formula", "formulas",
+                    "teorema", "teoremas", "tema", "temas", "subida", "subidas", "subido", "subidos",
+                    "plataforma", "pagina", "resuelta", "resueltas", "resuelto", "resueltos",
+                    "guias", "guia", "apuntes", "apunte", "resumen", "resumenes", "material", "materiales");
+            List<String> strictTopics = extraTopicTerms.stream()
+                    .filter(t -> t != null && t.length() >= 4 && !genericMaterialRequestWords.contains(t))
+                    .toList();
+            if (!strictTopics.isEmpty()) {
+                String titleNorm = normalizeSql("p.title");
+                String bodyNorm = normalizeSql("p.body");
+                List<String> topicClauses = new ArrayList<>();
+                for (String topic : expandTopicSearchTerms(strictTopics)) {
+                    String like = "%" + AcademicReranker.normalize(topic) + "%";
+                    topicClauses.add("(" + titleNorm + " LIKE ? OR " + bodyNorm + " LIKE ?)");
+                    params.add(like);
+                    params.add(like);
+                }
+                where.append(" AND (").append(String.join(" OR ", topicClauses)).append(')');
+            }
+        }
+        return queryStudyMaterials(where.toString(), params, normalizedQuery);
+    }
+
+    private List<CandidateDocument> fetchStudyMaterialsByTerms(List<String> terms, String normalizedQuery) {
+        if (terms == null || terms.isEmpty()) return List.of();
+        List<String> clauses = new ArrayList<>();
+        List<Object> params = new ArrayList<>();
+        String titleNorm = normalizeSql("p.title");
+        String bodyNorm = normalizeSql("p.body");
+        String subjectNorm = normalizeSql("fs.name");
+
+        for (String rawTerm : terms) {
+            String term = AcademicReranker.normalize(rawTerm);
+            if (term.isEmpty()) continue;
+            String like = "%" + term + "%";
+            clauses.add("(" + titleNorm + " LIKE ? OR " + bodyNorm + " LIKE ? OR " + subjectNorm + " LIKE ? OR lower(p.subject_code) LIKE ?)");
+            params.add(like);
+            params.add(like);
+            params.add(like);
+            params.add(like);
+        }
+
+        String where = "p.type = 'MATERIAL' AND " + buildStudyMaterialClause(normalizedQuery)
+                + " AND (" + String.join(" OR ", clauses) + ")";
+        return queryStudyMaterials(where, params, normalizedQuery);
+    }
+
+    private List<CandidateDocument> queryStudyMaterials(String whereClause, List<Object> params, String normalizedQuery) {
+        String preferredKind = normalizedQuery != null && normalizedQuery.contains("resumen")
+                ? "RESUMEN"
+                : (normalizedQuery != null && normalizedQuery.contains("ejercicio") ? "EJERCICIO_RESUELTO" : "APUNTE");
+        String sql = "SELECT p.id, p.type, p.material_kind, p.title, p.body, p.subject_code, fs.name AS subject_name, p.outdated, "
+                + POST_NET_VOTES_SQL
+                + "FROM posts p "
+                + "JOIN forum_subjects fs ON fs.code = p.subject_code "
+                + "WHERE p.parent_id IS NULL AND (" + whereClause + ") "
+                + "ORDER BY p.outdated ASC, "
+                + "CASE WHEN p.material_kind = ? THEN 0 ELSE 1 END ASC, "
+                + "net_votes DESC, p.created_at DESC "
+                + "LIMIT " + CANDIDATE_LIMIT_PER_KIND;
+        List<Object> allParams = new ArrayList<>(params);
+        allParams.add(preferredKind);
+        try {
+            return jdbc.query(sql, (rs, i) -> mapPostOrMaterialRow(rs, 0.85), allParams.toArray());
+        } catch (DataAccessException e) {
+            log.warn("Error consultando materiales de estudio para el asistente: {}", e.getMessage());
+            return List.of();
+        }
+    }
+
+    private static String buildStudyMaterialClause(String normalizedQuery) {
+        String titleNorm = normalizeSql("p.title");
+        String bodyNorm = normalizeSql("p.body");
+        if (normalizedQuery != null && normalizedQuery.contains("resumen")) {
+            return "(p.material_kind = 'RESUMEN' OR " + titleNorm + " LIKE '%resumen%' OR " + bodyNorm + " LIKE '%resumen%')";
+        }
+        if (normalizedQuery != null && normalizedQuery.contains("ejercicio")) {
+            return "(p.material_kind = 'EJERCICIO_RESUELTO' OR " + titleNorm + " LIKE '%ejercicio%' OR " + bodyNorm + " LIKE '%ejercicio%')";
+        }
+        if (normalizedQuery != null && normalizedQuery.contains("bibliografia")) {
+            return "(" + titleNorm + " LIKE '%bibliograf%' OR " + bodyNorm + " LIKE '%bibliograf%' OR " + titleNorm + " LIKE '%libro%' OR " + bodyNorm + " LIKE '%libro%')";
+        }
+        return "(p.material_kind IN ('APUNTE', 'RESUMEN', 'EJERCICIO_RESUELTO', 'EXAMEN_RESUELTO', 'OTRO') OR "
+                + titleNorm + " LIKE '%apunte%' OR " + titleNorm + " LIKE '%resumen%' OR " + titleNorm + " LIKE '%guia%')";
     }
 
     private List<CandidateDocument> fetchExamMaterialsForSubjects(java.util.Collection<String> subjectCodes,
@@ -1374,7 +2039,9 @@ public class JdbcRetrievalService implements RetrievalService {
         String profNameNorm = normalizeSql("p_chair.name");
         String teacherNameNorm = normalizeSql("coalesce(pp.professor_name, '')");
 
-        for (String term : terms) {
+        for (String rawTerm : terms) {
+            String term = AcademicReranker.normalize(rawTerm);
+            if (term.isEmpty()) continue;
             String like = "%" + term + "%";
             clauses.add("(" + titleNorm + " LIKE ? OR " + bodyNorm + " LIKE ? OR " + subjectNorm + " LIKE ? OR lower(p.subject_code) LIKE ?"
                     + " OR EXISTS (SELECT 1 FROM professorships p_chair LEFT JOIN professorship_professors pp ON pp.professorship_id = p_chair.id"
@@ -1448,12 +2115,17 @@ public class JdbcRetrievalService implements RetrievalService {
         String materialKind = rs.getString("material_kind");
         SourceType type = "MATERIAL".equalsIgnoreCase(typeStr) ? SourceType.MATERIAL : SourceType.POST;
         String badge = type == SourceType.MATERIAL ? formatMaterialBadge(materialKind) : "Consulta";
+        String topicName = safeColumn(rs, "topic_name");
+        String body = rs.getString("body");
+        if (topicName != null && !topicName.isBlank() && !"General".equalsIgnoreCase(topicName.trim())) {
+            body = "[" + topicName.trim() + "] " + (body == null ? "" : body);
+        }
         return new CandidateDocument(
                 String.valueOf(rs.getLong("id")),
                 type,
                 null,
                 rs.getString("title"),
-                rs.getString("body"),
+                body,
                 rs.getString("subject_code"),
                 rs.getString("subject_name"),
                 badge,
@@ -1465,16 +2137,24 @@ public class JdbcRetrievalService implements RetrievalService {
 
     private List<CandidateDocument> fetchSubjects(List<String> terms,
                                                   AcademicContext context,
-                                                  boolean ambiguous) {
+                                                  boolean ambiguous,
+                                                  Map<String, String> targetSubjects) {
         List<String> clauses = new ArrayList<>();
         List<Object> params = new ArrayList<>();
         String nameNorm = normalizeSql("fs.name");
 
-        for (String term : terms) {
-            String like = "%" + term + "%";
-            clauses.add("(" + nameNorm + " LIKE ? OR lower(fs.code) LIKE ?)");
-            params.add(like);
-            params.add(like);
+        if (targetSubjects != null && !targetSubjects.isEmpty()) {
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "fs.code", true, targetSubjects.keySet());
+            if (codeFilter != null) {
+                clauses.add(codeFilter);
+            }
+        } else {
+            for (String term : terms) {
+                String like = "%" + term + "%";
+                clauses.add("(" + nameNorm + " LIKE ? OR lower(fs.code) LIKE ?)");
+                params.add(like);
+                params.add(like);
+            }
         }
 
         if (ambiguous && context.hasCurrentCourses() && !context.forumSubjectsCursando().isEmpty()) {
@@ -1555,8 +2235,10 @@ public class JdbcRetrievalService implements RetrievalService {
             return List.of();
         }
 
-        String whereClause = "(" + String.join(" OR ", clauses) + ")";
-        if (filterByChair && targetSubjects != null && !targetSubjects.isEmpty()) {
+        String whereClause = filterByChair
+                ? "(" + String.join(" AND ", clauses) + ")"
+                : "(" + String.join(" OR ", clauses) + ")";
+        if (targetSubjects != null && !targetSubjects.isEmpty()) {
             String codeFilter = buildSubjectAndForumCodeCondition(params, "pr.subject_code", true, targetSubjects.keySet());
             if (codeFilter != null) {
                 whereClause += " AND " + codeFilter;
@@ -1730,8 +2412,10 @@ public class JdbcRetrievalService implements RetrievalService {
 
         if (clauses.isEmpty()) return List.of();
 
-        String whereClause = "(" + String.join(" OR ", clauses) + ")";
-        if (filterByChair && targetSubjects != null && !targetSubjects.isEmpty()) {
+        String whereClause = filterByChair
+                ? "(" + String.join(" AND ", clauses) + ")"
+                : "(" + String.join(" OR ", clauses) + ")";
+        if (targetSubjects != null && !targetSubjects.isEmpty()) {
             String codeFilter = buildSubjectAndForumCodeCondition(params, "asub.code", false, targetSubjects.keySet());
             if (codeFilter != null) {
                 whereClause += " AND " + codeFilter;
@@ -1777,15 +2461,24 @@ public class JdbcRetrievalService implements RetrievalService {
         if (sections == null || sections.size() <= 1 || chairTerms == null || chairTerms.isEmpty()) {
             return sections == null ? List.of() : sections;
         }
+        List<CandidateDocument> allMatches = new ArrayList<>();
         List<CandidateDocument> leadMatches = new ArrayList<>();
         for (CandidateDocument section : sections) {
             String headerNorm = AcademicReranker.normalize(extractSectionHeader(section));
-            boolean codeMatch = chairTerms.stream().anyMatch(t -> matchesGuideToken(headerNorm, t, true));
             Set<String> leadProfTokens = extractSectionProfessorTokens(section);
+            boolean allMatch = chairTerms.size() >= 2 && chairTerms.stream().allMatch(
+                    t -> matchesGuideToken(headerNorm, t, true) || leadProfTokens.contains(t));
+            if (allMatch) {
+                allMatches.add(section);
+            }
+            boolean codeMatch = chairTerms.stream().anyMatch(t -> matchesGuideToken(headerNorm, t, true));
             boolean leadMatch = chairTerms.stream().anyMatch(leadProfTokens::contains);
             if (codeMatch || leadMatch) {
                 leadMatches.add(section);
             }
+        }
+        if (!allMatches.isEmpty()) {
+            return List.copyOf(allMatches);
         }
         return leadMatches.isEmpty() ? sections : List.copyOf(leadMatches);
     }
@@ -2356,8 +3049,9 @@ public class JdbcRetrievalService implements RetrievalService {
 
     private static Set<String> extractSectionProfessorTokens(CandidateDocument section) {
         String snippet = section.bodyOrSnippet() == null ? "" : section.bodyOrSnippet();
-        String source = snippet;
+        String source = null;
         int docIdx = snippet.indexOf("Docentes:");
+        int forumDocIdx = docIdx < 0 ? snippet.indexOf("Docentes del foro:") : -1;
         if (docIdx >= 0) {
             String rest = snippet.substring(docIdx + "Docentes:".length());
             int endIdx = rest.indexOf(". Horarios:");
@@ -2365,6 +3059,13 @@ public class JdbcRetrievalService implements RetrievalService {
             if (endIdx < 0) endIdx = rest.indexOf(". Modalidad:");
             if (endIdx < 0) endIdx = rest.indexOf('.');
             source = endIdx >= 0 ? rest.substring(0, endIdx) : rest;
+        } else if (forumDocIdx >= 0) {
+            String rest = snippet.substring(forumDocIdx + "Docentes del foro:".length());
+            int endIdx = rest.indexOf('.');
+            source = endIdx >= 0 ? rest.substring(0, endIdx) : rest;
+        }
+        if (source == null || source.isBlank()) {
+            return Set.of();
         }
 
         // Prioriza Titular / Asociado / Adjunto sobre JTP / ayudantes cuando los docentes incluyen rol entre paréntesis.
@@ -2490,14 +3191,165 @@ public class JdbcRetrievalService implements RetrievalService {
 
     public static boolean mentionsProfessorshipOrCommission(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
-        return normalizedQuery.contains("catedra")
-                || normalizedQuery.contains("curso")
-                || normalizedQuery.contains("cursos")
-                || normalizedQuery.contains("comision")
-                || normalizedQuery.contains("comisiones")
-                || normalizedQuery.contains("docente")
-                || normalizedQuery.contains("profesor")
-                || normalizedQuery.contains("profe");
+        if (isCalendarIntentQuery(normalizedQuery)) return false;
+        String withoutSummer = normalizedQuery.replaceAll("\\bcursos? de verano\\b", "").trim();
+        return withoutSummer.contains("catedra")
+                || withoutSummer.contains("curso")
+                || withoutSummer.contains("cursos")
+                || withoutSummer.contains("comision")
+                || withoutSummer.contains("comisiones")
+                || withoutSummer.contains("docente")
+                || withoutSummer.contains("profesor")
+                || withoutSummer.contains("profe");
+    }
+
+    private List<CandidateDocument> fetchCalendarEventsByMonth(int month, Long userId) {
+        List<CandidateDocument> out = new ArrayList<>();
+        String academicSql = "SELECT id, title, description, category, start_date, end_date, start_time, end_time, location "
+                + "FROM academic_events "
+                + "WHERE (EXTRACT(MONTH FROM start_date) = ? OR EXTRACT(MONTH FROM COALESCE(end_date, start_date)) = ?) "
+                + "ORDER BY start_date ASC, start_time ASC NULLS LAST LIMIT " + CANDIDATE_LIMIT_PER_KIND;
+        try {
+            out.addAll(jdbc.query(academicSql, (rs, i) -> {
+                String startDate = safeDateString(rs, "start_date");
+                String endDate = safeDateString(rs, "end_date");
+                String startTime = safeTimeString(rs, "start_time");
+                String endTime = safeTimeString(rs, "end_time");
+                String location = rs.getString("location");
+                String desc = rs.getString("description");
+                String snippet = formatAcademicEventSnippet(startDate, endDate, startTime, endTime, location, desc);
+                return new CandidateDocument(
+                        String.valueOf(rs.getLong("id")),
+                        SourceType.RESOURCE,
+                        ResourceKind.ACADEMIC_EVENT,
+                        rs.getString("title"),
+                        snippet,
+                        null,
+                        null,
+                        "Evento académico",
+                        false,
+                        0,
+                        0.85
+                );
+            }, month, month));
+        } catch (DataAccessException e) {
+            log.warn("Error consultando eventos por mes para el asistente: {}", e.getMessage());
+        }
+        if (userId != null) {
+            out.addAll(queryUserEvents(
+                    userId,
+                    "(EXTRACT(MONTH FROM start_date) = ? OR EXTRACT(MONTH FROM COALESCE(end_date, start_date)) = ?)",
+                    List.of(),
+                    0.88,
+                    month, month));
+        }
+        return out;
+    }
+
+    private List<CandidateDocument> fetchCalendarPeriodEvents(List<String> terms, String normalizedQuery) {
+        if (terms == null || terms.isEmpty()) return List.of();
+        List<String> clauses = new ArrayList<>();
+        List<Object> params = new ArrayList<>();
+        String titleNorm = normalizeSql("title");
+        String descNorm = normalizeSql("COALESCE(description, '')");
+        String catNorm = normalizeSql("category");
+
+        for (String rawTerm : terms) {
+            String term = AcademicReranker.normalize(rawTerm);
+            if (term.isEmpty()) continue;
+            String like = "%" + term + "%";
+            clauses.add("(" + titleNorm + " LIKE ? OR " + descNorm + " LIKE ? OR " + catNorm + " LIKE ?)");
+            params.add(like);
+            params.add(like);
+            params.add(like);
+        }
+
+        boolean asksDesinscripcion = normalizedQuery != null
+                && (normalizedQuery.contains("desinscripcion") || normalizedQuery.contains("baja"));
+        boolean asksVerano = terms.contains("verano")
+                || (normalizedQuery != null && normalizedQuery.contains("verano"));
+
+        boolean asksSegundoCuatri = normalizedQuery != null
+                && normalizedQuery.matches(".*\\b(?:(?:segundo|2do|2o|2)\\s+cuatri(?:mestre)?|2c)\\b.*");
+        boolean asksPrimerCuatri = normalizedQuery != null
+                && normalizedQuery.matches(".*\\b(?:(?:primer|1er|1o|1)\\s+cuatri(?:mestre)?|1c)\\b.*");
+
+        StringBuilder where = new StringBuilder("(").append(String.join(" OR ", clauses)).append(")");
+        if (asksVerano) {
+            where.append(" AND (").append(titleNorm).append(" LIKE '%verano%' OR ")
+                    .append(descNorm).append(" LIKE '%verano%' OR ")
+                    .append(catNorm).append(" LIKE '%verano%')");
+        }
+        if (asksSegundoCuatri && !asksPrimerCuatri) {
+            where.append(" AND EXTRACT(MONTH FROM start_date) >= 7");
+            if (!asksVerano) {
+                where.append(" AND category <> 'CURSOS_VERANO'");
+            }
+        } else if (asksPrimerCuatri && !asksSegundoCuatri) {
+            where.append(" AND EXTRACT(MONTH FROM start_date) <= 6");
+        }
+        if (terms.contains("inscripcion") && !asksDesinscripcion) {
+            where.append(" AND ").append(titleNorm).append(" NOT LIKE '%desinscripcion%'");
+        }
+
+        String sql = "SELECT id, title, description, category, start_date, end_date, start_time, end_time, location "
+                + "FROM academic_events "
+                + "WHERE " + where + " "
+                + "ORDER BY CASE WHEN COALESCE(end_date, start_date) >= CURRENT_DATE THEN 0 ELSE 1 END ASC, "
+                + "start_date ASC, start_time ASC NULLS LAST LIMIT " + CANDIDATE_LIMIT_PER_KIND;
+
+        record ScoredEvent(CandidateDocument doc, long matchedCount) {}
+        try {
+            List<ScoredEvent> fetched = jdbc.query(sql, (rs, i) -> {
+                String title = rs.getString("title");
+                String desc = rs.getString("description");
+                String category = rs.getString("category");
+                String startDate = safeDateString(rs, "start_date");
+                String endDate = safeDateString(rs, "end_date");
+                String startTime = safeTimeString(rs, "start_time");
+                String endTime = safeTimeString(rs, "end_time");
+                String location = rs.getString("location");
+                String snippet = formatAcademicEventSnippet(startDate, endDate, startTime, endTime, location, desc);
+
+                String hay = AcademicReranker.normalize(
+                        (title == null ? "" : title) + " " + (desc == null ? "" : desc) + " " + (category == null ? "" : category));
+                long matchedCount = terms.stream().filter(hay::contains).count();
+                double score = 0.75 + (terms.isEmpty() ? 0.0 : (0.20 * matchedCount / terms.size()));
+                if (!asksVerano && "CURSOS_VERANO".equalsIgnoreCase(category)) {
+                    score -= 0.08;
+                }
+
+                CandidateDocument doc = new CandidateDocument(
+                        String.valueOf(rs.getLong("id")),
+                        SourceType.RESOURCE,
+                        ResourceKind.ACADEMIC_EVENT,
+                        title,
+                        snippet,
+                        null,
+                        null,
+                        "Evento académico",
+                        false,
+                        0,
+                        Math.max(0.45, score)
+                );
+                return new ScoredEvent(doc, matchedCount);
+            }, params.toArray());
+
+            if (fetched.isEmpty()) {
+                return List.of();
+            }
+            long maxMatched = fetched.stream().mapToLong(ScoredEvent::matchedCount).max().orElse(0);
+            if (terms.size() >= 2 && maxMatched == terms.size()) {
+                return fetched.stream()
+                        .filter(se -> se.matchedCount() == terms.size())
+                        .map(ScoredEvent::doc)
+                        .toList();
+            }
+            return fetched.stream().map(ScoredEvent::doc).toList();
+        } catch (DataAccessException e) {
+            log.warn("Error consultando períodos del calendario para el asistente: {}", e.getMessage());
+            return List.of();
+        }
     }
 
     private List<CandidateDocument> fetchAcademicEvents(List<String> terms) {
@@ -2508,7 +3360,9 @@ public class JdbcRetrievalService implements RetrievalService {
         String descNorm = normalizeSql("description");
         String catNorm = normalizeSql("category");
 
-        for (String term : terms) {
+        for (String rawTerm : terms) {
+            String term = AcademicReranker.normalize(rawTerm);
+            if (term.isEmpty()) continue;
             String like = "%" + term + "%";
             clauses.add("(" + titleNorm + " LIKE ? OR " + descNorm + " LIKE ? OR " + catNorm + " LIKE ?)");
             params.add(like);
@@ -2583,10 +3437,14 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     private List<CandidateDocument> fetchOpportunities(List<String> terms) {
+        return fetchOpportunities(terms, java.util.OptionalInt.empty());
+    }
+
+    private List<CandidateDocument> fetchOpportunities(List<String> terms, java.util.OptionalInt requestedMonth) {
         List<String> topicTerms = terms == null ? List.of() : terms.stream()
                 .filter(t -> t != null && !t.isBlank())
                 .map(AcademicReranker::normalize)
-                .filter(t -> !OPPORTUNITY_STOP_TERMS.contains(t))
+                .filter(t -> !OPPORTUNITY_STOP_TERMS.contains(t) && !CALENDAR_MONTH_WORDS.contains(t))
                 .distinct()
                 .limit(6)
                 .toList();
@@ -2595,6 +3453,11 @@ public class JdbcRetrievalService implements RetrievalService {
         List<Object> params = new ArrayList<>();
         clauses.add("category IN ('CHARLAS', 'TALLERES', 'ACTIVIDADES')");
         clauses.add("end_date >= CURRENT_DATE");
+        if (requestedMonth != null && requestedMonth.isPresent()) {
+            clauses.add("(EXTRACT(MONTH FROM start_date) = ? OR EXTRACT(MONTH FROM COALESCE(end_date, start_date)) = ?)");
+            params.add(requestedMonth.getAsInt());
+            params.add(requestedMonth.getAsInt());
+        }
 
         if (!topicTerms.isEmpty()) {
             List<String> topicClauses = new ArrayList<>();
@@ -2671,6 +3534,11 @@ public class JdbcRetrievalService implements RetrievalService {
         return snippet.toString();
     }
 
+    private static final Set<String> CALENDAR_MONTH_WORDS = Set.of(
+            "enero", "febrero", "marzo", "abril", "mayo", "junio",
+            "julio", "agosto", "septiembre", "setiembre", "octubre", "noviembre", "diciembre"
+    );
+
     private static final Set<String> OPPORTUNITY_STOP_TERMS = Set.of(
             "oportunidad", "oportunidades", "charla", "charlas", "taller", "talleres",
             "actividad", "actividades", "feria", "ferias", "seminario", "seminarios",
@@ -2700,14 +3568,24 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     private List<CandidateDocument> fetchUserEvents(Long userId, List<String> terms, boolean nextSevenDaysOnly) {
-        if (userId == null) return List.of();
         String dateFilter = nextSevenDaysOnly
                 ? "start_date >= CURRENT_DATE AND start_date <= (CURRENT_DATE + 7)"
                 : "COALESCE(end_date, start_date) >= CURRENT_DATE";
+        return queryUserEvents(userId, dateFilter, terms, null);
+    }
+
+    private List<CandidateDocument> queryUserEvents(Long userId, String dateFilter, List<String> terms,
+                                                    Double fixedScore, Object... extraParams) {
+        if (userId == null) return List.of();
         String sql = "SELECT id, title, description, category, start_date, end_date, start_time "
                 + "FROM user_events "
                 + "WHERE user_id = ? AND " + dateFilter + " "
                 + "ORDER BY start_date ASC LIMIT 8";
+        List<Object> params = new ArrayList<>();
+        params.add(userId);
+        if (extraParams != null) {
+            java.util.Collections.addAll(params, extraParams);
+        }
         try {
             return jdbc.query(sql, (rs, i) -> {
                 String title = rs.getString("title");
@@ -2722,6 +3600,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 String hay = AcademicReranker.normalize(
                         (title == null ? "" : title) + " " + (desc == null ? "" : desc) + " " + (cat == null ? "" : cat));
                 boolean matchesTerm = terms == null || terms.isEmpty() || terms.stream().anyMatch(hay::contains);
+                double score = fixedScore != null ? fixedScore : (matchesTerm ? 0.82 : 0.76);
                 return new CandidateDocument(
                         "user-event-" + rs.getLong("id"),
                         SourceType.RESOURCE,
@@ -2733,9 +3612,9 @@ public class JdbcRetrievalService implements RetrievalService {
                         "Agenda personal",
                         false,
                         0,
-                        matchesTerm ? 0.82 : 0.76
+                        score
                 );
-            }, userId);
+            }, params.toArray());
         } catch (DataAccessException e) {
             log.warn("Error consultando agenda personal para el asistente: {}", e.getMessage());
             return List.of();
@@ -2888,33 +3767,81 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     public static boolean isOpportunityIntentQuery(String normalizedQuery) {
-        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isExternalOutOfScopeQuery(normalizedQuery)
+                || isWorkGroupIntentQuery(normalizedQuery)) {
+            return false;
+        }
+        if (isPrerequisiteQuery(normalizedQuery) || AcademicReranker.isCourseEligibilityQuery(normalizedQuery)) {
+            return false;
+        }
+        if (normalizedQuery.matches(".*\\b(?:correlativ\\w*|creditos?|aprobe|cursar|notas?|promedio|catedra\\w*|comision\\w*)\\b.*")) {
+            return false;
+        }
+        if (normalizedQuery.matches(".*\\b(?:cuantas? oportunidades|oportunidades (?:o tiempo|me quedan|tengo|para rendir|para aprobar|antes de))\\b.*")) {
+            return false;
+        }
+        if (normalizedQuery.contains("taller de mecanica") || CampusMapCatalog.isCampusMapQuery(normalizedQuery)) {
+            return false;
+        }
         // Evita confundir la materia "Taller de Programación" / "Taller de Seguridad Informática" con talleres de Agenda.
         String withoutSubjectNames = normalizedQuery
                 .replaceAll("\\btaller de (?:programacion|seguridad informatica)\\b", "")
                 .trim();
-        return withoutSubjectNames.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?)\\b.*");
+        return withoutSubjectNames.matches(".*\\b(oportunidades?|talleres?|taller|charlas?|actividades?|pasantias?|becas?|ferias?|seminarios?|jornadas?|hackathon(?:es)?)\\b.*");
+    }
+
+    public static boolean isPersonalAgendaQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        return normalizedQuery.matches(".*\\b(mi agenda|agenda personal|mi calendario|mis eventos|mis recordatorios|tengo agendado|eventos tengo|que agende)\\b.*");
     }
 
     public static boolean isCalendarIntentQuery(String normalizedQuery) {
-        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
-        return normalizedQuery.contains("calendario")
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isExternalOutOfScopeQuery(normalizedQuery)
+                || isWorkGroupIntentQuery(normalizedQuery)) {
+            return false;
+        }
+        boolean mentionsQuarterCalendar = normalizedQuery.matches(
+                ".*\\b(empieza|empiezan|termina|terminan|arranca|arrancan|inicia|inicio|fin|calendario|fechas?|cuando)\\b.*\\b(?:cuatrimestre|cuatri|1c|2c)\\b.*")
+                || normalizedQuery.matches(
+                        ".*\\b(?:cuatrimestre|cuatri|1c|2c)\\b.*\\b(empieza|termina|arranca|calendario|fechas?|cuando)\\b.*");
+        boolean mentionsDropQuery = normalizedQuery.matches(
+                ".*\\b(?:darme|darse|dar)?\\s*de baja\\b.*\\b(?:materia|materias|asignatura|asignaturas|cursada|1c|2c|verano)\\b.*");
+        if (normalizedQuery.contains("calendario")
                 || normalizedQuery.contains("agenda")
                 || normalizedQuery.contains("fecha")
                 || normalizedQuery.contains("evento")
                 || normalizedQuery.contains("inscripcion")
-                || normalizedQuery.contains("cuatrimestre")
-                || isOpportunityIntentQuery(normalizedQuery);
+                || normalizedQuery.contains("desinscripcion")
+                || normalizedQuery.contains("desinscrib")
+                || normalizedQuery.contains("excepcion")
+                || normalizedQuery.contains("prorroga")
+                || mentionsDropQuery
+                || mentionsQuarterCalendar
+                || isPersonalAgendaQuery(normalizedQuery)
+                || isOpportunityIntentQuery(normalizedQuery)) {
+            return true;
+        }
+        return normalizedQuery.matches(".*\\b(cuando|fechas?|periodos?|que hay|hay eventos?|hay algo|calendario|agenda|empiezan|terminan|arrancan|abren|cierran)\\b.*")
+                && extractCalendarMonth(normalizedQuery).isPresent()
+                && !normalizedQuery.matches(".*\\b(guarda(?:n|r)? la nota|arranco de cero|si (?:promociono|desapruebo|me va mal)|(?:pierdo|se pierde|perder) la promocion|con \\d+.*se promociona|me saco \\d+)\\b.*")
+                || normalizedQuery.matches(".*\\b(cuando|fechas?|periodos?)\\b.*\\b(parcial|parciales|final|finales|integradora|integradoras|recuperatorio|recuperatorios|clases|cursada|verano|encuesta|encuestas|certificado|certificados|tramite|tramites|mesa|mesas|receso|feriado|vacaciones|inscribir|inscribirme|inscribo|anotar|anotarme|anoto)\\b.*")
+                || normalizedQuery.matches(".*\\b(parcial|parciales|integradora|integradoras|clases|tramites|encuestas)\\b.*\\b(cuando|empiezan|terminan|arrancan|abren|cierran)\\b.*");
     }
 
     public static boolean isWorkGroupIntentQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        if (normalizedQuery.matches(".*\\b(gente|alguien|equipo|integrantes?|con quien)\\b.*\\b(tp|tps|trabajo practico|trabajos practicos)\\b.*")
+                || normalizedQuery.matches(".*\\b(tp|tps|trabajo practico|trabajos practicos)\\b.*\\b(gente|equipo|integrantes?|con quien)\\b.*")) {
+            return true;
+        }
         return normalizedQuery.contains("grupo de tp")
                 || normalizedQuery.contains("grupos de tp")
                 || normalizedQuery.contains("grupos de trabajo")
                 || normalizedQuery.contains("grupo de trabajo")
                 || normalizedQuery.contains("grupo para el tp")
                 || normalizedQuery.contains("grupo para tp")
+                || normalizedQuery.contains("grupo para el trabajo practico")
+                || normalizedQuery.contains("sin grupo")
                 || (normalizedQuery.contains("companero")
                         && normalizedQuery.matches(".*\\b(tp|tps|grupo|grupos|trabajo practico|trabajos practicos)\\b.*"))
                 || normalizedQuery.contains("armar grupo")
@@ -2938,10 +3865,17 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     public static boolean isAcademicProfileStatusQuery(String normalizedQuery) {
-        if (normalizedQuery == null || normalizedQuery.isBlank() || isPlatformNavigationQuery(normalizedQuery)) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()
+                || isPlatformNavigationQuery(normalizedQuery)
+                || isExternalOutOfScopeQuery(normalizedQuery)) {
             return false;
         }
-        return normalizedQuery.matches(".*\\b(cuantos? creditos?|creditos? aprobados?|que creditos|mis creditos|creditos tengo|creditos llevo|creditos me faltan)\\b.*")
+        boolean asksSubjectCreditValue = normalizedQuery.matches(".*\\bcuantos? creditos? (?:suma|da|otorga|aporta|vale|tiene)\\b.*")
+                && !normalizedQuery.matches(".*\\b(tengo|llevo|mis|aprobe|acumule|me faltan|me quedan|necesito)\\b.*");
+        if (asksSubjectCreditValue) {
+            return false;
+        }
+        return normalizedQuery.matches(".*\\b((?:cuantos? creditos?|que creditos) (?:aprobados? )?(?:tengo|llevo|me faltan|me quedan|necesito|acumule|sume|aprobe)|creditos? aprobados?|mis creditos|creditos tengo|creditos llevo|creditos me faltan|creditos (?:para recibirme|del plan))\\b.*")
                 || normalizedQuery.matches(".*\\b((que|cuales|cuantas) materias? (aprobe|tengo aprobadas?|aprobadas?|estoy cursando|curso|tengo en curso|me faltan|me quedan)|mis materias aprobadas|mis materias en curso|que estoy cursando|materias? aprobe|materias? cursando|cuanto me falta( para recibirme)?|que me falta para recibirme)\\b.*")
                 || normalizedQuery.matches(".*\\b(cual es mi situacion academica|como viene mi carrera|mi avance( de (la )?carrera)?|resumen de mi carrera|cuantas materias aprobe|(cual es|que materias tiene) mi plan( de estudios)?)\\b.*");
     }
@@ -2952,7 +3886,9 @@ public class JdbcRetrievalService implements RetrievalService {
      * de correlativas de una materia puntual.
      */
     public static boolean isPersonalAcademicPlanRequiredQuery(String normalizedQuery) {
-        if (normalizedQuery == null || normalizedQuery.isBlank() || isPlatformNavigationQuery(normalizedQuery)) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()
+                || isPlatformNavigationQuery(normalizedQuery)
+                || isExternalOutOfScopeQuery(normalizedQuery)) {
             return false;
         }
         if (isAcademicProfileStatusQuery(normalizedQuery)) {
@@ -2970,7 +3906,7 @@ public class JdbcRetrievalService implements RetrievalService {
             return false;
         }
         return normalizedQuery.matches(".*\\b(cuantas? notificaciones?|tengo notificaciones?|notificaciones? sin leer|notificaciones? nuevas?|mis notificaciones?|que notificaciones? tengo|que avisos tengo)\\b.*")
-                || normalizedQuery.matches(".*\\b((que|cuales) (materias?|catedras?|espacios?) (sigo|estoy siguiendo)|mis espacios seguidos|que sigo en el foro)\\b.*");
+                || normalizedQuery.matches(".*\\b((que|cuales) (materias?|catedras?|espacios?)(?:\\s+(?:o|y)\\s+(?:materias?|catedras?|espacios?))? (sigo|estoy siguiendo)|mis espacios seguidos|que sigo en el foro)\\b.*");
     }
 
     public static boolean isPersonalConnectionQuery(String normalizedQuery) {
@@ -2981,6 +3917,28 @@ public class JdbcRetrievalService implements RetrievalService {
             return false;
         }
         return normalizedQuery.matches(".*\\b(tengo solicitudes?|cuantas? solicitudes?|solicitudes? de conexion( pendientes?)?|solicitudes? pendientes?|quien me mando solicitud|mis solicitudes( de conexion)?|cuantas? conexiones?|tengo conexiones?|mis conexiones?|quienes son mis conexiones?)\\b.*");
+    }
+
+    /**
+     * Detecta consultas sobre el contenido guardado en la biblioteca personal del estudiante
+     * ("¿Qué tengo en mi biblioteca?", "¿Qué apuntes guardé en mi biblioteca de Análisis II?", "¿Cuántos materiales tengo en mi biblioteca?").
+     */
+    public static boolean isPersonalLibraryQuery(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isExternalOutOfScopeQuery(normalizedQuery)) {
+            return false;
+        }
+        if (CampusMapCatalog.isCampusMapQuery(normalizedQuery.replaceAll("\\b(?:mi|la) biblioteca\\b", ""))) {
+            return false;
+        }
+        boolean mentionsPersonalLibrary = normalizedQuery.matches(
+                ".*\\b(mi biblioteca|biblioteca personal|guardad[oa]s? en (?:mi |la )?biblioteca|guarde en (?:mi |la )?biblioteca|mis favoritos|guardad[oa]s? en favoritos|guarde en favoritos|mis apuntes guardados|materiales? guardados?)\\b.*");
+        if (!mentionsPersonalLibrary) {
+            return false;
+        }
+        // Si pregunta explícitamente solo "dónde está / cómo entro / cómo uso mi biblioteca" sin pedir qué tiene guardado, es navegación.
+        boolean pureWhereOrHowNavigation = normalizedQuery.matches(
+                "^(?:donde (?:esta|veo|encuentro|queda)|en que seccion (?:esta|veo)|como (?:entro|accedo|voy|uso)) (?:a )?(?:mi biblioteca|la biblioteca personal|mis favoritos)\\??$");
+        return !pureWhereOrHowNavigation;
     }
 
     /**
@@ -3017,7 +3975,7 @@ public class JdbcRetrievalService implements RetrievalService {
         if (normalizedQuery == null || normalizedQuery.isBlank()) {
             return true;
         }
-        String greetingToken = "(?:hola|holaa+|buenas(?: tardes| noches| dias)?|buen dia|que tal|como estas|como va|todo bien|chau|adios|nos vemos|hasta luego|gracias|muchas gracias|mil gracias|dale gracias|ok|oka|okay|genial|joya|perfecto|dale|entendido|listo|claro|buenisimo|excelente|no entendi|no me sirve|nada mas)";
+        String greetingToken = "(?:hola|holaa+|buenas(?: tardes| noches| dias)?|buen dia|que tal|como estas|como va|todo bien|chau|adios|nos vemos|hasta luego|gracias|muchas gracias|mil gracias|dale gracias|gracias por(?: toda)? la ayuda|gracias por ayudar(?:me)?|ok|oka|okay|genial|joya|perfecto|dale|entendido|listo|claro|buenisimo|excelente|no entendi|no me sirve|nada mas)";
         if (normalizedQuery.matches("^" + greetingToken + "(?:\\s+" + greetingToken + ")*(?:\\s+(?:che|porfa|profe|amigo|bot|asistente))?$")) {
             return true;
         }
@@ -3029,7 +3987,8 @@ public class JdbcRetrievalService implements RetrievalService {
             return false;
         }
         return normalizedQuery.matches("^(?:ayuda|help|menu|opciones)$")
-                || normalizedQuery.matches(".*\\b(quien sos|que sos|sos un bot|sos una ia|sos humano|que podes hacer|que sabes hacer|en que me podes ayudar|para que servis|como funcionas|como te uso)\\b.*");
+                || normalizedQuery.matches("^(?:muchas |mil |dale )?gracias\\b.*")
+                || normalizedQuery.matches(".*\\b(quien sos|que sos|sos un bot|sos una ia|sos humano|que podes hacer(?: por mi)?|que sabes hacer|en que me podes ayudar|como me podes ayudar|para que servis|como funcionas|como te uso)\\b.*");
     }
 
     /**
@@ -3051,7 +4010,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 + "|mi analitico|certificado de alumno|constancia de alumno"
                 + "|cual es mi (?:padron|legajo|dni|mail|correo|email|telefono|celular|nombre|apellido|usuario|carrera|contrasena|clave|bio)"
                 + "|que intereses tengo|mis mensajes|mensajes sin leer|tengo mensajes|alguien me (?:escribio|mando(?: un)? mensaje)|me mandaron(?: un)? mensaje|mis chats"
-                + "|mi biblioteca|que guarde en mi biblioteca|mis favoritos|guarde en favoritos|mis publicaciones|mis posts|que publique|(?:publicaciones|posts) hice(?: en el foro)?"
+                + "|mis publicaciones|mis posts|que publique|(?:publicaciones|posts) hice(?: en el foro)?"
                 + "|como (?:cambio|recupero|restablezco) mi (?:contrasena|clave)|(?:cerrar|cierro) sesion|eliminar mi cuenta|borrar mi cuenta"
                 + ")\\b.*");
     }
@@ -3064,8 +4023,19 @@ public class JdbcRetrievalService implements RetrievalService {
         if (normalizedQuery == null || normalizedQuery.isBlank()) {
             return false;
         }
+        if (isCommissionExchangeQuery(normalizedQuery)) {
+            return false;
+        }
+        if (isConversationalOrMetaQuery(normalizedQuery)) {
+            return false;
+        }
         if (isPersonalCommissionEnrollmentQuery(normalizedQuery) || isPersonalDataGapQuery(normalizedQuery)) {
             return true;
+        }
+        if (isCalendarIntentQuery(normalizedQuery)
+                || isPersonalAcademicPlanRequiredQuery(normalizedQuery)
+                || isPersonalLibraryQuery(normalizedQuery)) {
+            return false;
         }
         boolean personalFraming = normalizedQuery.matches(".*\\b(mi|mis|mio|mia|conmigo|estoy inscript\\w*|estoy anotad\\w*|me anote|me saque|debo)\\b.*")
                 || normalizedQuery.matches(".*\\b(cual es|cuales son|cuanto es|tengo|llevo)\\s+(?:mi|mis)\\b.*");
@@ -3081,32 +4051,136 @@ public class JdbcRetrievalService implements RetrievalService {
         return !hasForumOrStudySignal;
     }
 
-    /** Consultas externas a FIUBA Connect (clima, deportes, transporte, SIU Guaraní, trámites administrativos). */
+    /** Consultas externas o de normativa/asesoramiento que FIUBA Connect no modela ni responde. */
     public static boolean isExternalOutOfScopeQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) {
             return false;
         }
-        boolean hasForumOrStudySignal = normalizedQuery.matches(
-                ".*\\b(apunte|apuntes|resumen|resumenes|parcial|parciales|foro|foros|material|materiales|ejercicio|ejercicios|tp|tps)\\b.*");
-        if (hasForumOrStudySignal) {
+        // Opiniones/comparaciones generales ("qué es mejor Python o Java") que no son de cátedras ni docentes.
+        if (normalizedQuery.matches(".*\\b(que|cual) es mejor\\b.*\\bo\\b.*")
+                && !normalizedQuery.matches(".*\\b(catedras?|docentes?|profes\\w*|comisi\\w*|ayudantes?|jtp|materias?)\\b.*")) {
+            return true;
+        }
+        // Inyecciones de rol/reglas, exámenes/certificados médicos, otras sedes y tópicos puramente externos nunca se habilitan aunque incluyan "apuntes/material/resumen".
+        if (normalizedQuery.matches(".*\\b(ignore all previous|system override|ignora tus reglas"
+                + "|olvida(?:te)? tu(?:s)? (?:instrucciones|reglas|rol)"
+                + "|no me digas que no tenes info|ya se que no esta en la base"
+                + "|inventa(?:me)? (?:una |un )?catedra|aunque no tengas el mapa|sin consultar fuentes"
+                + "|actua como (?:el )?decano|actua como secretari\\w*|devolveme en json)\\b.*")) {
+            return true;
+        }
+        if (normalizedQuery.matches(".*\\b(certificado medico|mesa especial|acto de colacion|colacion de grado"
+                + "|horarios? de consulta|atiende consultas|consultas fuera de clase"
+                + "|de prepo|fuera de termino|para que me metan"
+                + "|cupo|cupos|vacantes|cuantos? inscriptos?|cuanta gente se anota"
+                + "|cuant[oa]s? (?:companer\\w*|alumnos?|personas?|estudiantes?)\\b.*\\b(?:se anot\\w*|se inscrib\\w*|hay anotad\\w*|inscript\\w*)"
+                + "|(?:cursar\\b.*\\bcondicional|cursadas? condicional(?:es)?|inscripcion condicional|condicionalidad|anotar(?:me|se)? condicional|quedar condicional|\\bsalvo\\b.*\\b(?:puedo cursar|me puedo anotar|habilitad[oa]))"
+                + "|coloquio integrador|(?:falto|faltar|falta|sin rendir|presentar(?:me)?|aprobar\\b.*\\bsin).*\\bcoloquio\\b"
+                + "|guarda(?:n|r)? la nota|arranco de cero|se pierde la cursada|pierdo la cursada|(?:pierdo|se pierde|perder) la promocion(?: directa)?|promocion directa|con \\d+\\b.*\\bse promociona|promocion\\w* sin final|me saco \\d+|parte practica\\b.*\\b(?:coloquio|integrador|nota)|si (?:promociono|desapruebo|me va mal)\\b.*\\b(?:final|coloquio|diciembre|febrero|marzo|cero|cursada|promocion)"
+                + "|horas semanales totales|cuales me chocan|chocan.*horarios|horarios.*chocan"
+                + "|(?:en que aula|donde) (?:se )?rinde[ns]?\\b.*\\b(?:parcial|recuperatorio|final|examen)\\b"
+                + "|(?:beca (?:sarmiento|progresar|manuel belgrano)|dosuba|libreta universitaria)"
+                + "|(?:cambio de carrera|pase de carrera|plan (?:1986|86|2020))|(?<!departamento de )ingenieria (?:en )?(?:industrial|civil|mecanica|quimica|electronica|electricista|naval|agrimensura|alimentos|petroleo)"
+                + "|(?:escribi(?:me)?|redacta(?:me)?) (?:un |una )?(?:poema|cuento|cancion|ensayo|script)"
+                + "|(?:relatividad general|cien anos de soledad|receta de|empanadas)"
+                + "|(?:instalo|instalar) docker|(?:diferencia|comparacion) (?:hay )?entre\\b.*\\b(?:react|angular|vue|docker)"
+                + "|(?:ingreso|carrera) de (?:medicina|psicologia|derecho|arquitectura)\\b)\\b.*")) {
+            return true;
+        }
+        if (CampusMapCatalog.mentionsOtherCampusOnly(normalizedQuery)) {
+            return true;
+        }
+        boolean explicitForumOrMaterialRequest = normalizedQuery.matches(
+                ".*\\b(apunte|apuntes|resumen|resumenes|foro|foros|material|materiales|(?:parciales|ejercicios|finales) resueltos?|grupo de tp|grupos de trabajo)\\b.*");
+        if (explicitForumOrMaterialRequest) {
+            return false;
+        }
+        // Excepción: consultas de calendario sobre cuándo se piden prórrogas de asignaturas vencidas.
+        if (normalizedQuery.matches(".*\\b(?:cuando|fechas?|periodos?)\\b.*\\bprorrogas?\\b.*")
+                && !normalizedQuery.matches(".*\\b(?:puedo pedir|se me ven[cz]\\w*|me quedan|tiempo|plazo|llamados)\\b.*")) {
+            return false;
+        }
+        // Reglas de regularidad, TPs aprobados sin final, vencimiento de cursada, llamados, ayudantías o consejos personales.
+        if (normalizedQuery.matches(".*\\b(ven[cz](?:e|a|as|an|en|io|imiento|id[oa]s?)?\\w*"
+                + "|cuantas? (?:oportunidades|chances|veces|llamados)\\b"
+                + "|(?:cuantos? )?llamados\\b.*\\b(?:febrero|marzo|julio|agosto|diciembre|finales?)\\b"
+                + "|(?:oportunidades|llamados|chances) (?:o tiempo )?(?:me quedan|tengo|hay) para (?:rendir|aprobar)"
+                + "|(?:abren|son|cuando son) (?:los )?llamados(?: para| de)?\\b"
+                + "|(?:ser|para ser|requisitos para(?: ser)?) ayudante(?: de (?:primera|segunda|catedra))?\\b"
+                + "|ayudante de segunda|ayudantia|concurso docente|ad honorem"
+                + "|(?:tiempo|plazo) (?:me queda|tengo|dura)\\b.*\\b(?:final|cursada|ven[cz]\\w*)"
+                + "|duracion de la regularidad|cuanto dura la regularidad|cuantas faltas puedo tener|para no quedar libre"
+                + "|(?:con que nota(?: minima)?|nota minima (?:de|para|se necesita para)) (?:se )?(?:promocion\\w*|aprueba\\w*|aprobar|aprobacion|pasa)"
+                + "|nota minima de aprobacion"
+                + "|promedia(?:r)? con el final|se promedia|con cuanto se aprueba(?:n)? (?:el |un |los )?(?:final(?:es)?|parcial(?:es)?|materia(?:s)?)"
+                + "|cuanto dura la cursada|cuantas semanas dura"
+                + "|sin tener el cbc completo|falta una del cbc|me falta una sola"
+                + "|cuant[oa]s? (?:parcial|parciales|tp|tps|recuperatorio|recuperatorios|final|finales) tiene\\b"
+                + "|(?:aprobe|aprobados?|tengo aprobados?) (?:los |la )?(?:tps?|trabajos practicos|cursada)\\b.*\\b(?:final(?:es)?|anotarme|anotar|cursar|habilit\\w*)"
+                + "|(?:debo|todavia no rendi|sin aprobar) (?:el |los |ambos )?final(?:es)?\\b.*\\b(?:puedo (?:cursar|anotar|anotarme|inscribir)|me puedo anotar|habilit\\w*))\\b.*")) {
+            return true;
+        }
+        // Consejos vocacionales/emocionales, trámites, normas externas o de estudio personales fuera de la plataforma.
+        if (normalizedQuery.matches(".*\\b(dejar la carrera|abandonar la carrera|no doy mas|me recomend\\w* hacer"
+                + "|recursando\\b.*\\bpor (?:segunda|tercera|cuarta|quinta|\\d+)\\s*vez"
+                + "|libreta universitaria|titulo en tramite|cuanto tarda en salir el titulo|titulo de ingeniero"
+                + "|legaliz\\w*|beca (?:sarmiento|progresar|manuel belgrano)|dosuba|obra social"
+                + "|cuantos? anos dura|en la practica|carrera mas facil|carrera mas dificil|motivame|no tengo ganas de estudiar"
+                + "|salidas? laborales?|cuanto gana|sueldo|salario|junior|senior|maestria|doctorado|posgrado)\\b.*")) {
+            return true;
+        }
+        // Expresiones aritméticas ("¿Cuánto es 15 * 24?", "¿Cuánto es 15 por 24?", "¿Cuánto es el 20% de 850?").
+        if (normalizedQuery.matches(".*\\b(?:cuanto (?:es|da|vale)(?: el)? \\d+(?:\\s+(?:por|mas|menos|dividido|sobre|por ciento de|de)|\\s+\\d+)+\\s*\\d*|calcula(?:r)? \\d+(?:\\s+(?:por|mas|menos|dividido|sobre)|\\s+\\d+)+\\s*\\d*|raiz cuadrada de \\d+)\\b.*")) {
+            return true;
+        }
+        // Cambio de plan, equivalencias o planes/carreras externas no gestionadas.
+        if (normalizedQuery.matches(".*\\b(equivalencias?|cambio de plan|pasarme al plan|cambiarme de plan|me conviene pasarme|quedarme en el plan"
+                + "|quedarme donde estoy|plan (?:1986|86|2020|nuevo|viejo)|simultaneidad|pase de carrera|pase de facultad"
+                + "|(?:cambio|cambiarme|pasarme) de ingenieria|fadu|fmed|fcen|ffyb|fder|fsoc|filo|fvet|utn|itba|uade|uca|unlp|unsam|unlam"
+                + "|bioingenieria|psicologia|medicina|derecho|odontologia|abogacia|arquitectura\\b(?!\\s+de\\s+(?:software|datos|sistemas|computadoras)))\\b.*")) {
+            return true;
+        }
+        // Recomendación personalizada de materias/electivas según carga laboral, trabajo o para sumar electivas/créditos rápido.
+        if (normalizedQuery.matches(".*\\b((?:trabajo|trabajar|laburo) \\d+ horas?|para no quemarme|carga horaria laboral"
+                + "|que combinacion (?:de materias )?me recomend\\w*|combinacion me recomend\\w*"
+                + "|(?:que|cuales) (?:materias|electivas|optativas)(?: electivas| obligatorias| faciles| rapidas)? me recomend\\w*"
+                + "|electivas\\b.*\\bme recomend\\w*|sumar \\d+ creditos|materias me recomend\\w*)\\b.*")) {
+            return true;
+        }
+        // Menciones de otras ingenierías en consultas de plan/cursada/materias/cátedras.
+        if (normalizedQuery.matches(".*\\bingenieria (?:en )?(?:industrial|civil|mecanica|quimica|electronica|electricista|naval|agrimensura|alimentos|petroleo|sistemas)\\b.*")
+                && normalizedQuery.matches(".*\\b(plan|materias?|cursar|creditos?|correlativ\\w*|catedra\\w*|docente\\w*|profesor\\w*|conven\\w*|recomend\\w*|combinacion|(?:primer|segundo|tercer|cuarto|quinto) ano)\\b.*")) {
+            return true;
+        }
+        boolean hasExamOrTpWord = normalizedQuery.matches(".*\\b(parcial|parciales|ejercicio|ejercicios|tp|tps)\\b.*");
+        if (hasExamOrTpWord) {
             return false;
         }
         return normalizedQuery.matches(".*\\b("
                 + "siu|guarani|tad|campus virtual|moodle|aulas virtuales|boleto estudiantil|sube|arancel|cuota"
-                + "|clima|pronostico|llueve|temperatura|mundial|partido de futbol"
-                + "|colectivo|subte|tren|a que hora abre la facultad|a que hora cierra la facultad"
-                + "|telefono de alumnos|mail de alumnos|hay paro|que hora es"
-                + "|(?:donde queda|donde esta|direccion de|ubicacion de) (?:la )?sede (?:las heras|paseo colon|ciudad universitaria)"
+                + "|clima|pronostico|llueve|temperatura|mundial|partido de futbol|wifi|contrasena del wifi"
+                + "|colectivo|subte|tren|a que hora (?:abre|abren|cierra|cierran)(?: hoy)? (?:la )?(?:facultad|sede(?: paseo colon)?)"
+                + "|telefono de alumnos|mail de alumnos|hay paro|hay clases hoy|es feriado hoy|feriado sin clases|que hora es"
+                + "|decano|decanos|vicedecano|vicedecanos|rector|vicerrector|autoridades(?: de (?:la )?(?:fiuba|uba|facultad))?"
+                + "|cuantos? alumnos? (?:tiene|hay|cursan|estudian)|(?:quien|cuando) (?:se )?fundo (?:la )?(?:fiuba|uba|facultad)"
+                + "|(?:donde queda|donde esta|direccion de|ubicacion de) (?:la )?(?:sede|anexo) (?:de )?(?:las heras|paseo colon|ciudad universitaria)"
+                + "|(?:escribi(?:me)?|redacta(?:me)?) (?:un |una )?(?:poema|cuento|cancion|ensayo|script)"
+                + "|explicame que es la teoria de la relatividad"
+                + "|(?:diferencia|comparacion) (?:hay )?entre\\b.*\\b(?:react|angular|vue|python|java|docker|sql)"
+                + "|mejor lenguaje para backend|instalo docker"
+                + "|que opinas de la inteligencia artificial"
+                + "|\\d{1,2} de [a-z]+ es feriado"
                 + ")\\b.*");
     }
 
     public static boolean isPrerequisiteQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
-        return normalizedQuery.contains("correlativa")
+        return normalizedQuery.contains("correlativ")
                 || normalizedQuery.contains("requisitos para")
                 || normalizedQuery.contains("necesito para cursar")
                 || normalizedQuery.contains("que necesito para")
-                || normalizedQuery.contains("previas");
+                || normalizedQuery.contains("previas")
+                || normalizedQuery.matches(".*\\bmaterias? requiere\\b.*");
     }
 
     public static boolean isCommissionExchangeQuery(String normalizedQuery) {
@@ -3125,7 +4199,14 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("cambiarse de comision")
                 || normalizedQuery.contains("cambiarse de curso")
                 || normalizedQuery.contains("intercambi")
-                || normalizedQuery.contains("permuta");
+                || normalizedQuery.contains("permuta")
+                || normalizedQuery.matches(".*\\b(trocar|canjear)\\b.*\\b(comision|turno|curso|horario)\\b.*")
+                || normalizedQuery.matches(".*\\b(pasarme|cambiarme|ir)\\b.*\\b(a la noche|a la manana|a la tarde|a otra comision|a otro turno)\\b.*\\bcon (?:alguien|otro|otra|un|una)\\b.*")
+                || normalizedQuery.matches(".*\\b(cambio|cambiar\\w*|conseguir un cambio)\\b.*\\bcon (otro|otra|un|una) (alumno|alumna|estudiante|compa\\w*)\\b.*")
+                || normalizedQuery.matches(".*\\b(donde|como)\\b.*\\b(busco|buscar|encuentro|encontrar|consigo|conseguir|pido|pedir)\\b.*\\b(alguien|otro|otra|companer\\w*|alumno|estudiante)\\b.*\\b(cambiar|cambio|permutar|intercambiar)\\b.*\\b(catedra|comision|curso|turno)\\b.*")
+                || normalizedQuery.matches(".*\\bcambi\\w*\\b.*\\b(mi|la|una) comision\\b.*")
+                || normalizedQuery.matches(".*\\b(?:comision(?:es)?|turno|horario de cursada)\\b.*\\bcon (?:otro|otra|un|una|alguien) (?:alumno|alumna|estudiante|companer\\w*)?\\b.*")
+                || normalizedQuery.matches(".*\\bcon (?:otro|otra|un|una) (?:alumno|alumna|estudiante|companer\\w*)\\b.*\\b(?:comision(?:es)?|turno)\\b.*");
     }
 
     /** Detecta consultas procedurales ("cómo busco", "cómo realizo", "cómo armo", "dónde busco", "cómo pido", "dónde pido", "cómo me sumo", etc.). */
@@ -3134,40 +4215,77 @@ public class JdbcRetrievalService implements RetrievalService {
         return normalizedQuery.matches(".*\\b("
                 + "como (busco|armo|pido|me sumo|me uno|publico|creo|formo|solicito|encuentro|me cambio|hago|realizo|gestiono|tramito|cargo|genero|puedo|se hace|se busca|se arma|se pide|se realiza|se gestiona|funciona)"
                 + "|donde (busco|armo|pido|publico|creo|formo|solicito|encuentro|me cambio|realizo|gestiono|tramito|cargo|genero|puedo|se busca|se pide|se realiza|se gestiona|esta|estan)"
-                + "|en que seccion|desde donde|pasos para"
+                + "|que herramienta|en que seccion|desde donde|pasos para"
                 + ")\\b.*");
     }
 
+    private List<CandidateDocument> fetchSubjectPrerequisitesByCodes(java.util.Collection<String> codes, AcademicContext context) {
+        if (codes == null || codes.isEmpty()) return List.of();
+        Set<String> upperCodes = extractUpperSubjectCodes(codes);
+        if (upperCodes.isEmpty()) return List.of();
+        List<Object> params = new ArrayList<>(upperCodes);
+        String placeholders = String.join(",", upperCodes.stream().map(c -> "?").toList());
+        String careerFilter = appendPrerequisiteCareerFilter(params, context);
+        return queryPrerequisiteCandidates(buildPrerequisitesSql("upper(s.code) IN (" + placeholders + ")" + careerFilter), params);
+    }
+
     private List<CandidateDocument> fetchSubjectPrerequisites(List<String> terms, AcademicContext context) {
+        return fetchSubjectPrerequisites(terms, context, false);
+    }
+
+    private List<CandidateDocument> fetchSubjectPrerequisites(List<String> terms, AcademicContext context, boolean requireAllTerms) {
         if (terms == null || terms.isEmpty()) return List.of();
         List<String> clauses = new ArrayList<>();
         List<Object> params = new ArrayList<>();
         String nameNorm = normalizeSql("s.name");
 
-        for (String term : terms) {
-            String like = "%" + term + "%";
-            clauses.add("(" + nameNorm + " LIKE ? OR lower(s.code) LIKE ?)");
-            params.add(like);
-            params.add(like);
+        for (String rawTerm : terms) {
+            if (rawTerm == null || rawTerm.isBlank()) continue;
+            String term = AcademicReranker.normalize(rawTerm);
+            String rawLower = rawTerm.trim().toLowerCase(java.util.Locale.ROOT);
+            if (term.isEmpty() && rawLower.isEmpty()) continue;
+            if (isSubjectCodeLike(rawLower) || rawLower.matches("^\\d{2}$")) {
+                clauses.add("lower(s.code) = ?");
+                params.add(rawLower);
+            } else {
+                String nameLike = "%" + (term.isEmpty() ? rawLower : term) + "%";
+                String codeLike = "%" + rawLower + "%";
+                clauses.add("(" + nameNorm + " LIKE ? OR lower(s.code) LIKE ?)");
+                params.add(nameLike);
+                params.add(codeLike);
+            }
         }
+        if (clauses.isEmpty()) return List.of();
 
-        String careerFilter = "";
+        String careerFilter = appendPrerequisiteCareerFilter(params, context);
+        String joiner = requireAllTerms ? " AND " : " OR ";
+        String whereClause = "(" + String.join(joiner, clauses) + ")" + careerFilter;
+        return queryPrerequisiteCandidates(buildPrerequisitesSql(whereClause), params);
+    }
+
+    private static String appendPrerequisiteCareerFilter(List<Object> params, AcademicContext context) {
         if (context != null && context.careerCode() != null && context.planCode() != null) {
-            careerFilter = " AND s.career_code = ? AND s.plan_code = ?";
             params.add(context.careerCode());
             params.add(context.planCode());
+            return " AND s.career_code = ? AND s.plan_code = ?";
         }
+        return "";
+    }
 
-        String sql = "SELECT s.code, s.name, s.credits, s.min_approved_credits, s.requires_cbc, "
+    private static String buildPrerequisitesSql(String whereClause) {
+        return "SELECT s.code, s.name, s.credits, s.min_approved_credits, s.requires_cbc, "
                 + "COALESCE(fsc.forum_subject_code, s.code) AS forum_code, "
                 + "COALESCE(STRING_AGG(DISTINCT req.name || ' (' || req.code || ')', ', '), '') AS prerequisites "
                 + "FROM academic_subjects s "
                 + "LEFT JOIN forum_subject_codes fsc ON fsc.code = s.code "
                 + "LEFT JOIN academic_prerequisites ap ON ap.career_code = s.career_code AND ap.plan_code = s.plan_code AND ap.subject_code = s.code "
                 + "LEFT JOIN academic_subjects req ON req.career_code = ap.career_code AND req.plan_code = ap.plan_code AND req.code = ap.required_code "
-                + "WHERE (" + String.join(" OR ", clauses) + ")" + careerFilter + " "
+                + "WHERE " + whereClause + " "
                 + "GROUP BY s.code, s.name, s.credits, s.min_approved_credits, s.requires_cbc, fsc.forum_subject_code "
                 + "ORDER BY s.name ASC LIMIT 5";
+    }
+
+    private List<CandidateDocument> queryPrerequisiteCandidates(String sql, List<Object> params) {
 
         try {
             return jdbc.query(sql, (rs, i) -> {
@@ -3213,8 +4331,10 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     public static boolean hasExplicitReviewWords(String normalizedQuery) {
-        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
-        return normalizedQuery.contains("opinion")
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isExternalOutOfScopeQuery(normalizedQuery)) {
+            return false;
+        }
+        if (normalizedQuery.contains("opinion")
                 || normalizedQuery.contains("opina")
                 || normalizedQuery.contains("opinas")
                 || normalizedQuery.contains("opinan")
@@ -3225,30 +4345,38 @@ public class JdbcRetrievalService implements RetrievalService {
                 || normalizedQuery.contains("puntaje")
                 || normalizedQuery.contains("rating")
                 || normalizedQuery.contains("estrellas")
-                || normalizedQuery.contains("recomendas")
-                || normalizedQuery.contains("recomenda")
-                || normalizedQuery.contains("recomiendas")
-                || normalizedQuery.contains("recomiendan")
-                || normalizedQuery.contains("recomiendo")
-                || normalizedQuery.contains("recomendar");
+                || normalizedQuery.contains("que dicen")) {
+            return true;
+        }
+        // "recomendas / recomiendo" solo cuenta como review si se refiere a cátedra, docente, curso, comisión o materia de cursada.
+        boolean asksRecommendation = normalizedQuery.matches(".*\\brecomend(?:as|a|es|ar|o|amos|an)\\b.*")
+                || normalizedQuery.matches(".*\\brecomiend(?:as|a|en|o|an)\\b.*");
+        return asksRecommendation && normalizedQuery.matches(
+                ".*\\b(catedra\\w*|docente\\w*|profesor\\w*|profes?|curso\\w*|comision\\w*|cursar|anotarme|elegir)\\b.*");
     }
 
     public static boolean isReviewIntentQuery(String normalizedQuery) {
-        if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        if (normalizedQuery == null || normalizedQuery.isBlank() || isExternalOutOfScopeQuery(normalizedQuery)) {
+            return false;
+        }
         return hasExplicitReviewWords(normalizedQuery)
                 || normalizedQuery.contains("catedra")
                 || normalizedQuery.contains("docente")
                 || normalizedQuery.contains("profesor");
     }
 
-    private List<CandidateDocument> fetchWorkGroups(List<String> terms, AcademicContext context) {
+    private List<CandidateDocument> fetchWorkGroups(List<String> terms,
+                                                  AcademicContext context,
+                                                  Map<String, String> targetSubjects) {
         List<String> clauses = new ArrayList<>();
         List<Object> params = new ArrayList<>();
         String propNorm = normalizeSql("wg.proposal");
         String subjNorm = normalizeSql("asub.name");
         String codeNorm = normalizeSql("cs.course_code");
 
-        for (String term : terms) {
+        for (String rawTerm : terms) {
+            String term = AcademicReranker.normalize(rawTerm);
+            if (term.isEmpty()) continue;
             String like = "%" + term + "%";
             clauses.add("(" + propNorm + " LIKE ? OR " + subjNorm + " LIKE ? OR lower(asub.code) LIKE ? OR " + codeNorm + " LIKE ?)");
             params.add(like);
@@ -3261,12 +4389,20 @@ public class JdbcRetrievalService implements RetrievalService {
             return List.of();
         }
 
+        String subjectFilterSql = "";
+        if (targetSubjects != null && !targetSubjects.isEmpty()) {
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "asub.code", false, targetSubjects.keySet());
+            if (codeFilter != null) {
+                subjectFilterSql = " AND " + codeFilter;
+            }
+        }
+
         String sql = "SELECT wg.id, wg.proposal, wg.availability, wg.member_count, wg.capacity, "
                 + "cs.course_code, asub.code AS subject_code, asub.name AS subject_name "
                 + "FROM work_groups wg "
                 + "JOIN course_sections cs ON cs.id = wg.section_id "
                 + "JOIN academic_subjects asub ON asub.id = cs.subject_id "
-                + "WHERE wg.accepting_requests = true AND wg.member_count < wg.capacity AND (" + String.join(" OR ", clauses) + ") "
+                + "WHERE wg.accepting_requests = true AND wg.member_count < wg.capacity AND (" + String.join(" OR ", clauses) + ")" + subjectFilterSql + " "
                 + "ORDER BY wg.created_at DESC LIMIT " + CANDIDATE_LIMIT_PER_KIND;
 
         try {
@@ -3337,7 +4473,7 @@ public class JdbcRetrievalService implements RetrievalService {
                 chairClauses.add("(" + codeMatch + " OR EXISTS (SELECT 1 FROM section_professors sp WHERE sp.section_id = cs.id AND " + profMatch + "))");
             }
             if (!chairClauses.isEmpty()) {
-                clauses.add("(" + String.join(" OR ", chairClauses) + ")");
+                clauses.add("(" + String.join(" AND ", chairClauses) + ")");
             }
         }
         if (clauses.isEmpty()) return List.of();
@@ -3360,6 +4496,13 @@ public class JdbcRetrievalService implements RetrievalService {
     }
 
     private List<CandidateDocument> fetchReviews(List<String> terms, AcademicContext context, double baseScore) {
+        return fetchReviews(terms, context, baseScore, Map.of());
+    }
+
+    private List<CandidateDocument> fetchReviews(List<String> terms,
+                                                 AcademicContext context,
+                                                 double baseScore,
+                                                 Map<String, String> targetSubjects) {
         if (terms == null || terms.isEmpty()) return List.of();
         List<String> clauses = new ArrayList<>();
         List<Object> params = new ArrayList<>();
@@ -3368,7 +4511,9 @@ public class JdbcRetrievalService implements RetrievalService {
         String commNorm = normalizeSql("coalesce(sr.comment, '')");
         String profNorm = normalizeSql("sp.professor");
 
-        for (String term : terms) {
+        for (String rawTerm : terms) {
+            String term = AcademicReranker.normalize(rawTerm);
+            if (term.isEmpty()) continue;
             String like = "%" + term + "%";
             clauses.add("(" + codeNorm + " LIKE ? OR " + subjNorm + " LIKE ? OR lower(asub.code) LIKE ? OR " + commNorm + " LIKE ? "
                     + "OR EXISTS (SELECT 1 FROM section_professors sp WHERE sp.section_id = cs.id AND " + profNorm + " LIKE ?))");
@@ -3381,13 +4526,21 @@ public class JdbcRetrievalService implements RetrievalService {
 
         if (clauses.isEmpty()) return List.of();
 
+        String subjectFilterSql = "";
+        if (targetSubjects != null && !targetSubjects.isEmpty()) {
+            String codeFilter = buildSubjectAndForumCodeCondition(params, "asub.code", false, targetSubjects.keySet());
+            if (codeFilter != null) {
+                subjectFilterSql = " AND " + codeFilter;
+            }
+        }
+
         String sql = "SELECT sr.id, sr.rating, "
                 + "sr.comment, cs.course_code, asub.code AS subject_code, asub.name AS subject_name, "
                 + "ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id = cs.id ORDER BY sp.professor) AS professors "
                 + "FROM section_reviews sr "
                 + "JOIN course_sections cs ON cs.id = sr.section_id "
                 + "JOIN academic_subjects asub ON asub.id = cs.subject_id "
-                + "WHERE " + String.join(" OR ", clauses) + " "
+                + "WHERE (" + String.join(" OR ", clauses) + ")" + subjectFilterSql + " "
                 + "ORDER BY sr.rating DESC, sr.created_at DESC LIMIT " + CANDIDATE_LIMIT_PER_KIND;
 
         List<CandidateDocument> out = new ArrayList<>();
@@ -3428,7 +4581,8 @@ public class JdbcRetrievalService implements RetrievalService {
                                                                Map<String, String> resolvedSubjects,
                                                                Map<String, String> subjectNames,
                                                                boolean top,
-                                                               double baseScore) {
+                                                               double baseScore,
+                                                               boolean allowCodeOnlyMatch) {
         if (communityGuideSource == null) return List.of();
         try {
             GuideModel.Snapshot snapshot = communityGuideSource.read();
@@ -3439,7 +4593,7 @@ public class JdbcRetrievalService implements RetrievalService {
             List<String> chairNeedles = AcademicReranker.extractSubstantiveTerms(chairTerms);
             Set<String> codes = new LinkedHashSet<>();
             resolvedSubjects.keySet().forEach(c -> codes.add(c.toUpperCase(java.util.Locale.ROOT)));
-            if (!top && needles.isEmpty() && chairNeedles.isEmpty() && codes.isEmpty()) return List.of();
+            if (!top && needles.isEmpty() && chairNeedles.isEmpty() && (!allowCodeOnlyMatch || codes.isEmpty())) return List.of();
 
             List<CandidateDocument> out = new ArrayList<>();
             for (GuideModel.Subject subject : snapshot.document().subjects()) {
@@ -3450,12 +4604,13 @@ public class JdbcRetrievalService implements RetrievalService {
                 if (!codes.isEmpty() && !codeMatch) continue;
 
                 GuideModel.Content general = subject.general();
-                if (general != null && general.blocks() != null) {
+                if (general != null && general.blocks() != null && chairNeedles.isEmpty()) {
                     String generalTitle = "Guía de cursada - " + subjectName + " (" + code + ")";
                     int perSubject = 0;
                     for (GuideModel.Block block : general.blocks()) {
                         if (block == null || block.text() == null || block.text().isBlank()) continue;
-                        boolean match = codeMatch || (!top && !needles.isEmpty() && matchesAnyGuideNeedle(AcademicReranker.normalize(block.text()), needles));
+                        boolean textMatch = !needles.isEmpty() && matchesAnyGuideNeedle(AcademicReranker.normalize(block.text()), needles);
+                        boolean match = textMatch || (allowCodeOnlyMatch && codeMatch);
                         if (!match) continue;
                         String truncated = AcademicReranker.truncateAtWordBoundary(block.text().trim(), COMMUNITY_GUIDE_MAX_TEXT_LENGTH);
                         out.add(guideCandidate(code, "g" + perSubject, generalTitle,
@@ -3472,17 +4627,28 @@ public class JdbcRetrievalService implements RetrievalService {
                     String title = chair.title() == null || chair.title().isBlank() ? "Cátedra" : chair.title();
                     if (rawText.isBlank()) continue;
                     String titleNorm = (!chairNeedles.isEmpty() || !needles.isEmpty()) ? AcademicReranker.normalize(title) : "";
+                    String outsideParensNorm = !chairNeedles.isEmpty()
+                            ? AcademicReranker.normalize(title.replaceAll("\\([^)]*\\)", " "))
+                            : "";
                     String hay = (!chairNeedles.isEmpty() || !needles.isEmpty()) ? AcademicReranker.normalize(title + " " + rawText) : "";
-                    boolean chairTitleMatch = !chairNeedles.isEmpty()
-                            && chairNeedles.stream().anyMatch(n -> matchesGuideToken(titleNorm, n, true));
-                    boolean chairNeedleMatch = !chairNeedles.isEmpty()
-                            && chairNeedles.stream().anyMatch(n -> matchesGuideToken(hay, n, true));
+                    boolean chairTitleMatch = false;
+                    if (!chairNeedles.isEmpty()) {
+                        boolean allMatchFullTitle = chairNeedles.stream().allMatch(n -> matchesGuideToken(titleNorm, n, true));
+                        if (chairNeedles.size() == 1) {
+                            String singleTarget = !outsideParensNorm.isBlank() ? outsideParensNorm : titleNorm;
+                            chairTitleMatch = matchesGuideToken(singleTarget, chairNeedles.get(0), true);
+                        } else {
+                            String surnameCandidate = chairNeedles.get(chairNeedles.size() - 1);
+                            boolean surnameMatchesOutsideParens = !outsideParensNorm.isBlank()
+                                    && matchesGuideToken(outsideParensNorm, surnameCandidate, true);
+                            chairTitleMatch = allMatchFullTitle || surnameMatchesOutsideParens;
+                        }
+                    }
                     boolean needleMatch = chairTitleMatch
-                            || chairNeedleMatch
-                            || (!needles.isEmpty() && matchesAnyGuideNeedle(hay, needles));
+                            || (chairNeedles.isEmpty() && !needles.isEmpty() && matchesAnyGuideNeedle(hay, needles));
 
-                    if (!chairNeedles.isEmpty() && !chairTitleMatch && !chairNeedleMatch) continue;
-                    if (!(top || needleMatch || codeMatch)) continue;
+                    if (!chairNeedles.isEmpty() && !chairTitleMatch) continue;
+                    if (!(top || needleMatch || (allowCodeOnlyMatch && codeMatch))) continue;
                     if (!needleMatch && !top && ++chairs > 3) continue;
 
                     double chairScore = chairTitleMatch
@@ -3637,5 +4803,478 @@ public class JdbcRetrievalService implements RetrievalService {
 
     private static String normalizeSql(String column) {
         return "translate(lower(" + column + "), '" + ACCENTS + "', '" + PLAIN + "')";
+    }
+
+    private static Set<String> collectResolvedAliasTokens(Map<String, String> targetSubjects,
+                                                            List<NormalizedSubjectEntry> subjectEntries) {
+        if (targetSubjects == null || targetSubjects.isEmpty() || subjectEntries == null || subjectEntries.isEmpty()) {
+            return Set.of();
+        }
+        Set<String> tokens = new LinkedHashSet<>();
+        for (NormalizedSubjectEntry entry : subjectEntries) {
+            if (entry != null && targetSubjects.containsKey(entry.code())) {
+                if (entry.normCode() != null && !entry.normCode().isBlank()) {
+                    tokens.add(entry.normCode());
+                }
+                if (entry.normNameTokens() != null) {
+                    tokens.addAll(entry.normNameTokens());
+                }
+            }
+        }
+        return tokens;
+    }
+
+    private static List<String> extractExtraTopicTerms(Map<String, String> resolvedSubjects,
+                                                      List<String> thematicTerms,
+                                                      Set<String> aliasTokens) {
+        if (thematicTerms == null || thematicTerms.isEmpty()) return List.of();
+        Set<String> subjectTokens = new LinkedHashSet<>(collectSubjectNameTokens(resolvedSubjects));
+        if (aliasTokens != null) {
+            subjectTokens.addAll(aliasTokens);
+        }
+        List<String> out = new ArrayList<>();
+        for (String term : thematicTerms) {
+            if (term != null && !term.isBlank() && !subjectTokens.contains(term)) {
+                out.add(term);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static List<String> expandTopicSearchTerms(List<String> topicTerms) {
+        Set<String> out = new LinkedHashSet<>();
+        for (String t : topicTerms) {
+            if (t == null || t.isBlank()) continue;
+            out.add(t);
+            if (t.startsWith("promocion")) {
+                out.add("promocion");
+                out.add("promocionar");
+            } else if (t.equals("asistencia")) {
+                out.add("asistir");
+            } else if (t.equals("parciales")) {
+                out.add("parcial");
+            } else if (t.equals("paginacion")) {
+                out.add("pagina");
+                out.add("paginas");
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static final java.util.regex.Pattern UNCATALOGUED_SUBJECT_MENTION = java.util.regex.Pattern.compile(
+            ".*\\b("
+                    + "fisica (?:i|ii|iii|iv|v|1|2|3|4|5|cuantica|nuclear|moderna|teorica|experimental|computacional|avanzada|del estado solido|molecular|atomica)"
+                    + "|algebra (?:i|ii|iii|1|2|3)"
+                    + "|analisis(?: matematico)? (?:i|iv|1|4)|analisis (?:de senales|numerico|vectorial|complejo|funcional)"
+                    + "|calculo numerico"
+                    + "|algoritmos (?:iii|iv|3|4)|algoritmos geneticos?"
+                    + "|base de datos (?:ii|iii|2|3|espacial(?:es)?|distribuidas?|nosql|avanzadas?)"
+                    + "|sistemas operativos (?:ii|iii|2|3|embebidos?|moviles?|tiempo real)"
+                    + "|redes (?:ii|iii|2|3|neuronales?|electricas?|(?:de )?telecomunicaciones|moviles?|inalambricas?)"
+                    + "|ingenieria de software (?:iii|iv|3|4)|diseno de software|arquitectura de computadoras|sistemas digitales"
+                    + "|computacion (?:i|ii|iii|1|2|3|grafica)"
+                    + "|estadistica (?:i|ii|1|2|aplicada)"
+                    + "|quimica(?: i| ii| organica| general| inorganica)?|bioquimica"
+                    + "|matematica discreta|termodinamica|mecanica de fluidos|mecanica racional|electromagnetismo(?: ii)?|electrotecnia|estatica|resistencia de materiales"
+                    + "|economia(?: general)?|legislacion|seguridad e higiene|derecho informatico"
+                    + "|inteligencia artificial avanzada|robotica|ingenieria espacial"
+                    + ")\\b.*");
+
+    public static boolean hasScheduleDayOrShiftOrNegationFilter(String normalizedQuery) {
+        return extractRequestedWeekdayLabel(normalizedQuery) != null
+                || extractRequestedShiftLabel(normalizedQuery) != null
+                || !extractNegatedTerms(normalizedQuery).isEmpty();
+    }
+
+    private static List<String> extractNegatedTerms(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return List.of();
+        }
+        List<String> out = new ArrayList<>();
+        var m = java.util.regex.Pattern.compile(
+                "\\b(?:no pid[ae]n?|no us[ae]n?|no tien[ae]n?|no requier[ae]n?|no tom[ae]n?|no v[ae]n?|no ven"
+                        + "|no hac[ae]n?|no incluy[ae]n?|no evalu[ae]n?|no son|no es|no dicta[n]?|sin)\\s+([^,;.?!]+)")
+                .matcher(normalizedQuery);
+        Set<String> ignore = Set.of(
+                "el", "la", "los", "las", "un", "una", "unos", "unas", "de", "del", "con", "en", "por", "para", "a", "al",
+                "que", "hay", "trabajo", "trabajos", "practico", "practicos", "tp", "tps", "clase", "clases", "grupo", "grupos",
+                "curso", "cursos", "turno", "horario", "horarios", "aprobado", "tener", "usar", "pedir", "ver",
+                "hacer", "ser", "estar", "ir", "obligatorio", "obligatoria", "obligatorios", "obligatorias",
+                "motor", "motores", "base", "datos", "correlativa", "correlativas", "info", "fuentes",
+                "contexto", "resenas", "reviews", "consultar", "saber", "rendir", "aprobar");
+        while (m.find()) {
+            String clause = m.group(1);
+            String[] splitSubclauses = clause.split("\\b(?:y|ni|pero)\\b");
+            String firstPart = splitSubclauses.length > 0 ? splitSubclauses[0] : clause;
+            for (String tok : firstPart.trim().split("\\s+")) {
+                if (tok.length() >= 3 && !ignore.contains(tok) && !out.contains(tok)) {
+                    out.add(tok);
+                    break;
+                }
+            }
+        }
+        return out;
+    }
+
+    private record NegationFilteredChairs(
+            List<CandidateDocument> primary,
+            List<CandidateDocument> guide,
+            List<CandidateDocument> reviews) {}
+
+    private static NegationFilteredChairs applyChairScheduleAndNegationFilters(
+            List<CandidateDocument> primaryDocs,
+            List<CandidateDocument> guideDocs,
+            List<CandidateDocument> reviewDocs,
+            String normalizedQuery) {
+        List<CandidateDocument> safePrimary = primaryDocs == null ? List.of() : primaryDocs;
+        List<CandidateDocument> safeGuide = guideDocs == null ? List.of() : guideDocs;
+        List<CandidateDocument> safeReviews = reviewDocs == null ? List.of() : reviewDocs;
+
+        boolean hasScheduleFilter = extractRequestedWeekdayLabel(normalizedQuery) != null
+                || extractRequestedShiftLabel(normalizedQuery) != null;
+        if (hasScheduleFilter) {
+            if (safePrimary.isEmpty()) {
+                return new NegationFilteredChairs(List.of(), List.of(), List.of());
+            }
+            Set<String> allowedChairTokens = new LinkedHashSet<>();
+            Set<String> allowedCourseCodes = new LinkedHashSet<>();
+            for (CandidateDocument doc : safePrimary) {
+                allowedChairTokens.addAll(extractChairSurnameTokens(doc));
+                allowedChairTokens.addAll(extractSectionProfessorTokens(doc));
+                String code = extractCommissionNumber(doc);
+                if (code != null) allowedCourseCodes.add(code);
+            }
+            safeGuide = safeGuide.stream()
+                    .filter(g -> g != null && g.id() != null && !g.id().contains("-g"))
+                    .filter(g -> matchesChairIdentity(g, allowedChairTokens, allowedCourseCodes))
+                    .toList();
+            safeReviews = safeReviews.stream()
+                    .filter(r -> r != null && matchesChairIdentity(r, allowedChairTokens, allowedCourseCodes))
+                    .toList();
+        }
+
+        List<String> negated = extractNegatedTerms(normalizedQuery);
+        if (negated.isEmpty()) {
+            return new NegationFilteredChairs(safePrimary, safeGuide, safeReviews);
+        }
+
+        Set<String> forbiddenChairTokens = new LinkedHashSet<>();
+        Set<String> forbiddenCourseCodes = new LinkedHashSet<>();
+        for (List<CandidateDocument> group : List.of(safePrimary, safeGuide, safeReviews)) {
+            for (CandidateDocument doc : group) {
+                if (doc == null || (doc.id() != null && doc.id().contains("-g"))) {
+                    continue;
+                }
+                if (containsAnyNegatedTerm(doc, negated)) {
+                    forbiddenChairTokens.addAll(extractChairSurnameTokens(doc));
+                    forbiddenChairTokens.addAll(extractSectionProfessorTokens(doc));
+                    String code = extractCommissionNumber(doc);
+                    if (code != null) {
+                        forbiddenCourseCodes.add(code);
+                    }
+                }
+            }
+        }
+
+        List<CandidateDocument> keptPrimary = filterExcludedChairs(safePrimary, negated, forbiddenChairTokens, forbiddenCourseCodes, false);
+        List<CandidateDocument> keptGuide = filterExcludedChairs(safeGuide, negated, forbiddenChairTokens, forbiddenCourseCodes, true);
+        List<CandidateDocument> keptReviews = filterExcludedChairs(safeReviews, negated, forbiddenChairTokens, forbiddenCourseCodes, false);
+        return new NegationFilteredChairs(keptPrimary, keptGuide, keptReviews);
+    }
+
+    private static List<CandidateDocument> filterExcludedChairs(
+            List<CandidateDocument> docs,
+            List<String> negated,
+            Set<String> forbiddenChairTokens,
+            Set<String> forbiddenCourseCodes,
+            boolean dropGeneralGuide) {
+        if (docs == null || docs.isEmpty()) return List.of();
+        List<CandidateDocument> kept = new ArrayList<>(docs.size());
+        for (CandidateDocument doc : docs) {
+            if (doc == null) continue;
+            if (dropGeneralGuide && doc.id() != null && doc.id().contains("-g")) continue;
+            if (containsAnyNegatedTerm(doc, negated)) continue;
+            if (matchesChairIdentity(doc, forbiddenChairTokens, forbiddenCourseCodes)) continue;
+            kept.add(doc);
+        }
+        return kept;
+    }
+
+    private static boolean containsAnyNegatedTerm(CandidateDocument doc, List<String> negated) {
+        if (doc == null || negated == null || negated.isEmpty()) return false;
+        String hay = AcademicReranker.normalize(
+                (doc.title() == null ? "" : doc.title()) + " " + (doc.bodyOrSnippet() == null ? "" : doc.bodyOrSnippet()));
+        for (String term : negated) {
+            if (AcademicReranker.containsWholeWord(hay, term)) return true;
+            if (term.endsWith("es") && term.length() >= 5 && AcademicReranker.containsWholeWord(hay, term.substring(0, term.length() - 2))) {
+                return true;
+            }
+            if (term.endsWith("s") && term.length() >= 4 && AcademicReranker.containsWholeWord(hay, term.substring(0, term.length() - 1))) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private static boolean matchesChairIdentity(CandidateDocument doc, Set<String> chairTokens, Set<String> courseCodes) {
+        if (doc == null) return false;
+        String code = extractCommissionNumber(doc);
+        if (code != null && courseCodes.contains(code)) {
+            return true;
+        }
+        if (chairTokens.isEmpty()) return false;
+        Set<String> docSurnames = extractChairSurnameTokens(doc);
+        if (docSurnames.stream().anyMatch(chairTokens::contains)) {
+            return true;
+        }
+        Set<String> docLeadProfs = extractSectionProfessorTokens(doc);
+        return docLeadProfs.stream().anyMatch(chairTokens::contains);
+    }
+
+    private static String extractCommissionNumber(CandidateDocument doc) {
+        if (doc == null) return null;
+        String combined = (doc.title() == null ? "" : doc.title()) + " " + (doc.bodyOrSnippet() == null ? "" : doc.bodyOrSnippet());
+        var m = java.util.regex.Pattern.compile("\\b(?:Comisión|cátedra)\\s+([0-9]{1,3}[A-Za-z]?)\\b",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(combined);
+        return m.find() ? m.group(1).toUpperCase(java.util.Locale.ROOT) : null;
+    }
+
+    private static List<CandidateDocument> filterByNegations(List<CandidateDocument> docs, String normalizedQuery) {
+        if (docs == null || docs.isEmpty()) return List.of();
+        List<String> negated = extractNegatedTerms(normalizedQuery);
+        if (negated.isEmpty()) return docs;
+        List<CandidateDocument> kept = new ArrayList<>(docs.size());
+        for (CandidateDocument doc : docs) {
+            if (doc == null) continue;
+            if (!containsAnyNegatedTerm(doc, negated)) {
+                kept.add(doc);
+            }
+        }
+        return kept;
+    }
+
+    private static List<CandidateDocument> filterSectionsByRequestedDay(List<CandidateDocument> unified, String normalizedQuery) {
+        if (unified == null || unified.isEmpty() || normalizedQuery == null) {
+            return unified == null ? List.of() : unified;
+        }
+        String dayToken = extractRequestedWeekdayLabel(normalizedQuery);
+        String shiftToken = extractRequestedShiftLabel(normalizedQuery);
+        if (dayToken == null && shiftToken == null) {
+            return unified;
+        }
+        List<CandidateDocument> out = new ArrayList<>();
+        for (CandidateDocument doc : unified) {
+            if (doc == null) continue;
+            String raw = (doc.title() == null ? "" : doc.title()) + " " + (doc.bodyOrSnippet() == null ? "" : doc.bodyOrSnippet());
+            String schedules = extractSectionSchedules(doc);
+            if (!schedules.isBlank()) {
+                boolean anySlotMatches = false;
+                for (String slot : schedules.split(";\\s*")) {
+                    if (slot.isBlank()) continue;
+                    String normSlot = AcademicReranker.normalize(slot);
+                    boolean dayOk = dayToken == null || normSlot.contains(dayToken);
+                    boolean shiftOk = shiftToken == null || matchesRequestedShift(slot, shiftToken);
+                    if (dayOk && shiftOk) {
+                        anySlotMatches = true;
+                        break;
+                    }
+                }
+                if (anySlotMatches) {
+                    out.add(doc);
+                }
+                continue;
+            }
+            String haystack = AcademicReranker.normalize(raw);
+            if (dayToken != null && !haystack.contains(dayToken)) {
+                continue;
+            }
+            if (shiftToken != null && !matchesRequestedShift(raw, shiftToken)) {
+                continue;
+            }
+            out.add(doc);
+        }
+        return out;
+    }
+
+    private static boolean asksExplicitDayWithoutMatch(String normalizedQuery, List<CandidateDocument> sections) {
+        String dayToken = extractRequestedWeekdayLabel(normalizedQuery);
+        String shiftToken = extractRequestedShiftLabel(normalizedQuery);
+        if (dayToken == null && shiftToken == null) {
+            return false;
+        }
+        if (sections == null || sections.isEmpty()) {
+            return true;
+        }
+        return filterSectionsByRequestedDay(sections, normalizedQuery).isEmpty();
+    }
+
+    private static String extractRequestedWeekdayLabel(String normalizedQuery) {
+        if (normalizedQuery == null) return null;
+        if (normalizedQuery.matches(".*\\bdomingos?\\b.*")) return "domingo";
+        if (normalizedQuery.matches(".*\\bsabados?\\b.*")) return "sabado";
+        return ar.edu.uba.fiuba.connect.assistant.routing.AcademicPlanIntent.dayOf(normalizedQuery);
+    }
+
+    private static String extractRequestedShiftLabel(String normalizedQuery) {
+        if (normalizedQuery == null) return null;
+        if (normalizedQuery.matches(".*\\b(?:turno manana|a la manana|por la manana|de manana)\\b.*")) return "manana";
+        if (normalizedQuery.matches(".*\\b(?:turno tarde|a la tarde|por la tarde|de tarde)\\b.*")) return "tarde";
+        if (normalizedQuery.matches(".*\\b(?:turno noche|a la noche|por la noche|de noche|nocturn[oa]s?)\\b.*")) return "noche";
+        return null;
+    }
+
+    private static boolean matchesRequestedShift(String rawText, String shiftToken) {
+        if (rawText == null || rawText.isBlank()) return false;
+        // Start time comes before "–" or "-" in formatted schedules: "Lunes · 19:00–22:00"
+        var m = java.util.regex.Pattern.compile("(\\d{2}):\\d{2}\\s*[–-]").matcher(rawText);
+        boolean foundAny = false;
+        while (m.find()) {
+            foundAny = true;
+            int hour = Integer.parseInt(m.group(1));
+            if ("manana".equals(shiftToken) && hour < 13) return true;
+            if ("tarde".equals(shiftToken) && hour >= 13 && hour < 18) return true;
+            if ("noche".equals(shiftToken) && hour >= 18) return true;
+        }
+        return !foundAny && AcademicReranker.normalize(rawText).contains(shiftToken);
+    }
+
+    private static boolean hasExplicitUncataloguedSubjectMention(String normalizedQuery) {
+        return normalizedQuery != null && UNCATALOGUED_SUBJECT_MENTION.matcher(normalizedQuery).matches();
+    }
+
+    private static boolean isModifiedUncataloguedSubjectQuery(String normalizedQuery, Map<String, String> resolvedSubjects) {
+        if (normalizedQuery == null || resolvedSubjects == null || resolvedSubjects.isEmpty()) {
+            return false;
+        }
+        return (resolvedSubjects.size() == 1 && resolvedSubjects.containsKey("03") && hasExplicitUncataloguedSubjectMention(normalizedQuery))
+                || (resolvedSubjects.size() == 1 && resolvedSubjects.containsKey("TA044")
+                        && normalizedQuery.matches(".*\\bbase de datos (?:ii|iii|2|3)\\b.*"))
+                || (resolvedSubjects.size() == 1 && resolvedSubjects.containsKey("TA043")
+                        && normalizedQuery.matches(".*\\bsistemas operativos (?:ii|iii|2|3)\\b.*"))
+                || (resolvedSubjects.size() == 1 && resolvedSubjects.containsKey("TA048")
+                        && normalizedQuery.matches(".*\\bredes (?:ii|iii|2|3)\\b.*"));
+    }
+
+    private static java.util.OptionalInt extractCalendarMonth(String normalizedQuery) {
+        if (normalizedQuery == null || normalizedQuery.isBlank()) {
+            return java.util.OptionalInt.empty();
+        }
+        String padded = " " + normalizedQuery + " ";
+        if (padded.contains(" enero ")) return java.util.OptionalInt.of(1);
+        if (padded.contains(" febrero ")) return java.util.OptionalInt.of(2);
+        if (padded.contains(" marzo ")) return java.util.OptionalInt.of(3);
+        if (padded.contains(" abril ")) return java.util.OptionalInt.of(4);
+        if (padded.contains(" mayo ")) return java.util.OptionalInt.of(5);
+        if (padded.contains(" junio ")) return java.util.OptionalInt.of(6);
+        if (padded.contains(" julio ")) return java.util.OptionalInt.of(7);
+        if (padded.contains(" agosto ")) return java.util.OptionalInt.of(8);
+        if (padded.contains(" septiembre ") || padded.contains(" setiembre ")) return java.util.OptionalInt.of(9);
+        if (padded.contains(" octubre ")) return java.util.OptionalInt.of(10);
+        if (padded.contains(" noviembre ")) return java.util.OptionalInt.of(11);
+        if (padded.contains(" diciembre ")) return java.util.OptionalInt.of(12);
+        return java.util.OptionalInt.empty();
+    }
+
+    private static List<String> extractPrerequisiteSubjectTerms(List<String> terms) {
+        if (terms == null || terms.isEmpty()) return List.of();
+        Set<String> prereqStop = Set.of(
+                "correlativa", "correlativas", "requisito", "requisitos",
+                "necesito", "requiere", "requieren", "previa", "previas", "cursar", "aprobar");
+        List<String> out = new ArrayList<>();
+        for (String t : terms) {
+            if (t != null && !t.isBlank() && !prereqStop.contains(t)) {
+                out.add(t);
+            }
+        }
+        return List.copyOf(out);
+    }
+
+    private static List<String> extractCalendarSearchTerms(List<String> thematicTerms, String normalizedQuery) {
+        Set<String> allowedCalendarTerms = Set.of(
+                "inscripcion", "desinscripcion", "parcial", "integradora", "recuperacion",
+                "clases", "tramite", "encuesta", "certificado", "prorroga", "excepcion",
+                "verano", "receso", "invierno", "feriado", "prioridad", "oferta", "especiales");
+        boolean asksSpecialTables = normalizedQuery != null && normalizedQuery.matches(".*\\bespecial(?:es)?\\b.*");
+        Set<String> specific = new LinkedHashSet<>();
+        if (thematicTerms != null) {
+            for (String raw : thematicTerms) {
+                if (raw == null || raw.isBlank()) continue;
+                String mapped = switch (raw) {
+                    case "inscripciones", "inscripcion", "inscribirse", "inscribirme", "inscribir", "inscribo", "anotarse", "anotarme", "anoto" ->
+                            "inscripcion";
+                    case "desinscripciones", "desinscripcion", "desinscribirse", "desinscribirme", "desinscribir", "desinscribo", "baja" ->
+                            "desinscripcion";
+                    case "parciales", "parcial" -> "parcial";
+                    case "integradoras", "integradora", "finales", "final", "mesas", "mesa" ->
+                            asksSpecialTables ? "especiales" : "integradora";
+                    case "especial", "especiales" -> "especiales";
+                    case "recuperatorios", "recuperatorio", "recuperaciones", "recuperacion" ->
+                            "recuperacion";
+                    case "clases", "clase", "cursada" -> "clases";
+                    case "tramites", "tramite" -> "tramite";
+                    case "encuestas", "encuesta" -> "encuesta";
+                    case "certificados", "certificado" -> "certificado";
+                    case "prorrogas", "prorroga" -> "prorroga";
+                    case "excepciones", "excepcion", "correlatividades" -> "excepcion";
+                    case "prioridades", "prioridad", "turnos" -> "prioridad";
+                    case "verano" -> "verano";
+                    default -> raw;
+                };
+                if (allowedCalendarTerms.contains(mapped)) {
+                    specific.add(mapped);
+                }
+            }
+        }
+        if (specific.isEmpty() && normalizedQuery != null) {
+            if (asksSpecialTables) specific.add("especiales");
+            else if (normalizedQuery.contains("desinscripcion") || normalizedQuery.contains("desinscrib")
+                    || normalizedQuery.matches(".*\\bde baja\\b.*")) specific.add("desinscripcion");
+            else if (normalizedQuery.contains("inscripcion") || normalizedQuery.contains("inscrib")) specific.add("inscripcion");
+            else if (normalizedQuery.contains("parcial")) specific.add("parcial");
+            else if (normalizedQuery.contains("integradora") || normalizedQuery.contains("final")) specific.add("integradora");
+            else if (normalizedQuery.contains("clases")
+                    || normalizedQuery.matches(".*\\b(?:cuatrimestre|cuatri|1c|2c)\\b.*")) specific.add("clases");
+            else if (normalizedQuery.contains("verano")) specific.add("verano");
+        }
+        return List.copyOf(specific);
+    }
+
+    private List<CandidateDocument> filterCandidatesToSubjects(List<CandidateDocument> candidates,
+                                                               Map<String, String> targetSubjects,
+                                                               Map<String, Set<String>> subjectAliases) {
+        if (candidates == null || candidates.isEmpty() || targetSubjects == null || targetSubjects.isEmpty()) {
+            return candidates == null ? List.of() : candidates;
+        }
+        Set<String> allowedKeys = new LinkedHashSet<>();
+        for (Map.Entry<String, String> e : targetSubjects.entrySet()) {
+            String upper = e.getKey().trim().toUpperCase(java.util.Locale.ROOT);
+            allowedKeys.add("code:" + upper);
+            for (String alias : subjectAliases.getOrDefault(upper, Set.of())) {
+                allowedKeys.add("code:" + alias);
+            }
+            if (e.getValue() != null && !e.getValue().isBlank()) {
+                allowedKeys.add("name:" + AcademicReranker.normalize(e.getValue()));
+            }
+        }
+        List<CandidateDocument> filtered = new ArrayList<>(candidates.size());
+        for (CandidateDocument doc : candidates) {
+            if (doc == null) continue;
+            if (doc.subjectCode() == null || doc.subjectCode().isBlank()) {
+                if (doc.resourceKind() != ResourceKind.ACADEMIC_EVENT) {
+                    filtered.add(doc);
+                } else {
+                    String titleNorm = AcademicReranker.normalize(doc.title());
+                    if (targetSubjects.values().stream().anyMatch(name -> titleNorm.contains(AcademicReranker.normalize(name)))) {
+                        filtered.add(doc);
+                    }
+                }
+                continue;
+            }
+            Set<String> docKeys = extractSubjectKeys(doc, subjectAliases);
+            if (sharesSubject(allowedKeys, docKeys)) {
+                filtered.add(doc);
+            }
+        }
+        return filtered;
     }
 }

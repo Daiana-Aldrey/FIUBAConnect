@@ -72,14 +72,15 @@ public class AcademicReranker {
     private static final int MAX_TERMS = 8;
     private static final int MAX_SNIPPET_LENGTH = 950;
     private static final Pattern DIACRITICS_PATTERN = Pattern.compile("\\p{M}+");
+    private static final Pattern NON_DECIMAL_DOT_PATTERN = Pattern.compile("(?<!\\d)\\.(?!\\d)|\\.(?!\\d)|(?<!\\d)\\.");
     private static final Pattern NON_ALNUM_DOT_PATTERN = Pattern.compile("[^a-z0-9.]+");
     private static final Pattern WHITESPACE_PATTERN = Pattern.compile("\\s+");
     private static final Pattern REFERENTIAL_FOLLOWUP_PATTERN = Pattern.compile(
-            ".*\\by\\s+(?:(?:hay|tienen?|tenes|existe[ns]?|de)\\s+)?(apunte|apuntes|parcial|parciales|final|finales|resumen|resumenes|catedra|catedras|profe|profes|docente|docentes|material|materiales|horario|horarios|sede|sedes|modalidad)\\b.*");
+            ".*\\by\\s+(?:(?:hay|tienen?|tenes|existe[ns]?|de|que dicen(?: las?| los?)?|cuales? son(?: las?| los?)?|se puede)\\s+)?(?:(?:el|la|los|las|un|una)\\s+)?(apunte|apuntes|parcial|parciales|final|finales|resumen|resumenes|catedra|catedras|profe|profes|docente|docentes|material|materiales|horario|horarios|sede|sedes|modalidad|review|reviews|resena|resenas|opinion|opiniones|promocion|promocionar)\\b.*");
     private static final Pattern REFERENTIAL_ATTR_VERB_PATTERN = Pattern.compile(
-            ".*\\b(tiene|tienen|se cursa|se dicta)\\b.*");
+            ".*\\b(tiene|tienen|se cursa|se dicta|dicen|opinan|recomiendan|promociona|se puede promocionar)\\b.*");
     private static final Pattern REFERENTIAL_ATTR_TARGET_PATTERN = Pattern.compile(
-            ".*\\b(horario|horarios|sede|sedes|modalidad|puntaje|calificacion|opinion|opiniones|review|reviews|resena|resenas)\\b.*");
+            ".*\\b(horario|horarios|sede|sedes|modalidad|puntaje|calificacion|opinion|opiniones|review|reviews|resena|resenas|promocion|promocionar)\\b.*");
 
     private static final Set<String> ROMAN_NUMERALS = Set.of(
             "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"
@@ -113,16 +114,25 @@ public class AcademicReranker {
             "buen", "bueno", "malo", "bien", "mal", "gracias", "favor", "porfa", "chau", "adios",
             "ok", "oka", "genial", "dale", "che", "perdona", "disculpa",
             "sos", "soy", "estoy", "estamos", "fui", "fuiste", "fueron", "sera",
-            "tenes", "tenemos", "tuve", "podes", "podemos", "podria", "podrias", "pude",
-            "debo", "debes", "debe", "deben", "haces", "hacemos", "hice", "hiciste",
-            "decis", "dime", "sabemos", "conoce", "quiere", "queres", "queremos", "quisiera", "queria",
+            "tenes", "tenemos", "tuve", "tuvo", "tuvieron", "tenga", "tengan",
+            "podes", "podemos", "puede", "pueda", "puedan", "podria", "podrias", "podrian", "pudiera", "pude",
+            "debo", "debes", "debe", "deben", "haces", "hacemos", "hace", "hacen", "hacia", "hice", "hiciste",
+            "decis", "dime", "sabemos", "conoce", "quiere", "queres", "queremos", "quisiera", "queria", "gustaria",
             "necesitas", "necesita", "necesitamos", "sirve", "sirven", "funciona", "funcionan",
-            "pasa", "paso", "pasar", "queda", "quedan", "estuvo", "habia", "hubo", "haya",
+            "pasa", "paso", "pasar", "queda", "quedan", "estuvo", "habia", "hubo", "haya", "existe", "existen",
+            "seria", "seran", "sea", "sean", "estaria", "estarian",
+            "empieza", "empiezan", "arranca", "arrancan", "termina", "terminan", "abre", "abren", "cierra", "cierran",
+            "dura", "duran", "suele", "suelen", "permite", "permiten", "deja", "dejan", "toma", "toman",
+            "pide", "piden", "exige", "exigen", "requiere", "requieren", "vale", "cuesta",
+            "entra", "entran", "salen", "sale", "viene", "vienen",
             "cuanto", "cuanta", "cuantos", "cuantas", "adonde", "hoy", "ayer", "manana", "ahora",
-            "siempre", "nunca", "nadie", "ninguno", "ninguna", "toda", "todos", "todas", "cada",
+            "siempre", "nunca", "nadie", "alguien", "ninguno", "ninguna", "ningun", "cualquier", "cualquiera",
+            "toda", "todos", "todas", "cada",
             "otro", "otra", "otros", "otras", "cosa", "cosas", "vez", "veces", "solo", "sola",
             "solamente", "ademas", "incluso", "aunque", "mientras", "segun", "hacia", "hasta",
             "durante", "mediante", "contra", "bajo", "tras", "igual", "parece", "pienso",
+            "acerca", "respecto", "forma", "manera", "modo", "momento",
+            "ano", "anos", "mes", "meses", "semana", "semanas", "etapa", "etapas", "instancia", "instancias",
             "ayuda", "ayudar", "ayudas", "ayudame", "duda", "dudas", "consulta", "consultas",
             "pregunta", "preguntas", "info", "informacion"
     ));
@@ -342,14 +352,48 @@ public class AcademicReranker {
                     || containsWholeWord(haystack, term + "s")
                     || containsWholeWord(haystack, term + "es");
         }
-        if (containsWordPrefix(haystack, term)) return true;
+        if (containsInflectedWord(haystack, term)) return true;
         if (term.endsWith("s")) {
             String singular = term.substring(0, term.length() - 1);
-            if (containsWordPrefix(haystack, singular)) return true;
+            if (containsInflectedWord(haystack, singular)) return true;
         }
         if (term.length() >= 6 && term.endsWith("es")) {
             String singularEs = term.substring(0, term.length() - 2);
-            if (containsWordPrefix(haystack, singularEs)) return true;
+            if (containsInflectedWord(haystack, singularEs)) return true;
+        }
+        return false;
+    }
+
+    /** Coincidencia al inicio de palabra admitiendo solo sufijos cortos de flexión (evita "programa" -> "programacion"). */
+    private static boolean containsInflectedWord(String normalizedHaystack, String term) {
+        if (normalizedHaystack == null || normalizedHaystack.isBlank() || term == null || term.isBlank()) {
+            return false;
+        }
+        int from = 0;
+        int len = term.length();
+        while (from <= normalizedHaystack.length() - len) {
+            int idx = normalizedHaystack.indexOf(term, from);
+            if (idx < 0) return false;
+            boolean leftOk = idx == 0 || !Character.isLetterOrDigit(normalizedHaystack.charAt(idx - 1));
+            if (leftOk) {
+                int end = idx + len;
+                int wordEnd = end;
+                while (wordEnd < normalizedHaystack.length() && Character.isLetterOrDigit(normalizedHaystack.charAt(wordEnd))) {
+                    wordEnd++;
+                }
+                int extra = wordEnd - end;
+                if (extra == 0) {
+                    return true;
+                }
+                String suffix = normalizedHaystack.substring(end, wordEnd);
+                if (!suffix.startsWith("cion") && !suffix.startsWith("ria")
+                        && (extra <= 2 || suffix.equals("ito") || suffix.equals("ita")
+                                || suffix.equals("itos") || suffix.equals("itas")
+                                || suffix.equals("able") || suffix.equals("ables"))) {
+                    return true;
+                }
+            }
+            from = idx + 1;
         }
         return false;
     }
@@ -489,12 +533,13 @@ public class AcademicReranker {
         return false;
     }
 
-    /** Minúsculas, sin tildes ni puntuación extra; espacios colapsados. */
+    /** Minúsculas, sin tildes ni puntuación extra; conserva puntos entre dígitos (p. ej. 75.06). */
     public static String normalize(String text) {
         if (text == null || text.isBlank()) return "";
         String decomposed = Normalizer.normalize(text.toLowerCase(Locale.ROOT), Normalizer.Form.NFD);
         String withoutMarks = DIACRITICS_PATTERN.matcher(decomposed).replaceAll("");
-        return NON_ALNUM_DOT_PATTERN.matcher(withoutMarks).replaceAll(" ").trim();
+        String cleanDots = NON_DECIMAL_DOT_PATTERN.matcher(withoutMarks).replaceAll(" ");
+        return NON_ALNUM_DOT_PATTERN.matcher(cleanDots).replaceAll(" ").trim();
     }
 
     /**
@@ -556,6 +601,12 @@ public class AcademicReranker {
     /** Detecta consultas sobre materias habilitadas, correlativas o qué puede cursar el estudiante. */
     public static boolean isCourseEligibilityQuery(String normalizedQuery) {
         if (normalizedQuery == null || normalizedQuery.isBlank()) return false;
+        if (JdbcRetrievalService.isCommissionExchangeQuery(normalizedQuery)) return false;
+        if (normalizedQuery.matches(".*\\b(cuando|fechas?|periodos?|calendario|agenda)\\b.*")
+                && !normalizedQuery.contains("puedo cursar")
+                && !normalizedQuery.contains("habilitad")) {
+            return false;
+        }
         return normalizedQuery.contains("puedo cursar")
                 || normalizedQuery.contains("puede cursar")
                 || normalizedQuery.contains("que cursar")
@@ -567,12 +618,17 @@ public class AcademicReranker {
                 || normalizedQuery.contains("que me queda por cursar")
                 || normalizedQuery.contains("que me falta cursar")
                 || normalizedQuery.contains("habilitada")
-                || normalizedQuery.contains("correlativa")
+                || normalizedQuery.contains("habilitado")
+                || normalizedQuery.contains("correlativ")
                 || normalizedQuery.contains("para cursar")
                 || normalizedQuery.contains("disponibles para cursar")
                 || normalizedQuery.contains("en que me puedo anotar")
                 || normalizedQuery.contains("me puedo anotar")
-                || normalizedQuery.contains("puedo anotarme");
+                || normalizedQuery.contains("puedo anotarme")
+                || normalizedQuery.contains("me puedo inscribir")
+                || normalizedQuery.contains("puedo inscribir")
+                || normalizedQuery.contains("inscribirme")
+                || normalizedQuery.contains("habilita para cursar");
     }
 
     /** Detecta consultas generales/ambiguas donde el perfil académico del estudiante desempata (CA 4). */

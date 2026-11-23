@@ -35,11 +35,13 @@ public final class AcademicPlanIntent {
             "\\b(inscrip\\w*|fecha\\w*|cuando|evento\\w*|parcial\\w*|examen\\w*|mesa\\w*|agenda|calendario"
                     + "|desinscrip\\w*|verano|cursada)\\b");
 
-    private static final Pattern ENABLES = Pattern.compile("\\b(habilit\\w*|requier\\w*)\\b");
+    private static final Pattern ENABLES = Pattern.compile("\\b(habilit\\w*|requieren)\\b");
 
     private static final Pattern CREDITS_LEFT = Pattern.compile(
             "\\bcredit\\w*\\b.*\\b(falt\\w*|pendient\\w*|terminar|recib\\w*)\\b"
-                    + "|\\b(falt\\w*|pendient\\w*|terminar|recib\\w*)\\b.*\\bcredit\\w*\\b");
+                    + "|\\b(falt\\w*|pendient\\w*|terminar|recib\\w*)\\b.*\\bcredit\\w*\\b"
+                    + "|\\bcuantos? creditos? (?:son|tiene|lleva|requiere|necesito)\\b.*\\b(?:el plan|la carrera|recib\\w*|electiv\\w*|obligatori\\w*|cbc)\\b"
+                    + "|\\bcuantos? creditos? (?:del|de) (?:trabajo integrador|tesis|tif)\\b.*\\b(?:requiere|necesito|lleva)\\b");
 
     private static final Pattern PERSONAL_AVERAGE = Pattern.compile(
             "\\b((?:cual es|que|cuanto es|como viene|decime|mostrame|ver|calcular|calcula|calculo)?\\s*mi promedio"
@@ -70,9 +72,14 @@ public final class AcademicPlanIntent {
         if (!matcher.find()) {
             return OptionalInt.empty();
         }
-        boolean asksSubjects = normalizedQuery.contains("materia") || normalizedQuery.contains("obligatori");
-        boolean asksDates = CALENDAR.matcher(normalizedQuery).find();
-        if (!asksSubjects && asksDates) {
+        boolean pastOrRuleContext = normalizedQuery.matches(
+                ".*\\b(ano pasado|anio pasado|cursada de|aprobe la cursada|no rendi|venc\\w*|oportunidades|llamados|combinacion|trabajo \\d+|dura|duracion|semanas|colacion)\\b.*");
+        if (pastOrRuleContext) {
+            return OptionalInt.empty();
+        }
+        boolean asksDates = CALENDAR.matcher(normalizedQuery).find()
+                || normalizedQuery.contains("receso");
+        if (asksDates) {
             return OptionalInt.empty();
         }
 
@@ -85,6 +92,7 @@ public final class AcademicPlanIntent {
     /** "qué materias habilita tener aprobada X" / "qué materias requieren X". */
     public static boolean isEnabledBySubjectQuery(String normalizedQuery) {
         return normalizedQuery != null && ENABLES.matcher(normalizedQuery).find()
+                && !normalizedQuery.matches(".*\\bhabilitad[oa]s?\\b.*")
                 && (normalizedQuery.contains("materia") || normalizedQuery.contains("correlativ"));
     }
 

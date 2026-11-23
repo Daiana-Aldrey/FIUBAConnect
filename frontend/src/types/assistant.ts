@@ -13,7 +13,8 @@ export type ResourceKind =
   | 'ACADEMIC_STATUS'
   | 'NOTIFICATION'
   | 'CONNECTION'
-  | 'CAMPUS_MAP';
+  | 'CAMPUS_MAP'
+  | 'LIBRARY_ITEM';
 
 export type ChatRole = 'USER' | 'ASSISTANT';
 
@@ -31,7 +32,10 @@ export type PlatformActionType =
   | 'VIEW_NOTIFICATIONS'
   | 'EDIT_PROFILE'
   | 'VIEW_CAMPUS_MAP'
-  | 'VIEW_PROFILE';
+  | 'VIEW_PROFILE'
+  | 'VIEW_LIBRARY'
+  | 'VIEW_ACTIVITY'
+  | 'VIEW_CHAT';
 
 export interface EligibleSubject {
   code: string;

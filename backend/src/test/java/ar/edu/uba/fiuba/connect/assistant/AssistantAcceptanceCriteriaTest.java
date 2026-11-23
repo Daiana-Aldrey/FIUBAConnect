@@ -759,7 +759,7 @@ class AssistantAcceptanceCriteriaTest {
                     .doesNotContain("en tus materias en curso");
             assertThat(noCoursesResp.suggestedActions())
                     .extracting(PlatformAction::actionType)
-                    .contains(PlatformActionType.FIND_WORK_GROUP, PlatformActionType.VIEW_ACADEMIC_STATUS);
+                    .containsExactly(PlatformActionType.FIND_WORK_GROUP);
         }
     }
 
@@ -1414,7 +1414,7 @@ class AssistantAcceptanceCriteriaTest {
                     .doesNotContain("en tus materias en curso");
             assertThat(response.suggestedActions())
                     .extracting(PlatformAction::actionType)
-                    .contains(PlatformActionType.COMMISSION_EXCHANGE, PlatformActionType.VIEW_ACADEMIC_STATUS);
+                    .containsExactly(PlatformActionType.COMMISSION_EXCHANGE);
 
             // Si un alumno sin materias cargadas pregunta genéricamente y existen grupos abiertos generales, los muestra
             when(jdbc.query(contains("FROM work_groups wg"), any(RowMapper.class), any(Object[].class)))

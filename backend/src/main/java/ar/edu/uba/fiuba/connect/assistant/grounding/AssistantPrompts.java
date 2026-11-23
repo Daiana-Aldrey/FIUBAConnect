@@ -40,6 +40,10 @@ public final class AssistantPrompts {
             "Todavía no hay reseñas escritas cargadas para esta consulta en **FIUBA Connect**.\n\n"
                     + "Podés explorar las cátedras disponibles o ser el primero en dejar tu opinión en la sección de **Reviews de docentes y cátedras**.";
 
+    public static final String NO_SCHEDULE_FILTER_MATCH_ANSWER =
+            "No encontré comisiones u horarios registrados en **FIUBA Connect** que cumplan con ese filtro de día, turno o condición.\n\n"
+                    + "Podés revisar todas las cátedras y horarios disponibles de la materia en **Reviews de docentes y cátedras** o en el **Planificador**.";
+
     public static final String COMMISSION_EXCHANGE_GUIDANCE_ANSWER =
             "Actualmente no hay solicitudes activas de cambio de comisión para tus materias en curso en **FIUBA Connect**.\n\n"
                     + "Podés gestionar o publicar una solicitud de cambio o permuta directamente desde la sección **Cambio de comisión** para encontrar coincidencias 1 a 1 con otros estudiantes.";
@@ -52,6 +56,23 @@ public final class AssistantPrompts {
     public static final String NO_UPCOMING_EVENTS_ANSWER =
             "No encontré eventos próximos programados dentro de los siguientes 7 días en **FIUBA Connect**.\n\n"
                     + "Podés consultar el calendario completo o sumar recordatorios personales en la sección **Agenda académica**.";
+
+    public static final String NO_CALENDAR_EVENT_MATCH_ANSWER =
+            "No cuento con fechas ni eventos cargados para esa consulta en la **Agenda académica** de **FIUBA Connect**.\n\n"
+                    + "Podés consultar el calendario completo o sumar recordatorios personales en la sección **Agenda académica**.";
+
+    public static final String NO_PERSONAL_AGENDA_EVENTS_ANSWER =
+            "No tenés eventos próximos cargados en tu **Agenda personal** en **FIUBA Connect**.\n\n"
+                    + "Podés agendar fechas del calendario o crear tus propios recordatorios desde la sección **Agenda académica**.";
+
+    public static String buildMissingCalendarSubjectDateAnswer(String subjectName) {
+        if (subjectName == null || subjectName.isBlank()) {
+            return NO_CALENDAR_EVENT_MATCH_ANSWER;
+        }
+        return "No cuento con fechas específicas cargadas para **" + subjectName.trim()
+                + "** en la **Agenda académica** de **FIUBA Connect**.\n\n"
+                + "Podés consultar las fechas generales del calendario académico o sumar tus propios recordatorios en la sección **Agenda académica**.";
+    }
 
     public static final String NO_OPPORTUNITIES_ANSWER =
             "Actualmente no encontré charlas, talleres ni actividades vigentes cargadas para esa búsqueda en **FIUBA Connect**.\n\n"
@@ -78,7 +99,26 @@ public final class AssistantPrompts {
                     + "- **Planificación y vida universitaria**: grupos de trabajo, cambios de comisión, agenda, oportunidades y mapa de Sede Paseo Colón.\n"
                     + "- **Tu cuenta**: notificaciones sin leer, materias seguidas, conexiones y búsqueda de estudiantes.";
 
+    public static String buildEmptyPersonalLibraryAnswer(String resolvedSubjectName) {
+        if (resolvedSubjectName != null && !resolvedSubjectName.isBlank()) {
+            return "Todavía no tenés apuntes, archivos ni publicaciones guardadas para **" + resolvedSubjectName.trim()
+                    + "** en **Mi biblioteca**.\n\n"
+                    + "Podés guardar publicaciones desde los **Foros** o subir tus propios materiales y notas en **Mi biblioteca**.";
+        }
+        return "Todavía no tenés apuntes, archivos ni publicaciones guardadas que coincidan con esa búsqueda en **Mi biblioteca**.\n\n"
+                + "Podés agregar tus propios materiales, notas o enlaces, o guardar publicaciones desde los **Foros** en **Mi biblioteca**.";
+    }
+
     public static String buildPersonalDataGapAnswer(String normQuery) {
+        if (normQuery != null && normQuery.matches(".*\\b(mi biblioteca|en la biblioteca|biblioteca personal|guardad[oa]s? en (?:mi |la )?biblioteca|guarde en (?:mi |la )?biblioteca|mis favoritos|guardad[oa]s? en favoritos|guarde en favoritos|mis apuntes guardados|materiales? guardados?)\\b.*")) {
+            return "Podés consultar, organizar y buscar tus apuntes, enlaces y publicaciones del foro guardadas desde la sección **Mi biblioteca** de **FIUBA Connect**.";
+        }
+        if (normQuery != null && normQuery.matches(".*\\b(mi actividad|historial de actividad|mis publicaciones|mis posts|que publique|(?:publicaciones|posts) (?:que )?hice(?: en el foro)?|mis comentarios|mis aportes)\\b.*")) {
+            return "Podés revisar el historial de tus publicaciones, comentarios, archivos e intercambios desde la sección **Mi actividad** de **FIUBA Connect**.";
+        }
+        if (normQuery != null && normQuery.matches(".*\\b(mis mensajes|mensajes privados|mensajes sin leer|tengo mensajes|alguien me (?:escribio|mando(?: un)? mensaje)|me mandaron(?: un)? mensaje|mis chats|bandeja de mensajes)\\b.*")) {
+            return "Podés revisar tus conversaciones privadas con otros estudiantes desde la sección **Mensajes** en **Conexiones** de **FIUBA Connect**.";
+        }
         if (normQuery != null && normQuery.matches(".*\\b(padron|legajo|dni|mail|correo|email|telefono|celular|nombre|apellido|usuario|carrera|contrasena|clave|bio|intereses|cuenta|sesion)\\b.*")) {
             return "No muestro ni modifico tus datos privados de cuenta desde el asistente.\n\n"
                     + "Podés consultar o actualizar tu información personal, padrón, carrera e intereses desde la sección **Datos personales** de tu perfil en **FIUBA Connect**.";
@@ -98,7 +138,7 @@ public final class AssistantPrompts {
 
     public static String buildMissingCampusRoomAnswer(String roomCode) {
         if (roomCode == null || roomCode.isBlank()) {
-            return NO_CAMPUS_MAP_PLACE_ANSWER;
+            return NO_CONTEXT_ANSWER;
         }
         return "No cuento con información sobre el aula **" + roomCode.trim()
                 + "** en el mapa de **FIUBA Connect** (Sede Paseo Colón).\n\n"

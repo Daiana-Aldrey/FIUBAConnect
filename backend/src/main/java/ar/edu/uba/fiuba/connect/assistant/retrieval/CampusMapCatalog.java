@@ -32,19 +32,45 @@ public final class CampusMapCatalog {
     private static final Collator NATURAL_ES = createNaturalCollator();
 
     private static final Set<String> NON_ENTITY_TOKENS = Set.of(
-            "donde", "queda", "quedan", "esta", "estan", "ubicacion", "ubica", "ubican",
-            "piso", "pisos", "nivel", "niveles", "mapa", "plano", "planos",
-            "facultad", "sede", "paseo", "colon", "edificio", "sector", "ala",
+            "donde", "queda", "quedan", "esta", "estan", "ubicacion", "ubica", "ubican", "ubico",
+            "piso", "pisos", "nivel", "niveles", "planta", "baja",
+            "primer", "primero", "segundo", "tercer", "tercero", "cuarto", "quinto",
+            "1er", "2do", "3er", "4to", "5to", "1o", "2o", "3o", "4o", "5o",
+            "mapa", "plano", "planos",
+            "facultad", "sede", "paseo", "colon", "edificio", "sector", "ala", "alas",
             "cual", "cuales", "que", "hay", "tiene", "tienen", "como", "llego",
-            "ir", "ver", "buscar", "encuentro", "encontrar", "del", "las", "los",
+            "ir", "ver", "veo", "uso", "buscar", "busco", "encuentro", "encontrar", "del", "las", "los",
             "una", "uno", "para", "por", "con", "sin", "sobre", "serie", "rango",
-            "aula", "aulas", "espacio", "espacios", "lugar", "lugares", "habitacion"
+            "aula", "aulas", "espacio", "espacios", "lugar", "lugares", "habitacion", "ambientes", "ambiente",
+            "hora", "horas", "horario", "horarios", "abre", "abren", "cierra", "cierran",
+            "hoy", "ahora", "actualmente", "lunes", "martes", "miercoles", "jueves", "viernes", "sabado", "sabados", "domingo", "domingos",
+            "atencion", "atiende", "atienden", "funciona", "funcionan", "abierto", "abierta",
+            "tambien", "ademas", "despues", "luego", "antes", "tengo", "presentar", "papel",
+            "tramite", "cursar", "entrada", "desde", "hasta", "cada", "ubicame", "ubicar",
+            "decime", "mostrame", "saber", "necesito", "quiero", "pasar", "algun", "alguna", "centro"
+    );
+
+    private static final Map<String, String> ENTITY_SYNONYMS = Map.ofEntries(
+            Map.entry("buffet", "comedor"),
+            Map.entry("bufet", "comedor"),
+            Map.entry("bufe", "comedor"),
+            Map.entry("cantina", "comedor"),
+            Map.entry("cafeteria", "comedor"),
+            Map.entry("bar", "comedor"),
+            Map.entry("depto", "departamento"),
+            Map.entry("lab", "laboratorio"),
+            Map.entry("labo", "laboratorio"),
+            Map.entry("estudiante", "cei")
     );
 
     private static final Pattern EXPLICIT_MAP_ENTITY = Pattern.compile(
             ".*\\b(aulas?|gabinete|salon de actos|salon polideportivo|polideportivo|biblioteca"
-                    + "|comedor|fotocopiadora|eudeba|cei|hall central|banos?|bano|ascensor(?:es)?"
+                    + "|comedor|buffet|bufet|cantina|cafeteria|fotocopiadora|eudeba|cei|hall central|banos?|bano|ascensor(?:es)?"
                     + "|decanato|vicedecanato|tesoreria|mesa de entradas|oficina del decano"
+                    + "|jardin maternal|sala silenciosa|sala parlante|sala de pc|espacio de estudio"
+                    + "|videoteca|bedelia|duchas|soporte informatico|sala de reuniones"
+                    + "|comunicacion universitaria|direccion de personal|servicios? de computacion"
+                    + "|secretaria (?:academica|administrativa|de posgrado|de extension|del consejo|privada)"
                     + "|departamento naval|departamento de (?:computacion|fisica|matematica|electronica"
                     + "|quimica|idiomas|deportes|alumnos|ingenieria mecanica|ingenieria sanitaria)"
                     + "|instituto de ingenieria (?:biomedica|sanitaria))\\b.*");
@@ -173,6 +199,13 @@ public final class CampusMapCatalog {
         if (normalizedQuery == null || normalizedQuery.isBlank()) {
             return false;
         }
+        if (mentionsOtherCampusOnly(normalizedQuery)) {
+            return false;
+        }
+        if (normalizedQuery.matches(".*\\b(mi biblioteca|biblioteca personal|guardad[oa]s? en (?:mi |la )?biblioteca|guarde en (?:mi |la )?biblioteca)\\b.*")
+                && !normalizedQuery.matches(".*\\b(piso|subsuelo|planta baja|paseo colon|mapa|plano|aula)\\b.*")) {
+            return false;
+        }
         if (normalizedQuery.contains("donde se cursa") || normalizedQuery.contains("donde cursa")) {
             return false;
         }
@@ -192,13 +225,19 @@ public final class CampusMapCatalog {
         if (LOCATION_WITH_SPACE.matcher(normalizedQuery).matches()) {
             return true;
         }
-        return normalizedQuery.matches(".*\\b(que|cuales) (espacios|lugares|cosas|hay) (hay )?en el (subsuelo|primer piso|segundo piso|tercer piso|cuarto piso|quinto piso|piso [1-5])\\b.*")
-                || normalizedQuery.matches(".*\\b(que|cuales) (espacios|lugares|cosas|hay) (hay )?en planta baja\\b.*");
+        return normalizedQuery.matches(".*\\b(que|cuales) (espacios|lugares|cosas|aulas|hay) (hay |tiene )?en el (subsuelo|primer piso|segundo piso|tercer piso|cuarto piso|quinto piso|piso [1-5]|[1-5](?:er|do|to|o) piso)\\b.*")
+                || normalizedQuery.matches(".*\\b(que|cuales) (espacios|lugares|cosas|aulas|hay) (hay |tiene )?en (?:la )?planta baja\\b.*");
+    }
+
+    public static boolean mentionsOtherCampusOnly(String normalizedQuery) {
+        return normalizedQuery != null
+                && (normalizedQuery.contains("las heras") || normalizedQuery.contains("ciudad universitaria"))
+                && !normalizedQuery.contains("paseo colon");
     }
 
     public MapSearchResult search(String rawQuery) {
         String norm = AcademicReranker.normalize(rawQuery);
-        if (norm.isBlank() || places.isEmpty()) {
+        if (norm.isBlank() || places.isEmpty() || mentionsOtherCampusOnly(norm)) {
             return new MapSearchResult(MatchKind.NOT_FOUND, List.of(), null, null);
         }
 
@@ -233,23 +272,33 @@ public final class CampusMapCatalog {
             return seriesOutcome("Serie " + hundreds + " (" + targetFloorLabel + ")", matches);
         }
 
-        // 2. Búsqueda de código de aula concreto (ej. 201, 199, E3, L11, 211A).
-        String requestedCode = extractRequestedRoomCode(norm);
-        if (requestedCode != null) {
-            List<CampusPlaceEntry> exact = places.stream()
-                    .filter(p -> p.code() != null && p.code().equalsIgnoreCase(requestedCode))
-                    .sorted(naturalEntryOrder())
-                    .toList();
-            if (exact.isEmpty()) {
-                return new MapSearchResult(MatchKind.NOT_FOUND, List.of(), requestedCode.toUpperCase(Locale.ROOT), null);
+        // 2. Búsqueda de código de aula concreto (ej. 201, 199, E3, L11, 211A; o múltiples: "201 y 301", o combinado con otro espacio como "aula 305 y el buffet").
+        List<String> requestedCodes = extractRequestedRoomCodes(norm);
+        List<CampusPlaceEntry> exactRooms = new ArrayList<>();
+        String firstMissing = null;
+        if (!requestedCodes.isEmpty()) {
+            for (String code : requestedCodes) {
+                List<CampusPlaceEntry> found = places.stream()
+                        .filter(p -> p.code() != null && p.code().equalsIgnoreCase(code))
+                        .sorted(naturalEntryOrder())
+                        .toList();
+                if (found.isEmpty()) {
+                    if (firstMissing == null) firstMissing = code.toUpperCase(Locale.ROOT);
+                } else {
+                    exactRooms.addAll(found);
+                }
             }
-            return new MapSearchResult(MatchKind.EXACT_ROOM, toCandidates(exact, 0.96), null, null);
         }
 
         // 3. Consultas sobre un piso entero ("qué aulas hay en el subsuelo / 4to piso / planta baja").
-        String requestedFloor = detectFloorId(norm);
-        List<String> entityTokens = extractEntityTokens(norm);
-        if (requestedFloor != null && (entityTokens.isEmpty() || norm.contains("aulas") || norm.contains("que hay"))) {
+        String entityCleanNorm = stripRoomCodes(stripCampusPhrases(norm), requestedCodes);
+        String requestedFloor = detectFloorId(entityCleanNorm);
+        List<String> entityTokens = extractEntityTokens(entityCleanNorm);
+        if (exactRooms.isEmpty() && firstMissing != null && entityTokens.isEmpty()) {
+            return new MapSearchResult(MatchKind.NOT_FOUND, List.of(), firstMissing, null);
+        }
+        if (exactRooms.isEmpty() && requestedFloor != null && (entityTokens.isEmpty() || norm.contains("aulas") || norm.contains("que hay")
+                || norm.matches(".*\\b(?:que|cuales)\\s+(?:espacios|lugares|cosas|aulas)\\s+(?:hay|tiene)\\b.*"))) {
             boolean onlyAulas = norm.contains("aula");
             List<CampusPlaceEntry> onFloor = places.stream()
                     .filter(p -> requestedFloor.equals(p.floorId()))
@@ -263,12 +312,41 @@ public final class CampusMapCatalog {
             }
         }
 
-        // 4. Búsqueda por nombre, alias o departamento (ej. biblioteca, comedor, baños, depto computación).
+        // 4. Búsqueda por nombre, alias o departamento (ej. biblioteca, comedor/buffet, baños, depto computación), combinable con aulas concretas.
+        List<CampusPlaceEntry> matchedNamed = List.of();
         if (!entityTokens.isEmpty()) {
-            List<CampusPlaceEntry> matched = matchNamedPlaces(norm, entityTokens, requestedFloor);
-            if (!matched.isEmpty()) {
-                return new MapSearchResult(MatchKind.NAMED_PLACE, toCandidates(matched, 0.92), null, null);
+            boolean hasConjunction = entityCleanNorm.matches(".*(?:\\s+(?:y|o|e|ni|tambien|ademas|luego|despues)\\s+|,\\s*).*");
+            if (hasConjunction) {
+                matchedNamed = matchSplitNamedPlaces(entityCleanNorm, requestedFloor);
             }
+            if (matchedNamed.isEmpty()) {
+                matchedNamed = matchNamedPlaces(entityCleanNorm, entityTokens, requestedFloor);
+            } else if (matchedNamed.size() == 1) {
+                List<CampusPlaceEntry> fullMatches = matchNamedPlaces(entityCleanNorm, entityTokens, requestedFloor);
+                if (fullMatches.size() > matchedNamed.size()) {
+                    matchedNamed = fullMatches;
+                }
+            }
+        }
+
+        if (!exactRooms.isEmpty() || !matchedNamed.isEmpty()) {
+            Map<String, CampusPlaceEntry> combined = new LinkedHashMap<>();
+            for (CampusPlaceEntry e : exactRooms) {
+                combined.putIfAbsent(e.floorId() + "::" + e.id(), e);
+            }
+            for (CampusPlaceEntry e : matchedNamed) {
+                combined.putIfAbsent(e.floorId() + "::" + e.id(), e);
+            }
+            MatchKind kind = !exactRooms.isEmpty() && matchedNamed.isEmpty()
+                    ? MatchKind.EXACT_ROOM
+                    : MatchKind.NAMED_PLACE;
+            double score = kind == MatchKind.EXACT_ROOM ? 0.96 : 0.94;
+            return new MapSearchResult(kind, toCandidates(List.copyOf(combined.values()), score), null, null);
+        }
+        if (firstMissing != null) {
+            return new MapSearchResult(MatchKind.NOT_FOUND, List.of(), firstMissing, null);
+        }
+        if (!entityTokens.isEmpty()) {
             return new MapSearchResult(MatchKind.NOT_FOUND, List.of(), null, null);
         }
 
@@ -285,6 +363,39 @@ public final class CampusMapCatalog {
             return new MapSearchResult(MatchKind.NOT_FOUND, List.of(), null, label);
         }
         return new MapSearchResult(MatchKind.SERIES_OR_FLOOR, toCandidates(matches, 0.94), null, label);
+    }
+
+    private List<CampusPlaceEntry> matchSplitNamedPlaces(String normQuery, String defaultFloorFilter) {
+        Map<String, CampusPlaceEntry> combined = new LinkedHashMap<>();
+        String[] parts = normQuery.split("(?:\\s+(?:y\\s+tambien|y\\s+despues|y\\s+luego|y\\s+ademas|o|y|e|tambien|ademas|luego|despues)\\s+|,\\s*)");
+        for (String part : parts) {
+            List<String> tokens = extractEntityTokens(part);
+            if (tokens.isEmpty()) continue;
+            String partFloor = detectFloorId(part);
+            String effectiveFloor = partFloor != null ? partFloor : defaultFloorFilter;
+            for (CampusPlaceEntry entry : matchNamedPlaces(part, tokens, effectiveFloor)) {
+                combined.putIfAbsent(entry.floorId() + "::" + entry.id(), entry);
+            }
+        }
+        return combined.values().stream().limit(12).toList();
+    }
+
+    private static String stripRoomCodes(String norm, List<String> codes) {
+        if (norm == null || norm.isBlank() || codes == null || codes.isEmpty()) return norm == null ? "" : norm;
+        String out = norm;
+        for (String code : codes) {
+            String low = code.toLowerCase(Locale.ROOT);
+            out = out.replaceAll("\\b(?:aula|gabinete|sala)?\\s*" + Pattern.quote(low) + "\\b", " ");
+        }
+        return out.replaceAll("\\s+", " ").trim();
+    }
+
+    private static String stripCampusPhrases(String norm) {
+        if (norm == null || norm.isBlank()) return "";
+        return norm.replaceAll("\\b(?:av\\s+)?paseo colon\\s+850\\b", " ")
+                .replaceAll("\\b(?:sede|anexo)?\\s*(?:las heras|ciudad universitaria|paseo colon)\\b", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
     }
 
     private List<CampusPlaceEntry> matchNamedPlaces(String normQuery,
@@ -346,14 +457,25 @@ public final class CampusMapCatalog {
     }
 
     private static String extractRequestedRoomCode(String norm) {
-        Matcher matcher = ROOM_CODE_QUERY.matcher(norm);
+        List<String> codes = extractRequestedRoomCodes(norm);
+        return codes.isEmpty() ? null : codes.get(0);
+    }
+
+    private static List<String> extractRequestedRoomCodes(String norm) {
+        if (norm == null || norm.isBlank()) return List.of();
+        String withoutStreetNumber = norm.replaceAll("\\b(?:av\\s+)?paseo colon\\s+850\\b", "paseo colon");
+        Matcher matcher = ROOM_CODE_QUERY.matcher(withoutStreetNumber);
+        List<String> codes = new ArrayList<>();
         while (matcher.find()) {
             String candidate = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
             if (candidate != null && !candidate.isBlank()) {
-                return candidate.toUpperCase(Locale.ROOT);
+                String upper = candidate.toUpperCase(Locale.ROOT);
+                if (!codes.contains(upper)) {
+                    codes.add(upper);
+                }
             }
         }
-        return null;
+        return codes;
     }
 
     private static String detectFloorId(String norm) {
@@ -376,7 +498,11 @@ public final class CampusMapCatalog {
             String clean = raw.replaceAll("[^a-z0-9]", "");
             if (clean.length() < 3) continue;
             if (NON_ENTITY_TOKENS.contains(clean)) continue;
-            tokens.add(normalizeSingularSpanish(clean));
+            String normalized = normalizeSingularSpanish(clean);
+            normalized = ENTITY_SYNONYMS.getOrDefault(normalized, normalized);
+            if (!tokens.contains(normalized)) {
+                tokens.add(normalized);
+            }
         }
         return tokens;
     }
@@ -387,6 +513,7 @@ public final class CampusMapCatalog {
         if ("oficinas".equals(token)) return "oficina";
         if ("departamentos".equals(token)) return "departamento";
         if ("laboratorios".equals(token)) return "laboratorio";
+        if ("estudiantes".equals(token)) return "estudiante";
         return token;
     }
 

@@ -277,16 +277,6 @@
 }
 .assistant-retry:hover { background: #fff7; }
 
-.assistant-nocontext {
-  margin-bottom: 12px;
-  padding: 12px 14px;
-  border-radius: var(--radius-sm);
-  background: var(--app-soft-green);
-  color: var(--color-text);
-}
-.assistant-nocontext strong { display: flex; align-items: center; gap: 8px; font-size: 14px; }
-.assistant-nocontext p { margin: 6px 0 0; color: var(--color-muted); font-size: 13px; }
-
 .assistant-notice {
   display: flex;
   align-items: flex-start;

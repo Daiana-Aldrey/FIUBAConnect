@@ -40,9 +40,17 @@ public class CourseSectionAnswerer {
         if (subject.isEmpty()) {
             return Optional.empty();
         }
+        String day = AcademicPlanIntent.dayOf(norm);
+        if (day == null && norm != null) {
+            if (norm.matches(".*\\bdomingos?\\b.*")) {
+                day = "domingo";
+            } else if (norm.matches(".*\\bsabados?\\b.*")) {
+                day = "sabado";
+            }
+        }
         return AcademicPlanIntent.isProfessorQuery(norm)
                 ? professors(subject.get())
-                : schedules(subject.get(), AcademicPlanIntent.dayOf(norm));
+                : schedules(subject.get(), day);
     }
 
     private Optional<String> professors(PlanSubjects.Subject subject) {
@@ -87,10 +95,11 @@ public class CourseSectionAnswerer {
         Map<String, List<String>> byCommission = new LinkedHashMap<>();
         for (Map<String, Object> row : rows) {
             String dayOfWeek = String.valueOf(row.get("day_of_week"));
-            if (day != null && !day.equals(AcademicReranker.normalize(dayOfWeek))) {
+            String spanishDay = translateDay(dayOfWeek);
+            if (day != null && !day.equals(AcademicReranker.normalize(spanishDay))) {
                 continue;
             }
-            String slot = dayOfWeek + " " + clock(row.get("start_time")) + "–" + clock(row.get("end_time"))
+            String slot = spanishDay + " " + clock(row.get("start_time")) + "–" + clock(row.get("end_time"))
                     + " · " + row.get("class_type");
             byCommission.computeIfAbsent(String.valueOf(row.get("course_code")), k -> new ArrayList<>()).add(slot);
         }
@@ -109,6 +118,20 @@ public class CourseSectionAnswerer {
         }
         answer.append("\nFIUBA Connect no registra el aula de cada comisión. Podés ver los planos en **Mapa de la facultad**.");
         return Optional.of(answer.toString());
+    }
+
+    private static String translateDay(String dayOfWeek) {
+        if (dayOfWeek == null) return "";
+        return switch (dayOfWeek.trim().toUpperCase(java.util.Locale.ROOT)) {
+            case "MONDAY", "LUN" -> "Lunes";
+            case "TUESDAY", "MAR" -> "Martes";
+            case "WEDNESDAY", "MIE" -> "Miércoles";
+            case "THURSDAY", "JUE" -> "Jueves";
+            case "FRIDAY", "VIE" -> "Viernes";
+            case "SATURDAY", "SAB" -> "Sábado";
+            case "SUNDAY", "DOM" -> "Domingo";
+            default -> dayOfWeek;
+        };
     }
 
     /** "09:00:00" -> "09:00". */

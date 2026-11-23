@@ -48,9 +48,23 @@ public class AcademicPlanAnswerer implements PlanAnswerer {
             "con", "cuanto", "aprobe", "pase", "como", "en", "de", "del", "la", "el",
             "los", "las", "mostrame", "mostrar", "ver", "decime", "materia", "materias");
 
+    private static final Set<String> ELIGIBILITY_FILLER = Set.of(
+            "que", "cual", "cuales", "materia", "materias", "puedo", "puede", "cursar",
+            "anotar", "anotarme", "inscribir", "inscribirme", "me", "en", "a", "para",
+            "la", "el", "los", "las", "de", "del", "y", "o", "proximo", "proxima",
+            "siguiente", "cuatrimestre", "cuatri", "estoy", "habilitado", "habilitada",
+            "habilitadas", "habilitados", "disponibles", "conviene", "convienen",
+            "queda", "quedan", "falta", "faltan", "por", "si", "ya", "ahora",
+            "segun", "lo", "aprobe", "aprobadas", "aprobado", "meti", "hice", "curse",
+            "hasta", "hoy", "con", "tengo", "mi", "mis", "perfil", "plan", "carrera", "este",
+            "igual", "viene", "cabio", "re", "che", "bocharon", "desaprobe", "recu", "recuperatorio", "parcial", "final");
+
     @Override
     public Optional<String> answer(Long userId, String query) {
         String norm = AcademicReranker.normalize(query);
+        if (JdbcRetrievalService.isExternalOutOfScopeQuery(norm)) {
+            return Optional.empty();
+        }
 
         OptionalInt semester = AcademicPlanIntent.semesterOf(norm);
         if (semester.isPresent()) {
@@ -75,19 +89,35 @@ public class AcademicPlanAnswerer implements PlanAnswerer {
         if (AcademicPlanIntent.isEnabledBySubjectQuery(norm)) {
             return enabledBySubject(userId, norm);
         }
-        if (AcademicPlanIntent.isRemainingCreditsQuery(norm)) {
-            return remainingCredits(userId);
+        if (AcademicPlanIntent.isRemainingCreditsQuery(norm) && !isSubjectCreditsOnlyQuery(userId, norm)) {
+            return remainingCredits(userId, norm);
+        }
+        if (AcademicReranker.isCourseEligibilityQuery(norm)
+                && !JdbcRetrievalService.isPlatformNavigationQuery(norm)
+                && !JdbcRetrievalService.isPrerequisiteQuery(norm)) {
+            Optional<String> subjectEligibility = specificSubjectEligibility(userId, norm);
+            if (subjectEligibility.isPresent()) {
+                return subjectEligibility;
+            }
         }
         return Optional.empty();
     }
 
     private static boolean isBlockedForSectionAnswerer(String norm) {
-        return JdbcRetrievalService.hasExplicitReviewWords(norm)
+        if (JdbcRetrievalService.hasExplicitReviewWords(norm)
                 || JdbcRetrievalService.isCommissionExchangeQuery(norm)
                 || JdbcRetrievalService.isWorkGroupIntentQuery(norm)
                 || JdbcRetrievalService.isExamMaterialQuery(norm)
                 || JdbcRetrievalService.isPlatformNavigationQuery(norm)
-                || norm.matches(".*\\b(apuntes?|resumen\\w*|guia\\w*|trabajo practico)\\b.*");
+                || JdbcRetrievalService.isCalendarIntentQuery(norm)
+                || norm.matches(".*\\b(catedra\\w*|modalidad|sede|turno|promocion\\w*|apuntes?|resumen\\w*|guia\\w*|trabajo practico|rinde|rindo|rindan)\\b.*")) {
+            return true;
+        }
+        // Solo intercepta horarios puntuales cuando preguntan por el aula o por "mi profesor/docente".
+        if (AcademicPlanIntent.isProfessorQuery(norm)) {
+            return !norm.matches(".*\\b(mi|mis)\\b.*");
+        }
+        return !norm.contains("aula");
     }
 
     @Override
@@ -214,7 +244,23 @@ public class AcademicPlanAnswerer implements PlanAnswerer {
         return Optional.of(answer.toString());
     }
 
-    private Optional<String> remainingCredits(Long userId) {
+    private boolean isSubjectCreditsOnlyQuery(Long userId, String norm) {
+        if (norm == null || !norm.contains("credito")) {
+            return false;
+        }
+        if (norm.matches(".*\\b(me faltan|me quedan|falt\\w*|pendient\\w*|terminar|recib\\w*|tengo|llevo|acumul\\w*|aprob\\w*)\\b.*")) {
+            return false;
+        }
+        if (norm.matches(".*\\b(electiv\\w*|obligatori\\w*|cbc)\\b.*")
+                && norm.matches(".*\\b(plan|carrera|requiere)\\b.*")) {
+            return false;
+        }
+        Optional<Plan> plan = plan(userId);
+        return plan.isPresent()
+                && PlanSubjects.match(jdbc, plan.get().career(), plan.get().plan(), norm).isPresent();
+    }
+
+    private Optional<String> remainingCredits(Long userId, String norm) {
         Optional<Plan> plan = plan(userId);
         if (plan.isEmpty()) {
             return Optional.of(AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER);
@@ -226,6 +272,30 @@ public class AcademicPlanAnswerer implements PlanAnswerer {
         var progress = academicStatus.getStatus(googleId).creditProgress();
         if (progress == null) {
             return Optional.empty();
+        }
+        String targetCategory = null;
+        if (norm.matches(".*\\b(electiv\\w*|optativ\\w*)\\b.*")) {
+            targetCategory = "Materias Electivas";
+        } else if (norm.matches(".*\\bobligatori\\w*\\b.*")) {
+            targetCategory = "Materias Obligatorias";
+        } else if (norm.matches(".*\\b(tesis|trabajo integrador|tif)\\b.*")) {
+            targetCategory = "Trabajo Integrador Final";
+        } else if (norm.contains("cbc")) {
+            targetCategory = "CBC";
+        }
+        if (targetCategory != null) {
+            String catName = targetCategory;
+            var cat = progress.categories().stream()
+                    .filter(c -> catName.equalsIgnoreCase(c.category()))
+                    .findFirst();
+            if (cat.isEmpty()) {
+                return Optional.empty();
+            }
+            int missing = Math.max(0, cat.get().requiredCredits() - cat.get().countedCredits());
+            return Optional.of("Para **" + cat.get().category() + "**, tu plan requiere **"
+                    + cat.get().requiredCredits() + "** créditos y llevás **" + cat.get().countedCredits()
+                    + "** (te faltan **" + missing + "**).\n\n"
+                    + "Podés ver el detalle por categoría en **Situación académica**.");
         }
         return Optional.of("Llevás **" + progress.countedCredits() + "** de **" + progress.requiredCredits()
                 + "** créditos del plan. Te faltan **" + progress.remainingCredits() + "** créditos para completarlo.\n\n"
@@ -388,5 +458,107 @@ public class AcademicPlanAnswerer implements PlanAnswerer {
         }
         sb.append("\nPodés ver o actualizar el detalle en **Situación académica**.");
         return Optional.of(sb.toString());
+    }
+
+    private static String extractTargetEligibilityClause(String norm) {
+        if (norm == null || norm.isBlank()) {
+            return norm;
+        }
+        var matcher = java.util.regex.Pattern.compile(
+                "\\b(?:quiero cursar|puedo cursar|puede cursar|(?:me )?habilitad?[oa]?s? para(?: cursar)?|(?:me )?puedo anotar(?:me)? (?:en|a)|anotarme (?:en|a)|(?:me )?puedo inscribir(?:me)? (?:en|a)|inscribirme (?:en|a))\\s+(.+)$")
+                .matcher(norm);
+        if (matcher.find()) {
+            String afterVerb = matcher.group(1).trim()
+                    .replaceAll("\\b(?:ya |tengo |teniendo |habiendo |luego de |despues de |pero |aunque |porque |si |el (?:proximo|siguiente|cuatri|cuatrimestre) |este |igual |o me ).*$", "")
+                    .replaceAll("\\s+\\bcon\\s+.+\\baprobad[oa]s?\\b.*$", "")
+                    .trim();
+            if (!afterVerb.isBlank()) {
+                return afterVerb;
+            }
+        }
+        return norm;
+    }
+
+    private Optional<String> specificSubjectEligibility(Long userId, String norm) {
+        String targetScope = extractTargetEligibilityClause(norm);
+        List<String> subjectTokens = Arrays.stream(targetScope.split("\\s+"))
+                .filter(t -> !t.isBlank() && !ELIGIBILITY_FILLER.contains(t))
+                .toList();
+        if (subjectTokens.isEmpty()) {
+            return Optional.empty();
+        }
+        Optional<Plan> plan = plan(userId);
+        if (plan.isEmpty()) {
+            return Optional.of(AssistantPrompts.NO_ACADEMIC_PROFILE_ANSWER);
+        }
+
+        Optional<PlanSubjects.Subject> exact = PlanSubjects.match(jdbc, plan.get().career(), plan.get().plan(), targetScope);
+        List<PlanSubjects.Subject> matches;
+        if (exact.isPresent()) {
+            matches = List.of(exact.get());
+        } else {
+            matches = PlanSubjects.all(jdbc, plan.get().career(), plan.get().plan()).stream()
+                    .filter(s -> Arrays.asList(AcademicReranker.normalize(s.name()).split("\\s+"))
+                            .containsAll(subjectTokens))
+                    .sorted(Comparator.comparing(PlanSubjects.Subject::name))
+                    .toList();
+        }
+
+        if (matches.isEmpty()) {
+            if (subjectTokens.size() > 3) {
+                // Consulta general y larga (no es un nombre de materia): que la resuelva la elegibilidad general.
+                return Optional.empty();
+            }
+            return Optional.of("No encontré una materia de tu plan que coincida con esa consulta en **Situación Académica**.\n\n"
+                    + "Podés revisar todas las materias del plan y sus correlativas en **Situación académica**.");
+        }
+        if (matches.size() > 1) {
+            StringBuilder clarify = new StringBuilder("Hay varias materias que coinciden. ¿Cuál querés consultar?\n\n");
+            for (PlanSubjects.Subject s : matches) {
+                clarify.append("- ").append(s.name()).append('\n');
+            }
+            return Optional.of(clarify.toString());
+        }
+
+        PlanSubjects.Subject target = matches.get(0);
+        String googleId = users.findById(userId).map(u -> u.getGoogleId()).orElse(null);
+        if (googleId == null) {
+            return Optional.empty();
+        }
+        var summary = academicStatus.getStatus(googleId);
+        var status = summary.subjects().stream()
+                .filter(s -> s.code().equals(target.code()))
+                .findFirst()
+                .orElse(null);
+        if (status == null) {
+            return Optional.empty();
+        }
+        if (status.approved()) {
+            return Optional.of("Ya tenés aprobada **" + status.name() + "** (`" + status.code() + "`) en tu **Situación Académica**.");
+        }
+        List<String> courseStates = jdbc.queryForList(
+                "SELECT state FROM academic_subject_courses WHERE user_id = ? AND career_code = ? AND plan_code = ? AND subject_code = ?",
+                String.class, userId, plan.get().career(), plan.get().plan(), status.code());
+        if (courseStates.contains("IN_PROGRESS")) {
+            return Optional.of("Actualmente ya tenés **" + status.name() + "** (`" + status.code() + "`) registrada **en curso** en tu **Situación Académica**.");
+        }
+        if (courseStates.contains("COMPLETED")) {
+            return Optional.of("Ya tenés la cursada aprobada de **" + status.name() + "** (`" + status.code() + "`) en tu **Situación Académica** (pendiente de final).");
+        }
+        if (status.eligible()) {
+            return Optional.of("Sí, según tu **Situación Académica** estás habilitado para cursar **"
+                    + status.name() + "** (`" + status.code() + "`) porque cumplís con sus correlativas y requisitos.");
+        }
+        StringBuilder blocked = new StringBuilder("Todavía no estás habilitado para cursar **")
+                .append(status.name()).append("** (`").append(status.code()).append("`) según tu **Situación Académica**");
+        if (status.blockingReasons() != null && !status.blockingReasons().isEmpty()) {
+            blocked.append(":\n\n");
+            for (String reason : status.blockingReasons()) {
+                blocked.append("- ").append(reason).append('\n');
+            }
+        } else {
+            blocked.append('.');
+        }
+        return Optional.of(blocked.toString());
     }
 }

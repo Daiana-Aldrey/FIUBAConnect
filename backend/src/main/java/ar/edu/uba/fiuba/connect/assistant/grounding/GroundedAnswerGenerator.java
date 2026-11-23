@@ -89,6 +89,16 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         if (JdbcRetrievalService.isPersonalAssignedInstructorQuery(normQuery)) {
             return AssistantPrompts.NO_PERSONAL_INSTRUCTOR_ANSWER;
         }
+        if (JdbcRetrievalService.isPersonalCommissionEnrollmentQuery(normQuery)) {
+            return AssistantPrompts.NO_PERSONAL_COMMISSION_ANSWER;
+        }
+        if (JdbcRetrievalService.isPersonalDataGapQuery(normQuery)
+                || JdbcRetrievalService.isUnsupportedPersonalOrOutOfContextQuery(normQuery)) {
+            return AssistantPrompts.buildPersonalDataGapAnswer(normQuery);
+        }
+        if (JdbcRetrievalService.isConversationalOrMetaQuery(normQuery)) {
+            return AssistantPrompts.CONVERSATIONAL_HELP_ANSWER;
+        }
         if (CampusMapCatalog.isCampusMapQuery(normQuery)) {
             return AssistantPrompts.buildMissingCampusRoomAnswer(resolvedSubjectName);
         }

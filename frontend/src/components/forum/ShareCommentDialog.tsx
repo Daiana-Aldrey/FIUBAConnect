@@ -13,15 +13,14 @@ const EXCERPT_LIMIT = 280;
 const normalize = (text: string) => text.normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
 
 // El chat guarda los mensajes en una sola línea, por eso las partes van separadas por " · "
-function buildMessage(note: string, postId: number, postTitle: string, comment: { id: number; body: string; author: { name: string } }) {
+function buildMessage(note: string, postTitle: string, comment: { id: number; body: string; author: { name: string } }) {
   const text = comment.body.replace(/\s+/g, ' ').trim();
   const excerpt = text.length > EXCERPT_LIMIT ? `${text.slice(0, EXCERPT_LIMIT).trimEnd()}…` : text;
-  return [note.trim(), `Comentario de ${comment.author.name} en "${postTitle}": "${excerpt}"`, commentUrl(postId, comment.id)]
+  return [note.trim(), `Comentario de ${comment.author.name} en "${postTitle}": "${excerpt}"`, commentUrl(comment.id)]
     .filter(Boolean).join(' · ');
 }
 
-export default function ShareCommentDialog({ postId, postTitle, comment, onClose, onShared }: {
-  postId: number;
+export default function ShareCommentDialog({ postTitle, comment, onClose, onShared }: {
   postTitle: string;
   comment: { id: number; body: string; author: { name: string } };
   onClose: () => void;
@@ -62,7 +61,7 @@ export default function ShareCommentDialog({ postId, postTitle, comment, onClose
     if (sending || selected.size === 0) return;
     setSending(true);
     setError('');
-    const message = buildMessage(note, postId, postTitle, comment);
+    const message = buildMessage(note, postTitle, comment);
     const failed: string[] = [];
     for (const userId of selected) {
       try {

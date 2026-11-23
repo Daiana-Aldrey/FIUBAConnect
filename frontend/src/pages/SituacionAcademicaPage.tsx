@@ -126,14 +126,49 @@ export default function SituacionAcademicaPage() {
 
   const planChanged = plan !== (status?.planCode ?? '');
   const editChanged = signature(draft) !== signature(saved);
-  const dirty = planChanged || editChanged;
+  // La barra de guardado es solo para cambios en las materias: el plan se guarda al elegirlo
+  const dirty = editChanged;
 
-  // Guardado automático: espera a que el usuario deje de escribir antes de guardar
+  // Materias cuyo estado, nota o fecha difiere de lo guardado (con plan distinto no aplica)
+  const changedCodes = new Set(
+    planChanged
+      ? []
+      : [...new Set([...Object.keys(draft), ...Object.keys(saved)])].filter(
+          code =>
+            JSON.stringify(draft[code] ?? null) !==
+            JSON.stringify(saved[code] ?? null)
+        )
+  );
+  // Materias aprobadas en lo guardado: no se pueden cambiar
+  const lockedCodes = new Set(
+    Object.keys(saved).filter(code => saved[code]?.state === 'APPROVED')
+  );
+  // Easter egg: todas las obligatorias aprobadas. El género no se guarda todavía,
+  // así que el título es neutro ("Ingenierx").
+  const obligatorias = status?.subjects.filter(
+    subject => subject.category === 'Materias Obligatorias'
+  ) ?? [];
+  const todasLasObligatorias =
+    obligatorias.length > 0 &&
+    obligatorias.every(subject => saved[subject.code]?.state === 'APPROVED');
+
+  const firstChanged = status?.subjects.find(subject =>
+    changedCodes.has(subject.code)
+  );
+
+  const [focusRequest, setFocusRequest] = useState<{ code: string } | null>(null);
+
+  // Avisa al cerrar o recargar la pestaña si quedaron cambios sin guardar
   useEffect(() => {
     if (!dirty) return;
-    const timer = setTimeout(() => void save(), 700);
-    return () => clearTimeout(timer);
-  }, [draft, plan]);
+
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const grades = Object.values(draft)
     .filter(item =>
@@ -153,6 +188,9 @@ export default function SituacionAcademicaPage() {
     state: PersonalStatus,
     changes?: Partial<SubjectDraft>
   ) {
+    // Una materia aprobada guardada no se puede modificar
+    if (saved[code]?.state === 'APPROVED') return;
+
     setMessage('');
     setError('');
     setInvalidCode(null);
@@ -175,6 +213,42 @@ export default function SituacionAcademicaPage() {
 
       return next;
     });
+  }
+
+  // Guarda el plan elegido y recarga la situación académica de ese plan
+  async function savePlanNow(nextPlan: string) {
+    if (!nextPlan) return;
+
+    setSaving(true);
+    setError('');
+    setMessage('');
+    setInvalidCode(null);
+
+    try {
+      await selectAcademicPlan(nextPlan);
+
+      const [freshStatus, freshProgress] = await Promise.all([
+        fetchAcademicStatus(),
+        fetchAcademicProgress(),
+      ]);
+
+      const loaded = fromProgress(freshProgress);
+
+      setStatus(freshStatus);
+      setPlan(freshStatus.planCode ?? nextPlan);
+      setDraft(loaded);
+      setSaved(loaded);
+      setMessage('Plan guardado.');
+    } catch (err) {
+      setPlan(status?.planCode ?? '');
+      setError(
+        err instanceof Error
+          ? `No se pudo guardar el plan: ${err.message}`
+          : 'No se pudo guardar el plan. Revisá la conexión.'
+      );
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function save() {
@@ -336,10 +410,13 @@ export default function SituacionAcademicaPage() {
                   value={plan}
                   disabled={saving}
                   onChange={event => {
-                    setPlan(event.target.value);
+                    const next = event.target.value;
+                    setPlan(next);
                     setDraft({});
                     setSaved({});
                     setMessage('');
+                    // Elegir el plan se guarda al instante, sin pasar por la barra
+                    void savePlanNow(next);
                   }}
                 >
                   <option value="">Seleccioná un plan</option>
@@ -432,9 +509,18 @@ export default function SituacionAcademicaPage() {
                   )}
                 </section>
 
+                {todasLasObligatorias && (
+                  <p className="academic-congrats" role="status">
+                    🎓 ¡Felicitaciones, Ingenierx! Aprobaste todas las materias obligatorias del plan.
+                  </p>
+                )}
+
                 <AcademicSubjectCatalog
                   subjects={status.subjects}
                   draft={draft}
+                  changedCodes={changedCodes}
+                  lockedCodes={lockedCodes}
+                  focusRequest={focusRequest}
                   invalidCode={invalidCode}
                   errorMessage={error}
                   disabled={saving}
@@ -444,16 +530,46 @@ export default function SituacionAcademicaPage() {
               </>
             )}
 
-          {planChanged && plan && (
-            <p className="academic-notice">
-              Guardando el plan...
-            </p>
-          )}
-
           {!planChanged && plan && !status.catalogAvailable && (
             <p className="academic-notice">
               Las materias de este plan no están disponibles.
             </p>
+          )}
+
+          {plan && dirty && (
+            <div className="academic-save-bar" role="region" aria-label="Guardar cambios">
+              <span className="academic-save-status" role="status">
+                {changedCodes.size > 0 ? (
+                  <button
+                    type="button"
+                    className="academic-save-count"
+                    onClick={() =>
+                      firstChanged && setFocusRequest({ code: firstChanged.code })
+                    }
+                  >
+                    {changedCodes.size}{' '}
+                    {changedCodes.size === 1 ? 'materia con cambios' : 'materias con cambios'}
+                  </button>
+                ) : dirty ? (
+                  'Tenés cambios sin guardar'
+                ) : (
+                  'Todos los cambios están guardados'
+                )}
+              </span>
+
+              <button
+                type="button"
+                className="btn btn--primary"
+                disabled={!dirty || saving}
+                onClick={() => void save()}
+              >
+                {saving
+                  ? 'Guardando…'
+                  : dirty
+                    ? 'Guardar cambios'
+                    : 'Sin cambios para guardar'}
+              </button>
+            </div>
           )}
         </>
       )}

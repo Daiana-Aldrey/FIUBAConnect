@@ -57,7 +57,7 @@ public final class CampusMapCatalog {
                     + "\\b(piso|subsuelo|planta baja|paseo colon|edificio|taller|laboratorio|oficina|departamento|instituto|[1-5]\\d{2}[a-z]?|e\\d{1,2}|l\\d{1,2})\\b.*");
 
     private static final Pattern ROOM_CODE_QUERY = Pattern.compile(
-            "\\b(?:aula|gabinete|sala|el|la)?\\s*(e\\d{1,2}|l\\d{1,2}|[1-9]\\d{2}[a-z]?)\\b");
+            "\\b(?:(?:aula|gabinete|sala)\\s+([a-z]\\d{1,2}|[1-9]\\d{2}[a-z]?)|(?:el|la)?\\s*(e\\d{1,2}|l\\d{1,2}|[1-9]\\d{2}[a-z]?))\\b");
 
     private static final Pattern SERIES_NUMBER_PATTERN = Pattern.compile(
             ".*(?:\\b(?:aulas|las(?:\\s+aulas)?(?:\\s+del)?|serie|rango)\\s+(?:del\\s+)?([1-5]00)\\b|\\baula\\s+del\\s+([1-5]00)\\b).*");
@@ -348,7 +348,7 @@ public final class CampusMapCatalog {
     private static String extractRequestedRoomCode(String norm) {
         Matcher matcher = ROOM_CODE_QUERY.matcher(norm);
         while (matcher.find()) {
-            String candidate = matcher.group(1);
+            String candidate = matcher.group(1) != null ? matcher.group(1) : matcher.group(2);
             if (candidate != null && !candidate.isBlank()) {
                 return candidate.toUpperCase(Locale.ROOT);
             }

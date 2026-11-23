@@ -1,10 +1,8 @@
 package ar.edu.uba.fiuba.connect.forum.application;
 
-import ar.edu.uba.fiuba.connect.forum.domain.Comment;
 import ar.edu.uba.fiuba.connect.forum.domain.ContentRating;
 import ar.edu.uba.fiuba.connect.forum.domain.Post;
 import ar.edu.uba.fiuba.connect.forum.domain.PostType;
-import ar.edu.uba.fiuba.connect.forum.infrastructure.CommentRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ContentRatingRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.PostRepository;
 import ar.edu.uba.fiuba.connect.user.domain.User;
@@ -33,7 +31,6 @@ class ContentRatingServiceTest {
 
     @Mock ContentRatingRepository ratingRepository;
     @Mock PostRepository postRepository;
-    @Mock CommentRepository commentRepository;
     @Mock UserRepository userRepository;
     @Mock JdbcTemplate jdbcTemplate;
 
@@ -66,7 +63,6 @@ class ContentRatingServiceTest {
         service = new ContentRatingService(
                 ratingRepository,
                 postRepository,
-                commentRepository,
                 userRepository,
                 jdbcTemplate,
                 3, // rate limit de 3 por minuto para facilitar test
@@ -112,9 +108,10 @@ class ContentRatingServiceTest {
         assertEquals("LIKE", postResult.voteType());
         assertEquals("Voto registrado", postResult.message());
 
-        Comment ownComment = mock(Comment.class);
-        when(ownComment.getPost()).thenReturn(testPost);
-        when(commentRepository.findById(200L)).thenReturn(Optional.of(ownComment));
+        Post ownComment = mock(Post.class);
+        when(ownComment.getType()).thenReturn(PostType.COMMENT);
+        when(ownComment.getRootId()).thenReturn(100L);
+        when(postRepository.findById(200L)).thenReturn(Optional.of(ownComment));
         when(ratingRepository.findByContentTypeAndContentIdAndUserId("COMMENT", 200L, 10L))
                 .thenReturn(Optional.empty());
 

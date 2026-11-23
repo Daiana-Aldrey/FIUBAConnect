@@ -3,8 +3,9 @@ import { HomeIcon, type HomeIconName } from '../Icons';
 
 type Item = { label: string; icon: HomeIconName; onSelect: () => void; danger?: boolean };
 
-export default function CommentMenu({ mine, onShare, onCopyText, onReport, onEdit, onDelete }: {
+export default function CommentMenu({ mine, onViewThread, onShare, onCopyText, onReport, onEdit, onDelete }: {
   mine: boolean;
+  onViewThread: () => void;
   onShare: () => void;
   onCopyText: () => void;
   onReport: () => void;
@@ -17,6 +18,7 @@ export default function CommentMenu({ mine, onShare, onCopyText, onReport, onEdi
   const list = useRef<HTMLDivElement>(null);
 
   const items: Item[] = [
+    { label: 'Ver hilo', icon: 'message', onSelect: onViewThread },
     { label: 'Compartir comentario', icon: 'share', onSelect: onShare },
     { label: 'Copiar texto', icon: 'copy', onSelect: onCopyText },
     ...(mine

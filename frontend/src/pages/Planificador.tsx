@@ -714,7 +714,7 @@ export default function Planificador() {
         </div>
 
         <div ref={topSaveRef} className="action-group">
-          {renderSaveButton("button save-plan-btn")}
+          {!loadingOffer && !offerError && hasPlanSelected && renderSaveButton("button save-plan-btn")}
         </div>
       </section>
 

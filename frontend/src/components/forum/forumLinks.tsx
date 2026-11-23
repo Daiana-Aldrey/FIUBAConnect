@@ -1,8 +1,8 @@
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 
-export function commentUrl(postId: number, commentId: number) {
-  return `${window.location.origin}/foros/p/${postId}#comentario-${commentId}`;
+export function commentUrl(commentId: number) {
+  return `${window.location.origin}/foros/p/${commentId}`;
 }
 
 export async function copyToClipboard(text: string) {

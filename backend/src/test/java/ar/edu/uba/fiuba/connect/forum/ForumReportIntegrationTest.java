@@ -64,9 +64,10 @@ class ForumReportIntegrationTest {
             INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, material_kind)
             VALUES (?, 'MATERIAL', 'RPT', ?, 'Apunte', 'Contenido', 'APUNTE') RETURNING id
             """, Long.class, authorId, topicId);
-        commentId = db.queryForObject(
-            "INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, 'Comentario') RETURNING id",
-            Long.class, postId, authorId);
+        commentId = db.queryForObject("""
+            INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, parent_id, root_id, depth)
+            VALUES (?, 'COMMENT', 'RPT', ?, NULL, 'Comentario', ?, ?, 1) RETURNING id
+            """, Long.class, authorId, topicId, postId, postId);
     }
 
     @Test

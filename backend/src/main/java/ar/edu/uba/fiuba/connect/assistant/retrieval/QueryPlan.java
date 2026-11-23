@@ -22,7 +22,8 @@ public record QueryPlan(
         PLATFORM_NAVIGATION,
         PERSONAL_NOTIFICATIONS,
         PERSONAL_CONNECTIONS,
-        CAMPUS_MAP
+        CAMPUS_MAP,
+        OUT_OF_SCOPE
     }
 
     public static QueryPlan defaultPlan() {

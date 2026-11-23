@@ -3,8 +3,8 @@
    ========================================================================== */
 
 :root {
-  --brand: #1c3a27;
-  --brand-2: #2d6a4f;
+  --brand: var(--color-primary, #10302c);
+  --brand-2: var(--color-accent, #1f5a47);
   --ink: #111827;
   --paper: #f8faf9;
   --muted: #1e2725;
@@ -110,9 +110,20 @@
   cursor: pointer;
   border: 1px solid var(--brand);
   background: var(--brand);
-  color: white;
+  color: #ffffff;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
   transition: all 0.15s ease;
+}
+
+.button:hover:not(:disabled) {
+  background: var(--brand-2);
+  border-color: var(--brand-2);
+  color: #ffffff;
+}
+
+.button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
 }
 
 .button-secondary {
@@ -209,7 +220,7 @@
 
 .chair-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
   gap: 16px;
   width: 100%;
   box-sizing: border-box;
@@ -1129,4 +1140,17 @@
   .drawer-range-inputs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .drawer-range-inputs > :last-child { grid-column: 1 / -1; }
   .drawer-footer .button { flex: 1; min-width: 0; }
+  .preferences.compact { min-width: 0; width: 100%; }
+  .generator-head > button { width: 100%; justify-content: flex-start; }
+  .floating-save-plan {
+    right: 76px;
+    bottom: max(16px, env(safe-area-inset-bottom));
+    max-width: calc(100vw - 96px);
+  }
+}
+
+@media (max-width: 540px) {
+  .calendar { overflow-x: auto; }
+  .calendar-top { position: sticky; left: 0; }
+  .calendar-grid { min-width: 480px; }
 }

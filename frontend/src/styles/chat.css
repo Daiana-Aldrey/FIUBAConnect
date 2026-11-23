@@ -33,6 +33,17 @@
 @media (max-width: 700px) {
   .chat-window__header {
     padding: 12px 14px;
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+  .chat-window__user-info {
+    min-width: 0;
+    flex: 1;
+  }
+  .chat-window__name {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
   }
   .chat-window__body {
     padding: 14px;

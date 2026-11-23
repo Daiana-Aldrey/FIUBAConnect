@@ -62,7 +62,7 @@ public class ForumReportService {
         boolean isPost = postId != null;
         String authorSql = isPost
             ? "SELECT author_id FROM posts WHERE id = ? FOR KEY SHARE"
-            : "SELECT author_id FROM comments WHERE id = ? FOR KEY SHARE";
+            : "SELECT author_id FROM posts WHERE id = ? AND type = 'COMMENT' FOR KEY SHARE";
 
         List<Long> authors = db.queryForList(
             authorSql, Long.class, isPost ? postId : commentId);

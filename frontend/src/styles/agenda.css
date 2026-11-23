@@ -109,7 +109,13 @@
 .opportunity-card__add--saved { border-color: var(--app-soft-green); color: var(--color-accent); background: var(--app-soft-green); }
 @media (max-width: 700px) {
   .agenda-heading { align-items: start; flex-direction: column; }
+  .agenda-view-switch { display: flex; width: 100%; }
+  .agenda-view-switch button { flex: 1; padding: 8px 10px; }
   .agenda-calendar { padding: 14px; }
+  .agenda-sidebar,
+  .opportunities { padding: 16px; }
+  .agenda-modal { padding: 16px; }
+  .agenda-form-row { grid-template-columns: 1fr; }
   .agenda-day { min-height: 70px; padding: 4px; }
   .agenda-chip { padding: 1px 3px; font-size: 8px; }
   .opportunity-card { grid-template-columns: 56px minmax(0, 1fr); }

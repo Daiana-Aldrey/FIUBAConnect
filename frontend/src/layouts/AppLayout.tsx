@@ -52,12 +52,13 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
             <button
               type="button"
               className="app-menu-toggle"
-              aria-label="Abrir menú"
+              aria-label="Abrir menú de navegación"
               aria-controls="app-sidebar"
               aria-expanded={navOpen}
               onClick={() => setNavOpen(true)}
             >
-              <HomeIcon name="menu" />
+              <HomeIcon name="menu" size={18} />
+              <span className="app-menu-toggle__label">Menú</span>
             </button>
             <nav className="app-breadcrumb" aria-label="Ubicación">
               <span className="app-breadcrumb__root">FIUBA Connect</span><span className="app-breadcrumb__root" aria-hidden="true">/</span><strong>{pageTitle}</strong>

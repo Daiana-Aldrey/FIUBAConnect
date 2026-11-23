@@ -123,7 +123,7 @@ export default function ForumFeed({
 
   const visibleItems = useMemo(() => {
     const q = normalizeText(trimmedSearch);
-    return items.filter(item => {
+    const filtered = items.filter(item => {
       const post = item.post;
       if (subjectFilter !== 'ALL' && post.subject.code !== subjectFilter) return false;
       if (typeFilter === 'MATERIAL' && post.type !== 'MATERIAL') return false;
@@ -143,7 +143,8 @@ export default function ForumFeed({
       }
       return true;
     });
-  }, [items, subjectFilter, typeFilter, trimmedSearch, searchTooShort]);
+    return compact ? filtered.slice(0, pageSize) : filtered;
+  }, [items, subjectFilter, typeFilter, trimmedSearch, searchTooShort, compact, pageSize]);
 
   const activeSubjectLabel = subjectFilter !== 'ALL'
     ? (subjectNameByCode?.[subjectFilter]

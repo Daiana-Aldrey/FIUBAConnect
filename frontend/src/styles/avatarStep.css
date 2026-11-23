@@ -385,4 +385,13 @@
   .color-options {
     flex-wrap: wrap;
   }
+  .onboarding__footer {
+    grid-template-columns: 1fr 1fr !important;
+    gap: 12px !important;
+  }
+  .onboarding__footer .skip-action {
+    grid-column: 1 / -1;
+    order: 3;
+    padding: 4px 0 !important;
+  }
 }

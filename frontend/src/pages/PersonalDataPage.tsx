@@ -1,6 +1,6 @@
 import PageHeading from '../components/PageHeading';
 import { useEffect, useState, type FormEvent } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { Link, useNavigate } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
 import PersonalDataSummary from '../components/PersonalDataSummary';
 import PersonalDataForm from '../components/PersonalDataForm';
@@ -257,6 +257,16 @@ export default function PersonalDataPage({ onboarding = false }: { onboarding?: 
             setEditing(true);
           }}
         />
+      )}
+
+      {!loading && !error && !onboarding && !editing && (
+        <section className="home-panel personal-form">
+          <h2>Situación académica</h2>
+          <p>Cargá tus materias aprobadas y en curso, y consultá tu avance en la carrera.</p>
+          <Link className="btn btn--secondary" to="/situacion-academica">
+            Ver situación académica
+          </Link>
+        </section>
       )}
 
       {!loading && !error && success && !editing && !onboarding && (

@@ -58,9 +58,10 @@ class ForumCommentEditIntegrationTest {
             INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, material_kind)
             VALUES (?, 'MATERIAL', 'EDT', ?, 'Apunte', 'Contenido', 'APUNTE') RETURNING id
             """, Long.class, authorId, topicId);
-        commentId = db.queryForObject(
-            "INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, 'Original') RETURNING id",
-            Long.class, postId, authorId);
+        commentId = db.queryForObject("""
+            INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, parent_id, root_id, depth)
+            VALUES (?, 'COMMENT', 'EDT', ?, NULL, 'Original', ?, ?, 1) RETURNING id
+            """, Long.class, authorId, topicId, postId, postId);
     }
 
     @Test
@@ -86,6 +87,6 @@ class ForumCommentEditIntegrationTest {
     }
 
     private String body() {
-        return db.queryForObject("SELECT body FROM comments WHERE id = ?", String.class, commentId);
+        return db.queryForObject("SELECT body FROM posts WHERE id = ?", String.class, commentId);
     }
 }

@@ -46,7 +46,7 @@ public class AcademicReranker {
      */
     public static final Set<String> ENTITY_INTENT_MARKERS = Set.of(
             "catedra", "catedras", "curso", "cursos", "comision", "comisiones",
-            "materia", "materias", "apunte", "apuntes",
+            "materia", "materias", "apunte", "apuntes", "material", "materiales", "estudio",
             "resumen", "resumenes", "parcial", "parciales", "final", "finales",
             "ejercicio", "ejercicios", "resuelto", "resueltos", "referencia", "referencias",
             "opinion", "opiniones", "opinas", "opina", "opinan", "opinar", "opino",
@@ -85,13 +85,13 @@ public class AcademicReranker {
             "i", "ii", "iii", "iv", "v", "vi", "vii", "viii", "ix", "x"
     );
 
-    private static final Set<String> STOPWORDS = Set.of(
+    private static final Set<String> STOPWORDS = Set.copyOf(List.of(
             "a", "al", "algo", "algun", "alguna", "algunas", "alguno", "algunos", "ante", "como",
             "con", "cual", "cuales", "cuando", "de", "del", "desde", "donde", "dos", "el", "ella", "en",
             "entre", "era", "es", "esa", "esas", "ese", "eso", "esos", "esta", "estan", "estas",
             "este", "esto", "estos", "fue", "ha", "hay", "hola", "la", "las", "le", "les", "lo",
             "los", "mas", "me", "mi", "mis", "mucho", "muy", "nada", "ni", "no", "nos", "o",
-            "para", "pero", "por", "porque", "que", "quien", "se", "ser", "si", "sin", "sobre",
+            "para", "pero", "por", "porque", "que", "quien", "quienes", "se", "ser", "si", "sin", "sobre",
             "son", "su", "sus", "tambien", "te", "tengo", "ti", "tiene", "tienen", "todo", "tu",
             "tus", "un", "una", "unas", "uno", "unos", "y", "ya", "yo", "quiero", "necesito",
             "puedo", "pueden", "buscar", "busco", "ver", "saber", "materia", "materias",
@@ -108,8 +108,24 @@ public class AcademicReranker {
             "gestiono", "gestionar", "gestiona", "tramito", "tramitar", "tramita",
             "genero", "generar", "cargo", "cargar", "seccion", "integrante", "integrantes",
             "da", "dan", "das", "cursa", "cursan", "dicta", "dictan",
-            "ir", "va", "van", "vas", "ve", "vs", "ud", "uds", "eh", "oh"
-    );
+            "ir", "va", "van", "vas", "ve", "vs", "ud", "uds", "eh", "oh",
+            // Conversación, voseo, interrogativos y auxiliares sin carga temática propia
+            "buen", "bueno", "malo", "bien", "mal", "gracias", "favor", "porfa", "chau", "adios",
+            "ok", "oka", "genial", "dale", "che", "perdona", "disculpa",
+            "sos", "soy", "estoy", "estamos", "fui", "fuiste", "fueron", "sera",
+            "tenes", "tenemos", "tuve", "podes", "podemos", "podria", "podrias", "pude",
+            "debo", "debes", "debe", "deben", "haces", "hacemos", "hice", "hiciste",
+            "decis", "dime", "sabemos", "conoce", "quiere", "queres", "queremos", "quisiera", "queria",
+            "necesitas", "necesita", "necesitamos", "sirve", "sirven", "funciona", "funcionan",
+            "pasa", "paso", "pasar", "queda", "quedan", "estuvo", "habia", "hubo", "haya",
+            "cuanto", "cuanta", "cuantos", "cuantas", "adonde", "hoy", "ayer", "manana", "ahora",
+            "siempre", "nunca", "nadie", "ninguno", "ninguna", "toda", "todos", "todas", "cada",
+            "otro", "otra", "otros", "otras", "cosa", "cosas", "vez", "veces", "solo", "sola",
+            "solamente", "ademas", "incluso", "aunque", "mientras", "segun", "hacia", "hasta",
+            "durante", "mediante", "contra", "bajo", "tras", "igual", "parece", "pienso",
+            "ayuda", "ayudar", "ayudas", "ayudame", "duda", "dudas", "consulta", "consultas",
+            "pregunta", "preguntas", "info", "informacion"
+    ));
 
     private static final Set<String> REFERENTIAL_EXPLICIT_HINTS = Set.of(
             "esa", "ese", "eso", "esas", "esos", "misma", "mismo", "mismas", "mismos",
@@ -321,14 +337,38 @@ public class AcademicReranker {
         if (term.length() <= 2) {
             return containsWholeWord(haystack, term);
         }
-        if (haystack.contains(term)) return true;
-        if (term.length() >= 4 && term.endsWith("s")) {
+        if (term.length() <= 4) {
+            return containsWholeWord(haystack, term)
+                    || containsWholeWord(haystack, term + "s")
+                    || containsWholeWord(haystack, term + "es");
+        }
+        if (containsWordPrefix(haystack, term)) return true;
+        if (term.endsWith("s")) {
             String singular = term.substring(0, term.length() - 1);
-            if (haystack.contains(singular)) return true;
+            if (containsWordPrefix(haystack, singular)) return true;
         }
         if (term.length() >= 6 && term.endsWith("es")) {
             String singularEs = term.substring(0, term.length() - 2);
-            if (haystack.contains(singularEs)) return true;
+            if (containsWordPrefix(haystack, singularEs)) return true;
+        }
+        return false;
+    }
+
+    /** Coincidencia al inicio de palabra (evita falsos positivos en medio de otras palabras, ej. "nota" en "anotarse"). */
+    public static boolean containsWordPrefix(String normalizedHaystack, String term) {
+        if (normalizedHaystack == null || normalizedHaystack.isBlank() || term == null || term.isBlank()) {
+            return false;
+        }
+        int from = 0;
+        int len = term.length();
+        while (from <= normalizedHaystack.length() - len) {
+            int idx = normalizedHaystack.indexOf(term, from);
+            if (idx < 0) return false;
+            boolean leftOk = idx == 0 || !Character.isLetterOrDigit(normalizedHaystack.charAt(idx - 1));
+            if (leftOk) {
+                return true;
+            }
+            from = idx + 1;
         }
         return false;
     }
@@ -522,6 +562,7 @@ public class AcademicReranker {
                 || normalizedQuery.contains("que materias cursar")
                 || normalizedQuery.contains("que materias puedo")
                 || normalizedQuery.contains("que me conviene cursar")
+                || normalizedQuery.contains("materias me conviene")
                 || normalizedQuery.contains("que me conviene")
                 || normalizedQuery.contains("que me queda por cursar")
                 || normalizedQuery.contains("que me falta cursar")

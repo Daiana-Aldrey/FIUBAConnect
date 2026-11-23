@@ -23,6 +23,15 @@
   color: var(--color-accent, #7c3aed);
 }
 
+.foros-breadcrumb--button {
+  border: 0;
+  background: none;
+  padding: 0;
+  margin-bottom: 6px;
+  font-family: inherit;
+  cursor: pointer;
+}
+
 /* -- BARRA DE HERRAMIENTAS, BÚSQUEDA Y FILTROS -- */
    
 .foros-toolbar {
@@ -172,12 +181,14 @@
 .foros-tag {
   padding: 5px 12px;
   border: 1px solid var(--app-border);
-  border-radius: 999px;
+  border-radius: 10px;
+  max-width: 100%;
   background: var(--app-surface);
   color: var(--color-text);
   font-size: 0.875rem;
   font-weight: 500;
   cursor: pointer;
+  overflow-wrap: anywhere;
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 
@@ -951,6 +962,9 @@
 }
 
 .foros-thread-replies-header h2 {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
   font-size: 1.25rem;
   font-weight: 700;
   margin: 0;
@@ -1266,16 +1280,16 @@
   align-items: center;
   gap: 6px;
   cursor: pointer;
-  border: 1px solid #1e5348;
-  background: #1e5348;
+  border: 1px solid var(--color-primary);
+  background: var(--color-primary);
   color: #ffffff;
   font-weight: 600;
   transition: all 0.15s ease;
 }
 
-.foros-btn-sm:hover {
-  background: #153e36;
-  border-color: #153e36;
+.foros-btn-sm:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
 }
 /* Callout en SubjectForumPage */
 .foros-in-progress-callout {
@@ -1417,15 +1431,15 @@
 }
 
 .foros-follow-btn:not(.button-secondary) {
-  background: var(--brand, #1c3a27);
-  border: 1px solid var(--brand, #1c3a27);
+  background: var(--color-primary);
+  border: 1px solid var(--color-primary);
   color: #ffffff;
   box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08);
 }
 
 .foros-follow-btn:not(.button-secondary):hover {
-  background: var(--brand-2, #2d6a4f);
-  border-color: var(--brand-2, #2d6a4f);
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   transform: translateY(-1px);
 }
 
@@ -1438,9 +1452,9 @@
 }
 
 .foros-new-post-btn:hover,
-.action-group .save-plan-btn:hover {
-  background: var(--brand-2, #2d6a4f);
-  border-color: var(--brand-2, #2d6a4f);
+.action-group .save-plan-btn:hover:not(:disabled) {
+  background: var(--color-accent);
+  border-color: var(--color-accent);
   transform: translateY(-1px);
 }
 
@@ -1620,11 +1634,13 @@
   display: inline-flex;
   align-items: center;
   gap: 5px;
-  padding: 3px 10px;
-  border-radius: 9999px;
+  max-width: 100%;
+  padding: 4px 10px;
+  border-radius: 10px;
   font-size: 0.8125rem;
   font-weight: 600;
   line-height: 1.35;
+  overflow-wrap: anywhere;
 }
 
 .foros-pill--subject {
@@ -1732,6 +1748,13 @@
 }
 
 .foros-tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.foros-reply-count {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   font-variant-numeric: tabular-nums;
 }
 
@@ -2159,7 +2182,7 @@
   .home-academic-card.foros-forum-card { flex-wrap: wrap; }
   .foros-forum-card__main { flex: 1 1 100%; }
   .home-academic-card.foros-forum-card .foros-btn-sm { margin-left: auto; }
-  .foros-post-tags .foros-tag { display: inline-block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .foros-post-tags .foros-tag { display: inline-block; max-width: 100%; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; border-radius: 10px; }
 }
 
 /* ==========================================================================
@@ -3245,6 +3268,13 @@
   color: var(--color-muted);
 }
 
+.foros-explore-card__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
 .foros-explore-card__link {
   display: inline-flex;
   align-items: center;
@@ -3286,6 +3316,7 @@
   }
   .foros-filter-bar__sort {
     width: auto;
+    flex-wrap: wrap;
   }
   .foros-feed-aside {
     grid-template-columns: minmax(0, 1fr);
@@ -3297,13 +3328,54 @@
     grid-template-columns: minmax(0, 1fr);
   }
   .foros-post-card {
-    padding: 16px;
+    padding: 14px;
+    min-width: 0;
+  }
+  .foros-post-card__top {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 6px;
+  }
+  .foros-post-card__footer {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .foros-post-card .foros-card-actions {
+    width: 100%;
+    justify-content: space-between;
+    flex-wrap: wrap;
+  }
+  .foros-pagination {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .foros-pagination__actions {
+    width: 100%;
+    justify-content: space-between;
+  }
+  .foros-pagination__actions > button {
+    flex: 1;
+  }
+  .foros-in-progress-callout {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 10px;
   }
   .foros-accordion__header {
     padding: 14px 16px;
   }
   .foros-accordion__body {
     padding: 14px;
+  }
+  .foros-comment-card--nested {
+    margin-left: calc(min(var(--comment-indent, 1), 3) * 10px);
+    padding: 10px;
+  }
+  .foros-comment-floating-collapse {
+    right: 16px;
+    bottom: calc(64px + max(16px, env(safe-area-inset-bottom)));
   }
 }
 
@@ -3645,3 +3717,192 @@
   color: var(--color-primary);
   font-size: 0.72rem;
 }
+
+/* ---------------------------------------------------------------- respuestas anidadas */
+.foros-comment-card__meta {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.foros-comment-thread-link,
+.foros-comment-nav__original {
+  color: var(--color-primary);
+  font-size: 0.82rem;
+  font-weight: 600;
+  text-decoration: none;
+}
+
+.foros-comment-thread-link:hover,
+.foros-comment-nav__original:hover {
+  text-decoration: underline;
+}
+
+.foros-comment-card__tools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.foros-accepted-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--app-soft-green, #dcfce7);
+  color: #166534;
+  font-size: 0.78rem;
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.foros-comment-card--accepted {
+  border-color: #22c55e;
+  box-shadow: inset 3px 0 0 #22c55e;
+}
+
+.foros-comment-card__footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.foros-comment-rating-group {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.foros-comment-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.foros-comment-action {
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 4px 2px;
+}
+
+.foros-comment-action:hover { text-decoration: underline; }
+.foros-comment-action--accept { color: #15803d; }
+
+.foros-comment-hint {
+  margin: 0;
+  color: var(--color-primary);
+  font-size: 0.82rem;
+}
+
+.foros-comment-reply-form {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px dashed var(--app-border);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.foros-comment-previews,
+.foros-comment-expanded {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 10px;
+}
+
+/* Evita que el scroll anchoring del navegador elija la primera respuesta como ancla. */
+.foros-comment-expanded {
+  overflow-anchor: none;
+}
+
+/* Los respondidos llevan su propio margen; sumar padding acá duplicaba la indentación. */
+.foros-comment-card--nested {
+  margin-left: calc(var(--comment-indent, 1) * 16px);
+  padding: 10px 12px;
+  background: transparent;
+  border: 0;
+  border-left: 2px solid var(--app-border);
+  border-radius: 0 10px 10px 0;
+}
+
+.foros-rich table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.foros-rich img {
+  max-width: 100%;
+  height: auto;
+}
+
+.foros-comment-floating-collapse {
+  position: fixed;
+  right: 20px;
+  bottom: 20px;
+  z-index: 50;
+  padding: 10px 16px;
+  border: 1px solid var(--app-border);
+  border-radius: 999px;
+  background: var(--app-surface);
+  color: var(--color-text);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.18);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.foros-comment-floating-collapse:hover { background: var(--app-bg, #f8fafc); }
+
+.foros-comment-expand {
+  align-self: flex-start;
+  margin-top: 8px;
+  border: 0;
+  background: transparent;
+  color: var(--color-primary);
+  font-size: 0.85rem;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 2px 0;
+}
+
+.foros-comment-expand:hover { text-decoration: underline; }
+
+.foros-comment-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  margin-bottom: 12px;
+}
+
+.foros-comment-context {
+  margin: 0 0 10px;
+  font-size: 0.9rem;
+  color: var(--color-muted);
+}
+
+.foros-comment-context a { color: var(--color-primary); font-weight: 600; }
+
+.foros-comment-context-parent {
+  margin: 0 0 16px;
+  padding: 10px 14px;
+  border-left: 3px solid var(--app-border);
+  background: var(--app-surface);
+  border-radius: 0 8px 8px 0;
+  font-size: 0.88rem;
+}
+
+.foros-comment-context-parent p { margin: 6px 0 0; color: var(--color-muted); }
+.foros-comment-context-parent a { color: var(--color-primary); text-decoration: none; }

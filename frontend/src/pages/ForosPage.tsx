@@ -150,9 +150,15 @@ function RecommendedForumCard({
 function ExploreSubjectCard({
   forum,
   theme,
+  followed,
+  following,
+  onFollow,
 }: {
   forum: SubjectForum;
   theme: 'emerald' | 'sky';
+  followed: boolean;
+  following: boolean;
+  onFollow: (forum: SubjectForum) => void;
 }) {
   return (
     <article className="foros-explore-card">
@@ -176,13 +182,27 @@ function ExploreSubjectCard({
         <span className="foros-explore-card__meta foros-tabular">
           {plural(forum.professorships.length, 'cátedra', 'cátedras')}
         </span>
-        <Link
-          to={`/foros/m/${encodeURIComponent(forum.code)}`}
-          className="foros-explore-card__link"
-        >
-          <span>Ver foro</span>
-          <HomeIcon name="chevron" size={14} />
-        </Link>
+
+        <div className="foros-explore-card__actions">
+          <button
+            type="button"
+            className="foros-btn-follow-outline"
+            onClick={() => onFollow(forum)}
+            disabled={followed || following}
+            title={followed ? `Ya seguís ${forum.name}` : `Seguir materia ${forum.name}`}
+          >
+            {!followed && <HomeIcon name="plus" size={13} />}
+            <span>{followed ? 'Siguiendo' : 'Seguir materia'}</span>
+          </button>
+
+          <Link
+            to={`/foros/m/${encodeURIComponent(forum.code)}`}
+            className="foros-explore-card__link"
+          >
+            <span>Ver foro</span>
+            <HomeIcon name="chevron" size={14} />
+          </Link>
+        </div>
       </div>
     </article>
   );
@@ -886,7 +906,14 @@ export default function ForosPage() {
                         <div id={panelId} className="foros-accordion__body">
                           <div className="foros-explore-grid">
                             {g.visible.map(f => (
-                              <ExploreSubjectCard key={f.code} forum={f} theme={g.theme} />
+                              <ExploreSubjectCard
+                                key={f.code}
+                                forum={f}
+                                theme={g.theme}
+                                followed={followedSubjectCodes.has(f.code)}
+                                following={followingCode === f.code}
+                                onFollow={handleFollowSubjectForum}
+                              />
                             ))}
                           </div>
                         </div>

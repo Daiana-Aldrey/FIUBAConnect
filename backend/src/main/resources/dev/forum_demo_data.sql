@@ -51,8 +51,11 @@ BEGIN
 END $$;
 
 CREATE OR REPLACE FUNCTION pg_temp.cmt(post bigint, author text, body text, days int) RETURNS bigint LANGUAGE sql AS $$
-  INSERT INTO comments (post_id, author_id, body, created_at)
-  SELECT post, pg_temp.uid(author), body, now() - make_interval(days => days) WHERE post IS NOT NULL
+  INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body,
+                     created_at, parent_id, root_id, depth)
+  SELECT pg_temp.uid(author), 'COMMENT', p.subject_code, p.professorship_id, p.topic_id, NULL, body,
+         now() - make_interval(days => days), post, post, 1
+  FROM posts p WHERE p.id = post
   RETURNING id $$;
 
 -- Votos: los primeros `likes` usuarios demo votan LIKE y los siguientes `dislikes` votan DISLIKE.

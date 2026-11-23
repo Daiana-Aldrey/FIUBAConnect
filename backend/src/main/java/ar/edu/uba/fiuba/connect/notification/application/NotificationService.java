@@ -2,7 +2,6 @@ package ar.edu.uba.fiuba.connect.notification.application;
 
 import ar.edu.uba.fiuba.connect.calendar.domain.UserEvent;
 import ar.edu.uba.fiuba.connect.calendar.infrastructure.UserEventRepository;
-import ar.edu.uba.fiuba.connect.forum.domain.Comment;
 import ar.edu.uba.fiuba.connect.forum.domain.Post;
 import ar.edu.uba.fiuba.connect.notification.api.NotificationDtos;
 import ar.edu.uba.fiuba.connect.notification.domain.*;
@@ -67,7 +66,7 @@ public class NotificationService {
             User actor,
             String referenceId,
             Post post,
-            Comment comment
+            Post comment
     ) {
         if (recipient == null) {
             return null;
@@ -234,7 +233,7 @@ public class NotificationService {
     public List<NotificationDtos.SuggestedSubjectDto> getSuggestedSubjectsToFollow(User user) {
         String sql = """
             SELECT DISTINCT fs.code, fs.name,
-                   (SELECT COUNT(*) FROM posts p WHERE p.subject_code = fs.code) AS posts_count,
+                   (SELECT COUNT(*) FROM posts p WHERE p.subject_code = fs.code AND p.parent_id IS NULL) AS posts_count,
                    (SELECT CASE
                                WHEN bool_or(a.is_cbc) THEN 'CBC'
                                WHEN bool_or(a.category = 'Materias Electivas') THEN 'ELECTIVA'

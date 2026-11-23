@@ -1,9 +1,8 @@
 package ar.edu.uba.fiuba.connect.forum.application;
 
-import ar.edu.uba.fiuba.connect.forum.domain.Comment;
 import ar.edu.uba.fiuba.connect.forum.domain.ContentRating;
 import ar.edu.uba.fiuba.connect.forum.domain.Post;
-import ar.edu.uba.fiuba.connect.forum.infrastructure.CommentRepository;
+import ar.edu.uba.fiuba.connect.forum.domain.PostType;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ContentRatingRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.PostRepository;
 import ar.edu.uba.fiuba.connect.user.domain.User;
@@ -31,7 +30,6 @@ public class ContentRatingService {
 
     private final ContentRatingRepository ratingRepository;
     private final PostRepository postRepository;
-    private final CommentRepository commentRepository;
     private final UserRepository userRepository;
     private final JdbcTemplate jdbcTemplate;
 
@@ -49,23 +47,20 @@ public class ContentRatingService {
     @Autowired
     public ContentRatingService(ContentRatingRepository ratingRepository,
                                 PostRepository postRepository,
-                                CommentRepository commentRepository,
                                 UserRepository userRepository,
                                 JdbcTemplate jdbcTemplate,
                                 @Value("${app.rating.rate-limit-per-minute:30}") int rateLimitPerMinute) {
-        this(ratingRepository, postRepository, commentRepository, userRepository, jdbcTemplate, rateLimitPerMinute, Clock.systemUTC());
+        this(ratingRepository, postRepository, userRepository, jdbcTemplate, rateLimitPerMinute, Clock.systemUTC());
     }
 
     public ContentRatingService(ContentRatingRepository ratingRepository,
                                 PostRepository postRepository,
-                                CommentRepository commentRepository,
                                 UserRepository userRepository,
                                 JdbcTemplate jdbcTemplate,
                                 int rateLimitPerMinute,
                                 Clock clock) {
         this.ratingRepository = ratingRepository;
         this.postRepository = postRepository;
-        this.commentRepository = commentRepository;
         this.userRepository = userRepository;
         this.jdbcTemplate = jdbcTemplate;
         this.rateLimitPerMinute = rateLimitPerMinute;
@@ -222,10 +217,14 @@ public class ContentRatingService {
                 }
             }
             case "COMMENT" -> {
-                Comment comment = commentRepository.findById(contentId)
+                Post comment = postRepository.findById(contentId)
+                        .filter(p -> p.getType() == PostType.COMMENT)
                         .orElseThrow(() -> new ResponseStatusException(NOT_FOUND, "Comentario no encontrado"));
-                if (comment.getPost().isOutdated()) {
-                    throw new ResponseStatusException(CONFLICT, "El contenido está desactualizado y no puede valorarse");
+                if (comment.getRootId() != null) {
+                    Post root = postRepository.findById(comment.getRootId()).orElse(null);
+                    if (root != null && root.isOutdated()) {
+                        throw new ResponseStatusException(CONFLICT, "El contenido está desactualizado y no puede valorarse");
+                    }
                 }
             }
             case "SECTION_REVIEW" -> {

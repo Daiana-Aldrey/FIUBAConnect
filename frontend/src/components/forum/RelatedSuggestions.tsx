@@ -76,10 +76,14 @@ export default function RelatedSuggestions({ postId, professorshipId }: Props) {
                 <strong>{q.title}</strong>
                 <span className="foros-meta">
                   <span>{professorshipLabel(q)}</span>
-                  <span aria-hidden="true">–</span>
-                  <span>
-                    {q.comments_count} {q.comments_count === 1 ? 'respuesta' : 'respuestas'}
-                  </span>
+                  {q.comments_count > 0 && (
+                    <>
+                      <span aria-hidden="true">–</span>
+                      <span className="foros-reply-count" aria-label={`${q.comments_count} ${q.comments_count === 1 ? 'respuesta' : 'respuestas'}`}>
+                        <HomeIcon name="message" size={14} /> {q.comments_count}
+                      </span>
+                    </>
+                  )}
                 </span>
               </span>
             </Link>

@@ -52,7 +52,10 @@ class WorkGroupIntegrationTest {
             .andExpect(status().isOk()).andExpect(jsonPath("$.length()").value(1))
             .andExpect(jsonPath("$[0].proposal").value("Resolver guías"))
             .andExpect(jsonPath("$[0].availability").value("Jueves por la tarde"))
-            .andExpect(jsonPath("$[0].mine").value(false));
+            .andExpect(jsonPath("$[0].mine").value(false))
+            .andExpect(jsonPath("$[0].members.length()").value(1))
+            .andExpect(jsonPath("$[0].members[0].userId").value(
+                db.queryForObject("SELECT id FROM users WHERE google_id='owner'", Long.class)));
         mvc.perform(get("/work-groups").param("subjectId", "" + subject).param("sectionId", "" + other)
                 .with(oidcLogin().idToken(t -> t.subject("reader"))))
             .andExpect(status().isOk()).andExpect(jsonPath("$").isEmpty());

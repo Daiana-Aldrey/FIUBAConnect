@@ -5,12 +5,17 @@ import ConnectionActions from './ConnectionActions';
 interface ProfileConnectionActionsProps {
   userId: number;
   userName: string;
+  onStatusChange: (status: ConnectionStatusDTO) => void;
 }
 
-export default function ProfileConnectionActions({ userId, userName }: ProfileConnectionActionsProps) {
+export default function ProfileConnectionActions({ userId, userName, onStatusChange }: ProfileConnectionActionsProps) {
   const [status, setStatus] = useState<ConnectionStatusDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (status) onStatusChange(status);
+  }, [status]);
 
   useEffect(() => {
     let cancelled = false;
@@ -35,7 +40,7 @@ export default function ProfileConnectionActions({ userId, userName }: ProfileCo
 
   return (
     <div className="public-profile-actions">
-      <ConnectionActions userId={userId} status={status} onStatusChange={setStatus} userName={userName} />
+      <ConnectionActions userId={userId} status={status} onStatusChange={setStatus} userName={userName} showConnectedLabel={false} />
     </div>
   );
 }

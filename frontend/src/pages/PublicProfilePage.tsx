@@ -33,6 +33,7 @@ export default function PublicProfilePage() {
   const { userId } = useParams();
   const [profile, setProfile] = useState<PublicProfileDTO | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [connected, setConnected] = useState(false);
 
   useEffect(() => {
     const id = Number(userId);
@@ -65,9 +66,22 @@ export default function PublicProfilePage() {
           fallbackMode="single"
         />
         <div className="public-profile-heading">
-          <PageHeading id="public-profile-title" eyebrow="Perfil académico" title={profile.name} description={profile.careerCode && <>Estudiante de Ingeniería · Carrera {profile.careerCode}</>} />
+          <PageHeading id="public-profile-title" eyebrow="Perfil académico" title={<>
+            {profile.name}
+            {connected && <span className="connection-actions__status connection-actions__status--connected public-profile-connected">Conectados</span>}
+          </>} description={<>
+            {profile.careerCode && <p>Estudiante de Ingeniería · Carrera {profile.careerCode}</p>}
+            {connected && profile.padron && (
+              <p className="public-profile-contact"><span className="public-profile-contact__label">Padrón:</span> {profile.padron}</p>
+            )}
+            {connected && profile.institutionalEmail && (
+              <p className="public-profile-contact">
+                <span className="public-profile-contact__label">Mail:</span> {profile.institutionalEmail}
+              </p>
+            )}
+          </>} />
         </div>
-        <ProfileConnectionActions userId={profile.userId} userName={profile.name} />
+        <ProfileConnectionActions userId={profile.userId} userName={profile.name} onStatusChange={status => setConnected(status.status === 'CONNECTED')} />
       </header>
 
       <div className="public-profile-grid">

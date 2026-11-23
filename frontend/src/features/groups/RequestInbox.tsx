@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { HomeIcon } from '../../components/Icons';
 import { professorSurname } from '../reviews/professorSurname';
 import { periodLabel } from '../reviews/types';
@@ -24,12 +25,16 @@ function RequestCard({ request, received, busy, onDecide }: Actions & { request:
         Comisión {course.commission}{teacher && ` · ${teacher}`} · {periodLabel(course)}
       </p>
       <p className="wg-request-proposal">{request.proposal}</p>
-      {received && (
-        <p className="wg-request-person">
-          <HomeIcon name="people" size={15} />
-          <span>{request.applicantName}</span>
-        </p>
-      )}
+      <p className="wg-request-person">
+        <HomeIcon name="people" size={15} />
+        <span>{received ? request.applicantName : `Publicado por ${request.ownerName}`}</span>
+        <Link
+          className="wg-button wg-button--primary wg-button--small wg-profile-link"
+          to={`/perfil/${received ? request.applicantId : request.ownerId}`}
+        >
+          Ver perfil
+        </Link>
+      </p>
       {request.full && <small className="wg-request-full">Grupo completo</small>}
       {received && status === 'PENDING' && (
         <div className="wg-actions">

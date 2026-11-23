@@ -3,6 +3,7 @@ import GroupCourseFields, { ResourceNotice } from '../features/groups/GroupCours
 import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { HomeIcon } from '../components/Icons';
+import UserAvatar from '../components/UserAvatar';
 import { useApiResource } from '../hooks/useApiResource';
 import { useAutoDismiss } from '../hooks/useAutoDismiss';
 import PublishGroupForm, { type GroupDraft } from '../features/groups/PublishGroupForm';
@@ -282,6 +283,35 @@ export default function WorkGroupsPage() {
                       </span>
                     )}
                   </div>
+
+                  {group.members.length > 0 && (
+                    <div className="wg-members">
+                      <span className="wg-members__title">Integrantes</span>
+                      <ul>
+                        {group.members.map(member => (
+                          <li key={member.userId}>
+                            <UserAvatar
+                              as="span"
+                              className="wg-members__avatar"
+                              name={member.name}
+                              avatarUrl={member.avatarUrl}
+                              fallbackMode="single"
+                            />
+                            <span className="wg-members__name">{member.name}</span>
+                            <Link
+                              className="wg-button wg-button--primary wg-button--small wg-profile-link"
+                              to={`/perfil/${member.userId}`}
+                            >
+                              Ver perfil
+                            </Link>
+                          </li>
+                        ))}
+                      </ul>
+                      {group.memberCount > group.members.length && (
+                        <small>y {group.memberCount - group.members.length} más</small>
+                      )}
+                    </div>
+                  )}
 
                   {(group.mine && !isFull) || (!group.mine && !sent && !isFull) ? (
                     <div className="wg-card-footer">

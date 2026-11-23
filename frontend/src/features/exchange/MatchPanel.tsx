@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import { HomeIcon } from '../../components/Icons';
 import { statusLabels, type ExchangeRequest, type Subject } from './model';
 
@@ -5,7 +6,7 @@ interface Props {
   request?: ExchangeRequest;
   relatedRequests?: ExchangeRequest[];
   subject?: Subject;
-  contact?: { name: string; email: string };
+  contact?: ExchangeRequest['contact'];
   busy: boolean;
   available: boolean;
   onSelectRequest?: (id: string) => void;
@@ -179,6 +180,9 @@ export default function MatchPanel({
                 <span className="exchange-contact__label">Contacto para coordinar</span>
                 <strong>{contact.name}</strong>
                 <a href={`mailto:${contact.email}`}>{contact.email}</a>
+                <Link className="btn btn--primary exchange-contact__profile" to={`/perfil/${contact.userId}`}>
+                  Ver perfil
+                </Link>
               </div>
             ) : (
               <p>Intercambio confirmado entre las comisiones {request.currentId} y {request.desiredId}.</p>

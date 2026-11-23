@@ -1,9 +1,10 @@
 import { csrfHeaders } from '../../api/csrf';
 
-export interface WorkGroup { id: number; memberCount: number; capacity: number; proposal: string; availability?: string; mine: boolean; subject?: string; commission?: string; semester?: number; year?: number }
+export interface GroupMember { userId: number; name: string; avatarUrl: string | null }
+export interface WorkGroup { id: number; members: GroupMember[]; memberCount: number; capacity: number; proposal: string; availability?: string; mine: boolean; subject?: string; commission?: string; semester?: number; year?: number }
 export type JoinStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 interface RequestCourse { subject: string; commission: string; professors: string[]; year: number; semester: number }
-export interface JoinRequest { course: RequestCourse; id: number; groupId: number; proposal: string; full: boolean; applicantName: string; status: JoinStatus }
+export interface JoinRequest { course: RequestCourse; id: number; groupId: number; proposal: string; full: boolean; applicantId: number; applicantName: string; ownerId: number; ownerName: string; status: JoinStatus }
 export interface Inbox { sent: JoinRequest[]; received: JoinRequest[] }
 export type Decision = 'accept' | 'reject';
 export const statusLabels: Record<JoinStatus, string> = { PENDING: 'Pendiente', ACCEPTED: 'Aceptada', REJECTED: 'Rechazada' };

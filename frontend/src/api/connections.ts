@@ -52,6 +52,8 @@ export interface PublicProfileDTO {
   campus: string | null;
   shift: string | null;
   avatarUrl: string | null;
+  padron: string | null;
+  institutionalEmail: string | null;
   subjects: { code: string; name: string; state: string; common: boolean }[];
   interests: string[];
 }

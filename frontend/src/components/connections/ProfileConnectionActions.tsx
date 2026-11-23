@@ -4,9 +4,10 @@ import ConnectionActions from './ConnectionActions';
 
 interface ProfileConnectionActionsProps {
   userId: number;
+  userName: string;
 }
 
-export default function ProfileConnectionActions({ userId }: ProfileConnectionActionsProps) {
+export default function ProfileConnectionActions({ userId, userName }: ProfileConnectionActionsProps) {
   const [status, setStatus] = useState<ConnectionStatusDTO | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
@@ -34,7 +35,7 @@ export default function ProfileConnectionActions({ userId }: ProfileConnectionAc
 
   return (
     <div className="public-profile-actions">
-      <ConnectionActions userId={userId} status={status} onStatusChange={setStatus} />
+      <ConnectionActions userId={userId} status={status} onStatusChange={setStatus} userName={userName} />
     </div>
   );
 }

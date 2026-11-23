@@ -67,7 +67,7 @@ export default function PublicProfilePage() {
         <div className="public-profile-heading">
           <PageHeading id="public-profile-title" eyebrow="Perfil académico" title={profile.name} description={profile.careerCode && <>Estudiante de Ingeniería · Carrera {profile.careerCode}</>} />
         </div>
-        <ProfileConnectionActions userId={profile.userId} />
+        <ProfileConnectionActions userId={profile.userId} userName={profile.name} />
       </header>
 
       <div className="public-profile-grid">

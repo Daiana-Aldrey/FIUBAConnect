@@ -22,10 +22,9 @@ public class ChatDemoSeed implements CommandLineRunner {
 
     @Override
     public void run(String... args) {
-        // Encontrar o crear un usuario principal de desarrollo (ej: el primer usuario creado en onboarding o seed)
         Long myUserId = db.query(
-                "SELECT id FROM users ORDER BY id ASC LIMIT 1",
-                (rs, rowNum) -> rs.getLong("id")
+                "SELECT user_id FROM personal_data WHERE institutional_email = 'daldrey@fi.uba.ar'",
+                (rs, rowNum) -> rs.getLong("user_id")
         ).stream().findFirst().orElse(null);
 
         if (myUserId == null) {
@@ -33,9 +32,10 @@ public class ChatDemoSeed implements CommandLineRunner {
         }
 
         // Crear usuarios demo si no existen
-        long nicolasId = getOrCreateDemoUser("seed-chat-nicolas", "Nicolás", "F.", "036", "Ingeniería en Informática");
-        long martinaId = getOrCreateDemoUser("seed-chat-martina", "Martina", "G.", "036", "Ingeniería en Informática");
-        long lautaroId = getOrCreateDemoUser("seed-chat-lautaro", "Lautaro", "R.", "035", "Ingeniería Electrónica");
+        long nicolasId = getOrCreateDemoUser("seed-chat-nicolas", "Nicolás", "F.", "036", "Ingeniería en Informática", null);
+        long martinaId = getOrCreateDemoUser("seed-chat-martina", "Martina", "G.", "036", "Ingeniería en Informática", null);
+        long lautaroId = getOrCreateDemoUser("seed-chat-lautaro", "Lautaro", "R.", "035", "Ingeniería Electrónica", null);
+        long tomasId = getOrCreateDemoUser("seed-chat-tomas", "Tomás", "Benítez", "036", "Ingeniería en Informática", "/demo-avatars/tomas.png");
 
         // Conexiones en user_connections:
         // Nicolás F. -> Activa
@@ -47,9 +47,12 @@ public class ChatDemoSeed implements CommandLineRunner {
         // Lautaro R. -> NO activa (revocada / eliminada para demostrar modo solo lectura)
         removeConnection(myUserId, lautaroId);
 
+        ensureConnection(myUserId, tomasId);
+
         // Crear o actualizar conversaciones
         long convNicolas = getOrCreateConversation(myUserId, nicolasId, "CONEXIÓN DIRECTA", "¡Genial! Entonces presentamos el formulario de permuta hoy.");
         long convMartina = getOrCreateConversation(myUserId, martinaId, "CONEXIÓN DIRECTA", "Subí el diagrama de clases al repo del TP Grupal.");
+        long convTomas = getOrCreateConversation(myUserId, tomasId, "CONEXIÓN DIRECTA", "¡Hola! ¿Cómo va la cursada?");
         long convLautaro = getOrCreateConversation(myUserId, lautaroId, "CONEXIÓN DIRECTA", "Historial conservado en modo solo lectura.");
 
         // Mensajes para Nicolás F. (reproduciendo el diálogo exacto de la UI)
@@ -58,11 +61,13 @@ public class ChatDemoSeed implements CommandLineRunner {
         // Mensaje para Martina G.
         seedSingleMessageIfEmpty(convMartina, martinaId, "Subí el diagrama de clases al repo del TP Grupal.");
 
+        seedSingleMessageIfEmpty(convTomas, tomasId, "¡Hola! ¿Cómo va la cursada?");
+
         // Mensaje para Lautaro R.
         seedSingleMessageIfEmpty(convLautaro, lautaroId, "Historial conservado en modo solo lectura.");
     }
 
-    private long getOrCreateDemoUser(String googleId, String firstName, String lastName, String careerCode, String bio) {
+    private long getOrCreateDemoUser(String googleId, String firstName, String lastName, String careerCode, String bio, String avatarUrl) {
         Long userId = db.query(
                 "SELECT id FROM users WHERE google_id = ?",
                 (rs, rowNum) -> rs.getLong("id"),
@@ -78,19 +83,21 @@ public class ChatDemoSeed implements CommandLineRunner {
         }
 
         db.update("""
-                INSERT INTO personal_data (user_id, institutional_email, first_name, last_name, career_code, bio)
-                VALUES (?, ?, ?, ?, ?, ?)
+                INSERT INTO personal_data (user_id, institutional_email, first_name, last_name, career_code, bio, avatar_url)
+                VALUES (?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT (user_id) DO UPDATE SET
                     first_name = EXCLUDED.first_name,
                     last_name = EXCLUDED.last_name,
-                    career_code = EXCLUDED.career_code
+                    career_code = EXCLUDED.career_code,
+                    avatar_url = EXCLUDED.avatar_url
                 """,
                 userId,
                 googleId + "@fi.uba.ar",
                 firstName,
                 lastName,
                 careerCode,
-                bio
+                bio,
+                avatarUrl
         );
 
         return userId;

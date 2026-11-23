@@ -654,6 +654,8 @@ public class ConnectionService {
                 request.getToUser().getPersonalData() != null
                         ? request.getToUser().getPersonalData().getFirstName() + " " + request.getToUser().getPersonalData().getLastName()
                         : "Usuario",
+                avatarUrlOf(request.getFromUser()),
+                avatarUrlOf(request.getToUser()),
                 request.getStatus().name(),
                 request.getCreatedAt(),
                 request.getResolvedAt()
@@ -666,7 +668,11 @@ public class ConnectionService {
                 ? "Usuario"
                 : ((other.getPersonalData().getFirstName() == null ? "" : other.getPersonalData().getFirstName())
                     + " " + (other.getPersonalData().getLastName() == null ? "" : other.getPersonalData().getLastName())).trim();
-        return new UserConnectionDTO(conn.getId(), other.getId(), name.isEmpty() ? "Usuario" : name, conn.getCreatedAt());
+        return new UserConnectionDTO(conn.getId(), other.getId(), name.isEmpty() ? "Usuario" : name, avatarUrlOf(other), conn.getCreatedAt());
+    }
+
+    private String avatarUrlOf(User user) {
+        return user.getPersonalData() == null ? null : user.getPersonalData().getAvatarUrl();
     }
 
     public record ConnectionRequestDTO(
@@ -675,6 +681,8 @@ public class ConnectionService {
             String fromUserName,
             Long toUserId,
             String toUserName,
+            String fromUserAvatarUrl,
+            String toUserAvatarUrl,
             String status,
             OffsetDateTime createdAt,
             OffsetDateTime resolvedAt
@@ -684,6 +692,7 @@ public class ConnectionService {
             Long id,
             Long userId,
             String userName,
+            String avatarUrl,
             OffsetDateTime createdAt
     ) {}
 

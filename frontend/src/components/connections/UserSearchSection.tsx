@@ -219,6 +219,9 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
                   <span className="user-search__info">
                     <span className="user-search__name-line">
                       <strong>{result.name}</strong>
+                      {result.connectionStatus === 'CONNECTED' && (
+                        <span className="connection-actions__status connection-actions__status--connected">Conectados</span>
+                      )}
                       {result.matchReason && (
                         <span className="user-search__reason">
                           <HomeIcon name="sparkle" size={12} />
@@ -239,6 +242,8 @@ export default function UserSearchSection({ onRequestChanged }: UserSearchSectio
                   }}
                   onStatusChange={status => updateResultStatus(result.userId, status)}
                   onChanged={onRequestChanged}
+                  showConnectedLabel={false}
+                  userName={result.name}
                 />
               </li>
             );

@@ -1,9 +1,10 @@
 import { csrfHeaders } from '../../api/csrf';
 
-export interface WorkGroup { id: number; memberCount: number; capacity: number; proposal: string; availability?: string; mine: boolean; subject?: string; commission?: string; semester?: number; year?: number }
+export interface GroupMember { userId: number; name: string; avatarUrl: string | null }
+export interface WorkGroup { id: number; members: GroupMember[]; memberCount: number; capacity: number; proposal: string; availability?: string; mine: boolean; subject?: string; commission?: string; semester?: number; year?: number }
 export type JoinStatus = 'PENDING' | 'ACCEPTED' | 'REJECTED';
 interface RequestCourse { subject: string; commission: string; professors: string[]; year: number; semester: number }
-export interface JoinRequest { course: RequestCourse; id: number; groupId: number; proposal: string; full: boolean; applicantName: string; status: JoinStatus }
+export interface JoinRequest { course: RequestCourse; id: number; groupId: number; proposal: string; full: boolean; applicantId: number; applicantName: string; ownerId: number; ownerName: string; status: JoinStatus }
 export interface Inbox { sent: JoinRequest[]; received: JoinRequest[] }
 export type Decision = 'accept' | 'reject';
 export const statusLabels: Record<JoinStatus, string> = { PENDING: 'Pendiente', ACCEPTED: 'Aceptada', REJECTED: 'Rechazada' };
@@ -17,12 +18,13 @@ async function post(path: string, conflict: string, body?: Publication) {
     body: body ? JSON.stringify(body) : undefined,
   });
   if (response.ok) return;
+  const payload = await response.json().catch(() => null) as { message?: string } | null;
   const messages: Record<number, string> = {
     400: 'Revisá los datos del formulario.', 401: 'Tu sesión venció. Volvé a iniciar sesión.',
     403: 'No pudimos autorizar la operación. Revisá tu sesión y tu perfil.',
     404: 'El grupo, la comisión o la solicitud ya no está disponible.', 409: conflict,
   };
-  throw new Error(messages[response.status] ?? 'No pudimos completar la operación. Intentá nuevamente.');
+  throw new Error(payload?.message || messages[response.status] || 'No pudimos completar la operación. Intentá nuevamente.');
 }
 export const publishGroup = (draft: Publication) => post('', 'No se pudo publicar el grupo.', draft);
 export const completeGroup = (id: number) => post(`/${id}/complete`, 'No pudimos marcar el grupo como completo.');

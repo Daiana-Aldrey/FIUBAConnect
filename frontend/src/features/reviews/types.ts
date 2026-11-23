@@ -1,5 +1,20 @@
 export interface ReviewSubject { id: number; code: string; name: string; career: string; plan: string }
-export interface ReviewSection { id: number; code: string; period: Period; professors: string[] }
+export interface ReviewSchedule {
+  day: string;
+  start: string;
+  end: string;
+  type: string;
+}
+
+export interface ReviewSection {
+  id: number;
+  code: string;
+  period: Period;
+  professors: string[];
+  reviewCount: number;
+  rating: number | null;
+  schedules: ReviewSchedule[];
+}
 export interface Period { year: number; semester: number }
 export interface Review {
   id: number; authorId: number; author: string; period: Period; rating: number; comment?: string; old: boolean; createdAt: string; mine: boolean;

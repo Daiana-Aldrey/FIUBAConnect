@@ -37,7 +37,7 @@ function SourceSection({ content, sourceUrl }: { content: Content; sourceUrl: st
 export default function CommunityGuideCard({ subjectId, sectionId }: { subjectId: string; sectionId?: string }) {
   const query = new URLSearchParams({ subjectId });
   if (sectionId) query.set('sectionId', sectionId);
-  const resource = useReviewsResource<Guide>(`/api/reviews/community?${query}`);
+  const resource = useReviewsResource<Guide>(`/api/reviews/community?${query}`, { keepPreviousData: true });
   const refresh = useRef(resource.retry);
   refresh.current = resource.retry;
   useEffect(() => {
@@ -45,12 +45,12 @@ export default function CommunityGuideCard({ subjectId, sectionId }: { subjectId
     return () => window.clearInterval(timer);
   }, []);
   const guide = resource.data;
-  return <section className="reviews-card community-guide" aria-labelledby="community-guide-title">
+  return <section className="reviews-card community-guide" aria-busy={resource.loading} aria-labelledby="community-guide-title">
     <header className="community-guide-header"><div><p className="reviews-eyebrow">Fuente comunitaria externa · No oficial</p><h2 id="community-guide-title">Guía de cursada</h2></div>
       <a href={safeUrl(guide?.sourceUrl ?? sourceFallback)} target="_blank" rel="noopener noreferrer">Abrir documento ↗</a>
     </header>
     <p className="reviews-muted">Información aportada por la comunidad. Puede estar desactualizada y no forma parte de las valoraciones de FIUBA Connect.</p>
-    {resource.loading && <p role="status">Consultando la guía comunitaria…</p>}
+    {resource.loading && !guide && <p role="status">Consultando la guía comunitaria…</p>}
     {(resource.error || guide?.status === 'unavailable') && <div className="community-guide-notice" role="status"><p>No pudimos consultar la fuente externa. Las reviews de FIUBA Connect siguen disponibles.</p><button type="button" onClick={resource.retry}>Reintentar</button></div>}
     {guide && guide.status !== 'unavailable' && <>
       {messages[guide.matchStatus] && <p className="reviews-muted">{messages[guide.matchStatus]}</p>}

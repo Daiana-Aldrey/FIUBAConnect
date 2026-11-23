@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { HomeIcon } from '../../components/Icons';
 import { connectionsApi, type ConnectionRequestDTO, type UserConnectionDTO } from '../../api/connections';
 import { chatApi } from '../../api/chat';
+import UserAvatar from '../UserAvatar';
+import ConfirmDialog from '../ConfirmDialog';
+import { disconnectConfirmation } from './ConnectionActions';
 import { Link, useNavigate } from 'react-router-dom';
 import '../../styles/connections.css';
 
@@ -28,6 +31,7 @@ export default function ConnectionRequestsSection({
   const [actionLoading, setActionLoading] = useState<number | null>(null);
   const [openingChatUserId, setOpeningChatUserId] = useState<number | null>(null);
   const [disconnectingUserId, setDisconnectingUserId] = useState<number | null>(null);
+  const [confirmDisconnect, setConfirmDisconnect] = useState<UserConnectionDTO | null>(null);
   const navigate = useNavigate();
 
   useEffect(() => {
@@ -114,12 +118,8 @@ export default function ConnectionRequestsSection({
   }
 
   /** Quita la conexión establecida con esa persona (el chat queda en solo lectura). */
-  async function handleDisconnect(userId: number, userName: string) {
+  async function handleDisconnect(userId: number) {
     if (disconnectingUserId !== null) return;
-    const confirmed = window.confirm(
-      `¿Dejar de estar conectado con ${userName}? El chat quedará en solo lectura y podrás volver a solicitar la conexión.`
-    );
-    if (!confirmed) return;
     setDisconnectingUserId(userId);
     setError(null);
     try {
@@ -196,9 +196,7 @@ export default function ConnectionRequestsSection({
               <article key={req.id} className={`connections-card connections-card--received ${req.status.toLowerCase()}`}>
                 <div className="connections-card-header">
                   <div className="connections-user">
-                    <div className="connections-avatar">
-                      {req.fromUserName.charAt(0).toUpperCase()}
-                    </div>
+                    <UserAvatar className="connections-avatar" name={req.fromUserName} avatarUrl={req.fromUserAvatarUrl} fallbackMode="single" />
                     <div className="connections-user-info">
                       <Link to={`/perfil/${req.fromUserId}`} className="connections-user-link">{req.fromUserName}</Link>
                       <span className="connections-meta">Llegó el {formatDate(req.createdAt)}</span>
@@ -249,9 +247,7 @@ export default function ConnectionRequestsSection({
               <article key={req.id} className={`connections-card connections-card--sent ${req.status.toLowerCase()}`}>
                 <div className="connections-card-header">
                   <div className="connections-user">
-                    <div className="connections-avatar">
-                      {req.toUserName.charAt(0).toUpperCase()}
-                    </div>
+                    <UserAvatar className="connections-avatar" name={req.toUserName} avatarUrl={req.toUserAvatarUrl} fallbackMode="single" />
                     <div className="connections-user-info">
                       <Link to={`/perfil/${req.toUserId}`} className="connections-user-link">{req.toUserName}</Link>
                       <span className="connections-meta">Enviada el {formatDate(req.createdAt)}</span>
@@ -294,9 +290,7 @@ export default function ConnectionRequestsSection({
               <article key={conn.id} className="connections-card connections-card--connection">
                 <div className="connections-card-header">
                   <div className="connections-user">
-                    <div className="connections-avatar">
-                      {conn.userName.charAt(0).toUpperCase()}
-                    </div>
+                    <UserAvatar className="connections-avatar" name={conn.userName} avatarUrl={conn.avatarUrl} fallbackMode="single" />
                     <div className="connections-user-info">
                       <Link to={`/perfil/${conn.userId}`} className="connections-user-link">{conn.userName}</Link>
                       <span className="connections-meta">Conectado desde el {new Intl.DateTimeFormat('es-AR', {
@@ -306,7 +300,7 @@ export default function ConnectionRequestsSection({
                   </div>
                   <span className="connections-status connections-status--connected">Conectados</span>
                 </div>
-                <div className="connections-card-actions" style={{ marginTop: 12 }}>
+                <div className="connections-card-actions">
                   <button
                     type="button"
                     className="btn btn--primary"
@@ -321,7 +315,7 @@ export default function ConnectionRequestsSection({
                     type="button"
                     className="btn btn--secondary"
                     disabled={disconnectingUserId !== null}
-                    onClick={() => handleDisconnect(conn.userId, conn.userName)}
+                    onClick={() => setConfirmDisconnect(conn)}
                   >
                     {disconnectingUserId === conn.userId ? 'Desconectando…' : 'Desconectar'}
                   </button>
@@ -330,6 +324,16 @@ export default function ConnectionRequestsSection({
             ))
           )}
         </div>
+      )}
+      {confirmDisconnect && (
+        <ConfirmDialog
+          {...disconnectConfirmation(confirmDisconnect.userName)}
+          onConfirm={() => {
+            setConfirmDisconnect(null);
+            handleDisconnect(confirmDisconnect.userId);
+          }}
+          onCancel={() => setConfirmDisconnect(null)}
+        />
       )}
     </section>
   );

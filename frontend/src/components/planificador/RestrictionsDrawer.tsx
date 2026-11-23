@@ -1,5 +1,5 @@
 import SubjectSelect from '../SubjectSelect'
-import type { CSSProperties, ReactNode } from "react"
+import { useEffect, type CSSProperties, type ReactNode } from "react"
 import { DAYS_LIST, HOURS_OPTIONS } from "./constants"
 import type { RestrictionsDrawerProps } from "./types"
 
@@ -35,8 +35,6 @@ export default function RestrictionsDrawer({
   selectedSubjectConfig,
   setSelectedSubjectConfig,
   subjectGroups,
-  modality,
-  setModality,
   preferredCampus: _preferredCampus,
   setPreferredCampus: _setPreferredCampus,
   blockedDays,
@@ -56,6 +54,16 @@ export default function RestrictionsDrawer({
   onApply,
   onClose,
 }: RestrictionsDrawerProps) {
+  useEffect(() => {
+    if (!open) return
+    const root = document.documentElement
+    const previousOverflow = root.style.overflow
+    root.style.overflow = "hidden"
+    return () => {
+      root.style.overflow = previousOverflow
+    }
+  }, [open])
+
   if (!open) return null
 
   return (
@@ -83,7 +91,7 @@ export default function RestrictionsDrawer({
             </button>
           </div>
           <p className="drawer-intro">
-            Configurá el objetivo de cursada, modalidad y los límites de horarios.
+            Configurá el objetivo de cursada, cátedras preferidas y los límites de horarios.
           </p>
         </div>
 
@@ -172,26 +180,6 @@ export default function RestrictionsDrawer({
                 </div>
               </div>
             )}
-          </div>
-
-          <div className="restriction-group">
-            <strong>Modalidad preferidas</strong>
-            <p>
-              Priorizá el formato de cursada que mejor se adapten a tu rutina.
-            </p>
-            <div className="drawer-chip-row">
-              {["Presencial", "Híbrida", "Virtual"].map((value) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={`choice-chip-btn ${modality === value ? "active" : ""}`}
-                  onClick={() => setModality(modality === value ? "" : value)}
-                >
-                  {value}
-                </button>
-              ))}
-            </div>
-            
           </div>
 
           <div className="restriction-group">

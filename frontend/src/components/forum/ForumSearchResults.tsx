@@ -1,7 +1,10 @@
 // src/components/forum/ForumSearchResults.tsx
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { formatMaterialKind } from '../../api/library';
 import { HomeIcon, ThumbsDownIcon, ThumbsUpIcon } from '../Icons';
+import { MIN_SEARCH_LENGTH, hasSearchableQuery } from '../../utils/search';
+import ForumRichText from './ForumRichText';
 
 type Option = { id: number; name: string };
 type SearchResult = {
@@ -12,7 +15,6 @@ type SearchResult = {
   excerpt: string;
   author: { id: number; name: string };
   created_at: string;
-  outdated: boolean;
   subject: { code: string; name: string };
   professorship: Option | null;
   topic: Option | null;
@@ -30,7 +32,7 @@ const KIND_LABEL: Record<SearchResult['kind'], string> = {
   ANSWER: 'Respuesta',
   MATERIAL: 'Material',
 };
-const SIZE = 20;
+const SIZE = 8;
 export type Sort = 'RELEVANCE' | 'NEWEST' | 'RATING';
 
 interface Props {
@@ -47,7 +49,7 @@ function formatDate(iso: string) {
 }
 
 function resultLink(r: SearchResult) {
-  return r.kind === 'ANSWER' ? `/foros/p/${r.post_id}#comentario-${r.id}` : `/foros/p/${r.post_id}`;
+  return r.kind === 'ANSWER' ? `/foros/p/${r.id}` : `/foros/p/${r.post_id}`;
 }
 
 /** Consultas, respuestas y materiales del foro que contienen el texto buscado. */
@@ -57,9 +59,17 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
   const [error, setError] = useState(false);
   const [page, setPage] = useState(0);
 
+  const canSearch = hasSearchableQuery(query);
+
   useEffect(() => setPage(0), [query, subjectCode, professorshipId, topicId, type, sort]);
 
   useEffect(() => {
+    if (!canSearch) {
+      setResults(null);
+      setLoading(false);
+      setError(false);
+      return;
+    }
     let cancelled = false;
     const params = new URLSearchParams({ q: query, subject_code: subjectCode, page: String(page), size: String(SIZE), sort });
     if (professorshipId) params.set('professorship_id', professorshipId);
@@ -84,7 +94,17 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
     return () => {
       cancelled = true;
     };
-  }, [query, subjectCode, professorshipId, topicId, type, page, sort]);
+  }, [query, subjectCode, professorshipId, topicId, type, page, sort, canSearch]);
+
+  if (!canSearch) {
+    return (
+      <div className="home-empty">
+        <span className="home-icon-tile home-icon-tile--green"><HomeIcon name="search" size={24} /></span>
+        <h3>Escribí al menos {MIN_SEARCH_LENGTH} caracteres para buscar</h3>
+        <p>Ingresá al menos {MIN_SEARCH_LENGTH} letras para ver consultas, respuestas y materiales que coincidan.</p>
+      </div>
+    );
+  }
 
   if (error) {
     return (
@@ -131,24 +151,29 @@ export default function ForumSearchResults({ query, subjectCode, professorshipId
                 )}
                 <span className={`foros-badge foros-badge--${r.kind === 'MATERIAL' ? 'material' : 'question'}`}>
                   {KIND_LABEL[r.kind]}
-                  {r.material_kind ? ` · ${r.material_kind}` : ''}
+                  {r.material_kind ? ` · ${formatMaterialKind(r.material_kind)}` : ''}
                 </span>
                 {r.topic && <span className="foros-badge foros-badge--topic">#{r.topic.name}</span>}
-                {r.outdated && <span className="foros-badge">Contenido desactualizado</span>}
                 <span>{r.professorship ? r.professorship.name : 'General de la materia'}</span>
               </span>
 
               <strong>{r.kind === 'ANSWER' ? `En respuesta a: ${r.title}` : r.title}</strong>
-              {r.excerpt && <span className="foros-excerpt">{r.excerpt}</span>}
+              {r.excerpt && (
+                <span className="foros-excerpt">
+                  <ForumRichText content={r.excerpt} compact />
+                </span>
+              )}
 
               <span className="foros-meta">
                 <span>Por <span className="foros-author-link">{r.author.name}</span></span>
                 <span>·</span>
                 <time dateTime={r.created_at}>Publicado el {formatDate(r.created_at)}</time>
-                {r.kind !== 'ANSWER' && (
+                {r.kind !== 'ANSWER' && r.comments_count > 0 && (
                   <>
                     <span>·</span>
-                    <span>{r.comments_count} {r.comments_count === 1 ? 'respuesta' : 'respuestas'}</span>
+                    <span className="foros-reply-count" aria-label={`${r.comments_count} ${r.comments_count === 1 ? 'respuesta' : 'respuestas'}`}>
+                      <HomeIcon name="message" size={14} /> {r.comments_count}
+                    </span>
                   </>
                 )}
                 <span>·</span>

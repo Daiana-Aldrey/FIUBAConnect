@@ -29,7 +29,8 @@ public class AcademicStatusService {
     public record SubjectStatus(String code, String name, boolean approved, boolean eligible,
                                 List<AcademicProgress.Prerequisite> prerequisites, int credits,
                                 String category, List<String> blockingReasons,
-                                int minCredits, boolean cbc, boolean requiresCbc) {}
+                                int minCredits, boolean cbc, boolean requiresCbc,
+                                Integer planSemester) {}
 
     public record CategoryCreditProgress(String category, int requiredCredits,
                                          int approvedCredits, int countedCredits) {}
@@ -45,7 +46,8 @@ public class AcademicStatusService {
     private record Profile(String career, String plan, boolean historyLoaded) {}
 
     private record CatalogSubject(String code, String name, int credits, int minCredits,
-                                  boolean cbc, boolean requiresCbc, String category) {}
+                                  boolean cbc, boolean requiresCbc, String category,
+                                  Integer planSemester) {}
 
     @Transactional(readOnly = true)
     public Summary getStatus(String googleId) {
@@ -85,13 +87,15 @@ public class AcademicStatusService {
                 .add(rs.getString(2)), career, plan);
 
         var catalog = db.query("""
-                SELECT code, name, credits, min_approved_credits, is_cbc, requires_cbc, category
+                SELECT code, name, credits, min_approved_credits, is_cbc, requires_cbc, category,
+                       plan_semester
                 FROM academic_subjects WHERE career_code = ? AND plan_code = ?
                 ORDER BY name
                 """, (rs, row) -> new CatalogSubject(
                 rs.getString("code"), rs.getString("name"), rs.getInt("credits"),
                 rs.getInt("min_approved_credits"), rs.getBoolean("is_cbc"),
-                rs.getBoolean("requires_cbc"), rs.getString("category")), career, plan);
+                rs.getBoolean("requires_cbc"), rs.getString("category"),
+                rs.getObject("plan_semester", Integer.class)), career, plan);
 
         Map<String, CatalogSubject> byCode = new HashMap<>();
         Set<String> cbcCodes = new HashSet<>();
@@ -171,7 +175,8 @@ public class AcademicStatusService {
                             item.code(), item.name(), item.approved(), eligible,
                             item.prerequisites(), subject.credits(),
                             subject.category(), List.copyOf(reasons),
-                            subject.minCredits(), subject.cbc(), subject.requiresCbc());
+                            subject.minCredits(), subject.cbc(), subject.requiresCbc(),
+                            subject.planSemester());
                 })
                 .toList();
 

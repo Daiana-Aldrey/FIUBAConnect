@@ -34,7 +34,7 @@ export default function ForumThreadPage() {
   const [page, setPage] = useState(0);
   const [showForm, setShowForm] = useState(false);
   const [postsRefresh, setPostsRefresh] = useState(0);
-  const size = 10;
+  const size = 8;
   const [isFollowing, setIsFollowing] = useState(false);
 
   useEffect(() => {

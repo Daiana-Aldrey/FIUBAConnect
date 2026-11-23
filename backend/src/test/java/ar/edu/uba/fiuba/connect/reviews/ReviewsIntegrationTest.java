@@ -76,6 +76,7 @@ class ReviewsIntegrationTest {
         long recent = section(subject, "01", 2026);
         long old = section(subject, "01", 2000);
         db.update("INSERT INTO section_professors (section_id,professor) VALUES (?, ?)", recent, "Acero");
+        db.update("INSERT INTO section_schedules (section_id,day_of_week,start_time,end_time,class_type) VALUES (?,'MAR','14:00','18:00','TEORICA')", recent);
         review(recent, 2, "Reciente", null);
         review(recent, 5, "Mejor valorada", null);
         review(old, 1, "Otro período", null);
@@ -91,7 +92,14 @@ class ReviewsIntegrationTest {
             .andExpect(jsonPath("$[0].code").value("01"))
             .andExpect(jsonPath("$[0].period.year").value(2026))
             .andExpect(jsonPath("$[0].professors[0]").value("Acero"))
-            .andExpect(jsonPath("$[1].professors").isEmpty());
+            .andExpect(jsonPath("$[0].schedules[0].day").value("MAR"))
+            .andExpect(jsonPath("$[0].schedules[0].start").value("14:00"))
+            .andExpect(jsonPath("$[0].schedules[0].end").value("18:00"))
+            .andExpect(jsonPath("$[0].reviewCount").value(3))
+            .andExpect(jsonPath("$[0].rating").value(org.hamcrest.Matchers.closeTo(8.0 / 3.0, 0.01)))
+            .andExpect(jsonPath("$[1].professors").isEmpty())
+            .andExpect(jsonPath("$[1].reviewCount").value(0))
+            .andExpect(jsonPath("$[1].rating").doesNotExist());
     }
 
     @Test void validatesPaginationSortAndSubjectSectionPair() throws Exception {
@@ -103,13 +111,17 @@ class ReviewsIntegrationTest {
 
     @Test void publishesWithSessionAuthorAndRejectsDuplicates() throws Exception {
         long subject = subject();
-        long section = section(subject, "01", 2000);
+        long section = section(subject, "02", 2000);
+        db.update("INSERT INTO section_professors (section_id,professor) VALUES (?, 'Agurre (Ayudante)'), (?, 'Buchwald (Profesor Titular)')", section, section);
         long author = db.queryForObject("INSERT INTO users (google_id) VALUES ('writer') RETURNING id", Long.class);
         String body = "{\"subjectId\":" + subject + ",\"sectionId\":" + section + ",\"rating\":4,\"comment\":\" Buena cursada \"}";
         mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
             .contentType("application/json").content(body)).andExpect(status().isCreated());
         org.junit.jupiter.api.Assertions.assertEquals(author, db.queryForObject("SELECT author_id FROM section_reviews WHERE section_id=?", Long.class, section));
         org.junit.jupiter.api.Assertions.assertEquals("Buena cursada", db.queryForObject("SELECT comment FROM section_reviews WHERE section_id=?", String.class, section));
+        org.junit.jupiter.api.Assertions.assertEquals("Buchwald - Comisión 02", db.queryForObject(
+            "SELECT metadata->>'target_title' FROM activity_log WHERE user_id=? AND action_type='REVIEW_PUBLISHED' AND target_type='SECTION_REVIEW'",
+            String.class, author));
         mvc.perform(post("/reviews").with(oidcLogin().idToken(token -> token.subject("writer"))).with(csrf())
             .contentType("application/json").content(body)).andExpect(status().isConflict());
         org.junit.jupiter.api.Assertions.assertEquals(1, db.queryForObject("SELECT count(*) FROM section_reviews WHERE section_id=?", Integer.class, section));
@@ -247,6 +259,26 @@ class ReviewsIntegrationTest {
         mvc.perform(delete("/reviews/{id}", Long.MAX_VALUE).with(oidcLogin().idToken(token -> token.subject("owner"))).with(csrf()))
             .andExpect(status().isNotFound());
         org.junit.jupiter.api.Assertions.assertEquals("Conservar", db.queryForObject("SELECT comment FROM section_reviews WHERE id=?", String.class, id));
+    }
+
+    @Test void ordersSectionsByHighestRatingThenCount() throws Exception {
+        long subject = subject();
+        long s1 = section(subject, "01", 2026);
+        long s2 = section(subject, "02", 2026);
+        long s3 = section(subject, "03", 2026);
+        review(s1, 3, "Media", null);
+        review(s2, 5, "Excelente", null);
+        mvc.perform(get("/reviews/subjects/{id}/sections", subject).with(oidcLogin()))
+            .andExpect(status().isOk())
+            .andExpect(jsonPath("$[0].code").value("02"))
+            .andExpect(jsonPath("$[0].rating").value(5.0))
+            .andExpect(jsonPath("$[0].reviewCount").value(1))
+            .andExpect(jsonPath("$[1].code").value("01"))
+            .andExpect(jsonPath("$[1].rating").value(3.0))
+            .andExpect(jsonPath("$[1].reviewCount").value(1))
+            .andExpect(jsonPath("$[2].code").value("03"))
+            .andExpect(jsonPath("$[2].reviewCount").value(0))
+            .andExpect(jsonPath("$[2].rating").doesNotExist());
     }
 
     private long subject() {

@@ -45,5 +45,6 @@ public class ReviewEditingController {
             WHERE id=? AND author_id=(SELECT id FROM users WHERE google_id=?)
             """, reviewId, principal.getSubject());
         if (deleted == 0) throw new ResponseStatusException(HttpStatus.NOT_FOUND, "Review no disponible para eliminar");
+        db.update("DELETE FROM activity_log WHERE action_type='REVIEW_PUBLISHED' AND target_type='SECTION_REVIEW' AND target_id=?", reviewId);
     }
 }

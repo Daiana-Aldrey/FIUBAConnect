@@ -33,7 +33,7 @@ import static org.springframework.http.HttpStatus.*;
 @Transactional(readOnly = true)
 public class UserSearchService {
 
-    public static final int MIN_QUERY_LENGTH = 2;
+    public static final int MIN_QUERY_LENGTH = 3;
     public static final int PAGE_SIZE = 10;
     private static final int MAX_TERMS = 5;
 

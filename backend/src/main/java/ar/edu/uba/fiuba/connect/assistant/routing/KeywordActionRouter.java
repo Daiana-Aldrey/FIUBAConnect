@@ -9,6 +9,7 @@ import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.PlatformAction;
 import ar.edu.uba.fiuba.connect.assistant.api.AssistantDtos.PlatformActionType;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.ActionRouter;
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.SourceRouteResolver;
+import ar.edu.uba.fiuba.connect.assistant.retrieval.CampusMapCatalog;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.dao.DataAccessException;
 import org.springframework.jdbc.core.JdbcTemplate;
@@ -150,6 +151,7 @@ public class KeywordActionRouter implements ActionRouter {
         boolean upload = UPLOAD.matcher(text).find();
         if (upload) ordered.add(UPLOAD_MATERIAL);
         if (ASK.matcher(text).find()) ordered.add(ASK_QUESTION);
+        if (CampusMapCatalog.isCampusMapQuery(text)) ordered.add(VIEW_CAMPUS_MAP);
         boolean commission = COMMISSION.matcher(text).find();
         if (commission) ordered.add(COMMISSION_EXCHANGE);
         boolean reviews = REVIEWS.matcher(text).find()
@@ -250,6 +252,11 @@ public class KeywordActionRouter implements ActionRouter {
             case EDIT_PROFILE -> new PlatformAction("Editar mi perfil",
                     "Actualizá tus datos personales, carrera, avatar y redes sociales.",
                     "/perfil/datos-personales", type);
+            case VIEW_CAMPUS_MAP -> new PlatformAction("Ver mapa de la facultad",
+                    "Explorá los planos piso por piso de Sede Paseo Colón.",
+                    "/vida-universitaria/mapa", type);
+            case VIEW_PROFILE -> new PlatformAction("Buscar estudiantes",
+                    "Encontrá personas por nombre en Conexiones.", "/conexiones", type);
         };
     }
 

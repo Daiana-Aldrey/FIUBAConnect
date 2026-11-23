@@ -77,18 +77,21 @@ class SectionScheduleTimeRoundTripTest {
 
         // Lectura por JDBC crudo (la misma vía que usa ReviewsService).
         List<String> stored = db.query(
-                "SELECT start_time, end_time FROM section_schedules ORDER BY day_of_week",
+                "SELECT ss.start_time, ss.end_time FROM section_schedules ss "
+                        + "JOIN course_sections cs ON cs.id = ss.section_id "
+                        + "WHERE cs.academic_period_id = ? ORDER BY ss.day_of_week",
                 (rs, i) -> {
                     Time start = rs.getTime(1);
                     Time end = rs.getTime(2);
                     return start.toLocalTime() + "-" + end.toLocalTime();
-                });
+                }, period.getId());
         assertThat(stored).containsExactly("19:00-22:00", "19:00-22:00");
 
         // Lectura por la propia base, sin ninguna conversión de driver.
         List<String> raw = db.queryForList(
-                "SELECT to_char(start_time,'HH24:MI') || '-' || to_char(end_time,'HH24:MI') FROM section_schedules",
-                String.class);
+                "SELECT to_char(ss.start_time,'HH24:MI') || '-' || to_char(ss.end_time,'HH24:MI') FROM section_schedules ss "
+                        + "JOIN course_sections cs ON cs.id = ss.section_id WHERE cs.academic_period_id = ?",
+                String.class, period.getId());
         assertThat(raw).containsOnly("19:00-22:00");
     }
 }

@@ -135,7 +135,7 @@ public class ExchangeService {
 
         if (!subjectIdsFor(user).contains(subject.getId())) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN, "La materia no pertenece a tu plan de estudios");
+                    HttpStatus.FORBIDDEN, "Solo podés publicar cambios para materias que estés cursando");
         }
 
         AcademicPeriod period = periodRepository.findFirstByOrderByYearDescSemesterDesc()
@@ -152,10 +152,33 @@ public class ExchangeService {
         // Serializa publicaciones de la misma materia y período.
         requestRepository.lockSubjectPeriod(subject.getId() + ":" + period.getId());
 
-        if (requestRepository.existsByUser_IdAndSubject_IdAndAcademicPeriod_IdAndStatusIn(
-                user.getId(), subject.getId(), period.getId(), ACTIVE_STATUSES)) {
+        List<ExchangeRequestEntity> activeRequests = requestRepository
+                .findByUser_IdAndSubject_IdAndAcademicPeriod_IdAndStatusIn(
+                        user.getId(), subject.getId(), period.getId(), ACTIVE_STATUSES);
+
+        if (activeRequests.stream().anyMatch(existing -> existing.getStatus() == ExchangeStatus.ACCEPTED)) {
             throw new ResponseStatusException(
-                    HttpStatus.CONFLICT, "Ya tenés una solicitud activa para esta materia");
+                    HttpStatus.CONFLICT, "Ya tenés un intercambio confirmado para esta materia en este período");
+        }
+
+        Optional<ExchangeRequestEntity> differentCurrent = activeRequests.stream()
+                .filter(existing -> !existing.getFromSection().getId().equals(from.getId()))
+                .findFirst();
+        if (differentCurrent.isPresent()) {
+            String existingCode = differentCurrent.get().getFromSection().getCourseCode();
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Ya tenés una solicitud activa para esta materia desde la comisión " + existingCode
+                            + ". Para crear otra solicitud debés usar la misma comisión actual.");
+        }
+
+        if (activeRequests.stream().anyMatch(existing ->
+                existing.getFromSection().getId().equals(from.getId())
+                        && existing.getToSection().getId().equals(to.getId()))) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Ya tenés una solicitud activa para cambiar de la comisión "
+                            + from.getCourseCode() + " a la " + to.getCourseCode());
         }
 
         ExchangeRequestEntity request = requestRepository.save(
@@ -222,24 +245,7 @@ public class ExchangeService {
                     HttpStatus.CONFLICT, "La solicitud ya no se puede cancelar");
         }
 
-        matchRepository.findByRequestA_IdOrRequestB_Id(request.getId(), request.getId())
-                .ifPresent(match -> {
-                    ExchangeRequestEntity peer = match.peerOf(request);
-                    peer.backToPending();
-                    matchRepository.delete(match);
-
-                    notificationService.notifyUser(
-                            peer.getUser(),
-                            NotificationType.MATCH_UPDATED,
-                            "Actualización en tu solicitud de " + request.getSubject().getName(),
-                            "Tu match anterior fue cancelado. Tu solicitud volvió a estado pendiente de un nuevo match.",
-                            "/conexiones/cambio-comision",
-                            user,
-                            "match_cancelled_" + request.getId(),
-                            null,
-                            null
-                    );
-                });
+        releaseMatchAndNotifyPeer(request, user);
 
         request.markCancelled();
         return load(user.getGoogleId());
@@ -269,6 +275,8 @@ public class ExchangeService {
             if (peer.getAcceptedAt() != null) {
                 request.markAccepted();
                 peer.markAccepted();
+                cancelOtherActiveRequests(request);
+                cancelOtherActiveRequests(peer);
 
                 notificationService.notifyUser(
                         user,
@@ -367,7 +375,7 @@ public class ExchangeService {
 
     private ExchangeData.ContactView contactOf(ExchangeRequestEntity peer) {
         return personalDataRepository.findByUserId(peer.getUser().getId())
-                .map(data -> new ExchangeData.ContactView(nameOf(data), data.getInstitutionalEmail()))
+                .map(data -> new ExchangeData.ContactView(peer.getUser().getId(), nameOf(data), data.getInstitutionalEmail()))
                 .orElse(null);
     }
 
@@ -393,11 +401,40 @@ public class ExchangeService {
                 .collect(Collectors.joining(" · "));
     }
 
-    private void releaseMatch(ExchangeRequestEntity request) {
+    private void cancelOtherActiveRequests(ExchangeRequestEntity confirmed) {
+        List<ExchangeRequestEntity> others = requestRepository
+                .findByUser_IdAndSubject_IdAndAcademicPeriod_IdAndStatusIn(
+                        confirmed.getUser().getId(),
+                        confirmed.getSubject().getId(),
+                        confirmed.getAcademicPeriod().getId(),
+                        List.of(ExchangeStatus.PENDING, ExchangeStatus.MATCHED));
+        for (ExchangeRequestEntity other : others) {
+            if (Objects.equals(other.getId(), confirmed.getId())) {
+                continue;
+            }
+            releaseMatchAndNotifyPeer(other, confirmed.getUser());
+            other.markCancelled();
+        }
+    }
+
+    private void releaseMatchAndNotifyPeer(ExchangeRequestEntity request, User actor) {
         matchRepository.findByRequestA_IdOrRequestB_Id(request.getId(), request.getId())
                 .ifPresent(match -> {
-                    match.peerOf(request).backToPending();
+                    ExchangeRequestEntity peer = match.peerOf(request);
+                    peer.backToPending();
                     matchRepository.delete(match);
+
+                    notificationService.notifyUser(
+                            peer.getUser(),
+                            NotificationType.MATCH_UPDATED,
+                            "Actualización en tu solicitud de " + request.getSubject().getName(),
+                            "Tu match anterior fue cancelado. Tu solicitud volvió a estado pendiente de un nuevo match.",
+                            "/conexiones/cambio-comision",
+                            actor,
+                            "match_cancelled_" + request.getId(),
+                            null,
+                            null
+                    );
                 });
     }
 
@@ -421,7 +458,7 @@ public class ExchangeService {
             return Set.of();
         }
 
-        return subjectRepository.findEnabledByCareer(careerCode)
+        return subjectRepository.findInProgressByUserAndCareer(user.getId(), careerCode)
                 .stream()
                 .map(Subject::getId)
                 .collect(Collectors.toSet());

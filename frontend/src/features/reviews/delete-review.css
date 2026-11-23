@@ -5,4 +5,4 @@
 .review-delete-content { padding: 22px 30px; }
 .reviews-page .review-delete-confirm { background: #a13227; border-color: #a13227; color: #fff; min-height: 44px; padding: 10px 18px; }
 .reviews-page .review-delete-confirm:hover:not(:disabled) { background: #87281f; border-color: #87281f; }
-@media (max-width: 650px) { .review-delete-content { padding: 20px; } }
+@media (max-width: 700px) { .review-delete-content { padding: 20px; } }

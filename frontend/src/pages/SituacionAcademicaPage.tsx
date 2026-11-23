@@ -85,6 +85,8 @@ export default function SituacionAcademicaPage() {
 
   const [error, setError] = useState('');
   const [message, setMessage] = useAutoDismiss('', SUCCESS_TOAST_DURATION);
+  const [savedNotice, setSavedNotice] = useAutoDismiss('', SUCCESS_TOAST_DURATION);
+  const [failedSignature, setFailedSignature] = useState<string | null>(null);
   const [invalidCode, setInvalidCode] = useState<string | null>(null);
 
   useEffect(() => {
@@ -125,15 +127,41 @@ export default function SituacionAcademicaPage() {
   }, []);
 
   const planChanged = plan !== (status?.planCode ?? '');
-  const editChanged = signature(draft) !== signature(saved);
-  const dirty = planChanged || editChanged;
+  const draftSignature = signature(draft);
+  const dirty = draftSignature !== signature(saved);
 
-  // Guardado automático: espera a que el usuario deje de escribir antes de guardar
+  // Materias aprobadas en lo guardado: su estado no se puede cambiar
+  const lockedCodes = new Set(
+    Object.keys(saved).filter(code => saved[code]?.state === 'APPROVED')
+  );
+  // Easter egg: todas las obligatorias aprobadas. El género no se guarda todavía,
+  // así que el título es neutro ("Ingenierx").
+  const obligatorias = status?.subjects.filter(
+    subject => subject.category === 'Materias Obligatorias'
+  ) ?? [];
+  const todasLasObligatorias =
+    obligatorias.length > 0 &&
+    obligatorias.every(subject => saved[subject.code]?.state === 'APPROVED');
+
+  // Guardado automático: espera a que el usuario deje de editar. Un pedido que falló
+  // no se reintenta hasta que cambie algo, para no quedar en un bucle de errores.
+  useEffect(() => {
+    if (!dirty || saving || planChanged || draftSignature === failedSignature) return;
+    const timer = setTimeout(() => void save(), 800);
+    return () => clearTimeout(timer);
+  }, [draftSignature, saving, failedSignature]);
+
+  // Avisa al cerrar o recargar la pestaña si quedaron cambios sin guardar
   useEffect(() => {
     if (!dirty) return;
-    const timer = setTimeout(() => void save(), 700);
-    return () => clearTimeout(timer);
-  }, [draft, plan]);
+
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+    };
+
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [dirty]);
 
   const grades = Object.values(draft)
     .filter(item =>
@@ -153,6 +181,9 @@ export default function SituacionAcademicaPage() {
     state: PersonalStatus,
     changes?: Partial<SubjectDraft>
   ) {
+    // De una materia aprobada guardada solo se pueden cambiar la nota y la fecha
+    if (saved[code]?.state === 'APPROVED' && state !== 'APPROVED') return;
+
     setMessage('');
     setError('');
     setInvalidCode(null);
@@ -177,10 +208,47 @@ export default function SituacionAcademicaPage() {
     });
   }
 
-  async function save() {
-    if (!status || !plan || saving || !dirty) return;
+  // Guarda el plan elegido y recarga la situación académica de ese plan
+  async function savePlanNow(nextPlan: string) {
+    if (!nextPlan) return;
 
-    const entries = Object.entries(draft).map(([code, item]) => ({
+    setSaving(true);
+    setError('');
+    setMessage('');
+    setInvalidCode(null);
+
+    try {
+      await selectAcademicPlan(nextPlan);
+
+      const [freshStatus, freshProgress] = await Promise.all([
+        fetchAcademicStatus(),
+        fetchAcademicProgress(),
+      ]);
+
+      const loaded = fromProgress(freshProgress);
+
+      setStatus(freshStatus);
+      setPlan(freshStatus.planCode ?? nextPlan);
+      setDraft(loaded);
+      setSaved(loaded);
+      setMessage('Plan guardado.');
+    } catch (err) {
+      setPlan(status?.planCode ?? '');
+      setError(
+        err instanceof Error
+          ? `No se pudo guardar el plan: ${err.message}`
+          : 'No se pudo guardar el plan. Revisá la conexión.'
+      );
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  async function save() {
+    if (!status || !plan) return;
+
+    const snapshot = draft;
+    const entries = Object.entries(snapshot).map(([code, item]) => ({
       code,
       item,
       grade: item.grade == null ? null : Number(item.grade),
@@ -220,7 +288,6 @@ export default function SituacionAcademicaPage() {
 
       if (problem) {
         setInvalidCode(code);
-        setMessage('');
         setError(`No se guardaron los cambios: ${name} ${problem}.`);
         return;
       }
@@ -229,42 +296,35 @@ export default function SituacionAcademicaPage() {
     setSaving(true);
     setInvalidCode(null);
     setError('');
-    setMessage('');
 
     try {
-      if (planChanged) {
-        await selectAcademicPlan(plan);
-      }
+      await saveAcademicProgress({
+        planCode: plan,
 
-      if (editChanged) {
-        await saveAcademicProgress({
-          planCode: plan,
+        approvedSubjects: entries
+          .filter(({ item }) => item.state === 'APPROVED')
+          .map(({ code, grade, date }) => ({
+            subjectCode: code,
+            grade,
+            approvedOn: date,
+          })),
 
-          approvedSubjects: entries
-            .filter(({ item }) => item.state === 'APPROVED')
-            .map(({ code, grade, date }) => ({
-              subjectCode: code,
-              grade,
-              approvedOn: date,
-            })),
+        courses: entries
+          .filter(({ item }) =>
+            item.state === 'IN_PROGRESS' ||
+            item.state === 'COMPLETED'
+          )
+          .map(({ code, item, grade, date }) => ({
+            subjectCode: code,
+            state: item.state as 'IN_PROGRESS' | 'COMPLETED',
+            grade: item.state === 'COMPLETED' ? grade : null,
+            completedOn: item.state === 'COMPLETED' ? date : null,
+          })),
 
-          courses: entries
-            .filter(({ item }) =>
-              item.state === 'IN_PROGRESS' ||
-              item.state === 'COMPLETED'
-            )
-            .map(({ code, item, grade, date }) => ({
-              subjectCode: code,
-              state: item.state as 'IN_PROGRESS' | 'COMPLETED',
-              grade: item.state === 'COMPLETED' ? grade : null,
-              completedOn: item.state === 'COMPLETED' ? date : null,
-            })),
-
-          retakenSubjects: entries
-            .filter(({ item }) => item.retaken || item.state === 'RETAKEN')
-            .map(({ code }) => code),
-        });
-      }
+        retakenSubjects: entries
+          .filter(({ item }) => item.retaken || item.state === 'RETAKEN')
+          .map(({ code }) => code),
+      });
 
       const [freshStatus, freshProgress] = await Promise.all([
         fetchAcademicStatus(),
@@ -274,11 +334,13 @@ export default function SituacionAcademicaPage() {
       const loaded = fromProgress(freshProgress);
 
       setStatus(freshStatus);
-      setDraft(loaded);
       setSaved(loaded);
-      setMessage('Cambios guardados correctamente.');
+      setDraft(current => (signature(current) === signature(snapshot) ? loaded : current));
+      setFailedSignature(null);
+      setSavedNotice('Cambios guardados');
     } catch (err) {
       setInvalidCode(null);
+      setFailedSignature(signature(snapshot));
       setError(
         err instanceof Error
           ? `No se pudieron guardar los cambios: ${err.message}`
@@ -336,10 +398,13 @@ export default function SituacionAcademicaPage() {
                   value={plan}
                   disabled={saving}
                   onChange={event => {
-                    setPlan(event.target.value);
+                    const next = event.target.value;
+                    setPlan(next);
                     setDraft({});
                     setSaved({});
                     setMessage('');
+                    // Elegir el plan se guarda al instante, sin pasar por la barra
+                    void savePlanNow(next);
                   }}
                 >
                   <option value="">Seleccioná un plan</option>
@@ -432,23 +497,29 @@ export default function SituacionAcademicaPage() {
                   )}
                 </section>
 
+                {todasLasObligatorias && (
+                  <p className="academic-congrats" role="status">
+                    🎓 ¡Felicitaciones, Ingenierx! Aprobaste todas las materias obligatorias del plan.
+                  </p>
+                )}
+
+                {(saving || savedNotice) && (
+                  <p className="academic-save-status" role="status">
+                    {saving ? 'Guardando…' : savedNotice}
+                  </p>
+                )}
+
                 <AcademicSubjectCatalog
                   subjects={status.subjects}
                   draft={draft}
+                  lockedCodes={lockedCodes}
                   invalidCode={invalidCode}
                   errorMessage={error}
-                  disabled={saving}
                   onChange={edit}
                   today={today()}
                 />
               </>
             )}
-
-          {planChanged && plan && (
-            <p className="academic-notice">
-              Guardando el plan...
-            </p>
-          )}
 
           {!planChanged && plan && !status.catalogAvailable && (
             <p className="academic-notice">

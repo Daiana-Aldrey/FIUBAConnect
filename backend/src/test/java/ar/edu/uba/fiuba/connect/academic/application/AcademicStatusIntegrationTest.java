@@ -203,14 +203,16 @@ class AcademicStatusIntegrationTest {
                 saved.approvedSubjects().get(0).approvedOn());
         assertEquals(1, service.getStatus("progress-one").approvedCount());
 
-        progressService.updateProgress("progress-one",
-                new AcademicProgressUpdate("test-plan", java.util.List.of()));
+        // Una materia aprobada no se puede borrar del historial
+        var borrar = org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> progressService.updateProgress("progress-one",
+                        new AcademicProgressUpdate("test-plan", java.util.List.of())));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, borrar.getStatusCode());
 
-        var empty = progressService.getProgress("progress-one");
-
-        assertTrue(empty.historyLoaded());
-        assertTrue(empty.approvedSubjects().isEmpty());
-        assertEquals(0, service.getStatus("progress-one").approvedCount());
+        var sigue = progressService.getProgress("progress-one");
+        assertEquals(1, sigue.approvedSubjects().size());
+        assertEquals(1, service.getStatus("progress-one").approvedCount());
     }
 
     @Test
@@ -322,7 +324,7 @@ class AcademicStatusIntegrationTest {
 
         assertEquals("2023", result.planCode());
         assertTrue(result.historyLoaded());
-        assertTrue(result.approvedSubjects().isEmpty());
+        assertTrue(sinCbcAutomatico(result.approvedSubjects()).isEmpty());
         assertTrue(service.getStatus("empty-plan").catalogAvailable());
     }
 
@@ -360,10 +362,9 @@ class AcademicStatusIntegrationTest {
 
         var current = progressService.getProgress("plan-switch");
         assertEquals("2023", current.planCode());
-        assertTrue(current.approvedSubjects().isEmpty());
+        assertTrue(sinCbcAutomatico(current.approvedSubjects()).isEmpty());
 
-        progressService.updateProgress("plan-switch",
-                new AcademicProgressUpdate("test-plan", java.util.List.of()));
+        progressService.selectPlan("plan-switch", "test-plan");
 
         var restored = progressService.getProgress("plan-switch");
         assertEquals(1, restored.approvedSubjects().size());
@@ -635,20 +636,19 @@ class AcademicStatusIntegrationTest {
                 .andExpect(jsonPath("$.subjects[1].category")
                         .value("Materias Obligatorias"));
 
-        // Vaciar el historial debe reiniciar los créditos.
-        progressService.updateProgress(
-                "credits-categories-test",
-                new AcademicProgressUpdate(
-                        "test-plan",
-                        java.util.List.of()
-                )
-        );
+        // Una materia aprobada no se puede quitar: vaciar el historial es rechazado y los créditos se mantienen.
+        var vaciar = org.junit.jupiter.api.Assertions.assertThrows(
+                org.springframework.web.server.ResponseStatusException.class,
+                () -> progressService.updateProgress(
+                        "credits-categories-test",
+                        new AcademicProgressUpdate("test-plan", java.util.List.of())));
+        assertEquals(org.springframework.http.HttpStatus.CONFLICT, vaciar.getStatusCode());
 
-        var cleared = service.getStatus("credits-categories-test");
+        var kept = service.getStatus("credits-categories-test");
 
-        assertEquals(0, cleared.approvedCredits());
-        assertEquals(0, cleared.approvedCount());
-        assertEquals(2, cleared.subjects().size());
+        assertEquals(10, kept.approvedCredits());
+        assertEquals(2, kept.approvedCount());
+        assertEquals(2, kept.subjects().size());
     }
 
 
@@ -716,14 +716,12 @@ class AcademicStatusIntegrationTest {
                 "CBC incompleto: faltan 2 materias"
         ), blocked.blockingReasons());
 
-        // CASO 2: correlativa aprobada, pero faltan créditos y CBC.
+        // CASO 2: al guardar el progreso el CBC se aprueba solo; faltan la correlativa y créditos.
         progressService.updateProgress(
                 "blocking-reasons-test",
                 new AcademicProgressUpdate(
                         "test-plan",
                         java.util.List.of(
-                                new AcademicProgressUpdate.Approved(
-                                        "BLK-BASE", 8, null),
                                 new AcademicProgressUpdate.Approved(
                                         "BLK-C1", 9, null)
                         )
@@ -736,12 +734,12 @@ class AcademicStatusIntegrationTest {
                 .filter(s -> s.code().equals("BLK-TARGET"))
                 .findFirst().orElseThrow();
 
-        assertEquals(25, partial.approvedCredits());
+        assertEquals(10, partial.approvedCredits());
         assertFalse(partialSubject.eligible());
 
         assertEquals(java.util.List.of(
-                "Faltan 5 créditos aprobados (mínimo: 30)",
-                "CBC incompleto: falta 1 materia"
+                "Correlativas pendientes: Materia Base",
+                "Faltan 20 créditos aprobados (mínimo: 30)"
         ), partialSubject.blockingReasons());
 
         // CASO 3: completó CBC y alcanzó los 30 créditos.
@@ -820,15 +818,15 @@ class AcademicStatusIntegrationTest {
 
         assertTrue(service.getStatus(googleId).catalogAvailable());
 
-        // CASO 1: historial vacío.
+        // CASO 1: recién elegido el plan, solo el CBC aprobado automáticamente (38 créditos).
         var empty = service.getStatus(googleId);
 
         assertTrue(empty.catalogAvailable());
         assertNotNull(empty.creditProgress());
         assertEquals(226, empty.creditProgress().requiredCredits());
-        assertEquals(0, empty.creditProgress().countedCredits());
-        assertEquals(226, empty.creditProgress().remainingCredits());
-        assertEquals(0.0, empty.creditProgress().percentage(), 0.001);
+        assertEquals(38, empty.creditProgress().countedCredits());
+        assertEquals(188, empty.creditProgress().remainingCredits());
+        assertEquals(16.8, empty.creditProgress().percentage(), 0.001);
 
         // CASO 2: cinco electivas de 6 créditos = 30 créditos.
         assertEquals(5, db.update("""
@@ -839,8 +837,8 @@ class AcademicStatusIntegrationTest {
                 WHERE career_code = '036'
                   AND plan_code = '2023'
                   AND code IN (
-                      'P23-LC1',
-                      'P23-FMCR',
+                      'TB027',
+                      'CB101',
                       'P23-CRI1',
                       'P23-CRI2',
                       'P23-SD2'
@@ -849,10 +847,10 @@ class AcademicStatusIntegrationTest {
 
         var electives = service.getStatus(googleId);
 
-        assertEquals(30, electives.approvedCredits());
-        assertEquals(24, electives.creditProgress().countedCredits());
-        assertEquals(202, electives.creditProgress().remainingCredits());
-        assertEquals(10.6, electives.creditProgress().percentage(), 0.001);
+        assertEquals(68, electives.approvedCredits());
+        assertEquals(62, electives.creditProgress().countedCredits());
+        assertEquals(164, electives.creditProgress().remainingCredits());
+        assertEquals(27.4, electives.creditProgress().percentage(), 0.001);
 
         var electiveGroup = electives.creditProgress().categories().stream()
                 .filter(c -> c.category().equals("Materias Electivas"))
@@ -862,9 +860,9 @@ class AcademicStatusIntegrationTest {
         assertEquals(30, electiveGroup.approvedCredits());
         assertEquals(24, electiveGroup.countedCredits());
 
-        // CASO 3: aprobar CBC, TIF y todas las obligatorias
-        // excepto Organización del Computador (6 créditos).
-        assertEquals(30, db.update("""
+        // CASO 3: aprobar TIF y todas las obligatorias excepto Organización del Computador
+        // (6 créditos). El CBC ya estaba aprobado.
+        assertEquals(24, db.update("""
                 INSERT INTO academic_approved_subjects
                     (user_id, career_code, plan_code, subject_code)
                 SELECT ?, career_code, plan_code, code
@@ -876,7 +874,8 @@ class AcademicStatusIntegrationTest {
                       'Materias Obligatorias',
                       'Trabajo Integrador Final'
                   )
-                  AND code <> 'P23-ORG'
+                  AND code <> 'TB023'
+                ON CONFLICT DO NOTHING
                 """, student.getId()));
 
         var incomplete = service.getStatus(googleId);
@@ -890,7 +889,7 @@ class AcademicStatusIntegrationTest {
         assertEquals(1, db.update("""
                 INSERT INTO academic_approved_subjects
                     (user_id, career_code, plan_code, subject_code)
-                VALUES (?, '036', '2023', 'P23-ORG')
+                VALUES (?, '036', '2023', 'TB023')
                 """, student.getId()));
 
         var complete = service.getStatus(googleId);
@@ -1020,11 +1019,11 @@ class AcademicStatusIntegrationTest {
         assertTrue(result.catalogAvailable());
         assertFalse(result.historyLoaded());
         assertEquals(53, result.subjects().size());
-        assertEquals(0, result.approvedCredits());
+        assertEquals(38, result.approvedCredits());
 
         assertNotNull(result.creditProgress());
         assertEquals(226, result.creditProgress().requiredCredits());
-        assertEquals(0, result.creditProgress().countedCredits());
+        assertEquals(38, result.creditProgress().countedCredits());
 
         mvc.perform(get("/academic/status")
                         .with(oidcLogin().idToken(
@@ -1033,7 +1032,7 @@ class AcademicStatusIntegrationTest {
                 .andExpect(jsonPath("$.planCode").value("2023"))
                 .andExpect(jsonPath("$.catalogAvailable").value(true))
                 .andExpect(jsonPath("$.subjects.length()").value(53))
-                .andExpect(jsonPath("$.approvedCredits").value(0))
+                .andExpect(jsonPath("$.approvedCredits").value(38))
                 .andExpect(jsonPath("$.creditProgress.requiredCredits")
                         .value(226));
 
@@ -1114,7 +1113,7 @@ class AcademicStatusIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.planCode").value("2023"))
                 .andExpect(jsonPath("$.historyLoaded").value(true))
-                .andExpect(jsonPath("$.approvedSubjects.length()").value(2))
+                .andExpect(jsonPath("$.approvedSubjects.length()").value(6))
                 .andExpect(jsonPath("$.approvedSubjects[0].subjectCode")
                         .value("03"))
                 .andExpect(jsonPath("$.approvedSubjects[0].grade")
@@ -1128,26 +1127,27 @@ class AcademicStatusIntegrationTest {
                                 token -> token.subject(firstId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.catalogAvailable").value(true))
-                .andExpect(jsonPath("$.approvedCount").value(2))
-                .andExpect(jsonPath("$.approvedCredits").value(12))
+                .andExpect(jsonPath("$.approvedCount").value(6))
+                .andExpect(jsonPath("$.approvedCredits").value(38))
                 .andExpect(jsonPath("$.creditProgress.countedCredits")
-                        .value(12));
+                        .value(38));
 
-        // Otro estudiante no puede ver esas aprobaciones.
+        // Otro estudiante no puede ver esas aprobaciones: solo tiene su CBC automático, sin notas.
         mvc.perform(get("/academic/progress")
                         .with(oidcLogin().idToken(
                                 token -> token.subject(secondId))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.approvedSubjects.length()").value(0));
+                .andExpect(jsonPath("$.approvedSubjects.length()").value(6))
+                .andExpect(jsonPath("$.approvedSubjects[?(@.grade)]").isEmpty());
 
         mvc.perform(get("/academic/status")
                         .with(oidcLogin().idToken(
                                 token -> token.subject(secondId))))
                 .andExpect(status().isOk())
-                .andExpect(jsonPath("$.approvedCount").value(0))
-                .andExpect(jsonPath("$.approvedCredits").value(0));
+                .andExpect(jsonPath("$.approvedCount").value(6))
+                .andExpect(jsonPath("$.approvedCredits").value(38));
 
-        // Vaciar el historial mediante HTTP.
+        // Una materia aprobada guardada no se puede quitar: vaciar el historial se rechaza.
         mvc.perform(
                 org.springframework.test.web.servlet.request
                         .MockMvcRequestBuilders.put("/academic/progress")
@@ -1166,16 +1166,15 @@ class AcademicStatusIntegrationTest {
                                   "approvedSubjects": []
                                 }
                                 """))
-                .andExpect(status().isNoContent());
+                .andExpect(status().isConflict());
 
-        // El historial queda cargado, pero sin aprobaciones.
         mvc.perform(get("/academic/status")
                         .with(oidcLogin().idToken(
                                 token -> token.subject(firstId))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.historyLoaded").value(true))
-                .andExpect(jsonPath("$.approvedCount").value(0))
-                .andExpect(jsonPath("$.approvedCredits").value(0));
+                .andExpect(jsonPath("$.approvedCount").value(6))
+                .andExpect(jsonPath("$.approvedCredits").value(38));
     }
 
     @Test
@@ -1291,11 +1290,11 @@ class AcademicStatusIntegrationTest {
 
         assertEquals("2023", saved.planCode());
         assertTrue(saved.historyLoaded());
-        assertEquals(1, saved.approvedSubjects().size());
+        assertEquals(1, sinCbcAutomatico(saved.approvedSubjects()).size());
         assertEquals("03", saved.approvedSubjects().get(0).subjectCode());
         assertEquals(8, saved.approvedSubjects().get(0).grade());
 
-        assertEquals(6, service.getStatus(googleId).approvedCredits());
+        assertEquals(38, service.getStatus(googleId).approvedCredits());
     }
 
     @Test
@@ -1342,9 +1341,9 @@ class AcademicStatusIntegrationTest {
 
         var saved = progressService.getProgress(id);
 
-        assertEquals(1, saved.approvedSubjects().size());
+        assertEquals(1, sinCbcAutomatico(saved.approvedSubjects()).size());
         assertEquals(2, saved.courses().size());
-        assertEquals(6, service.getStatus(id).approvedCredits());
+        assertEquals(38, service.getStatus(id).approvedCredits());
 
         assertThrows(
                 org.springframework.web.server.ResponseStatusException.class,
@@ -1372,12 +1371,14 @@ class AcademicStatusIntegrationTest {
                 id,
                 new AcademicProgressUpdate(
                         "2023",
-                        java.util.List.of(),
+                        java.util.List.of(
+                                new AcademicProgressUpdate.Approved(
+                                        "03", 8, null)),
                         java.util.List.of())
         );
 
         assertTrue(progressService.getProgress(id).historyLoaded());
-        assertEquals(0, service.getStatus(id).approvedCredits());
+        assertEquals(38, service.getStatus(id).approvedCredits());
         assertTrue(progressService.getProgress(id).courses().isEmpty());
     }
 
@@ -1409,7 +1410,7 @@ class AcademicStatusIntegrationTest {
         );
 
         assertEquals(
-                0,
+                38,
                 service.getStatus(id).approvedCredits()
         );
 
@@ -1437,9 +1438,18 @@ class AcademicStatusIntegrationTest {
         );
 
         assertEquals(
-                9,
+                38,
                 service.getStatus(id).approvedCredits()
         );
     }
 
+    private static final java.util.Set<String> CBC_2023 = java.util.Set.of("03", "24", "40", "62", "66", "90");
+
+    // Las materias del CBC se aprueban solas (sin nota ni fecha) al elegir el plan o guardar el progreso.
+    private static java.util.List<AcademicProgressUpdate.Approved> sinCbcAutomatico(
+            java.util.List<AcademicProgressUpdate.Approved> approved) {
+        return approved.stream()
+                .filter(a -> !(CBC_2023.contains(a.subjectCode()) && a.grade() == null && a.approvedOn() == null))
+                .toList();
+    }
 }

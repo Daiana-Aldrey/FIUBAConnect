@@ -62,9 +62,10 @@ public class PersonalDataService {
                 .orElseThrow(() -> new ProfileValidationException(
                         "careerCode", "La carrera seleccionada no está disponible"));
 
-        if ((data.getPadron() == null || data.getPadron().isBlank())
-                && request.padron() != null
-                && !request.padron().isBlank()) {
+        if (data.getPadron() == null || data.getPadron().isBlank()) {
+            if (request.padron() == null || request.padron().isBlank()) {
+                throw new ProfileValidationException("padron", "El padrón es obligatorio");
+            }
             data.setPadron(request.padron().trim());
         }
 

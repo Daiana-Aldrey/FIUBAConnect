@@ -19,6 +19,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -58,9 +59,10 @@ class ForumCommentEditIntegrationTest {
             INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, material_kind)
             VALUES (?, 'MATERIAL', 'EDT', ?, 'Apunte', 'Contenido', 'APUNTE') RETURNING id
             """, Long.class, authorId, topicId);
-        commentId = db.queryForObject(
-            "INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, 'Original') RETURNING id",
-            Long.class, postId, authorId);
+        commentId = db.queryForObject("""
+            INSERT INTO posts (author_id, type, subject_code, topic_id, title, body, parent_id, root_id, depth)
+            VALUES (?, 'COMMENT', 'EDT', ?, NULL, 'Original', ?, ?, 1) RETURNING id
+            """, Long.class, authorId, topicId, postId, postId);
     }
 
     @Test
@@ -75,8 +77,21 @@ class ForumCommentEditIntegrationTest {
     void onlyTheAuthorCanEditAndBodyIsValidated() throws Exception {
         edit("edit-other", "{\"body\":\"Ajeno\"}").andExpect(status().isForbidden());
         edit("edit-author", "{\"body\":\"   \"}").andExpect(status().isBadRequest());
-        edit("edit-author", "{\"body\":\"" + "a".repeat(2001) + "\"}").andExpect(status().isBadRequest());
+        edit("edit-author", "{\"body\":\"" + "a".repeat(4001) + "\"}").andExpect(status().isBadRequest());
         assertEquals("Original", body());
+    }
+
+    @Test
+    void onlyTheAuthorCanDelete() throws Exception {
+        remove("edit-other").andExpect(status().isForbidden());
+        assertEquals("Original", body());
+        remove("edit-author").andExpect(status().isNoContent());
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM posts WHERE id = ?", Integer.class, commentId));
+    }
+
+    private ResultActions remove(String googleId) throws Exception {
+        return mvc.perform(delete("/forums/posts/" + postId + "/comments/" + commentId)
+            .with(oidcLogin().idToken(t -> t.subject(googleId))).with(csrf()));
     }
 
     private ResultActions edit(String googleId, String json) throws Exception {
@@ -86,6 +101,6 @@ class ForumCommentEditIntegrationTest {
     }
 
     private String body() {
-        return db.queryForObject("SELECT body FROM comments WHERE id = ?", String.class, commentId);
+        return db.queryForObject("SELECT body FROM posts WHERE id = ?", String.class, commentId);
     }
 }

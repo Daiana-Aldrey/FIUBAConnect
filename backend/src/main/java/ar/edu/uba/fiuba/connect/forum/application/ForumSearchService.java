@@ -42,27 +42,27 @@ public class ForumSearchService {
     public record SearchResultDto(String kind, Long id, Long post_id, String title, String excerpt, AuthorDto author,
                                   OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic,
                                   String material_kind, int comments_count, int likes_count, int dislikes_count,
-                                  boolean in_my_courses, boolean is_followed, boolean outdated) {}
+                                  boolean in_my_courses, boolean is_followed) {}
 
     /** Minúsculas y sin tildes en SQL; debe coincidir con {@link #normalize(String)}. */
     private static final String ACCENTS = "áéíóúüàèìòùâêîôûäëïöñ";
     private static final String PLAIN   = "aeiouuaeiouaeiouaeion";
 
-    private static String normalizeSql(String column) {
+    static String normalizeSql(String column) {
         return "translate(lower(" + column + "), '" + ACCENTS + "', '" + PLAIN + "')";
     }
 
     private static final String ITEMS = "WITH items AS ("
-            + "SELECT COALESCE(p.type, 'QUESTION') AS kind, p.id, p.id AS post_id, p.title, p.title AS searchable_title, p.body, p.author_id, p.created_at, p.subject_code, p.professorship_id, p.topic_id, p.material_kind, p.outdated, "
-            + "(SELECT COUNT(*) FROM comments c WHERE c.post_id = p.id) AS comments_count, "
+            + "SELECT COALESCE(p.type, 'QUESTION') AS kind, p.id, p.id AS post_id, p.title, p.title AS searchable_title, p.body, p.author_id, p.created_at, p.subject_code, p.professorship_id, p.topic_id, p.material_kind, "
+            + "(SELECT COUNT(*) FROM posts c WHERE c.root_id = p.id) AS comments_count, "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'LIKE') AS likes_count, "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE (cr.content_type = 'POST_QUESTION' OR cr.content_type = 'POST_MATERIAL') AND cr.content_id = p.id AND cr.vote_type = 'DISLIKE') AS dislikes_count "
-            + "FROM posts p "
+            + "FROM posts p WHERE p.parent_id IS NULL "
             + "UNION ALL "
-            + "SELECT 'ANSWER', c.id, p.id, p.title, '', c.body, c.author_id, c.created_at, p.subject_code, p.professorship_id, p.topic_id, NULL, false, 0, "
+            + "SELECT 'ANSWER', c.id, p.id, p.title, '', c.body, c.author_id, c.created_at, p.subject_code, p.professorship_id, p.topic_id, NULL, 0, "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type = 'COMMENT' AND cr.content_id = c.id AND cr.vote_type = 'LIKE'), "
             + "(SELECT COUNT(*) FROM content_ratings cr WHERE cr.content_type = 'COMMENT' AND cr.content_id = c.id AND cr.vote_type = 'DISLIKE') "
-            + "FROM comments c JOIN posts p ON p.id = c.post_id WHERE COALESCE(p.type, 'QUESTION') = 'QUESTION'"
+            + "FROM posts c JOIN posts p ON p.id = c.root_id WHERE COALESCE(p.type, 'QUESTION') = 'QUESTION'"
             + "), my_subjects AS ("
             + """
             SELECT DISTINCT fsc.forum_subject_code AS code
@@ -112,8 +112,10 @@ public class ForumSearchService {
             whereParams.add(criteria.subjectCode());
         }
         if (criteria.professorshipId() != null) {
-            // Igual que el foro de cátedra: incluye los materiales generales de la materia.
-            where.append(" AND (i.professorship_id = ? OR (i.professorship_id IS NULL AND i.kind = 'MATERIAL'))");
+            // Solo el Foro General incluye materiales generales sin cátedra asignada.
+            where.append(" AND (i.professorship_id = ? OR (i.professorship_id IS NULL AND i.kind = 'MATERIAL'"
+                    + " AND EXISTS (SELECT 1 FROM professorships fg WHERE fg.id = ? AND LOWER(fg.name) LIKE 'foro general%')))");
+            whereParams.add(criteria.professorshipId());
             whereParams.add(criteria.professorshipId());
         }
         if (criteria.topicId() != null) {
@@ -147,7 +149,7 @@ public class ForumSearchService {
 
         String sql = ITEMS + "SELECT i.kind, i.id, i.post_id, i.title, SUBSTRING(i.body FROM 1 FOR 200) AS excerpt, i.created_at, "
                 + "i.subject_code, fs.name AS subject_name, i.professorship_id, pr.name AS professorship_name, i.topic_id, t.name AS topic_name, "
-                + "i.material_kind, i.outdated, i.comments_count, i.likes_count, i.dislikes_count, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, "
+                + "i.material_kind, i.comments_count, i.likes_count, i.dislikes_count, u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, "
                 + "(i.subject_code IN (SELECT code FROM my_subjects)) AS in_my_courses, "
                 + "(i.subject_code IN (SELECT subject_code FROM my_followed_subjects) OR (i.professorship_id IS NOT NULL AND i.professorship_id IN (SELECT professorship_id FROM my_followed_professorships))) AS is_followed, "
                 + "(" + score + ") AS score "
@@ -200,7 +202,7 @@ public class ForumSearchService {
         return Normalizer.normalize(lower, Normalizer.Form.NFD).replaceAll("\\p{M}", "");
     }
 
-    private static String escapeLike(String term) {
+    static String escapeLike(String term) {
         return term.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_");
     }
 
@@ -223,7 +225,6 @@ public class ForumSearchService {
                 rs.getInt("likes_count"),
                 rs.getInt("dislikes_count"),
                 rs.getBoolean("in_my_courses"),
-                rs.getBoolean("is_followed"),
-                rs.getBoolean("outdated"));
+                rs.getBoolean("is_followed"));
     }
 }

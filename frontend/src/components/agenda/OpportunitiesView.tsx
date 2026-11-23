@@ -1,6 +1,7 @@
 import { type CSSProperties, useEffect, useMemo, useState } from 'react';
 import { fetchOpportunities, type AgendaEvent, type OpportunityCategory } from '../../api/agenda';
 import { HomeIcon } from '../Icons';
+import { MIN_SEARCH_LENGTH, isQueryTooShort } from '../../utils/search';
 
 const categories: { value: OpportunityCategory | null; label: string }[] = [
   { value: null, label: 'Todas' },
@@ -36,18 +37,27 @@ export default function OpportunitiesView({ savedIds, onToggleAgenda, onOpen }: 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
 
+  const trimmedQuery = query.trim();
+  const searchTooShort = isQueryTooShort(trimmedQuery);
+
   useEffect(() => {
+    if (searchTooShort) {
+      setEvents([]);
+      setError(false);
+      setLoading(false);
+      return;
+    }
     const controller = new AbortController();
     setLoading(true);
     // Espera a que el usuario deje de tipear antes de consultar
     const timer = window.setTimeout(() => {
-      fetchOpportunities(query, category, controller.signal)
+      fetchOpportunities(trimmedQuery, category, controller.signal)
         .then(result => { setEvents(result); setError(false); })
         .catch(reason => { if (!controller.signal.aborted) { setEvents([]); setError(true); console.error(reason); } })
         .finally(() => { if (!controller.signal.aborted) setLoading(false); });
-    }, query ? SEARCH_DELAY_MS : 0);
+    }, trimmedQuery ? SEARCH_DELAY_MS : 0);
     return () => { window.clearTimeout(timer); controller.abort(); };
-  }, [query, category]);
+  }, [trimmedQuery, category, searchTooShort]);
 
   const groups = useMemo(() => {
     const byMonth = new Map<string, AgendaEvent[]>();
@@ -83,8 +93,18 @@ export default function OpportunitiesView({ savedIds, onToggleAgenda, onOpen }: 
         : events.length === 0 ? (
           <div className="opportunities__empty" role="status">
             <HomeIcon name="calendar" size={30} />
-            <strong>No se encontraron resultados</strong>
-            <p>{hasFilters ? 'No hay eventos ni oportunidades académicas que coincidan con tu búsqueda o filtro.' : 'Por ahora no hay eventos ni oportunidades académicas activas.'}</p>
+            <strong>
+              {searchTooShort
+                ? `Escribí al menos ${MIN_SEARCH_LENGTH} caracteres para buscar`
+                : 'No se encontraron resultados'}
+            </strong>
+            <p>
+              {searchTooShort
+                ? `Ingresá al menos ${MIN_SEARCH_LENGTH} letras para buscar eventos por título, tema o lugar.`
+                : hasFilters
+                  ? 'No hay eventos ni oportunidades académicas que coincidan con tu búsqueda o filtro.'
+                  : 'Por ahora no hay eventos ni oportunidades académicas activas.'}
+            </p>
             {hasFilters && <button type="button" className="agenda-link-button" onClick={clearFilters}>Limpiar filtros</button>}
           </div>
         ) : (

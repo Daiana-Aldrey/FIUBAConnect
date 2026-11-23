@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { AlertIcon, LockIcon, MailIcon } from '../components/Icons';
-import { fetchCurrentUser, googleLoginUrl, loginErrorMessage } from '../api/auth';
+import { clearUserLocalStorage, fetchCurrentUser, googleLoginUrl, loginErrorMessage } from '../api/auth';
 import '../styles/login.css';
 
 type Status = 'loading' | 'anonymous' | 'error';
@@ -18,21 +18,46 @@ export default function LoginStep() {
   const [searchParams] = useSearchParams();
   const [status, setStatus] = useState<Status>('loading');
 
-  const errorMessage = loginErrorMessage(searchParams.get('error'));
+  const errorCode = searchParams.get('error');
+  const errorMessage = loginErrorMessage(errorCode);
   const returnTo = getSafeReturnPath();
 
   useEffect(() => {
-    fetchCurrentUser()
-      .then((current) => {
-        if (!current) {
-          setStatus('anonymous');
-          return;
-        }
-        if (returnTo) sessionStorage.removeItem('fiuba-connect-return-to');
-        navigate(current.onboardingCompleted ? returnTo ?? '/home' : '/onboarding/datos-personales', { replace: true });
-      })
-      .catch(() => setStatus('error'));
-  }, [navigate]);
+    let active = true;
+
+    function verifySession() {
+      if (errorCode) {
+        clearUserLocalStorage();
+        setStatus('anonymous');
+        return;
+      }
+      setStatus('loading');
+      fetchCurrentUser()
+        .then((current) => {
+          if (!active) return;
+          if (!current) {
+            setStatus('anonymous');
+            return;
+          }
+          if (returnTo) sessionStorage.removeItem('fiuba-connect-return-to');
+          // Sin replace para que retroceder desde onboarding vuelva a "/" y no al selector de Google.
+          navigate(current.onboardingCompleted ? returnTo ?? '/home' : '/onboarding/datos-personales');
+        })
+        .catch(() => {
+          if (active) setStatus('error');
+        });
+    }
+
+    verifySession();
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) verifySession();
+    };
+    window.addEventListener('pageshow', onPageShow);
+    return () => {
+      active = false;
+      window.removeEventListener('pageshow', onPageShow);
+    };
+  }, [navigate, errorCode, returnTo]);
   
   return (
     <OnboardingLayout currentStep={1} completedSteps={0} hideUpcomingSteps className="onboarding--login">

@@ -17,9 +17,6 @@ import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
-import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
-import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
-import static org.springframework.http.MediaType.APPLICATION_JSON;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
@@ -114,13 +111,17 @@ class ForumSearchIntegrationTest {
         post("QUESTION", "SRC", acero, limites, "De Acero", "x");
         long otherProfessorship = post("QUESTION", "SRC", otra, limites, "De Otra", "x");
         long general = post("MATERIAL", "SRC", null, limites, "General", "x");
+        long foroGeneral = id("INSERT INTO professorships (subject_code, name) VALUES ('SRC', 'Foro General · Test') RETURNING id");
         post("QUESTION", "SRC", otra, derivadas, "Otro tema", "x");
         post("QUESTION", "SRC-OTRA", otherProf, otherTopic, "Otra materia", "x");
         mvc.perform(get("/forums/search").param("subject_code", "SRC").param("professorship_id", String.valueOf(otra))
                 .param("topic_id", String.valueOf(limites)).with(login()))
-            .andExpect(jsonPath("$.items.length()").value(2))
-            .andExpect(jsonPath("$.items[0].id").value(general))
-            .andExpect(jsonPath("$.items[1].id").value(otherProfessorship));
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(otherProfessorship));
+        mvc.perform(get("/forums/search").param("subject_code", "SRC").param("professorship_id", String.valueOf(foroGeneral))
+                .param("topic_id", String.valueOf(limites)).with(login()))
+            .andExpect(jsonPath("$.items.length()").value(1))
+            .andExpect(jsonPath("$.items[0].id").value(general));
     }
 
     @Test void relevanceTiesAreBrokenByRating() throws Exception {
@@ -265,8 +266,8 @@ class ForumSearchIntegrationTest {
     }
 
     @Test void sortsByRating() throws Exception {
-        long titleMatch = post("MATERIAL", "SRC", null, limites, "Epsilon", "x");
-        long betterRated = post("MATERIAL", "SRC", null, limites, "Otro material", "Sobre epsilon");
+        long titleMatch = post("MATERIAL", "SRC", acero, limites, "Epsilon", "x");
+        long betterRated = post("MATERIAL", "SRC", acero, limites, "Otro material", "Sobre epsilon");
         vote(titleMatch, voter1, "LIKE");
         vote(titleMatch, voter2, "DISLIKE");
         vote(betterRated, voter1, "LIKE");
@@ -312,110 +313,17 @@ class ForumSearchIntegrationTest {
 
     }
 
-    @Test void authorCanMarkAndUnmarkOutdated() throws Exception {
+    @Test void onlyTheAuthorSeesThePostAsMine() throws Exception {
         long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
 
-        mvc.perform(patch("/forums/posts/{id}/outdated", question)
-                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
-                .content("{\"outdated\":true}"))
-            .andExpect(status().isNoContent());
-
         mvc.perform(get("/forums/posts/{id}", question).with(login()))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.outdated").value(true))
-            .andExpect(jsonPath("$.can_mark_outdated").value(true));
+            .andExpect(jsonPath("$.mine").value(true));
 
-        mvc.perform(get("/forums/search").param("subject_code", "SRC").with(login()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.items[0].id").value(question))
-            .andExpect(jsonPath("$.items[0].outdated").value(true));
-
-        mvc.perform(patch("/forums/posts/{id}/outdated", question)
-                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
-                .content("{\"outdated\":false}"))
-            .andExpect(status().isNoContent());
-
-        mvc.perform(get("/forums/posts/{id}", question).with(login()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.outdated").value(false));
-    }
-
-    @Test void anotherUserCannotMarkOutdated() throws Exception {
-        long material = post("MATERIAL", "SRC", null, limites, "Apunte", "Contenido");
-
-        mvc.perform(patch("/forums/posts/{id}/outdated", material)
-                .with(oidcLogin().idToken(token -> token.subject("srch-voter-1")))
-                .with(csrf()).contentType(APPLICATION_JSON)
-                .content("{\"outdated\":true}"))
-            .andExpect(status().isForbidden());
-
-        mvc.perform(get("/forums/posts/{id}", material)
+        mvc.perform(get("/forums/posts/{id}", question)
                 .with(oidcLogin().idToken(token -> token.subject("srch-voter-1"))))
             .andExpect(status().isOk())
-            .andExpect(jsonPath("$.outdated").value(false))
-            .andExpect(jsonPath("$.can_mark_outdated").value(false));
-    }
-
-    @Test void markingUnknownPostIsNotFound() throws Exception {
-        mvc.perform(patch("/forums/posts/{id}/outdated", Long.MAX_VALUE)
-                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
-                .content("{\"outdated\":true}"))
-            .andExpect(status().isNotFound());
-    }
-
-    @Test void markingOutdatedRequiresSession() throws Exception {
-        mvc.perform(patch("/forums/posts/{id}/outdated", Long.MAX_VALUE)
-                .with(csrf()).contentType(APPLICATION_JSON)
-                .content("{\"outdated\":true}"))
-            .andExpect(status().isUnauthorized());
-    }
-
-    @Test void markingOutdatedRequiresCompletedOnboarding() throws Exception {
-        long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
-        db.update("UPDATE users SET onboarding_completed = false WHERE id = ?", user);
-
-        mvc.perform(patch("/forums/posts/{id}/outdated", question)
-                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
-                .content("{\"outdated\":true}"))
-            .andExpect(status().isForbidden());
-    }
-
-    @Test void outdatedValueIsRequired() throws Exception {
-        long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
-
-        for (String body : new String[] {"{}", "{\"outdated\":null}"}) {
-            mvc.perform(patch("/forums/posts/{id}/outdated", question)
-                    .with(login()).with(csrf()).contentType(APPLICATION_JSON)
-                    .content(body))
-                .andExpect(status().isBadRequest());
-        }
-
-        mvc.perform(get("/forums/posts/{id}", question).with(login()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.outdated").value(false));
-    }
-
-    @Test void listsAndRelatedMaterialsExposeOutdated() throws Exception {
-        long question = post("QUESTION", "SRC", acero, limites, "Consulta", "Contenido");
-        long material = post("MATERIAL", "SRC", null, limites, "Apunte", "Contenido");
-
-        mvc.perform(patch("/forums/posts/{id}/outdated", material)
-                .with(login()).with(csrf()).contentType(APPLICATION_JSON)
-                .content("{\"outdated\":true}"))
-            .andExpect(status().isNoContent());
-
-        mvc.perform(get("/forums/posts").param("subject_code", "SRC")
-                .param("type", "MATERIAL").with(login()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.items.length()").value(1))
-            .andExpect(jsonPath("$.items[0].id").value(material))
-            .andExpect(jsonPath("$.items[0].outdated").value(true));
-
-        mvc.perform(get("/forums/posts/{id}/suggestions", question).with(login()))
-            .andExpect(status().isOk())
-            .andExpect(jsonPath("$.materials.length()").value(1))
-            .andExpect(jsonPath("$.materials[0].id").value(material))
-            .andExpect(jsonPath("$.materials[0].outdated").value(true));
+            .andExpect(jsonPath("$.mine").value(false));
     }
 
     private RequestPostProcessor login() {
@@ -441,7 +349,11 @@ class ForumSearchIntegrationTest {
     }
 
     private long comment(long post, String body) {
-        return id("INSERT INTO comments (post_id, author_id, body) VALUES (?, ?, ?) RETURNING id", post, voter1, body);
+        return id("""
+            INSERT INTO posts (author_id, type, subject_code, professorship_id, topic_id, title, body, parent_id, root_id, depth)
+            SELECT ?, 'COMMENT', p.subject_code, p.professorship_id, p.topic_id, NULL, ?, p.id, p.id, 1
+            FROM posts p WHERE p.id = ? RETURNING id
+            """, voter1, body, post);
     }
 
     private void vote(long post, long voter, String vote) {

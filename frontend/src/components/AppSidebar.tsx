@@ -7,17 +7,17 @@ import {
   getCachedPersonalProfile,
   resolveAvatarUrl,
 } from '../api/profile';
+import logoMark from '../assets/brand/logo-mark.png';
 
 // Las notificaciones se abren desde la campana del topbar (no se duplican acá).
-const sections: { label: string; icon: HomeIconName; to: string; end?: boolean }[] = [
+const sections: { label: string; icon: HomeIconName; to: string }[] = [
   { label: 'Planificador', icon: 'grid', to: '/planificador' },
   { label: 'Foros', icon: 'book', to: '/foros' },
   { label: 'Mensajes', icon: 'message', to: '/conexiones/chat' },
   { label: 'Mi actividad', icon: 'clock', to: '/actividad' },
   { label: 'Mi biblioteca', icon: 'bookmark', to: '/biblioteca' },
   { label: 'Conexiones', icon: 'people', to: '/conexiones' },
-  { label: 'Reviews de cátedras', icon: 'edit', to: '/vida-universitaria/reviews' },
-  { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria', end: true },
+  { label: 'Vida universitaria', icon: 'campus', to: '/vida-universitaria' },
 ];
 
 function readLocalAvatar(): string | null {
@@ -25,7 +25,7 @@ function readLocalAvatar(): string | null {
   return resolveAvatarUrl(localStorage.getItem('user_avatar'));
 }
 
-export default function AppSidebar() {
+export default function AppSidebar({ open, onClose }: { open: boolean; onClose: () => void }) {
   const location = useLocation();
   const [avatarUrl, setAvatarUrl] = useState<string | null>(null);
   const [userName, setUserName] = useState<string>('Mi perfil');
@@ -119,11 +119,16 @@ export default function AppSidebar() {
   })();
 
   return (
-    <aside className="app-sidebar">
-      <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
-        <span className="app-brand__mark" aria-hidden="true">F</span>
-        <span className="app-brand__name"><strong>FIUBA</strong><span>Connect</span></span>
-      </Link>
+    <aside id="app-sidebar" className={`app-sidebar${open ? ' app-sidebar--open' : ''}`}>
+      <div className="app-sidebar__top">
+        <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
+          <img className="app-brand__mark" src={logoMark} alt="" aria-hidden="true" />
+          <span className="app-brand__name"><strong>FIUBA</strong><span>Connect</span></span>
+        </Link>
+        <button type="button" className="app-sidebar__close" aria-label="Cerrar menú" onClick={onClose}>
+          <HomeIcon name="close" />
+        </button>
+      </div>
 
       <p className="app-sidebar__label">Espacio académico</p>
       <nav className="app-nav" aria-label="Navegación principal">
@@ -133,11 +138,10 @@ export default function AppSidebar() {
         <NavLink className={({ isActive }) => `app-nav__item${isActive ? ' app-nav__item--active' : ''}`} to="/agenda">
           <HomeIcon name="calendar" />Agenda
         </NavLink>
-        {sections.map(({ label, icon, to, end }) => (
+        {sections.map(({ label, icon, to }) => (
           <NavLink
             key={label}
             to={to}
-            end={end}
             className={({ isActive }) => {
               let active = isActive;
               if (label === 'Conexiones') {

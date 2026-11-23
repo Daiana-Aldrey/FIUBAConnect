@@ -2,6 +2,9 @@ import { useEffect, useState, type ReactNode } from 'react';
 import { useNavigate } from 'react-router-dom';
 import OnboardingLayout from '../components/OnboardingLayout';
 import { completeOnboarding, fetchPreferences, updatePreferences } from '../api/onboarding';
+import { getCachedCurrentUser } from '../api/auth';
+import { getCachedPersonalProfile } from '../api/profile';
+import { markWelcomeTutorialPending } from '../components/WelcomeTutorialModal';
 import { SUCCESS_TOAST_DURATION, useAutoDismiss } from '../hooks/useAutoDismiss';
 import {
   ArrowRightIcon,
@@ -137,7 +140,9 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
     try {
       if (onboarding) {
         await completeOnboarding(preferences);
-        navigate('/home', { replace: true });
+        const userKey = getCachedPersonalProfile()?.institutionalEmail || getCachedCurrentUser()?.email || null;
+        markWelcomeTutorialPending(userKey);
+        navigate('/home', { replace: true, state: { showWelcomeTutorial: true } });
       } else {
         await updatePreferences(preferences);
         setLoaded(preferences);
@@ -156,17 +161,21 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
 
   const footer = onboarding ? (
     <>
-      <button type="button" className="btn btn--secondary" onClick={() => navigate('/onboarding/avatar')}>
-        Volver
-      </button>
-
       <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
         <ArrowRightIcon />
         {saving ? 'Guardando...' : 'Entrar a FIUBA Connect'}
       </button>
+
+      <button type="button" className="btn btn--secondary" onClick={() => navigate('/onboarding/avatar')}>
+        Volver
+      </button>
     </>
   ) : editing ? (
     <>
+      <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
+        {saving ? 'Guardando...' : 'Guardar cambios'}
+      </button>
+
       <button
         type="button"
         className="btn btn--secondary"
@@ -177,10 +186,6 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
         }}
       >
         Cancelar
-      </button>
-
-      <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
-        {saving ? 'Guardando...' : 'Guardar cambios'}
       </button>
     </>
   ) : null;

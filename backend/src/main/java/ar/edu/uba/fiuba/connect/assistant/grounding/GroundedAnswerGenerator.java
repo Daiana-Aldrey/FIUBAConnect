@@ -8,6 +8,7 @@ import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.AnswerGener
 import ar.edu.uba.fiuba.connect.assistant.application.AssistantPorts.LlmProvider;
 import ar.edu.uba.fiuba.connect.assistant.llm.DeterministicLlmProvider;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.AcademicReranker;
+import ar.edu.uba.fiuba.connect.assistant.retrieval.CampusMapCatalog;
 import ar.edu.uba.fiuba.connect.assistant.retrieval.JdbcRetrievalService;
 import org.springframework.stereotype.Service;
 
@@ -85,6 +86,22 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         if (navigation != null) {
             return navigation.answer();
         }
+        if (JdbcRetrievalService.isPersonalAssignedInstructorQuery(normQuery)) {
+            return AssistantPrompts.NO_PERSONAL_INSTRUCTOR_ANSWER;
+        }
+        if (JdbcRetrievalService.isPersonalCommissionEnrollmentQuery(normQuery)) {
+            return AssistantPrompts.NO_PERSONAL_COMMISSION_ANSWER;
+        }
+        if (JdbcRetrievalService.isPersonalDataGapQuery(normQuery)
+                || JdbcRetrievalService.isUnsupportedPersonalOrOutOfContextQuery(normQuery)) {
+            return AssistantPrompts.buildPersonalDataGapAnswer(normQuery);
+        }
+        if (JdbcRetrievalService.isConversationalOrMetaQuery(normQuery)) {
+            return AssistantPrompts.CONVERSATIONAL_HELP_ANSWER;
+        }
+        if (CampusMapCatalog.isCampusMapQuery(normQuery)) {
+            return AssistantPrompts.buildMissingCampusRoomAnswer(resolvedSubjectName);
+        }
         if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
             return AssistantPrompts.buildWorkGroupsEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
         }
@@ -122,6 +139,8 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
             return false;
         }
         boolean clearStructuredDomain = JdbcRetrievalService.isPlatformNavigationQuery(norm)
+                || JdbcRetrievalService.isPersonalAssignedInstructorQuery(norm)
+                || CampusMapCatalog.isCampusMapQuery(norm)
                 || JdbcRetrievalService.isPersonalNotificationQuery(norm)
                 || JdbcRetrievalService.isPersonalConnectionQuery(norm)
                 || JdbcRetrievalService.isAcademicProfileStatusQuery(norm)

@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
+import ForumRichEditor from './ForumRichEditor';
 
-const BODY_LIMIT = 2000;
+const BODY_LIMIT = 4000;
 
 export default function CommentEditor({ initialBody, onSave, onCancel }: {
   initialBody: string;
@@ -27,11 +28,18 @@ export default function CommentEditor({ initialBody, onSave, onCancel }: {
 
   return (
     <form className="foros-comment-editor" onSubmit={submit}>
-      <textarea className="foros-textarea" autoFocus rows={3} maxLength={BODY_LIMIT}
-        aria-label="Editar comentario" value={body} disabled={saving}
-        onChange={event => setBody(event.target.value)}
-        onKeyDown={event => { if (event.key === 'Escape') onCancel(); }} />
-      <small>{body.length}/{BODY_LIMIT} caracteres</small>
+      <ForumRichEditor
+        compact
+        autoFocus
+        rows={3}
+        maxLength={BODY_LIMIT}
+        ariaLabel="Editar comentario"
+        value={body}
+        disabled={saving}
+        onChange={setBody}
+        onKeyDown={event => { if (event.key === 'Escape') onCancel(); }}
+      />
+      <small>{body.length}/{BODY_LIMIT} caracteres<strong role="status">{body.length === BODY_LIMIT ? ' · Llegaste al límite.' : ''}</strong></small>
       {error && <p className="inline-error-message" role="alert">{error}</p>}
       <div className="foros-comment-editor__actions">
         <button type="button" className="btn btn--secondary" disabled={saving} onClick={onCancel}>Cancelar</button>

@@ -1,10 +1,8 @@
 package ar.edu.uba.fiuba.connect.forum.application;
 
-import ar.edu.uba.fiuba.connect.forum.domain.Comment;
 import ar.edu.uba.fiuba.connect.forum.domain.ContentRating;
 import ar.edu.uba.fiuba.connect.forum.domain.Post;
 import ar.edu.uba.fiuba.connect.forum.domain.PostType;
-import ar.edu.uba.fiuba.connect.forum.infrastructure.CommentRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.ContentRatingRepository;
 import ar.edu.uba.fiuba.connect.forum.infrastructure.PostRepository;
 import ar.edu.uba.fiuba.connect.user.domain.User;
@@ -33,7 +31,6 @@ class ContentRatingServiceTest {
 
     @Mock ContentRatingRepository ratingRepository;
     @Mock PostRepository postRepository;
-    @Mock CommentRepository commentRepository;
     @Mock UserRepository userRepository;
     @Mock JdbcTemplate jdbcTemplate;
 
@@ -66,7 +63,6 @@ class ContentRatingServiceTest {
         service = new ContentRatingService(
                 ratingRepository,
                 postRepository,
-                commentRepository,
                 userRepository,
                 jdbcTemplate,
                 3, // rate limit de 3 por minuto para facilitar test
@@ -79,13 +75,11 @@ class ContentRatingServiceTest {
 
         testPost = mock(Post.class);
         lenient().when(testPost.getType()).thenReturn(PostType.QUESTION);
-        lenient().when(testPost.isOutdated()).thenReturn(false);
     }
 
     private void mockActiveUserAndPost() {
         when(userRepository.findByGoogleId("user-10")).thenReturn(Optional.of(testUser));
         when(postRepository.findById(100L)).thenReturn(Optional.of(testPost));
-        when(postRepository.existsByIdAndAuthor(100L, testUser)).thenReturn(false);
     }
 
     @Test
@@ -103,18 +97,44 @@ class ContentRatingServiceTest {
     }
 
     @Test
-    void rateContent_prohibeValorarContenidoPropio() {
+    void rateContent_permiteValorarPublicacionYComentarioPropio() {
+        mockActiveUserAndPost();
+        when(ratingRepository.findByContentTypeAndContentIdAndUserId("POST_QUESTION", 100L, 10L))
+                .thenReturn(Optional.empty());
+
+        var postResult = service.rateContent("user-10",
+                new ContentRatingService.RateContentRequest("POST_QUESTION", 100L, "LIKE"));
+        assertEquals("LIKE", postResult.voteType());
+        assertEquals("Voto registrado", postResult.message());
+
+        Post ownComment = mock(Post.class);
+        when(ownComment.getType()).thenReturn(PostType.COMMENT);
+        when(postRepository.findById(200L)).thenReturn(Optional.of(ownComment));
+        when(ratingRepository.findByContentTypeAndContentIdAndUserId("COMMENT", 200L, 10L))
+                .thenReturn(Optional.empty());
+
+        var commentResult = service.rateContent("user-10",
+                new ContentRatingService.RateContentRequest("COMMENT", 200L, "LIKE"));
+        assertEquals("LIKE", commentResult.voteType());
+        assertEquals("Voto registrado", commentResult.message());
+        verify(ratingRepository, times(2)).save(any(ContentRating.class));
+    }
+
+    @Test
+    void rateContent_permiteValorarResenaPropia() {
         when(userRepository.findByGoogleId("user-10")).thenReturn(Optional.of(testUser));
-        when(postRepository.findById(100L)).thenReturn(Optional.of(testPost));
-        when(postRepository.existsByIdAndAuthor(100L, testUser)).thenReturn(true);
+        when(jdbcTemplate.queryForObject(
+                "SELECT COUNT(*) FROM section_reviews WHERE id = ?", Integer.class, 300L))
+                .thenReturn(1);
+        when(ratingRepository.findByContentTypeAndContentIdAndUserId("SECTION_REVIEW", 300L, 10L))
+                .thenReturn(Optional.empty());
 
-        ResponseStatusException ex = assertThrows(ResponseStatusException.class, () ->
-                service.rateContent("user-10",
-                        new ContentRatingService.RateContentRequest("POST_QUESTION", 100L, "LIKE")));
+        var result = service.rateContent("user-10",
+                new ContentRatingService.RateContentRequest("SECTION_REVIEW", 300L, "LIKE"));
 
-        assertEquals(FORBIDDEN, ex.getStatusCode());
-        assertTrue(ex.getReason().contains("propio"));
-        verify(ratingRepository, never()).save(any());
+        assertEquals("LIKE", result.voteType());
+        assertEquals("Voto registrado", result.message());
+        verify(ratingRepository).save(any(ContentRating.class));
     }
 
     @Test

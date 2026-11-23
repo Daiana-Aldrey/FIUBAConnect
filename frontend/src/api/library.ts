@@ -24,6 +24,11 @@ export const MATERIAL_KIND_LABELS: Record<MaterialKind, string> = {
   OTRO: 'Otro',
 };
 
+export function formatMaterialKind(kind: string | null | undefined): string | null {
+  if (!kind) return null;
+  return MATERIAL_KIND_LABELS[kind as MaterialKind] ?? kind;
+}
+
 export interface LibraryItem {
   id: number;
   kind: LibraryItemKind;
@@ -113,6 +118,10 @@ export function listLibraryItems(filters: LibraryFilters, size?: number) {
   return request<LibraryPage>(`/items?${params}`);
 }
 
+export function getLibraryItem(id: number) {
+  return request<LibraryItem>(`/items/${id}`);
+}
+
 export function createLibraryItem(kind: 'NOTE' | 'LINK', input: LibraryItemInput) {
   return request<LibraryItem>('/items', { method: 'POST', ...json({ kind, ...input }) });
 }
@@ -144,4 +153,5 @@ export function removePostFromLibrary(postId: number) {
   return request<void>(`/posts/${postId}`, { method: 'DELETE' });
 }
 
-export const libraryFileUrl = (id: number) => `/api/library/items/${id}/file`;
+export const libraryFileUrl = (id: number, download = false) =>
+  `/api/library/items/${id}/file${download ? '?download=true' : ''}`;

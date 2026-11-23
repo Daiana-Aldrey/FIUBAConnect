@@ -38,7 +38,7 @@ public class ForumSubjectCatalogService {
                            END
                     FROM forum_subject_codes fsc JOIN academic_subjects a ON a.code = fsc.code
                     WHERE fsc.forum_subject_code = fs.code) AS category,
-                   (SELECT COUNT(*) FROM posts p WHERE p.subject_code = fs.code) AS posts_count
+                   (SELECT COUNT(*) FROM posts p WHERE p.subject_code = fs.code AND p.parent_id IS NULL) AS posts_count
             """;
 
     private static final String LIST_SQL = COLUMNS + """

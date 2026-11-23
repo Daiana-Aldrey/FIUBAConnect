@@ -1,5 +1,6 @@
-import { useEffect, useState } from 'react';
+import { Fragment, useEffect, useState } from 'react';
 import type { AcademicSubject } from '../../api/academic';
+import { MIN_SEARCH_HINT, isQueryTooShort } from '../../utils/search';
 
 export type PersonalStatus =
   | 'NOT_TAKEN'
@@ -18,9 +19,10 @@ export interface SubjectDraft {
 interface Props {
   subjects: AcademicSubject[];
   draft: Record<string, SubjectDraft>;
+  // Materias ya aprobadas y guardadas: su estado no se puede cambiar
+  lockedCodes: Set<string>;
   invalidCode: string | null;
   errorMessage?: string;
-  disabled: boolean;
   today: string;
   onChange: (
     code: string,
@@ -38,6 +40,18 @@ const categoryOrder = [
 
 // Cantidad de materias visibles por solapa antes de "Ver más"
 const PREVIEW_COUNT = 5;
+
+// Cuatrimestres del plan (segundo ciclo) para subdividir las obligatorias
+const PLAN_SEMESTER_LABELS: Record<number, string> = {
+  3: 'Tercer cuatrimestre',
+  4: 'Cuarto cuatrimestre',
+  5: 'Quinto cuatrimestre',
+  6: 'Sexto cuatrimestre',
+  7: 'Séptimo cuatrimestre',
+  8: 'Octavo cuatrimestre',
+  9: 'Noveno cuatrimestre',
+  10: 'Décimo cuatrimestre',
+};
 
 // Para buscar sin importar mayúsculas ni acentos
 const plain = (text: string) =>
@@ -64,9 +78,9 @@ function toggled(set: Set<string>, key: string) {
 export default function AcademicSubjectCatalog({
   subjects,
   draft,
+  lockedCodes,
   invalidCode,
   errorMessage,
-  disabled,
   today,
   onChange,
 }: Props) {
@@ -150,6 +164,9 @@ export default function AcademicSubjectCatalog({
     return missing;
   }
 
+  const trimmedSearch = search.trim();
+  const searchTooShort = isQueryTooShort(trimmedSearch);
+
   const shown = subjects.filter(subject => {
     const state = draft[subject.code]?.state ?? 'NOT_TAKEN';
 
@@ -160,8 +177,9 @@ export default function AcademicSubjectCatalog({
           ? 'ELIGIBLE'
           : 'BLOCKED';
 
-    const matchesSearch = plain(subject.name)
-      .includes(plain(search.trim()));
+    const matchesSearch = trimmedSearch === ''
+      ? true
+      : !searchTooShort && plain(subject.name).includes(plain(trimmedSearch));
 
     return (
       matchesSearch &&
@@ -172,7 +190,7 @@ export default function AcademicSubjectCatalog({
 
   // Con algún filtro activo se muestran todas las coincidencias desplegadas
   const filtering =
-    search.trim() !== '' || category !== 'all' || filter !== 'all';
+    trimmedSearch !== '' || category !== 'all' || filter !== 'all';
 
   const noneEligible =
     subjects.some(subject => !draft[subject.code] && requirements(subject).length > 0) &&
@@ -239,13 +257,17 @@ export default function AcademicSubjectCatalog({
       )}
 
       <p role="status">
-        Mostrando {shown.length} de {subjects.length} materias.
+        {searchTooShort
+          ? `${MIN_SEARCH_HINT} Mostrando 0 de ${subjects.length} materias.`
+          : `Mostrando ${shown.length} de ${subjects.length} materias.`}
       </p>
 
       {categories.map(group => {
+        // Dentro de la solapa: primero por cuatrimestre del plan y después por nombre
         const items = shown
           .filter(subject => subject.category === group)
           .sort((a, b) =>
+            (a.planSemester ?? 99) - (b.planSemester ?? 99) ||
             a.name.localeCompare(b.name, 'es-AR')
           );
 
@@ -295,27 +317,41 @@ export default function AcademicSubjectCatalog({
 
             {open && (
               <div className="academic-subject-list">
-                {visible.map(subject => (
-                  <SubjectRow
-                    key={subject.code}
-                    subject={subject}
-                    entry={draft[subject.code]}
-                    blockers={requirements(subject)}
-                    approvedCodes={approvedCodes}
-                    expanded={expandedSubjects.has(subject.code)}
-                    invalid={invalidCode === subject.code}
-                    errorMessage={invalidCode === subject.code ? errorMessage : undefined}
-                    disabled={disabled}
-                    today={today}
-                    onToggle={() =>
-                      setExpandedSubjects(previous => toggled(previous, subject.code))
-                    }
-                    onExpand={() =>
-                      setExpandedSubjects(previous => new Set(previous).add(subject.code))
-                    }
-                    onChange={onChange}
-                  />
-                ))}
+                {visible.map((subject, index) => {
+                  const semester = subject.planSemester;
+                  const startsSemester =
+                    semester != null &&
+                    semester !== visible[index - 1]?.planSemester;
+
+                  return (
+                    <Fragment key={subject.code}>
+                      {startsSemester && (
+                        <h4 className="academic-semester-heading">
+                          {PLAN_SEMESTER_LABELS[semester] ?? `Cuatrimestre ${semester}`}
+                        </h4>
+                      )}
+
+                      <SubjectRow
+                        subject={subject}
+                        entry={draft[subject.code]}
+                        blockers={requirements(subject)}
+                        approvedCodes={approvedCodes}
+                        expanded={expandedSubjects.has(subject.code)}
+                        locked={lockedCodes.has(subject.code)}
+                        invalid={invalidCode === subject.code}
+                        errorMessage={invalidCode === subject.code ? errorMessage : undefined}
+                        today={today}
+                        onToggle={() =>
+                          setExpandedSubjects(previous => toggled(previous, subject.code))
+                        }
+                        onExpand={() =>
+                          setExpandedSubjects(previous => new Set(previous).add(subject.code))
+                        }
+                        onChange={onChange}
+                      />
+                    </Fragment>
+                  );
+                })}
 
                 {!filtering && hidden > 0 && (
                   <button
@@ -349,9 +385,9 @@ interface SubjectRowProps {
   blockers: string[];
   approvedCodes: Set<string>;
   expanded: boolean;
+  locked: boolean;
   invalid: boolean;
   errorMessage?: string;
-  disabled: boolean;
   today: string;
   onToggle: () => void;
   onExpand: () => void;
@@ -364,9 +400,9 @@ function SubjectRow({
   blockers,
   approvedCodes,
   expanded,
+  locked,
   invalid,
   errorMessage,
-  disabled,
   today,
   onToggle,
   onExpand,
@@ -438,7 +474,7 @@ function SubjectRow({
         <select
           aria-label={`Mi estado en ${subject.name}`}
           value={state}
-          disabled={disabled || blocked}
+          disabled={locked || blocked}
           onChange={event => {
             const next = event.target.value as PersonalStatus;
             // Al aprobar o terminar la cursada se muestran los campos de nota y fecha
@@ -469,6 +505,10 @@ function SubjectRow({
             Aprobada
           </option>
         </select>
+
+        {locked && (
+          <span className="academic-subject-locked">Aprobada: el estado no se puede cambiar</span>
+        )}
       </div>
 
       {expanded && (
@@ -492,7 +532,7 @@ function SubjectRow({
                   max={10}
                   step={1}
                   value={entry?.grade ?? ''}
-                  disabled={disabled || !gradeEnabled}
+                  disabled={!gradeEnabled}
                   onChange={event =>
                     onChange(subject.code, state, {
                       grade: event.target.value
@@ -512,7 +552,7 @@ function SubjectRow({
                   type="date"
                   value={entry?.date ?? ''}
                   max={today}
-                  disabled={disabled || !gradeEnabled}
+                  disabled={!gradeEnabled}
                   onChange={event =>
                     onChange(subject.code, state, {
                       date: event.target.value || null,

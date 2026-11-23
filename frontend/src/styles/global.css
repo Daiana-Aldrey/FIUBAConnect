@@ -246,17 +246,22 @@ canvas {
 }
 
 /* ---------- Panel Izquierdo ---------- */
-.logo {
-  width: 64px;
-  height: 64px;
-  border: 2px solid var(--color-aside-muted);
+.aside__logo {
+  display: block;
+  width: 150px;
+  height: auto;
+  margin-inline: auto;
+  padding: 10px 12px;
   border-radius: 14px;
-  display: grid;
-  place-items: center;
-  font-family: var(--font-heading);
-  font-weight: 800;
-  font-size: 28px;
-  flex-shrink: 0;
+  background: #fff;
+}
+
+@media (min-width: 901px) {
+  .aside__logo {
+    width: min(280px, 100%);
+    padding: 16px 20px;
+    border-radius: 18px;
+  }
 }
 
 .aside__intro {

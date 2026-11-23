@@ -2,6 +2,7 @@ package ar.edu.uba.fiuba.connect.forum.api;
 
 import ar.edu.uba.fiuba.connect.forum.application.ForumAccessService;
 import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService;
+import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService.FeedFilter;
 import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService.FeedResponse;
 import ar.edu.uba.fiuba.connect.forum.application.ForumGraphFeedService.FeedSort;
 import ar.edu.uba.fiuba.connect.forum.application.ForumPostService;
@@ -136,9 +137,12 @@ public class ForumController {
     public FeedResponse getFeed(@RequestParam(defaultValue = "0") int page,
                                 @RequestParam(defaultValue = "10") int size,
                                 @RequestParam(defaultValue = "RELEVANT") FeedSort sort,
+                                @RequestParam(required = false) String q,
+                                @RequestParam(required = false) String type,
+                                @RequestParam(required = false) String subject_code,
                                 @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
-        return feed.feed(appUser.getId(), page, size, sort);
+        return feed.feed(appUser.getId(), page, size, sort, new FeedFilter(q, type, subject_code));
     }
 
     // ------------------------------------------------------------------ publicaciones
@@ -203,20 +207,6 @@ public class ForumController {
     public PostDetailDto getPostById(@PathVariable Long id, @AuthenticationPrincipal OidcUser user) {
         User appUser = access.requireCompleted(user.getSubject());
         return posts.detail(id, appUser.getId());
-    }
-
-    public record OutdatedRequest(Boolean outdated) {}
-
-    @PatchMapping("/posts/{id}/outdated")
-    @Operation(summary = "Marcar o desmarcar una publicación propia como desactualizada")
-    public ResponseEntity<Void> setOutdated(@PathVariable Long id, @RequestBody OutdatedRequest request,
-                                            @AuthenticationPrincipal OidcUser user) {
-        User appUser = access.requireCompleted(user.getSubject());
-        if (request.outdated() == null) {
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST, "outdated es obligatorio");
-        }
-        posts.setOutdated(id, appUser, request.outdated());
-        return ResponseEntity.noContent().build();
     }
 
     @PostMapping("/posts/{postId}/files")
@@ -365,17 +355,17 @@ public class ForumController {
     public record CommentContextDto(Long id, AuthorDto author, String body, OffsetDateTime created_at) {}
     public record PostSummaryDto(Long id, String type, String title, String excerpt, AuthorDto author, OffsetDateTime created_at,
                                  SubjectDto subject, ProfessorshipDto professorship, TopicDto topic, String material_kind,
-                                 int comments_count, int likes_count, int dislikes_count, String vote_by_me, boolean outdated,
+                                 int comments_count, int likes_count, int dislikes_count, String vote_by_me,
                                  List<TagRefDto> tags) {
         public PostSummaryDto withTags(List<TagRefDto> newTags) {
             return new PostSummaryDto(id, type, title, excerpt, author, created_at, subject, professorship, topic, material_kind,
-                    comments_count, likes_count, dislikes_count, vote_by_me, outdated, newTags);
+                    comments_count, likes_count, dislikes_count, vote_by_me, newTags);
         }
     }
     public record PostDetailDto(Long id, String type, String title, String body, String excerpt, AuthorDto author,
                                 OffsetDateTime created_at, SubjectDto subject, ProfessorshipDto professorship, TopicDto topic,
                                 String material_kind, int comments_count, int likes_count, int dislikes_count, String vote_by_me,
-                                List<LinkDto> links, List<FileDto> files, boolean outdated, boolean can_mark_outdated,
+                                List<LinkDto> links, List<FileDto> files, boolean mine,
                                 List<TagRefDto> tags, Long parent_id, Long root_id, int depth, boolean accepted,
                                 boolean can_accept, boolean can_delete, PostRef context_post, CommentContextDto context_parent) {}
     public record PageResponse<T>(List<T> items, int page, int size, int total_elements, int total_pages) {}

@@ -47,7 +47,6 @@ export interface PostSummary {
   professorship: ForumProfessorship | null;
   topic: ForumTopic | null;
   material_kind: string | null;
-  outdated: boolean;
   comments_count: number;
   likes_count: number;
   dislikes_count: number;

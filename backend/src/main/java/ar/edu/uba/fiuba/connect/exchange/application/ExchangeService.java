@@ -375,7 +375,7 @@ public class ExchangeService {
 
     private ExchangeData.ContactView contactOf(ExchangeRequestEntity peer) {
         return personalDataRepository.findByUserId(peer.getUser().getId())
-                .map(data -> new ExchangeData.ContactView(nameOf(data), data.getInstitutionalEmail()))
+                .map(data -> new ExchangeData.ContactView(peer.getUser().getId(), nameOf(data), data.getInstitutionalEmail()))
                 .orElse(null);
     }
 

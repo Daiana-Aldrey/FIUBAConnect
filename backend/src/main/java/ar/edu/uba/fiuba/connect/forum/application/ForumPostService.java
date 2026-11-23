@@ -49,8 +49,8 @@ import static ar.edu.uba.fiuba.connect.forum.application.ForumPostQueries.FROM_P
 import static ar.edu.uba.fiuba.connect.forum.application.ForumPostQueries.SUMMARY_COLUMNS;
 
 /**
- * Casos de uso de publicaciones del foro: listado con filtros, detalle, comentarios, adjuntos,
- * creación con tags arbitrarios y marca de desactualizado.
+ * Casos de uso de publicaciones del foro: listado con filtros, detalle, comentarios, adjuntos
+ * y creación con tags arbitrarios.
  */
 @Service
 public class ForumPostService {
@@ -199,7 +199,7 @@ public class ForumPostService {
     @Transactional
     public PostDetailDto detail(Long postId, Long userId) {
         PostDetailDto dto = loadDetail(postId, userId);
-        if (!dto.can_mark_outdated()) {
+        if (!dto.mine()) {
             Long rootId = dto.root_id() != null ? dto.root_id() : dto.id();
             interactions.record(userId, rootId, Interaction.VIEWED);
         }
@@ -220,7 +220,7 @@ public class ForumPostService {
             return new PostDetailDto(s.id(), s.type(), s.title(), rs.getString("body"), s.excerpt(), s.author(), s.created_at(),
                     s.subject(), s.professorship(), s.topic(), s.material_kind(), s.comments_count(),
                     s.likes_count(), s.dislikes_count(), s.vote_by_me(),
-                    List.of(), List.of(), s.outdated(), !isComment && s.author().id().equals(userId), List.of(),
+                    List.of(), List.of(), !isComment && s.author().id().equals(userId), List.of(),
                     parentId, rootId, depth, accepted, canAccept, isComment && s.author().id().equals(userId), null, null);
         }, userId, postId);
         if (rows.isEmpty()) {
@@ -256,7 +256,7 @@ public class ForumPostService {
 
         return new PostDetailDto(base.id(), base.type(), base.title(), base.body(), base.excerpt(), base.author(), base.created_at(),
                 base.subject(), base.professorship(), base.topic(), base.material_kind(), base.comments_count(), base.likes_count(),
-                base.dislikes_count(), base.vote_by_me(), links, files, base.outdated(), base.can_mark_outdated(), tags,
+                base.dislikes_count(), base.vote_by_me(), links, files, base.mine(), tags,
                 base.parent_id(), base.root_id(), base.depth(), base.accepted(), base.can_accept(), base.can_delete(),
                 contextPost, contextParent);
     }
@@ -428,12 +428,6 @@ public class ForumPostService {
         activityService.logActivity(author.getId(), "POST_CREATED", "POST", postId, req.subjectCode(), Map.of("target_title", title));
         interactions.record(author.getId(), postId, Interaction.AUTHORED);
         return postId;
-    }
-
-    @Transactional
-    public void setOutdated(Long postId, User user, boolean outdated) {
-        requireAuthor(postId, user, "Solo el autor puede cambiar esta marca");
-        db.update("UPDATE posts SET outdated = ? WHERE id = ?", outdated, postId);
     }
 
     /**

@@ -85,7 +85,7 @@ public class ConnectionController {
             @AuthenticationPrincipal OidcUser user,
             @PathVariable Long id) {
         ConnectionService.ConnectionRequestDTO dto = connectionService.acceptRequest(user.getSubject(), id);
-        activityService.logActivity(currentUserId(user), "CONNECTION_ACCEPTED", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", dto.toUserId()));
+        activityService.logActivity(currentUserId(user), "CONNECTION_ACCEPTED", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", dto.fromUserId()));
         return dto;
     }
 
@@ -95,7 +95,7 @@ public class ConnectionController {
             @AuthenticationPrincipal OidcUser user,
             @PathVariable Long id) {
         ConnectionService.ConnectionRequestDTO dto = connectionService.rejectRequest(user.getSubject(), id);
-        activityService.logActivity(currentUserId(user), "CONNECTION_REJECTED", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", dto.toUserId()));
+        activityService.logActivity(currentUserId(user), "CONNECTION_REJECTED", "CONNECTION_REQUEST", dto.id(), null, Map.of("target_user_id", dto.fromUserId()));
         return dto;
     }
 

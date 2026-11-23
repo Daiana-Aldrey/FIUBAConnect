@@ -566,7 +566,6 @@ public final class CampusMapCatalog {
                     null,
                     null,
                     entry.floorLabel(),
-                    false,
                     0,
                     score
             ));

@@ -47,9 +47,6 @@ export default function PostCard({ post, showSubject, reason, activeTag, onTagCl
               <span>Sin responder</span>
             </span>
           )}
-          {post.outdated && (
-            <span className="foros-pill foros-pill--outdated">Desactualizado</span>
-          )}
         </div>
 
         {reason && (

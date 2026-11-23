@@ -75,7 +75,6 @@ class ContentRatingServiceTest {
 
         testPost = mock(Post.class);
         lenient().when(testPost.getType()).thenReturn(PostType.QUESTION);
-        lenient().when(testPost.isOutdated()).thenReturn(false);
     }
 
     private void mockActiveUserAndPost() {
@@ -110,7 +109,6 @@ class ContentRatingServiceTest {
 
         Post ownComment = mock(Post.class);
         when(ownComment.getType()).thenReturn(PostType.COMMENT);
-        when(ownComment.getRootId()).thenReturn(100L);
         when(postRepository.findById(200L)).thenReturn(Optional.of(ownComment));
         when(ratingRepository.findByContentTypeAndContentIdAndUserId("COMMENT", 200L, 10L))
                 .thenReturn(Optional.empty());

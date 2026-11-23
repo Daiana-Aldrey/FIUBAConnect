@@ -7,6 +7,7 @@ import {
   getCachedPersonalProfile,
   resolveAvatarUrl,
 } from '../api/profile';
+import logoMark from '../assets/brand/logo-mark.png';
 
 // Las notificaciones se abren desde la campana del topbar (no se duplican acá).
 const sections: { label: string; icon: HomeIconName; to: string }[] = [
@@ -121,7 +122,7 @@ export default function AppSidebar({ open, onClose }: { open: boolean; onClose: 
     <aside id="app-sidebar" className={`app-sidebar${open ? ' app-sidebar--open' : ''}`}>
       <div className="app-sidebar__top">
         <Link className="app-brand" to="/home" aria-label="FIUBA Connect, inicio">
-          <span className="app-brand__mark" aria-hidden="true">F</span>
+          <img className="app-brand__mark" src={logoMark} alt="" aria-hidden="true" />
           <span className="app-brand__name"><strong>FIUBA</strong><span>Connect</span></span>
         </Link>
         <button type="button" className="app-sidebar__close" aria-label="Cerrar menú" onClick={onClose}>

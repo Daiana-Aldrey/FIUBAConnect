@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Outlet, useLocation } from 'react-router-dom';
+import { Link, Outlet, useLocation } from 'react-router-dom';
 import AppSidebar from '../components/AppSidebar';
 import LogoutButton from '../components/LogoutButton';
 import HeaderNotificationsMenu from '../components/HeaderNotificationsMenu';
@@ -64,7 +64,10 @@ export default function AppLayout({ title = 'Inicio' }: { title?: string }) {
               <span className="app-breadcrumb__root">FIUBA Connect</span><span className="app-breadcrumb__root" aria-hidden="true">/</span><strong>{pageTitle}</strong>
             </nav>
             <div className="app-topbar__actions">
-              <span className="app-year">{new Date().getFullYear()}</span>
+              <Link to="/agenda" className="app-today" aria-label="Ver la agenda de hoy">
+                {new Intl.DateTimeFormat('es-AR', { weekday: 'short', day: 'numeric', month: 'short' })
+                  .format(new Date()).replace(/[.,]/g, '')}
+              </Link>
               <HeaderNotificationsMenu />
               <LogoutButton className="app-logout" />
             </div>

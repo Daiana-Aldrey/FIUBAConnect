@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react';
 import { CheckIcon } from './Icons';
 import LogoutButton from './LogoutButton';
+import logoFull from '../assets/brand/logo-full.png';
 
 const STEPS = [
   { title: 'Cuenta institucional', subtitle: 'Validá tu identidad FIUBA' },
@@ -35,7 +36,7 @@ export default function OnboardingLayout({
     <div className={className ? `onboarding ${className}` : 'onboarding'}>
       <aside className="onboarding__aside">
         <div className="aside__top">
-          <div className="logo" aria-label="FIUBA Connect">F</div>
+          <img className="aside__logo" src={logoFull} alt="FIUBA Connect" />
           {showLogout && <LogoutButton className="aside__logout" />}
         </div>
 

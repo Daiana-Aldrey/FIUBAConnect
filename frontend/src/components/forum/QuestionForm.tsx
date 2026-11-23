@@ -553,7 +553,7 @@ export default function QuestionForm({
           Archivos adjuntos{files.length === 0 && <span className="opcional-tag">Opcional</span>}
         </span>
         <p className="field-hint" style={{ fontSize: '0.825rem', color: 'var(--color-muted)', margin: '0 0 8px 0' }}>
-          Imágenes, PDF, Office/OpenDocument, TXT, MD, CSV o ZIP (máx. 15 MB por archivo).
+          Formatos permitidos: PDF, PNG, JPG, Word o ZIP (máx. 15 MB por archivo).
         </p>
         <div className="foros-file-dropzone">
           <input

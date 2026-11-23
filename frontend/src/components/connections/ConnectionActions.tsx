@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { connectionsApi, type ConnectionStatusDTO } from '../../api/connections';
 import { chatApi } from '../../api/chat';
+import ConfirmDialog from '../ConfirmDialog';
 import '../../styles/connections.css';
 
 const INVERSE_PENDING_PREFIX = 'INVERSE_PENDING:';
@@ -12,16 +13,27 @@ interface ConnectionActionsProps {
   onStatusChange: (status: ConnectionStatusDTO) => void;
   /** Se llama después de cualquier acción exitosa (por ejemplo, para refrescar listas). */
   onChanged?: () => void;
+  showConnectedLabel?: boolean;
+  userName?: string;
+}
+
+export function disconnectConfirmation(userName?: string) {
+  return {
+    title: `¿Desconectarte de ${userName ?? 'esta persona'}?`,
+    message: 'El chat quedará en solo lectura y podrás volver a solicitar la conexión más adelante.',
+    confirmLabel: 'Desconectar',
+  };
 }
 
 /**
  * Botones de conexión según el estado con otro usuario:
  * solicitar, cancelar, aceptar/rechazar o enviar mensaje.
  */
-export default function ConnectionActions({ userId, status, onStatusChange, onChanged }: ConnectionActionsProps) {
+export default function ConnectionActions({ userId, status, onStatusChange, onChanged, showConnectedLabel = true, userName }: ConnectionActionsProps) {
   const navigate = useNavigate();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [confirmingDisconnect, setConfirmingDisconnect] = useState(false);
 
   async function runAction(action: () => Promise<unknown>) {
     if (busy) return;
@@ -98,16 +110,14 @@ export default function ConnectionActions({ userId, status, onStatusChange, onCh
     case 'CONNECTED':
       content = (
         <div className="connection-actions__buttons">
-          <span className="connection-actions__status connection-actions__status--connected">Conectados</span>
+          {showConnectedLabel && (
+            <span className="connection-actions__status connection-actions__status--connected">Conectados</span>
+          )}
           <button type="button" className="btn btn--primary" disabled={busy} onClick={openChat}>
             Enviar mensaje
           </button>
           <button type="button" className="btn btn--secondary" disabled={busy}
-            onClick={() => {
-              if (window.confirm('¿Dejar de estar conectado con esta persona? El chat quedará en solo lectura.')) {
-                runAction(() => connectionsApi.disconnect(userId));
-              }
-            }}>
+            onClick={() => setConfirmingDisconnect(true)}>
             Desconectar
           </button>
         </div>
@@ -127,6 +137,16 @@ export default function ConnectionActions({ userId, status, onStatusChange, onCh
     <div className="connection-actions">
       {content}
       {error && <span className="connection-actions__error" role="alert">{error}</span>}
+      {confirmingDisconnect && (
+        <ConfirmDialog
+          {...disconnectConfirmation(userName)}
+          onConfirm={() => {
+            setConfirmingDisconnect(false);
+            runAction(() => connectionsApi.disconnect(userId));
+          }}
+          onCancel={() => setConfirmingDisconnect(false)}
+        />
+      )}
     </div>
   );
 }

@@ -189,16 +189,6 @@ export default function PersonalDataForm({
       )}
 
       <div className="personal-actions">
-        {!onboarding && (
-          <button
-            type="button"
-            className="personal-back"
-            onClick={onCancel}
-          >
-            Cancelar
-          </button>
-        )}
-
         <button
           type="submit"
           className="btn btn--primary"
@@ -208,6 +198,15 @@ export default function PersonalDataForm({
           {!saving && <Icon name="arrow" size={18} />}
         </button>
 
+        {!onboarding && (
+          <button
+            type="button"
+            className="personal-back"
+            onClick={onCancel}
+          >
+            Cancelar
+          </button>
+        )}
       </div>
     </form>
   );

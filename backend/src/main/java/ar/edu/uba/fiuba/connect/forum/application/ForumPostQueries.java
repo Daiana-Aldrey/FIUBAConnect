@@ -12,7 +12,7 @@ public final class ForumPostQueries {
 
     /** Columnas que espera {@code ForumPostMapper.summary}. */
     public static final String SUMMARY_COLUMNS = "p.id, p.type, p.title, SUBSTRING(p.body FROM 1 FOR 200) AS excerpt, "
-            + "p.outdated, p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, "
+            + "p.created_at, p.subject_code, fs.name AS subject_name, p.professorship_id, "
             + "pr.name AS professorship_name, p.topic_id, t.name AS topic_name, p.material_kind, "
             + "u.id AS author_id, pd.first_name, pd.last_name, pd.avatar_url, "
             + "cc.comments_count, r.likes_count, r.dislikes_count, r.vote_by_me";

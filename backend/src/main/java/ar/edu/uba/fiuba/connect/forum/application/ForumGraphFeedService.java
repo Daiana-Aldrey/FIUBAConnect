@@ -24,7 +24,7 @@ import static ar.edu.uba.fiuba.connect.forum.application.ForumPostQueries.SUMMAR
  *       {@code 2 · (1 − e^(−q/2))} para que un post muy votado de otra materia no tape lo relevante (mínimo −1).</li>
  *   <li><b>Frescura</b>: {@code 2.5 · e^(−días/10)}.</li>
  * </ol>
- * <p>Se penalizan las publicaciones ya vistas (−1.5) y las desactualizadas (−2). Se excluye el contenido
+ * <p>Se penalizan las publicaciones ya vistas (−1.5). Se excluye el contenido
  * propio y el de usuarios bloqueados. La señal que más aporta se devuelve como {@code recommendation_reason}.</p>
  */
 @Service
@@ -42,6 +42,9 @@ public class ForumGraphFeedService {
 
     public record FeedResponse(List<FeedItemDto> items, int page, int size, boolean has_more,
                                int total_elements, int total_pages) {}
+
+    /** Filtros opcionales del buscador de "Para vos"; se aplican antes de paginar. */
+    public record FeedFilter(String query, String type, String subjectCode) {}
 
     private static final String BASE_SQL = """
             WITH my_plan AS (
@@ -155,6 +158,7 @@ public class ForumGraphFeedService {
                                      OR (ub.blocker_id = p.author_id AND ub.blocked_id = :u))
                   AND (ms.code IS NOT NULL OR ta.aff IS NOT NULL OR so.other IS NOT NULL
                        OR r.likes_count > 0 OR p.created_at > now() - interval '14 days')
+                  %s
             ), quality AS (
                 SELECT s.*,
                        ln(1 + s.likes_count) - 0.7 * ln(1 + s.dislikes_count) + 0.3 * ln(1 + s.comments_count) AS q_raw,
@@ -172,8 +176,7 @@ public class ForumGraphFeedService {
                      + s.social_w
                      + CASE WHEN s.q_raw >= 0 THEN 2.0 * (1 - exp(-s.q_raw / 2.0)) ELSE GREATEST(s.q_raw, -1) END
                      + 2.5 * exp(-s.age_days / 10.0)
-                     - CASE WHEN s.seen THEN 1.5 ELSE 0 END
-                     - CASE WHEN s.outdated THEN 2 ELSE 0 END AS score,
+                     - CASE WHEN s.seen THEN 1.5 ELSE 0 END AS score,
                    COUNT(*) OVER () AS total_elements
             FROM quality s
             %s
@@ -200,11 +203,11 @@ public class ForumGraphFeedService {
 
     @Transactional
     public FeedResponse feed(Long userId, int page, int size) {
-        return feed(userId, page, size, FeedSort.RELEVANT);
+        return feed(userId, page, size, FeedSort.RELEVANT, null);
     }
 
     @Transactional
-    public FeedResponse feed(Long userId, int page, int size, FeedSort sort) {
+    public FeedResponse feed(Long userId, int page, int size, FeedSort sort, FeedFilter filter) {
         int pageSize = size <= 0 || size > MAX_SIZE ? 10 : size;
         int pageNumber = Math.max(page, 0);
         FeedSort effectiveSort = sort == null ? FeedSort.RELEVANT : sort;
@@ -219,6 +222,7 @@ public class ForumGraphFeedService {
         String sql = BASE_SQL.formatted(
                 SUMMARY_COLUMNS,
                 ForumPostQueries.FROM_POSTS.replace("cr.user_id = ?", "cr.user_id = :u"),
+                filterSql(filter, params),
                 effectiveSort == FeedSort.RECENT ? RECENT_FILTER_AND_ORDER : RELEVANT_FILTER_AND_ORDER);
 
         int[] totalHolder = {0};
@@ -246,6 +250,33 @@ public class ForumGraphFeedService {
             items.add(new FeedItemDto(post, Math.round(row.score() * 100) / 100.0, reason.text(), reason.kind()));
         }
         return new FeedResponse(items, pageNumber, pageSize, hasMore, totalElements, totalPages);
+    }
+
+    private static String filterSql(FeedFilter filter, MapSqlParameterSource params) {
+        if (filter == null) return "";
+        StringBuilder sql = new StringBuilder();
+        if (filter.subjectCode() != null && !filter.subjectCode().isBlank()) {
+            sql.append(" AND p.subject_code = :subjectCode");
+            params.addValue("subjectCode", filter.subjectCode());
+        }
+        if ("MATERIAL".equals(filter.type())) {
+            sql.append(" AND p.type = 'MATERIAL'");
+        } else if ("QUESTION".equals(filter.type())) {
+            sql.append(" AND COALESCE(p.type, 'QUESTION') <> 'MATERIAL'");
+        }
+        List<String> terms = ForumSearchService.terms(filter.query());
+        for (int i = 0; i < terms.size(); i++) {
+            String name = "term" + i;
+            sql.append(" AND (").append(ForumSearchService.normalizeSql("p.title")).append(" LIKE :").append(name)
+               .append(" OR ").append(ForumSearchService.normalizeSql("p.body")).append(" LIKE :").append(name)
+               .append(" OR ").append(ForumSearchService.normalizeSql("fs.name")).append(" LIKE :").append(name)
+               .append(" OR ").append(ForumSearchService.normalizeSql("COALESCE(pr.name, '')")).append(" LIKE :").append(name)
+               .append(" OR ").append(ForumSearchService.normalizeSql("concat_ws(' ', pd.first_name, pd.last_name)")).append(" LIKE :").append(name)
+               .append(" OR EXISTS (SELECT 1 FROM post_tags fpt JOIN tags ftg ON ftg.id = fpt.tag_id WHERE fpt.post_id = p.id AND ")
+               .append(ForumSearchService.normalizeSql("ftg.display_name")).append(" LIKE :").append(name).append("))");
+            params.addValue(name, "%" + ForumSearchService.escapeLike(terms.get(i)) + "%");
+        }
+        return sql.toString();
     }
 
     record Signals(double subject, String subjectWhy, double tag, String topTag,

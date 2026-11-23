@@ -169,7 +169,7 @@
   .app-breadcrumb { min-width: 0; flex: 1; font-size: 15px; }
   .app-breadcrumb strong { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
   .app-content { padding: 20px 16px 88px; }
-  .app-assistant { bottom: max(16px, env(safe-area-inset-bottom)); right: 16px; }
+  .app-assistant { bottom: max(16px, env(safe-area-inset-bottom)); right: auto; left: 16px; }
   .app-shell input,
   .app-shell select,
   .app-shell textarea { font-size: 16px; }

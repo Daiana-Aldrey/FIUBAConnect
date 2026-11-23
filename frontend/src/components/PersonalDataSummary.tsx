@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import type { PersonalProfile, SocialNetwork } from '../api/profile';
 import InterestsStep from '../pages/InterestsStep';
@@ -27,6 +28,11 @@ export default function PersonalDataSummary({
   const [searchParams, setSearchParams] = useSearchParams();
   const requested = searchParams.get('tab');
   const tab: ProfileTab = requested === 'avatar' || requested === 'intereses' ? requested : 'datos';
+
+  useEffect(() => {
+    document.getElementById(`personal-tab-${tab}`)
+      ?.scrollIntoView({ behavior: 'smooth', block: 'nearest', inline: 'nearest' });
+  }, [tab]);
 
   return (
     <>

@@ -50,6 +50,8 @@ export interface TimeRestriction {
   to: string
 }
 
+export type SubjectMode = "optional" | "required" | "excluded"
+
 export type CampusPreference = SchedulerSection["campus"] | null
 
 export interface RestrictionsDrawerProps {
@@ -58,6 +60,8 @@ export interface RestrictionsDrawerProps {
   setTargetSubjectsCount: Dispatch<SetStateAction<number>>
   preferredCommissions: Record<string, string>
   setPreferredCommissions: Dispatch<SetStateAction<Record<string, string>>>
+  subjectModes: Record<string, SubjectMode>
+  setSubjectModes: Dispatch<SetStateAction<Record<string, SubjectMode>>>
   selectedSubjectConfig: string | null
   setSelectedSubjectConfig: Dispatch<SetStateAction<string | null>>
   subjectGroups: SubjectGroup[]

@@ -13,7 +13,8 @@ public record SchedulerPreferences(
     Map<String, String> preferredProfessors,
     PlanType selectedPlanType,
     int targetSubjectCount,
-    PreferenceWeights weights
+    PreferenceWeights weights,
+    List<String> requiredSubjectCodes
 ) {
     public record PreferenceWeights(
         double professorWeight,
@@ -24,6 +25,29 @@ public record SchedulerPreferences(
         public static PreferenceWeights defaultConfig() {
             return new PreferenceWeights(500.0, 30.0, 60.0, 20.0);
         }
+    }
+
+    public SchedulerPreferences(
+        List<TimeInterval> blockedIntervals,
+        Campus preferredCampus,
+        Shift preferredShift,
+        Modality preferredModality,
+        Map<String, String> preferredProfessors,
+        PlanType selectedPlanType,
+        int targetSubjectCount,
+        PreferenceWeights weights
+    ) {
+        this(
+            blockedIntervals,
+            preferredCampus,
+            preferredShift,
+            preferredModality,
+            preferredProfessors,
+            selectedPlanType,
+            targetSubjectCount,
+            weights,
+            List.of()
+        );
     }
 
     public SchedulerPreferences(
@@ -54,5 +78,8 @@ public record SchedulerPreferences(
         if (targetSubjectCount < 0) {
             targetSubjectCount = 0;
         }
+        requiredSubjectCodes = requiredSubjectCodes == null
+            ? List.of()
+            : requiredSubjectCodes.stream().filter(code -> code != null && !code.isBlank()).distinct().toList();
     }
 }

@@ -2,9 +2,11 @@ import type { PlanType } from "./types"
 
 export const ENABLED_SUBJECT_CODES = new Set(["CB001", "CB002", "CB003", "CB051", "CB100", "TB023"])
 
+export const MAX_TARGET_SUBJECTS = 6
+
 export const CALENDAR_START_HOUR = 7
 
-export const CALENDAR_ROW_HEIGHT = 54
+export const CALENDAR_ROW_HEIGHT = 44
 
 export const CALENDAR_DAYS = ["LUN", "MAR", "MIÉ", "JUE", "VIE", "SÁB"]
 

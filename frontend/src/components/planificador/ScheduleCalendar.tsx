@@ -1,5 +1,6 @@
+import { useState, type CSSProperties } from "react"
 import { Icon } from "../../components/Icons"
-import { CALENDAR_DAYS, CALENDAR_ROW_HEIGHT, CALENDAR_TIME_SLOTS, PLAN_TYPE_OPTIONS } from "./constants"
+import { CALENDAR_DAYS, CALENDAR_ROW_HEIGHT, CALENDAR_START_HOUR, CALENDAR_TIME_SLOTS, PLAN_TYPE_OPTIONS } from "./constants"
 import type { PlanMetric, ScheduleBlock, PlanType } from "./types"
 import { formatBlockDetail, timeToMinutes } from "./utils"
 
@@ -14,6 +15,7 @@ interface ScheduleCalendarProps {
   onSelectPlanType: (planType: PlanType) => void
   onOpenRestrictions: () => void
   targetSubjectsCount: number
+  requiredSubjectsCount: number
   blockedDayCount: number
   timeRestrictionCount: number
 }
@@ -33,16 +35,41 @@ export default function ScheduleCalendar({
   onSelectPlanType,
   onOpenRestrictions,
   targetSubjectsCount,
+  requiredSubjectsCount,
   blockedDayCount,
   timeRestrictionCount,
 }: ScheduleCalendarProps) {
   const activePlan = plans[option]
+  const [showFullDay, setShowFullDay] = useState(false)
+  const blocks = scheduleSets[option] ?? []
+
+  // Rango visible: de la primera a la última hora con clases del plan activo
+  const LAST_ROW = CALENDAR_TIME_SLOTS.length
+  let firstRow = 0
+  let lastRow = LAST_ROW
+  if (!showFullDay && blocks.length > 0) {
+    const starts = blocks.map((block) => timeToMinutes(block.startTime || block.time.split(/[–-]/)[0]))
+    const ends = blocks.map((block) => timeToMinutes(block.endTime || block.time.split(/[–-]/)[1] || "00:00"))
+    firstRow = Math.max(0, Math.floor(Math.min(...starts) / 60) - CALENDAR_START_HOUR)
+    lastRow = Math.min(LAST_ROW, Math.max(firstRow + 1, Math.ceil(Math.max(...ends) / 60) - CALENDAR_START_HOUR))
+  } else if (!showFullDay) {
+    // Sin plan: una grilla corta de referencia en lugar de las 17 filas vacías
+    firstRow = 8 - CALENDAR_START_HOUR
+    lastRow = 13 - CALENDAR_START_HOUR
+  }
+  const visibleSlots = CALENDAR_TIME_SLOTS.map((time, row) => ({ time, row })).slice(firstRow, lastRow)
+  const isCompactRange = visibleSlots.length < CALENDAR_TIME_SLOTS.length
+
+  // El sábado solo aparece si el plan tiene clases ese día
+  const saturdayCol = CALENDAR_DAYS.length - 1
+  const visibleDays = CALENDAR_DAYS
+    .map((day, col) => ({ day, col }))
+    .filter(({ col }) => showFullDay || col !== saturdayCol || blocks.some((block) => block.col === saturdayCol))
 
   return (
     <>
-      <div className="generator-head" style={{ marginTop: "28px", marginBottom: "16px" }}>
+      <div className="generator-head" style={{ marginTop: "8px", marginBottom: "16px" }}>
         <div>
-          <p className="eyebrow">GENERADOR DE ALTERNATIVAS</p>
           <h2>Elegí el enfoque de tu cursada</h2>
           <div role="group" aria-label="Tipo de plan" className="plan-type-selector">
             {PLAN_TYPE_OPTIONS.map(({ type, label, description }) => (
@@ -97,50 +124,33 @@ export default function ScheduleCalendar({
               Mis restricciones
             </strong>
             <span style={{ fontSize: "12px", color: "#374151", fontWeight: 600 }}>
-              {targetSubjectsCount} materias · {blockedDayCount} días · {timeRestrictionCount} franjas
+              {targetSubjectsCount} materias{requiredSubjectsCount > 0 ? ` (${requiredSubjectsCount} fijas)` : ""} · {blockedDayCount} días · {timeRestrictionCount} franjas
             </span>
           </div>
         </button>
       </div>
 
       {plans.length > 0 ? (
-        <div className="plan-cards">
+        <div className="plan-cards" role="radiogroup" aria-label="Alternativas generadas">
           {plans.map((plan, index) => (
             <button
               key={plan.name}
+              type="button"
+              role="radio"
+              aria-checked={option === index}
               className={`plan-card ${option === index ? "selected" : ""}`}
               onClick={() => onSelectOption(index)}
-              style={{
-                padding: "16px 18px",
-                borderRadius: "12px",
-                border: option === index ? "2px solid #1c3a27" : "1px solid #d1d5db",
-                background: option === index ? "#f8faf9" : "#ffffff",
-              }}
+              title={plan.description}
             >
               <span className="radio"><i /></span>
-              <div style={{ width: "100%" }}>
+              <div className="plan-card-content">
                 <div className="plan-card-title">
-                  <strong style={{ fontSize: "15px", color: "#111827" }}>{plan.name}</strong>
+                  <strong>{plan.name}</strong>
                   <Badge tone={index === 0 ? "green" : "neutral"}>{plan.label}</Badge>
                 </div>
-
-                <p style={{ fontSize: "12.5px", color: "#374151", fontWeight: 500, margin: "4px 0 12px 0" }}>
-                  {plan.description}
-                </p>
-
-                <div className="plan-metrics" style={{ display: "flex", gap: "20px", marginTop: "8px" }}>
-                  <span>
-                    <small style={{ display: "block", fontSize: "10px", color: "#4b5563", fontWeight: 700, letterSpacing: "0.04em" }}>
-                      CARGA SEMANAL
-                    </small>
-                    <b style={{ fontSize: "13px", color: "#111827", fontWeight: 700 }}>{plan.hours}</b>
-                  </span>
-                  <span>
-                    <small style={{ display: "block", fontSize: "10px", color: "#4b5563", fontWeight: 700, letterSpacing: "0.04em" }}>
-                      CURSADA
-                    </small>
-                    <b style={{ fontSize: "13px", color: "#111827", fontWeight: 700 }}>{plan.days}</b>
-                  </span>
+                <div className="plan-metrics">
+                  <span><small>Carga</small><b>{plan.hours}</b></span>
+                  <span><small>Cursada</small><b>{plan.days}</b></span>
                 </div>
               </div>
             </button>
@@ -168,25 +178,39 @@ export default function ScheduleCalendar({
               {loading ? "Calculando opciones..." : `Mostrando: ${activePlan?.name || "Sin planes"}`}
             </strong>
           </p>
+          {blocks.length > 0 && (
+            <button
+              type="button"
+              className="text-action calendar-range-toggle"
+              aria-pressed={showFullDay}
+              onClick={() => setShowFullDay((current) => !current)}
+            >
+              {showFullDay
+                ? "Ajustar a mis horarios"
+                : isCompactRange
+                  ? `${visibleSlots[0]?.time}–${CALENDAR_START_HOUR + lastRow}:00 · Ver día completo`
+                  : "Ver día completo"}
+            </button>
+          )}
         </div>
 
-        <div className="calendar-grid">
+        <div
+          className="calendar-grid"
+          style={{ "--calendar-days": visibleDays.length, "--calendar-row-height": `${CALENDAR_ROW_HEIGHT}px` } as CSSProperties}
+        >
           <div className="corner" />
-          {CALENDAR_DAYS.map((day) => (
+          {visibleDays.map(({ day }) => (
             <div className="day-head" key={day}>
               {day}
             </div>
           ))}
-          {CALENDAR_TIME_SLOTS.map((time, row) => (
+          {visibleSlots.map(({ time, row }) => (
             <div className="calendar-row" key={time}>
-              {/* HORARIOS IZQUIERDA: OSCUROS Y LEGIBLES */}
-              <div className="time-cell" style={{ color: "#111827", fontWeight: 700, fontSize: "12.5px" }}>
-                {time}
-              </div>
-              {CALENDAR_DAYS.map((day, col) => (
+              <div className="time-cell">{time}</div>
+              {visibleDays.map(({ day, col }) => (
                 <div className="calendar-cell" key={day}>
-                  {scheduleSets[option]
-                    ?.filter((block) => block.row === row && block.col === col)
+                  {blocks
+                    .filter((block) => block.row === row && block.col === col)
                     .map((block, index) => {
                       const formattedDetail = formatBlockDetail(block.detail)
                       const [rawStart = "08:00", rawEnd = "10:00"] = block.time.split(/[–-]/)
@@ -196,24 +220,21 @@ export default function ScheduleCalendar({
                       const minuteOffsetInRow = startMins % 60
                       const topPx = (minuteOffsetInRow / 60) * CALENDAR_ROW_HEIGHT + 2
                       const heightPx = (durationMins / 60) * CALENDAR_ROW_HEIGHT - 4
+                      const isShort = durationMins < 120
 
                       return (
                         <div
-                          className={`class-block ${block.color}`}
+                          className={`class-block ${block.color} ${isShort ? "short" : ""}`}
                           key={`${block.name}-${block.time}-${col}-${index}`}
+                          title={`${block.name} · ${formattedDetail} · ${block.time}`}
                           style={{
                             top: `${topPx}px`,
                             height: `${heightPx}px`,
                           }}
                         >
                           <strong>{block.name}</strong>
-                          <span style={{ color: "#374151", fontWeight: 600, fontSize: "11px", display: "block", marginTop: "2px" }}>
-                            {formattedDetail}
-                          </span>
-                          {/* FRANJA DE HORARIO DENTRO DEL BLOQUE */}
-                          <small style={{ color: "#111827", fontWeight: 700, fontSize: "11.5px", display: "block", marginTop: "4px" }}>
-                            {block.time}
-                          </small>
+                          {!isShort && <span className="class-block-detail">{formattedDetail}</span>}
+                          <small>{block.time}</small>
                         </div>
                       )
                     })}

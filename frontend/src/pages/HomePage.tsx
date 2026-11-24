@@ -33,7 +33,7 @@ type WidgetVisibility = Record<WidgetKey, boolean>;
 
 const DEFAULT_WIDGETS: WidgetVisibility = {
   recorrido: true,
-  foros: true,
+  foros: false,
   agenda: true,
   biblioteca: true,
   actividad: true,
@@ -56,13 +56,7 @@ function readWidgets(userKey: string): WidgetVisibility {
     const raw = localStorage.getItem(storageKeyFor(userKey));
     if (!raw) return DEFAULT_WIDGETS;
     const parsed = JSON.parse(raw) as Partial<WidgetVisibility>;
-    return {
-      recorrido: parsed.recorrido ?? true,
-      foros: parsed.foros ?? true,
-      agenda: parsed.agenda ?? true,
-      biblioteca: parsed.biblioteca ?? true,
-      actividad: parsed.actividad ?? true,
-    };
+    return { ...DEFAULT_WIDGETS, ...parsed };
   } catch {
     return DEFAULT_WIDGETS;
   }

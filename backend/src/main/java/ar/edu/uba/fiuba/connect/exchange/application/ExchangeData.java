@@ -26,6 +26,6 @@ public record ExchangeData(
     ) {
     }
 
-    public record ContactView(String name, String email) {
+    public record ContactView(Long userId, String name, String email) {
     }
 }

@@ -1,9 +1,13 @@
 package ar.edu.uba.fiuba.connect.groups.infrastructure;
 
+import ar.edu.uba.fiuba.connect.groups.domain.GroupMember;
 import ar.edu.uba.fiuba.connect.groups.domain.OwnedPublication;
 import ar.edu.uba.fiuba.connect.groups.domain.WorkGroup;
 import ar.edu.uba.fiuba.connect.reviews.ReviewsData.SubjectOption;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Repository;
 
@@ -81,7 +85,7 @@ public class WorkGroupRepository {
     }
 
     public List<OwnedPublication> findOwned(long owner) {
-        return db.query("""
+        List<OwnedPublication> owned = db.query("""
             SELECT g.id, s.name, cs.course_code, p.year, p.semester, g.member_count, g.capacity, g.proposal, g.availability
             FROM work_groups g
             JOIN course_sections cs ON cs.id = g.section_id
@@ -91,7 +95,11 @@ public class WorkGroupRepository {
             ORDER BY g.created_at DESC, g.id DESC
             """, (row, index) -> new OwnedPublication(row.getLong("id"), row.getString("name"), row.getString("course_code"),
                 row.getInt("year"), row.getInt("semester"), row.getInt("member_count"), row.getInt("capacity"),
-                row.getString("proposal"), row.getString("availability"), true), owner);
+                row.getString("proposal"), row.getString("availability"), true, List.of()), owner);
+        Map<Long, List<GroupMember>> members = findMembers(owned.stream().map(OwnedPublication::id).toList());
+        return owned.stream()
+                .map(publication -> publication.withMembers(members.getOrDefault(publication.id(), List.of())))
+                .toList();
     }
 
     public List<WorkGroup> findVisible(long subjectId, long sectionId, long viewerId) {
@@ -105,5 +113,30 @@ public class WorkGroupRepository {
             ORDER BY created_at DESC, id DESC
             """, (row, index) -> new WorkGroup(row.getLong("id"), subjectId, sectionId, row.getLong("owner_id"),
                 row.getInt("member_count"), row.getInt("capacity"), row.getString("proposal"), row.getString("availability")), sectionId, viewerId, viewerId);
+    }
+
+    public Map<Long, List<GroupMember>> findMembers(List<Long> groupIds) {
+        Map<Long, List<GroupMember>> members = new LinkedHashMap<>();
+        if (groupIds.isEmpty()) {
+            return members;
+        }
+        Long[] ids = groupIds.toArray(Long[]::new);
+        db.query("""
+            SELECT m.group_id, m.user_id, p.avatar_url,
+                   COALESCE(NULLIF(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'Estudiante') AS name
+            FROM (
+                SELECT g.id AS group_id, g.owner_id AS user_id, g.created_at AS joined_at
+                FROM work_groups g WHERE g.id = ANY(?)
+                UNION ALL
+                SELECT r.group_id, r.applicant_id, r.decided_at
+                FROM work_group_join_requests r WHERE r.group_id = ANY(?) AND r.status = 'ACCEPTED'
+            ) m
+            LEFT JOIN personal_data p ON p.user_id = m.user_id
+            ORDER BY m.group_id, m.joined_at
+            """, row -> {
+            members.computeIfAbsent(row.getLong("group_id"), id -> new ArrayList<>())
+                .add(new GroupMember(row.getLong("user_id"), row.getString("name"), row.getString("avatar_url")));
+        }, ids, ids);
+        return members;
     }
 }

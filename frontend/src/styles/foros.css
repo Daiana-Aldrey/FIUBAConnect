@@ -1675,12 +1675,6 @@
   flex-shrink: 0;
 }
 
-.foros-pill--outdated {
-  background: var(--app-bg, #f8fafc);
-  border: 1px solid var(--app-border);
-  color: var(--color-muted);
-}
-
 .foros-post-card__title {
   margin: 0;
   font-family: var(--font-heading);
@@ -3543,7 +3537,6 @@
 
 .foros-rich-editor:focus-within {
   border-color: #1e5348;
-  box-shadow: 0 0 0 3px rgba(30, 83, 71, 0.14);
 }
 
 .foros-rich-editor__bar {
@@ -3662,6 +3655,10 @@
 .foros-rich-editor__tool--snippet:hover:not(:disabled) {
   background: var(--app-soft-green);
   border-color: var(--color-primary);
+}
+
+.foros-rich-editor .foros-rich-editor__textarea:focus-visible {
+  outline: none;
 }
 
 .foros-rich-editor__textarea {

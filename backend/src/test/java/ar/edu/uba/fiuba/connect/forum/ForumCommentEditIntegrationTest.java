@@ -19,6 +19,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.oidcLogin;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.status;
@@ -78,6 +79,19 @@ class ForumCommentEditIntegrationTest {
         edit("edit-author", "{\"body\":\"   \"}").andExpect(status().isBadRequest());
         edit("edit-author", "{\"body\":\"" + "a".repeat(4001) + "\"}").andExpect(status().isBadRequest());
         assertEquals("Original", body());
+    }
+
+    @Test
+    void onlyTheAuthorCanDelete() throws Exception {
+        remove("edit-other").andExpect(status().isForbidden());
+        assertEquals("Original", body());
+        remove("edit-author").andExpect(status().isNoContent());
+        assertEquals(0, db.queryForObject("SELECT COUNT(*) FROM posts WHERE id = ?", Integer.class, commentId));
+    }
+
+    private ResultActions remove(String googleId) throws Exception {
+        return mvc.perform(delete("/forums/posts/" + postId + "/comments/" + commentId)
+            .with(oidcLogin().idToken(t -> t.subject(googleId))).with(csrf()));
     }
 
     private ResultActions edit(String googleId, String json) throws Exception {

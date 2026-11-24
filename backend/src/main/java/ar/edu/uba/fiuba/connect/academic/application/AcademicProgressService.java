@@ -11,12 +11,9 @@ import org.springframework.web.server.ResponseStatusException;
 import java.sql.Date;
 import java.time.LocalDate;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
-import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 @Service
@@ -181,24 +178,21 @@ public class AcademicProgressService {
     }
 
     /**
-     * Una materia aprobada no se puede cambiar: el pedido debe traerla igual (misma nota y fecha),
-     * sin pasarla a cursada ni marcarla o desmarcarla como recursada.
+     * El estado de una materia aprobada no se puede cambiar: el pedido debe seguir trayéndola como
+     * aprobada, sin pasarla a cursada ni marcarla o desmarcarla como recursada. Nota y fecha sí se pueden editar.
      */
     private void assertApprovedUnchanged(Student student, String plan,
                                          List<AcademicProgressUpdate.Approved> approved,
                                          List<AcademicProgressUpdate.Course> courses,
                                          Set<String> retakes) {
         // Las CBC aprobadas automáticamente (sin nota ni fecha) las maneja el sistema, no el estudiante
-        var stored = db.query("""
-                SELECT a.subject_code, a.grade, a.approved_on FROM academic_approved_subjects a
+        var stored = db.queryForList("""
+                SELECT a.subject_code FROM academic_approved_subjects a
                 JOIN academic_subjects s ON s.career_code = a.career_code
                   AND s.plan_code = a.plan_code AND s.code = a.subject_code
                 WHERE a.user_id = ? AND a.career_code = ? AND a.plan_code = ?
                   AND NOT (s.is_cbc AND a.grade IS NULL AND a.approved_on IS NULL)
-                """, (rs, row) -> new AcademicProgressUpdate.Approved(
-                rs.getString(1), rs.getObject(2) == null ? null : rs.getInt(2),
-                rs.getDate(3) == null ? null : rs.getDate(3).toLocalDate()),
-                student.id(), student.career(), plan);
+                """, String.class, student.id(), student.career(), plan);
 
         if (stored.isEmpty()) {
             return;
@@ -209,21 +203,17 @@ public class AcademicProgressService {
                 WHERE user_id = ? AND career_code = ? AND plan_code = ?
                 """, String.class, student.id(), student.career(), plan));
 
-        Map<String, AcademicProgressUpdate.Approved> requested = new HashMap<>();
+        Set<String> requestedApproved = new HashSet<>();
         for (var item : approved) {
-            requested.put(item.subjectCode(), item);
+            requestedApproved.add(item.subjectCode());
         }
         Set<String> requestedCourses = new HashSet<>();
         for (var item : courses) {
             requestedCourses.add(item.subjectCode());
         }
 
-        for (var old : stored) {
-            String code = old.subjectCode();
-            var now = requested.get(code);
-            boolean changed = now == null
-                    || !Objects.equals(now.grade(), old.grade())
-                    || !Objects.equals(now.approvedOn(), old.approvedOn())
+        for (String code : stored) {
+            boolean changed = !requestedApproved.contains(code)
                     || requestedCourses.contains(code)
                     || retakes.contains(code) != storedRetakes.contains(code);
 

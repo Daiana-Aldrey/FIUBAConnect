@@ -38,14 +38,21 @@ public class FrontendSourceRouteResolver implements SourceRouteResolver {
             Pattern.compile("/situacion-academica"),
             Pattern.compile("/agenda"),
             Pattern.compile("/conexiones"),
+            Pattern.compile("/conexiones/chat"),
+            Pattern.compile("/conexiones/chat/\\d{1,18}"),
             Pattern.compile("/conexiones/grupos-de-trabajo"),
+            Pattern.compile("/vida-universitaria/grupos-de-trabajo"),
             Pattern.compile("/conexiones/cambio-comision"),
+            Pattern.compile("/vida-universitaria/cambio-comision"),
             Pattern.compile("/planificador"),
             Pattern.compile("/foros"),
             Pattern.compile("/foros/c/\\d{1,18}"),
             Pattern.compile("/foros/m/" + SUBJECT_SEGMENT),
             Pattern.compile("/foros/p/\\d{1,18}"),
             Pattern.compile("/notificaciones"),
+            Pattern.compile("/foros/notificaciones"),
+            Pattern.compile("/biblioteca"),
+            Pattern.compile("/actividad"),
             Pattern.compile("/perfil/datos-personales"),
             Pattern.compile("/perfil/\\d{1,18}"));
 
@@ -170,6 +177,7 @@ public class FrontendSourceRouteResolver implements SourceRouteResolver {
                 }
                 yield "/vida-universitaria/mapa";
             }
+            case LIBRARY_ITEM -> isNumeric(id) ? "/biblioteca?item=" + id.trim() : "/biblioteca";
         };
     }
 

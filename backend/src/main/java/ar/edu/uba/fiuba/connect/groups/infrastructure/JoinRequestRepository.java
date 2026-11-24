@@ -76,15 +76,17 @@ public class JoinRequestRepository {
     }
 
     private static final String LIST = """
-        SELECT r.id, g.id AS group_id, g.proposal, g.member_count = g.capacity AS full, r.status,
+        SELECT r.id, g.id AS group_id, g.proposal, g.member_count = g.capacity AS full, r.status, r.applicant_id, g.owner_id,
                s.name AS subject_name, cs.course_code, ap.year, ap.semester,
                ARRAY(SELECT sp.professor FROM section_professors sp WHERE sp.section_id=cs.id ORDER BY sp.professor) AS professors,
-               COALESCE(NULLIF(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'Estudiante') AS applicant_name
+               COALESCE(NULLIF(trim(concat_ws(' ', p.first_name, p.last_name)), ''), 'Estudiante') AS applicant_name,
+               COALESCE(NULLIF(trim(concat_ws(' ', op.first_name, op.last_name)), ''), 'Estudiante') AS owner_name
         FROM work_group_join_requests r JOIN work_groups g ON g.id=r.group_id
         JOIN course_sections cs ON cs.id=g.section_id
         JOIN academic_subjects s ON s.id=cs.subject_id
         JOIN academic_periods ap ON ap.id=cs.academic_period_id
         LEFT JOIN personal_data p ON p.user_id=r.applicant_id
+        LEFT JOIN personal_data op ON op.user_id=g.owner_id
         """;
 
     public List<JoinRequest> sent(long studentId) {
@@ -97,7 +99,8 @@ public class JoinRequestRepository {
 
     private List<JoinRequest> entries(String sql, long studentId) {
         return db.query(sql, (row, index) -> new JoinRequest(row.getLong("id"), row.getLong("group_id"),
-            row.getString("proposal"), row.getBoolean("full"), row.getString("applicant_name"), JoinRequestStatus.valueOf(row.getString("status")),
+            row.getString("proposal"), row.getBoolean("full"), row.getLong("applicant_id"), row.getString("applicant_name"),
+            row.getLong("owner_id"), row.getString("owner_name"), JoinRequestStatus.valueOf(row.getString("status")),
             new JoinRequest.Course(row.getString("subject_name"), row.getString("course_code"),
                 Arrays.asList((String[]) row.getArray("professors").getArray()), row.getInt("year"), row.getInt("semester"))), studentId);
     }

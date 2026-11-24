@@ -8,7 +8,7 @@ export interface ExchangeRequest extends NewExchangeRequest {
   status: RequestStatus;
   myAcceptance: boolean;
   peerAcceptance: boolean;
-  contact?: { name: string; email: string };
+  contact?: { userId: number; name: string; email: string };
 }
 export interface ExchangeData { subjects: Subject[]; requests: ExchangeRequest[] }
 export const statusLabels: Record<RequestStatus, string> = {

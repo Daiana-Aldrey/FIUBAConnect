@@ -18,6 +18,9 @@
 .public-profile-heading h1 { margin: 5px 0; font: 700 28px/1.2 var(--font-heading); }
 .public-profile-heading p { margin: 0; color: var(--color-muted); font-size: 14px; }
 .public-profile-heading { flex: 1; min-width: 0; }
+.public-profile-heading .public-profile-contact { margin-top: 4px; overflow-wrap: anywhere; }
+.public-profile-contact__label { color: var(--color-accent); font-weight: 700; }
+.public-profile-connected { display: inline-block; margin-left: 12px; font-family: var(--font-body); font-size: 14px; vertical-align: middle; }
 .public-profile-hero { display: grid; grid-template-columns: 96px minmax(0, 1fr) auto; align-items: center; }
 .public-profile-hero > .public-profile-actions { justify-content: flex-end; margin-top: 0; }
 .public-profile-grid { display: grid; grid-template-columns: 1.4fr 1fr; gap: 16px; margin-top: 16px; }

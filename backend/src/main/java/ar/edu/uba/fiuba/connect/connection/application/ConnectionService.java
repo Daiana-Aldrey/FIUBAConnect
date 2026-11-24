@@ -237,7 +237,7 @@ public class ConnectionService {
         }
 
         String sql = """
-            SELECT u.id, pd.first_name, pd.last_name, pd.career_code,
+            SELECT u.id, pd.first_name, pd.last_name, pd.career_code, pd.padron, pd.institutional_email,
                    p.campus, p.shift,
                    COALESCE(pd.avatar_url, '') AS avatar_url
             FROM users u
@@ -253,6 +253,8 @@ public class ConnectionService {
                         rs.getString("campus"),
                         rs.getString("shift"),
                         rs.getString("avatar_url"),
+                        rs.getString("padron"),
+                        rs.getString("institutional_email"),
                         jdbcTemplate.query("""
                                 SELECT s.code, s.name, c.state
                                 FROM academic_subject_courses c
@@ -279,9 +281,12 @@ public class ConnectionService {
                 .map(subject -> new ProfileSubjectDTO(
                         subject.code(), subject.name(), subject.state(), viewerSubjects.contains(subject.code())))
                 .toList();
+        boolean connected = connectionRepository.existsConnectionBetween(viewer, profile);
         return new PublicProfileDTO(
                 profileData.userId(), profileData.name(), profileData.careerCode(),
                 profileData.campus(), profileData.shift(), profileData.avatarUrl(),
+                connected ? profileData.padron() : null,
+                connected ? profileData.institutionalEmail() : null,
                 subjects, profileData.interests());
     }
 
@@ -654,6 +659,8 @@ public class ConnectionService {
                 request.getToUser().getPersonalData() != null
                         ? request.getToUser().getPersonalData().getFirstName() + " " + request.getToUser().getPersonalData().getLastName()
                         : "Usuario",
+                avatarUrlOf(request.getFromUser()),
+                avatarUrlOf(request.getToUser()),
                 request.getStatus().name(),
                 request.getCreatedAt(),
                 request.getResolvedAt()
@@ -666,7 +673,11 @@ public class ConnectionService {
                 ? "Usuario"
                 : ((other.getPersonalData().getFirstName() == null ? "" : other.getPersonalData().getFirstName())
                     + " " + (other.getPersonalData().getLastName() == null ? "" : other.getPersonalData().getLastName())).trim();
-        return new UserConnectionDTO(conn.getId(), other.getId(), name.isEmpty() ? "Usuario" : name, conn.getCreatedAt());
+        return new UserConnectionDTO(conn.getId(), other.getId(), name.isEmpty() ? "Usuario" : name, avatarUrlOf(other), conn.getCreatedAt());
+    }
+
+    private String avatarUrlOf(User user) {
+        return user.getPersonalData() == null ? null : user.getPersonalData().getAvatarUrl();
     }
 
     public record ConnectionRequestDTO(
@@ -675,6 +686,8 @@ public class ConnectionService {
             String fromUserName,
             Long toUserId,
             String toUserName,
+            String fromUserAvatarUrl,
+            String toUserAvatarUrl,
             String status,
             OffsetDateTime createdAt,
             OffsetDateTime resolvedAt
@@ -684,6 +697,7 @@ public class ConnectionService {
             Long id,
             Long userId,
             String userName,
+            String avatarUrl,
             OffsetDateTime createdAt
     ) {}
 
@@ -741,6 +755,8 @@ public class ConnectionService {
             String campus,
             String shift,
             String avatarUrl,
+            String padron,
+            String institutionalEmail,
             List<ProfileSubjectDTO> subjects,
             List<String> interests
     ) {}

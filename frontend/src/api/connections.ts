@@ -6,6 +6,8 @@ export interface ConnectionRequestDTO {
   fromUserName: string;
   toUserId: number;
   toUserName: string;
+  fromUserAvatarUrl: string | null;
+  toUserAvatarUrl: string | null;
   status: 'PENDING' | 'ACCEPTED' | 'REJECTED' | 'CANCELLED';
   createdAt: string;
   resolvedAt: string | null;
@@ -22,6 +24,7 @@ export interface UserConnectionDTO {
   id: number;
   userId: number;
   userName: string;
+  avatarUrl: string | null;
   createdAt: string;
 }
 
@@ -49,6 +52,8 @@ export interface PublicProfileDTO {
   campus: string | null;
   shift: string | null;
   avatarUrl: string | null;
+  padron: string | null;
+  institutionalEmail: string | null;
   subjects: { code: string; name: string; state: string; common: boolean }[];
   interests: string[];
 }

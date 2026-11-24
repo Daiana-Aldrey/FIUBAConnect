@@ -60,8 +60,7 @@ interface PostDetail {
   vote_by_me: 'LIKE' | 'DISLIKE' | null;
   files: PostFile[];
   links: PostLink[];
-  outdated: boolean;
-  can_mark_outdated: boolean;
+  mine: boolean;
   parent_id: number | null;
   root_id: number | null;
   depth: number;
@@ -176,16 +175,6 @@ export default function PostDetailPage() {
     else if (!zoomImageOpen && dialog.open) dialog.close();
   }, [zoomImageOpen]);
 
-  const toggleOutdated = async () => {
-    if (!post) return;
-    try {
-      await http.patch(`/api/forums/posts/${post.id}/outdated`, { outdated: !post.outdated });
-      setPost(prev => prev ? { ...prev, outdated: !prev.outdated } : prev);
-    } catch {
-      // Error silencioso
-    }
-  };
-
   if (loading) return <div className="home-page foros-page"><p className="lead">Cargando recurso…</p></div>;
   if (error || !post) return <div className="home-page foros-page"><h2>Publicación no encontrada</h2></div>;
 
@@ -209,7 +198,7 @@ export default function PostDetailPage() {
   const reportDialog = reportTarget && (
     <ReportContent target={reportTarget} onClose={() => setReportTarget(null)} onReported={() => setReportTarget(null)} />
   );
-  const reportPostButton = !post.can_mark_outdated && post.type !== 'COMMENT' && (
+  const reportPostButton = !post.mine && post.type !== 'COMMENT' && (
     <button type="button" className="button" onClick={() => setReportTarget({ kind: 'posts', id: post.id })}>
       Reportar publicación
     </button>
@@ -326,11 +315,6 @@ export default function PostDetailPage() {
               <div className="foros-thread-actions__group">
                 {reportPostButton}
                 <SaveToLibraryButton postId={post.id} />
-                {post.can_mark_outdated && (
-                  <button type="button" className="button" onClick={toggleOutdated}>
-                    {post.outdated ? 'Marcar como vigente' : 'Marcar como desactualizado'}
-                  </button>
-                )}
               </div>
               <div className="foros-thread-actions__rating">
                 <RatingButtons

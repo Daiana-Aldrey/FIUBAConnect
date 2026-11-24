@@ -83,6 +83,9 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         boolean hasCurrentCourses = context != null && context.hasCurrentCourses();
         boolean procedural = JdbcRetrievalService.isProceduralUsageQuery(normQuery);
 
+        if (JdbcRetrievalService.isExternalOutOfScopeQuery(normQuery)) {
+            return AssistantPrompts.NO_CONTEXT_ANSWER;
+        }
         if (navigation != null) {
             return navigation.answer();
         }
@@ -92,9 +95,29 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         if (JdbcRetrievalService.isPersonalCommissionEnrollmentQuery(normQuery)) {
             return AssistantPrompts.NO_PERSONAL_COMMISSION_ANSWER;
         }
-        if (JdbcRetrievalService.isPersonalDataGapQuery(normQuery)
-                || JdbcRetrievalService.isUnsupportedPersonalOrOutOfContextQuery(normQuery)) {
+        if (JdbcRetrievalService.isPersonalAgendaQuery(normQuery)) {
+            return AssistantPrompts.NO_PERSONAL_AGENDA_EVENTS_ANSWER;
+        }
+        if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
+            return AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
+        }
+        if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
+            if (resolvedSubjectName != null && !resolvedSubjectName.isBlank()) {
+                return AssistantPrompts.buildMissingCalendarSubjectDateAnswer(resolvedSubjectName);
+            }
+            return JdbcRetrievalService.isUpcomingEventsQuery(normQuery)
+                    ? AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER
+                    : AssistantPrompts.NO_CALENDAR_EVENT_MATCH_ANSWER;
+        }
+        if (JdbcRetrievalService.isPersonalLibraryQuery(normQuery)) {
+            return AssistantPrompts.buildEmptyPersonalLibraryAnswer(resolvedSubjectName);
+        }
+        if (JdbcRetrievalService.isPersonalDataGapQuery(normQuery)) {
             return AssistantPrompts.buildPersonalDataGapAnswer(normQuery);
+        }
+        if (JdbcRetrievalService.isUnsupportedPersonalOrOutOfContextQuery(normQuery)) {
+            // Consulta personal ambigua: respuesta por defecto en lugar de suponer qué dato pide.
+            return AssistantPrompts.NO_CONTEXT_ANSWER;
         }
         if (JdbcRetrievalService.isConversationalOrMetaQuery(normQuery)) {
             return AssistantPrompts.CONVERSATIONAL_HELP_ANSWER;
@@ -105,17 +128,22 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
         if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
             return AssistantPrompts.buildWorkGroupsEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
         }
-        if (JdbcRetrievalService.isReviewIntentQuery(normQuery)) {
-            return AssistantPrompts.NO_REVIEWS_ANSWER;
-        }
         if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
             return AssistantPrompts.buildCommissionExchangeEmptyAnswer(resolvedSubjectName, hasCurrentCourses, procedural);
         }
-        if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
-            return AssistantPrompts.NO_OPPORTUNITIES_ANSWER;
+        if (JdbcRetrievalService.isReviewIntentQuery(normQuery)
+                && !JdbcRetrievalService.isStrictSchedulesOnlyQuery(normQuery)) {
+            if (JdbcRetrievalService.hasScheduleDayOrShiftOrNegationFilter(normQuery)
+                    && !JdbcRetrievalService.hasExplicitReviewWords(normQuery)) {
+                return AssistantPrompts.NO_SCHEDULE_FILTER_MATCH_ANSWER;
+            }
+            if (JdbcRetrievalService.hasExplicitReviewWords(normQuery)) {
+                return AssistantPrompts.NO_REVIEWS_ANSWER;
+            }
+            return AssistantPrompts.NO_CONTEXT_ANSWER;
         }
-        if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
-            return AssistantPrompts.NO_UPCOMING_EVENTS_ANSWER;
+        if (JdbcRetrievalService.hasScheduleDayOrShiftOrNegationFilter(normQuery)) {
+            return AssistantPrompts.NO_SCHEDULE_FILTER_MATCH_ANSWER;
         }
         if (JdbcRetrievalService.isPersonalAcademicPlanRequiredQuery(normQuery)) {
             if (context != null && context.complete()
@@ -133,7 +161,7 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
      * Usa respuesta determinística por defecto para minimizar costo/latencia y cuota de API.
      * Solo invoca al LLM cuando la consulta es muy ambigua y no corresponde a un dominio estructurado claro.
      */
-    static boolean shouldUseLlmForAnswer(String query) {
+    public static boolean shouldUseLlmForAnswer(String query) {
         String norm = AcademicReranker.normalize(query);
         if (norm.isBlank()) {
             return false;
@@ -143,6 +171,7 @@ public class GroundedAnswerGenerator implements AnswerGenerator {
                 || CampusMapCatalog.isCampusMapQuery(norm)
                 || JdbcRetrievalService.isPersonalNotificationQuery(norm)
                 || JdbcRetrievalService.isPersonalConnectionQuery(norm)
+                || JdbcRetrievalService.isPersonalLibraryQuery(norm)
                 || JdbcRetrievalService.isAcademicProfileStatusQuery(norm)
                 || AcademicReranker.isCourseEligibilityQuery(norm)
                 || JdbcRetrievalService.isPrerequisiteQuery(norm)

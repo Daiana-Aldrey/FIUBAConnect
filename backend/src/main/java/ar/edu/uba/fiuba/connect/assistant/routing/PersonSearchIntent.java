@@ -48,15 +48,24 @@ public final class PersonSearchIntent {
     /** Si aparece alguna, la consulta es de otro dominio (materias, grupos, foros...) y no de un nombre propio. */
     private static final Set<String> DOMAIN = Set.of(
             "materia", "materias", "grupo", "grupos", "trabajo", "cursada", "comision", "aula", "profesor",
-            "profesora", "catedra", "foro", "foros", "parcial", "parciales", "final", "examen", "mapa",
-            "evento", "eventos", "horario", "horarios", "tp", "practica", "apunte", "apuntes", "resena",
-            "resenas", "review", "reviews", "nota", "notas", "inscripcion", "correlativa", "correlativas",
-            "credito", "creditos", "plan", "carrera", "cuatrimestre",
+            "profesora", "profesores", "profe", "profes", "docente", "docentes", "ayudante", "ayudantes",
+            "titular", "adjunto", "adjunta", "jtp", "decano", "decanato", "vicedecano", "vicedecanato",
+            "rector", "rectorado", "secretario", "secretaria", "jefe", "jefa", "director", "directora",
+            "presidente", "coordinador", "coordinadora", "catedra", "foro", "foros", "parcial", "parciales",
+            "final", "examen", "mapa", "evento", "eventos", "horario", "horarios", "tp", "practica",
+            "apunte", "apuntes", "resena", "resenas", "review", "reviews", "nota", "notas", "inscripcion",
+            "correlativa", "correlativas", "credito", "creditos", "plan", "carrera", "cuatrimestre",
             "para", "estudiar", "cursar", "trabajar", "armar", "conocer", "rendir", "preparar", "repasar",
-            "facultad", "informatica", "sistemas", "operativos", "datos", "redes", "algebra", "analisis",
+            "facultad", "fiuba", "uba", "cbc", "siu", "guarani", "cei", "bedelia", "alumnos",
+            "mi", "mis", "tu", "bot", "asistente", "ia",
+            "informatica", "sistemas", "operativos", "datos", "redes", "algebra", "analisis",
             "fisica", "quimica", "programacion", "algoritmos", "probabilidad", "estadistica", "ingenieria");
 
-    private static final Pattern NAME = Pattern.compile("[a-z]+(?: [a-z]+){0,3}");
+    /** Contextos de plataforma tras "en ..." que delimitan el final de un nombre buscado ("buscá a X en FIUBA"). */
+    private static final Set<String> PLATFORM_SUFFIX_AFTER_EN = Set.of(
+            "fiuba", "conexiones", "plataforma", "sistema", "app", "la", "el", "esta", "este");
+
+    private static final Pattern NAME = Pattern.compile("[a-z]+(?: [a-z]+){0,5}");
 
     /**
      * @return el nombre a buscar, o vacío si la consulta no es una búsqueda de persona.
@@ -91,8 +100,14 @@ public final class PersonSearchIntent {
         }
 
         List<String> name = new ArrayList<>();
-        for (String word : words.subList(start, words.size())) {
+        List<String> tail = words.subList(start, words.size());
+        for (int i = 0; i < tail.size(); i++) {
+            String word = tail.get(i);
             if (STOP.contains(word)) {
+                break;
+            }
+            if ("en".equals(word) && !name.isEmpty() && i + 1 < tail.size()
+                    && PLATFORM_SUFFIX_AFTER_EN.contains(tail.get(i + 1))) {
                 break;
             }
             if (DESCRIPTORS.contains(word)) {
@@ -101,7 +116,7 @@ public final class PersonSearchIntent {
             name.add(word);
         }
 
-        if (name.isEmpty() || name.size() > 4 || name.stream().anyMatch(DOMAIN::contains)) {
+        if (name.isEmpty() || name.size() > 6 || name.stream().anyMatch(DOMAIN::contains)) {
             return Optional.empty();
         }
         if (lastMarker < 0 && name.size() >= 2 && ("de".equals(name.get(0)) || "del".equals(name.get(0)))) {

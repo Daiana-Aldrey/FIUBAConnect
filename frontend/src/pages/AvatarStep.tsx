@@ -923,15 +923,6 @@ export default function AvatarStep({
 
   const footer = (
     <>
-      <div />
-      <button
-        type="button"
-        className="skip-action"
-        onClick={handleSkipOrCancel}
-      >
-        Saltar este paso
-      </button>
-
       <button
         type="button"
         className="btn btn--primary"
@@ -941,6 +932,15 @@ export default function AvatarStep({
         {saving ? 'Guardando...' : 'Continuar'}{' '}
         <Icon name="arrow" size={18} />
       </button>
+
+      <button
+        type="button"
+        className="skip-action"
+        onClick={handleSkipOrCancel}
+      >
+        Saltar este paso
+      </button>
+      <div />
     </>
   );
 
@@ -965,11 +965,11 @@ export default function AvatarStep({
           <>
             {avatarBuilderMarkup}
             <div className="personal-actions profile-avatar-actions">
-              <button type="button" className="btn btn--secondary" onClick={handleSkipOrCancel}>
-                Cancelar
-              </button>
               <button type="button" className="btn btn--primary" disabled={saving} onClick={handleSaveAndContinue}>
                 {saving ? 'Guardando...' : 'Guardar cambios'}
+              </button>
+              <button type="button" className="btn btn--secondary" onClick={handleSkipOrCancel}>
+                Cancelar
               </button>
             </div>
           </>

@@ -63,7 +63,7 @@ public class DeterministicLlmProvider implements LlmProvider {
 
         boolean isCampusMap = sources.stream().anyMatch(s -> s.resourceKind() == ResourceKind.CAMPUS_MAP);
         if (isCampusMap) {
-            return buildCampusMapAnswer(sources, retrieval.resolvedSubjectName());
+            return buildCampusMapAnswer(normQuery, sources, retrieval.resolvedSubjectName());
         }
         boolean reviewIntent = JdbcRetrievalService.isReviewIntentQuery(normQuery);
         boolean workGroupIntent = JdbcRetrievalService.isWorkGroupIntentQuery(normQuery);
@@ -115,11 +115,23 @@ public class DeterministicLlmProvider implements LlmProvider {
         String subjectNote = (resolvedSubjectName != null && !resolvedSubjectName.isBlank())
                 ? " para **" + resolvedSubjectName + "**"
                 : "";
+        if (JdbcRetrievalService.isPersonalLibraryQuery(normQuery)) {
+            return "Materiales y publicaciones guardadas" + subjectNote + " en **Mi biblioteca** de **FIUBA Connect**:";
+        }
         if (JdbcRetrievalService.isWorkGroupIntentQuery(normQuery)) {
             return "Grupos de trabajo abiertos" + subjectNote + " en **FIUBA Connect**" + boostNote + ":";
         }
         if (JdbcRetrievalService.isCommissionExchangeQuery(normQuery)) {
             return "Solicitudes activas de cambio de comisión" + subjectNote + " en **FIUBA Connect**" + boostNote + ":";
+        }
+        if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
+            return "Oportunidades, charlas y talleres vigentes en **Agenda académica** de **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.isPersonalAgendaQuery(normQuery)) {
+            return "Tus eventos próximos en **Agenda personal** de **FIUBA Connect**:";
+        }
+        if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
+            return "Fechas y eventos en **Agenda académica** de **FIUBA Connect**:";
         }
         if (JdbcRetrievalService.isSchedulesOrModalityQuery(normQuery)) {
             return "Información de cursada (horarios, modalidad y sede) en **FIUBA Connect**:";
@@ -135,12 +147,6 @@ public class DeterministicLlmProvider implements LlmProvider {
         }
         if (JdbcRetrievalService.isPrerequisiteQuery(normQuery)) {
             return "Correlativas y requisitos registrados en **FIUBA Connect**:";
-        }
-        if (JdbcRetrievalService.isOpportunityIntentQuery(normQuery)) {
-            return "Oportunidades, charlas y talleres vigentes en **Agenda académica** de **FIUBA Connect**:";
-        }
-        if (JdbcRetrievalService.isCalendarIntentQuery(normQuery)) {
-            return "Fechas y eventos en **Agenda académica** de **FIUBA Connect**:";
         }
         if (JdbcRetrievalService.isClearMaterialSearchQuery(normQuery)) {
             return "Materiales y exámenes disponibles en los foros de **FIUBA Connect**:";
@@ -185,7 +191,7 @@ public class DeterministicLlmProvider implements LlmProvider {
         return sb.toString();
     }
 
-    private static String buildCampusMapAnswer(List<AssistantSource> sources, String seriesLabel) {
+    private static String buildCampusMapAnswer(String normQuery, List<AssistantSource> sources, String seriesLabel) {
         StringBuilder sb = new StringBuilder();
         if (seriesLabel != null && !seriesLabel.isBlank()) {
             sb.append("Aulas y espacios registrados en **").append(seriesLabel)
@@ -193,15 +199,24 @@ public class DeterministicLlmProvider implements LlmProvider {
         } else {
             sb.append("Ubicación en el plano de **FIUBA Connect** (Sede Paseo Colón):\n\n");
         }
+        boolean hasHours = false;
         for (int i = 0; i < sources.size(); i++) {
             AssistantSource s = sources.get(i);
             sb.append("- [").append(i + 1).append("] **").append(s.title()).append("**");
             if (s.snippet() != null && !s.snippet().isBlank()) {
                 sb.append(": ").append(s.snippet());
+                if (s.snippet().contains("Horario:")) {
+                    hasHours = true;
+                }
             }
             sb.append('\n');
         }
-        sb.append("\nPodés abrir cualquiera de las tarjetas de abajo para ver el espacio señalado directamente en **Mapa de la facultad**.");
+        boolean asksHours = normQuery != null && normQuery.matches(".*\\b(hora|horas|horario|horarios|abre|abren|cierra|cierran|atencion|atiende|atienden)\\b.*");
+        if (asksHours && !hasHours) {
+            sb.append("\nFIUBA Connect no registra horarios de atención para este espacio en el mapa; podés ver su ubicación exacta en el plano.");
+        } else {
+            sb.append("\nPodés abrir cualquiera de las tarjetas de abajo para ver el espacio señalado directamente en **Mapa de la facultad**.");
+        }
         return sb.toString();
     }
 

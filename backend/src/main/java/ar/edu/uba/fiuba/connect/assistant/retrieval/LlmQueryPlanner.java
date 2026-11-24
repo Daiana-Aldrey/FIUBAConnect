@@ -176,25 +176,54 @@ public class LlmQueryPlanner {
         List<String> currentThematic = AcademicReranker.extractSubstantiveTerms(
                 AcademicReranker.extractThematicTerms(
                         AcademicReranker.extractTerms(query, List.of())));
+        boolean startsWithFollowUpY = norm.matches(
+                "^y\\s+(?:que|cual(?:es)?|como|donde|cuando|hay|tiene[ns]?|tenes|dicta[ns]?|cursa[ns]?|se|de|en|los|las|para|con|sin)\\b.*");
         boolean isFollowUp = AcademicReranker.isReferential(norm)
-                || (allowsImplicitHistoryFollowUp(intent) && currentThematic.isEmpty() && hasPreviousUserMessage(history));
+                || (allowsImplicitHistoryFollowUp(intent) && hasPreviousUserMessage(history)
+                        && (currentThematic.isEmpty() || startsWithFollowUpY));
 
         String subjectOrEntity = currentThematic.isEmpty() ? null : String.join(" ", currentThematic);
         if (subjectOrEntity == null && isFollowUp) {
-            List<String> inherited = AcademicReranker.extractSubstantiveTerms(
-                    AcademicReranker.extractThematicTerms(
-                            AcademicReranker.extractHistoryTerms(query, history)));
+            List<String> inherited = extractSubstantiveHistoryFallback(query, history);
             if (!inherited.isEmpty()) {
                 subjectOrEntity = String.join(" ", inherited);
             }
         }
 
         // En fallback heurístico, si hay 1 término simple (ej. apellido) sirve tanto para materia como para cátedra/docente.
-        return new QueryPlan(intent, subjectOrEntity, subjectOrEntity, isFollowUp);
+        List<DomainIntent> secondary = detectSecondaryIntents(norm, intent);
+        return new QueryPlan(intent, subjectOrEntity, subjectOrEntity, isFollowUp, secondary);
+    }
+
+    private static List<DomainIntent> detectSecondaryIntents(String norm, DomainIntent primary) {
+        if (norm == null || norm.isBlank() || primary == DomainIntent.OUT_OF_SCOPE) {
+            return List.of();
+        }
+        List<DomainIntent> out = new ArrayList<>();
+        boolean asksCreditsOrPrereqs = norm.matches(".*\\b(creditos?|correlativ\\w*|requisitos?)\\b.*");
+        boolean asksCourseOrSchedule = JdbcRetrievalService.isSchedulesOrModalityQuery(norm)
+                || JdbcRetrievalService.mentionsProfessorshipOrCommission(norm)
+                || norm.matches(".*\\b(docentes?|profesores?|profes?|que onda la cursada|cursada)\\b.*");
+        boolean asksReviewsOrCursada = JdbcRetrievalService.hasExplicitReviewWords(norm)
+                || norm.matches(".*\\b(que onda la cursada|como es la cursada|vale la pena)\\b.*");
+
+        if (primary != DomainIntent.ELIGIBILITY_AND_PREREQUISITES && asksCreditsOrPrereqs) {
+            out.add(DomainIntent.ELIGIBILITY_AND_PREREQUISITES);
+        }
+        if (primary != DomainIntent.SCHEDULES && primary != DomainIntent.PROFESSORSHIPS && asksCourseOrSchedule) {
+            out.add(DomainIntent.SCHEDULES);
+        }
+        if (primary != DomainIntent.REVIEWS && asksReviewsOrCursada) {
+            out.add(DomainIntent.REVIEWS);
+        }
+        return List.copyOf(out);
     }
 
     private static DomainIntent detectHeuristicIntent(String norm) {
         if (norm.isBlank()) {
+            return DomainIntent.OUT_OF_SCOPE;
+        }
+        if (JdbcRetrievalService.isExternalOutOfScopeQuery(norm)) {
             return DomainIntent.OUT_OF_SCOPE;
         }
         if (JdbcRetrievalService.isPlatformNavigationQuery(norm)) {
@@ -203,14 +232,14 @@ public class LlmQueryPlanner {
         if (JdbcRetrievalService.isConversationalOrMetaQuery(norm)) {
             return DomainIntent.OUT_OF_SCOPE;
         }
-        if (JdbcRetrievalService.isExternalOutOfScopeQuery(norm)) {
-            return DomainIntent.OUT_OF_SCOPE;
-        }
         if (JdbcRetrievalService.isPersonalNotificationQuery(norm)) {
             return DomainIntent.PERSONAL_NOTIFICATIONS;
         }
         if (JdbcRetrievalService.isPersonalConnectionQuery(norm)) {
             return DomainIntent.PERSONAL_CONNECTIONS;
+        }
+        if (JdbcRetrievalService.isPersonalLibraryQuery(norm)) {
+            return DomainIntent.PERSONAL_LIBRARY;
         }
         if (CampusMapCatalog.isCampusMapQuery(norm)) {
             return DomainIntent.CAMPUS_MAP;
@@ -221,13 +250,14 @@ public class LlmQueryPlanner {
         if (JdbcRetrievalService.isCommissionExchangeQuery(norm)) {
             return DomainIntent.COURSE_EXCHANGES;
         }
-        if (AcademicReranker.isCourseEligibilityQuery(norm)
-                || JdbcRetrievalService.isPrerequisiteQuery(norm)
-                || JdbcRetrievalService.isAcademicProfileStatusQuery(norm)) {
-            return DomainIntent.ELIGIBILITY_AND_PREREQUISITES;
-        }
         if (JdbcRetrievalService.isCalendarIntentQuery(norm)) {
             return DomainIntent.AGENDA;
+        }
+        if (AcademicReranker.isCourseEligibilityQuery(norm)
+                || JdbcRetrievalService.isPrerequisiteQuery(norm)
+                || JdbcRetrievalService.isAcademicProfileStatusQuery(norm)
+                || norm.matches(".*\\bcuantos? creditos? (?:suma|da|otorga|aporta|vale|tiene)\\b.*")) {
+            return DomainIntent.ELIGIBILITY_AND_PREREQUISITES;
         }
         if (JdbcRetrievalService.isSchedulesOrModalityQuery(norm)) {
             return DomainIntent.SCHEDULES;
@@ -236,7 +266,7 @@ public class LlmQueryPlanner {
             return DomainIntent.REVIEWS;
         }
         if (JdbcRetrievalService.mentionsProfessorshipOrCommission(norm)
-                || norm.matches(".*\\b(cursos?|quien(?:es)? (?:da|dan|dicta|dictan))\\b.*")) {
+                || norm.replaceAll("\\bcursos? de verano\\b", "").matches(".*\\b(cursos?|quien(?:es)? (?:da|dan|dicta|dictan))\\b.*")) {
             return DomainIntent.PROFESSORSHIPS;
         }
         if (JdbcRetrievalService.isUnsupportedPersonalOrOutOfContextQuery(norm)) {
@@ -254,6 +284,30 @@ public class LlmQueryPlanner {
                 || intent == DomainIntent.SCHEDULES
                 || intent == DomainIntent.REVIEWS
                 || intent == DomainIntent.FORUMS_AND_MATERIALS;
+    }
+
+    private static List<String> extractSubstantiveHistoryFallback(String query, List<ChatMessage> history) {
+        List<String> direct = AcademicReranker.extractSubstantiveTerms(
+                AcademicReranker.extractThematicTerms(
+                        AcademicReranker.extractHistoryTerms(query, history)));
+        if (!direct.isEmpty()) {
+            return direct;
+        }
+        if (history == null || history.isEmpty()) {
+            return List.of();
+        }
+        for (int i = history.size() - 1; i >= 0; i--) {
+            ChatMessage msg = history.get(i);
+            if (msg != null && msg.role() == ChatRole.USER && msg.content() != null && !msg.content().isBlank()) {
+                List<String> sub = AcademicReranker.extractSubstantiveTerms(
+                        AcademicReranker.extractThematicTerms(
+                                AcademicReranker.extractTerms(msg.content(), List.of())));
+                if (!sub.isEmpty()) {
+                    return sub;
+                }
+            }
+        }
+        return List.of();
     }
 
     private static boolean hasPreviousUserMessage(List<ChatMessage> history) {

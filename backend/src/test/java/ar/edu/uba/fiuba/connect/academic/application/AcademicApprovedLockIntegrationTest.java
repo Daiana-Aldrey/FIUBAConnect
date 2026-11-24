@@ -74,7 +74,7 @@ class AcademicApprovedLockIntegrationTest {
     }
 
     @Test
-    void noPermiteQuitarNiCambiarUnaMateriaAprobada() {
+    void noPermiteQuitarUnaMateriaAprobadaPeroSiCambiarSuNota() {
         String googleId = estudianteConVerificado();
 
         progress.updateProgress(googleId,
@@ -88,16 +88,13 @@ class AcademicApprovedLockIntegrationTest {
         assertEquals(HttpStatus.CONFLICT, quitar.getStatusCode());
 
         // Cambiar la nota de TB021
-        var conOtraNota = assertThrows(ResponseStatusException.class,
-                () -> progress.updateProgress(googleId,
-                        new AcademicProgressUpdate("2023", aprobadasIniciales(9))));
-        assertEquals(HttpStatus.CONFLICT, conOtraNota.getStatusCode());
+        progress.updateProgress(googleId,
+                new AcademicProgressUpdate("2023", aprobadasIniciales(9)));
 
-        // El estado guardado no cambió: TB021 sigue aprobada con nota 8
         Integer grade = db.queryForObject(
                 "SELECT grade FROM academic_approved_subjects WHERE user_id = "
                         + "(SELECT id FROM users WHERE google_id = ?) AND subject_code = 'TB021'",
                 Integer.class, googleId);
-        assertEquals(8, grade);
+        assertEquals(9, grade);
     }
 }

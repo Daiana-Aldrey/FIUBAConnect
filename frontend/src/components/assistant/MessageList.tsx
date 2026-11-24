@@ -66,15 +66,6 @@ const AssistantBubble = forwardRef<HTMLDivElement, {
   return (
     <div ref={ref} className="assistant-msg assistant-msg--assistant">
       <div className={`assistant-bubble${insufficient ? ' assistant-bubble--empty' : ''}`}>
-        {insufficient && (
-          <div className="assistant-nocontext">
-            <strong><HomeIcon name="search" size={16} />No encontré contenido sobre esto en FIUBA Connect</strong>
-            <p>
-              Probá reformular la pregunta con otras palabras o el nombre de la materia. Y si tenés material
-              sobre el tema, podés aportarlo para ayudar a otros estudiantes.
-            </p>
-          </div>
-        )}
         <MarkdownMessage content={message.content} sources={sources} />
         {!insufficient && !response?.appliedAcademicBoost && sources.some((s) => s.badge === 'Materia habilitada') && (
           <p className="assistant-notice assistant-notice--boost">

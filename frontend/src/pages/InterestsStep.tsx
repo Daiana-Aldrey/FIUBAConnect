@@ -161,17 +161,21 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
 
   const footer = onboarding ? (
     <>
-      <button type="button" className="btn btn--secondary" onClick={() => navigate('/onboarding/avatar')}>
-        Volver
-      </button>
-
       <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
         <ArrowRightIcon />
         {saving ? 'Guardando...' : 'Entrar a FIUBA Connect'}
       </button>
+
+      <button type="button" className="btn btn--secondary" onClick={() => navigate('/onboarding/avatar')}>
+        Volver
+      </button>
     </>
   ) : editing ? (
     <>
+      <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
+        {saving ? 'Guardando...' : 'Guardar cambios'}
+      </button>
+
       <button
         type="button"
         className="btn btn--secondary"
@@ -182,10 +186,6 @@ export default function InterestsStep({ onboarding = true }: InterestsStepProps)
         }}
       >
         Cancelar
-      </button>
-
-      <button type="button" className="btn btn--primary" disabled={saving} onClick={handleFinish}>
-        {saving ? 'Guardando...' : 'Guardar cambios'}
       </button>
     </>
   ) : null;

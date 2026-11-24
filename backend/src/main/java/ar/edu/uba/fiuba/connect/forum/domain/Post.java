@@ -69,8 +69,6 @@ public class Post {
     @Column(name = "created_at", nullable = false, updatable = false)
     private OffsetDateTime createdAt = OffsetDateTime.now();
 
-    @Column(name = "outdated", nullable = false)
-    private boolean outdated;
 
     @Column(name = "parent_id")
     private Long parentId;
@@ -84,7 +82,6 @@ public class Post {
     @Column(name = "accepted", nullable = false)
     private boolean accepted;
 
-    public boolean isOutdated() { return outdated; }
 
     protected Post() {}
 

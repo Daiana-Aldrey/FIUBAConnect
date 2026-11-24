@@ -4,12 +4,12 @@ import { Link } from "react-router-dom"
 import { fetchCurrentUser, getCachedCurrentUser } from "../api/auth"
 import { replaceSchedulePlan } from "../api/agenda"
 import { useAutoDismiss } from "../hooks/useAutoDismiss"
-import AcademicOffer from "../components/planificador/AcademicOffer"
 import RestrictionsDrawer from "../components/planificador/RestrictionsDrawer"
 import ScheduleCalendar from "../components/planificador/ScheduleCalendar"
 import { fetchAcademicStatus } from "../api/academic"
 import { dayCodeFor, dayToCol, getSubjectColor, minutesToTime, semesterScheduleDates, timeFromApiNumber, timeToApiNumber, timeToMinutes, timeToRow } from "../components/planificador/utils"
-import type { CampusPreference, Chair, PlanMetric, ScheduleBlock, SubjectGroup, TimeRestriction } from "../components/planificador/types"
+import type { CampusPreference, Chair, PlanMetric, ScheduleBlock, SubjectGroup, SubjectMode, TimeRestriction } from "../components/planificador/types"
+import { MAX_TARGET_SUBJECTS } from "../components/planificador/constants"
 import {
   fetchSchedulerSections,
   generateSchedulePlans,
@@ -21,6 +21,8 @@ import "../styles/planificador.css"
 interface AppliedRestrictions {
   targetSubjectsCount: number
   preferredCommissions: Record<string, string>
+  /** Estado por código de materia; las ausentes son opcionales. */
+  subjectModes: Record<string, SubjectMode>
   preferredCampus: CampusPreference
   blockedDays: string[]
   timeRestrictions: TimeRestriction[]
@@ -29,6 +31,7 @@ interface AppliedRestrictions {
 const DEFAULT_RESTRICTIONS: AppliedRestrictions = {
   targetSubjectsCount: 0,
   preferredCommissions: {},
+  subjectModes: {},
   preferredCampus: null,
   blockedDays: [],
   timeRestrictions: [],
@@ -43,6 +46,19 @@ interface PersistedSchedulerState {
 
 const SCHEDULER_STORAGE_PREFIX = "fiuba_scheduler_state_"
 
+function parseSubjectModes(raw: unknown): Record<string, SubjectMode> {
+  if (!raw || typeof raw !== "object") return {}
+  return Object.fromEntries(
+    Object.entries(raw as Record<string, unknown>).filter(
+      (entry): entry is [string, SubjectMode] => entry[1] === "required" || entry[1] === "excluded",
+    ),
+  )
+}
+
+function countModes(modes: Record<string, SubjectMode>, mode: SubjectMode) {
+  return Object.values(modes).filter((value) => value === mode).length
+}
+
 function parsePersistedState(raw: string | null): PersistedSchedulerState | null {
   if (!raw) return null
   try {
@@ -53,6 +69,7 @@ function parsePersistedState(raw: string | null): PersistedSchedulerState | null
       appliedRestrictions: {
         targetSubjectsCount: typeof ar?.targetSubjectsCount === "number" ? ar.targetSubjectsCount : DEFAULT_RESTRICTIONS.targetSubjectsCount,
         preferredCommissions: ar?.preferredCommissions && typeof ar.preferredCommissions === "object" ? ar.preferredCommissions : {},
+        subjectModes: parseSubjectModes(ar?.subjectModes),
         preferredCampus: ar?.preferredCampus ?? null,
         blockedDays: Array.isArray(ar?.blockedDays) ? ar.blockedDays : [],
         timeRestrictions: Array.isArray(ar?.timeRestrictions) ? ar.timeRestrictions : [],
@@ -96,7 +113,6 @@ export default function Planificador() {
   const [option, setOption] = useState<number>(initialState?.option ?? 0)
   const [saved, setSaved] = useState(false)
   const [restrictionsOpen, setRestrictionsOpen] = useState(false)
-  const [showAllOffer, setShowAllOffer] = useState(false)
   const [loading, setLoading] = useState(false)
   const [loadingOffer, setLoadingOffer] = useState(true)
   const [hasPlanSelected, setHasPlanSelected] = useState(false)
@@ -120,6 +136,9 @@ export default function Planificador() {
   )
   const [draftPreferredCommissions, setDraftPreferredCommissions] = useState<Record<string, string>>(
     (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).preferredCommissions,
+  )
+  const [draftSubjectModes, setDraftSubjectModes] = useState<Record<string, SubjectMode>>(
+    (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).subjectModes,
   )
   const [draftPreferredCampus, setDraftPreferredCampus] = useState<CampusPreference>(
     (initialState?.appliedRestrictions ?? DEFAULT_RESTRICTIONS).preferredCampus,
@@ -249,6 +268,7 @@ export default function Planificador() {
             setAppliedRestrictions(resolvedState.appliedRestrictions)
             setDraftTargetSubjectsCount(resolvedState.appliedRestrictions.targetSubjectsCount)
             setDraftPreferredCommissions(resolvedState.appliedRestrictions.preferredCommissions)
+            setDraftSubjectModes(resolvedState.appliedRestrictions.subjectModes)
             setDraftPreferredCampus(resolvedState.appliedRestrictions.preferredCampus)
             setDraftBlockedDays(resolvedState.appliedRestrictions.blockedDays)
             setDraftTimeRestrictions(resolvedState.appliedRestrictions.timeRestrictions)
@@ -284,12 +304,19 @@ export default function Planificador() {
         const { processed, nextGroups } = processSections(userSections)
 
         const validSubjects = new Set(nextGroups.map((g) => g.subjectName))
+        const validCodes = new Set(nextGroups.map((g) => g.subjectCode))
         const validSectionIds = new Set(processed.map((s) => s.id))
-        const maxCount = Math.min(6, nextGroups.length)
 
         const sanitizedFavorites = resolvedState.favorites.filter((id) => validSectionIds.has(id))
         const prevRestrictions = resolvedState.appliedRestrictions
-        const sanitizedCount = Math.min(prevRestrictions.targetSubjectsCount, maxCount)
+        const sanitizedModes = Object.fromEntries(
+          Object.entries(prevRestrictions.subjectModes).filter(([code]) => validCodes.has(code)),
+        )
+        const maxCount = Math.min(MAX_TARGET_SUBJECTS, nextGroups.length - countModes(sanitizedModes, "excluded"))
+        const sanitizedCount = Math.max(
+          0,
+          Math.min(Math.max(prevRestrictions.targetSubjectsCount, countModes(sanitizedModes, "required")), maxCount),
+        )
         const sanitizedCommissions = Object.fromEntries(
           Object.entries(prevRestrictions.preferredCommissions).filter(([subject]) =>
             validSubjects.has(subject),
@@ -299,17 +326,20 @@ export default function Planificador() {
           userChanged ||
           sanitizedCount !== prevRestrictions.targetSubjectsCount ||
           Object.keys(sanitizedCommissions).length !==
-            Object.keys(prevRestrictions.preferredCommissions).length
+            Object.keys(prevRestrictions.preferredCommissions).length ||
+          Object.keys(sanitizedModes).length !== Object.keys(prevRestrictions.subjectModes).length
 
         if (restrictionsChanged) {
           const nextRestrictions: AppliedRestrictions = {
             ...prevRestrictions,
             targetSubjectsCount: sanitizedCount,
             preferredCommissions: sanitizedCommissions,
+            subjectModes: sanitizedModes,
           }
           setAppliedRestrictions(nextRestrictions)
           setDraftTargetSubjectsCount(nextRestrictions.targetSubjectsCount)
           setDraftPreferredCommissions(nextRestrictions.preferredCommissions)
+          setDraftSubjectModes(nextRestrictions.subjectModes)
           setDraftPreferredCampus(nextRestrictions.preferredCampus)
           setDraftBlockedDays(nextRestrictions.blockedDays)
           setDraftTimeRestrictions(nextRestrictions.timeRestrictions)
@@ -371,10 +401,19 @@ export default function Planificador() {
       const {
         targetSubjectsCount,
         preferredCommissions,
+        subjectModes,
         preferredCampus,
         blockedDays,
         timeRestrictions,
       } = appliedRestrictions
+
+      // Las materias excluidas no se envían al motor; las obligatorias viajan como restricción dura
+      const candidateSections = availableSections.filter(
+        (section) => subjectModes[section.subjectCode] !== "excluded",
+      )
+      const requiredSubjectCodes = Object.entries(subjectModes)
+        .filter(([, mode]) => mode === "required")
+        .map(([code]) => code)
 
       const preferredProfessors = Object.fromEntries(
         Object.entries(preferredCommissions).flatMap(([subjectName, professor]) => {
@@ -396,7 +435,7 @@ export default function Planificador() {
       ]
       const data = await generateSchedulePlans(
         {
-          availableSections: availableSections.map((section) => ({
+          availableSections: candidateSections.map((section) => ({
             id: section.id,
             subjectCode: section.subjectCode,
             professor: section.professor,
@@ -415,6 +454,7 @@ export default function Planificador() {
             preferredProfessors,
             selectedPlanType,
             targetSubjectCount: targetSubjectsCount,
+            requiredSubjectCodes,
             weights: null,
           },
         },
@@ -566,6 +606,7 @@ export default function Planificador() {
   const handleOpenRestrictions = () => {
     setDraftTargetSubjectsCount(appliedRestrictions.targetSubjectsCount)
     setDraftPreferredCommissions({ ...appliedRestrictions.preferredCommissions })
+    setDraftSubjectModes({ ...appliedRestrictions.subjectModes })
     setDraftPreferredCampus(appliedRestrictions.preferredCampus)
     setDraftBlockedDays([...appliedRestrictions.blockedDays])
     setDraftTimeRestrictions(appliedRestrictions.timeRestrictions.map((tr) => ({ ...tr })))
@@ -639,11 +680,21 @@ export default function Planificador() {
   }
 
   const handleApplyRestrictions = () => {
+    const requiredCount = countModes(draftSubjectModes, "required")
+    const availableCount = subjectGroups.length - countModes(draftSubjectModes, "excluded")
+    const targetCount = Math.max(draftTargetSubjectsCount, requiredCount)
+    if (targetCount > availableCount) {
+      setRestrictionError(
+        `Excluiste demasiadas materias: quedan ${availableCount} disponibles y querés cursar ${targetCount}.`,
+      )
+      return
+    }
     setRestrictionError(null)
     setRestrictionsOpen(false)
     setAppliedRestrictions({
-      targetSubjectsCount: draftTargetSubjectsCount,
+      targetSubjectsCount: targetCount,
       preferredCommissions: draftPreferredCommissions,
+      subjectModes: draftSubjectModes,
       preferredCampus: draftPreferredCampus,
       blockedDays: draftBlockedDays,
       timeRestrictions: draftTimeRestrictions,
@@ -654,32 +705,6 @@ export default function Planificador() {
         .map((chair) => chair.id),
     )
     showToast("Restricciones aplicadas. Recalculando alternativas...")
-  }
-
-  const toggleFavorite = (chair: Chair) => {
-    setFavorites((prev) => {
-      const isFav = prev.includes(chair.id)
-      const sameSubjectIds = new Set(
-        chairs.filter((item) => item.subject === chair.subject).map((item) => item.id)
-      )
-      const filteredPrev = prev.filter((id) => !sameSubjectIds.has(id))
-      const newFavs = isFav ? filteredPrev : [...filteredPrev, chair.id]
-
-      setAppliedRestrictions((prevRestrictions) => {
-        const updatedCommissions = { ...prevRestrictions.preferredCommissions }
-        if (!isFav) {
-          updatedCommissions[chair.subject] = chair.chair
-        } else if (updatedCommissions[chair.subject] === chair.chair) {
-          delete updatedCommissions[chair.subject]
-        }
-        return {
-          ...prevRestrictions,
-          preferredCommissions: updatedCommissions,
-        }
-      })
-
-      return newFavs
-    })
   }
 
   const canSavePlan = !savingPlan && hasPlanSelected && plans.length > 0
@@ -764,16 +789,14 @@ export default function Planificador() {
         </section>
       ) : (
         <>
-          <AcademicOffer
-            chairs={chairs}
-            subjectCount={subjectGroups.length}
-            showAllOffer={showAllOffer}
-            loading={loadingOffer}
-            error={offerError}
-            favorites={favorites}
-            onToggleShowAll={() => setShowAllOffer((current) => !current)}
-            onToggleFavorite={toggleFavorite}
-          />
+          {offerError ? (
+            <p className="inline-error-message" role="alert">{offerError}</p>
+          ) : subjectGroups.length === 0 && (
+            <p className="inline-error-message" role="status">
+              No hay comisiones para tus materias habilitadas. Revisá tus materias aprobadas y en curso en{" "}
+              <Link to="/situacion-academica">Situación académica</Link>.
+            </p>
+          )}
 
           <ScheduleCalendar
             plans={plans}
@@ -786,6 +809,7 @@ export default function Planificador() {
             onSelectPlanType={setSelectedPlanType}
             onOpenRestrictions={handleOpenRestrictions}
             targetSubjectsCount={appliedRestrictions.targetSubjectsCount}
+            requiredSubjectsCount={countModes(appliedRestrictions.subjectModes, "required")}
             blockedDayCount={appliedRestrictions.blockedDays.length}
             timeRestrictionCount={appliedRestrictions.timeRestrictions.length}
           />
@@ -796,6 +820,8 @@ export default function Planificador() {
             setTargetSubjectsCount={setDraftTargetSubjectsCount}
             preferredCommissions={draftPreferredCommissions}
             setPreferredCommissions={setDraftPreferredCommissions}
+            subjectModes={draftSubjectModes}
+            setSubjectModes={setDraftSubjectModes}
             selectedSubjectConfig={selectedSubjectConfig}
             setSelectedSubjectConfig={setSelectedSubjectConfig}
             subjectGroups={subjectGroups}

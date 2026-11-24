@@ -61,6 +61,7 @@ export interface GeneratePlansRequest {
     preferredProfessors: Record<string, string>
     selectedPlanType: GeneratedSchedulePlan["planType"]
     targetSubjectCount: number
+    requiredSubjectCodes: string[]
     weights: null
   }
 }

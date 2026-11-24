@@ -15,9 +15,11 @@ import ar.edu.uba.fiuba.connect.scheduler.scoring.ScoringStrategy;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 public class IntervalSchedulerEngine {
 
@@ -40,7 +42,8 @@ public class IntervalSchedulerEngine {
     private record SubjectBucket(
             String subjectCode,
             List<PreparedSection> sections,
-            double maxAffinity
+            double maxAffinity,
+            boolean required
     ) {}
 
     /** Genera todos los planes válidos ordenados por puntaje descendente (con cota de seguridad). */
@@ -128,7 +131,15 @@ public class IntervalSchedulerEngine {
             bySubject.computeIfAbsent(section.subjectCode(), ignored -> new ArrayList<>()).add(prepared);
         }
 
-        int targetCount = Math.min(preferences.targetSubjectCount(), bySubject.size());
+        // Toda materia obligatoria debe tener al menos una comisión que no choque con los bloqueos
+        Set<String> required = new HashSet<>(preferences.requiredSubjectCodes());
+        if (!bySubject.keySet().containsAll(required)) {
+            return null;
+        }
+
+        int targetCount = Math.min(
+                Math.max(preferences.targetSubjectCount(), required.size()),
+                bySubject.size());
         if (targetCount <= 0) {
             return null;
         }
@@ -137,9 +148,13 @@ public class IntervalSchedulerEngine {
         for (Map.Entry<String, List<PreparedSection>> entry : bySubject.entrySet()) {
             List<PreparedSection> sections = entry.getValue();
             sections.sort(Comparator.comparingDouble(PreparedSection::affinity).reversed());
-            buckets.add(new SubjectBucket(entry.getKey(), sections, sections.get(0).affinity()));
+            buckets.add(new SubjectBucket(
+                    entry.getKey(), sections, sections.get(0).affinity(), required.contains(entry.getKey())));
         }
-        buckets.sort(Comparator.comparingDouble(SubjectBucket::maxAffinity).reversed());
+        // Obligatorias primero y, dentro de cada grupo, por afinidad descendente. Con este orden la
+        // ventana contigua de buckets que usa la cota superior sigue siendo la mejor completación posible.
+        buckets.sort(Comparator.comparing((SubjectBucket bucket) -> !bucket.required())
+                .thenComparing(Comparator.comparingDouble(SubjectBucket::maxAffinity).reversed()));
 
         boolean[][] conflictMatrix = buildConflictMatrix(allPrepared);
         boolean canUpperBound = supportsUpperBound(scoringStrategy, preferences);
@@ -313,8 +328,8 @@ public class IntervalSchedulerEngine {
                 }
             }
 
-            // Saltear materia actual si alcanzan las restantes para completar targetCount
-            if (buckets.size() - (subjectIndex + 1) >= slotsLeft) {
+            // Saltear materia actual (solo si no es obligatoria) si alcanzan las restantes para completar targetCount
+            if (!bucket.required() && buckets.size() - (subjectIndex + 1) >= slotsLeft) {
                 backtrack(subjectIndex + 1);
             }
         }

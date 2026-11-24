@@ -407,4 +407,66 @@ class IntervalSchedulerEngineTest {
         assertFalse(result.plans().isEmpty());
         assertEquals("cb001-01a", result.plans().get(0).sections().get(0).id());
     }
+
+    private static SchedulerPreferences requiredPrefs(List<TimeInterval> blocked, int target, List<String> required) {
+        return new SchedulerPreferences(
+                blocked, null, null, null, Map.of(), PlanType.COMPACTO, target,
+                SchedulerPreferences.PreferenceWeights.defaultConfig(), required);
+    }
+
+    private static List<Section> requiredFixture() {
+        // Dos materias de un solo día (preferidas por Compacto) y una de tres días.
+        return List.of(
+                new Section("a-1", "A", "Docente A", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.LUN, 800, 1200))),
+                new Section("b-1", "B", "Docente B", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(new TimeInterval(Day.LUN, 1300, 1700))),
+                new Section("c-1", "C", "Docente C", Campus.PASEO_COLON, Modality.PRESENCIAL,
+                        List.of(
+                                new TimeInterval(Day.MAR, 800, 1000),
+                                new TimeInterval(Day.JUE, 800, 1000),
+                                new TimeInterval(Day.VIE, 800, 1000)))
+        );
+    }
+
+    @Test
+    @DisplayName("Una materia obligatoria aparece en todos los planes aunque puntúe peor")
+    void requiredSubjectIsAlwaysIncluded() {
+        IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
+        IntervalSchedulerEngine.TopPlansResult result = engine.generateTopPlans(
+                requiredFixture(), requiredPrefs(List.of(), 2, List.of("C")), new CompactScoring(), 3);
+
+        assertFalse(result.plans().isEmpty());
+        for (SchedulePlan plan : result.plans()) {
+            assertEquals(2, plan.sections().size());
+            assertTrue(plan.sections().stream().anyMatch(section -> section.subjectCode().equals("C")));
+        }
+    }
+
+    @Test
+    @DisplayName("Si una materia obligatoria queda sin comisiones por los bloqueos no hay planes")
+    void requiredSubjectBlockedYieldsNoPlans() {
+        IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
+        IntervalSchedulerEngine.TopPlansResult result = engine.generateTopPlans(
+                requiredFixture(),
+                requiredPrefs(List.of(new TimeInterval(Day.MAR, 0, 2359)), 2, List.of("C")),
+                new CompactScoring(), 3);
+
+        assertTrue(result.plans().isEmpty());
+    }
+
+    @Test
+    @DisplayName("La cantidad objetivo sube hasta cubrir todas las obligatorias")
+    void targetCountGrowsToCoverRequiredSubjects() {
+        IntervalSchedulerEngine engine = new IntervalSchedulerEngine();
+        IntervalSchedulerEngine.TopPlansResult result = engine.generateTopPlans(
+                requiredFixture(), requiredPrefs(List.of(), 1, List.of("A", "C")), new BalancedScoring(), 3);
+
+        assertFalse(result.plans().isEmpty());
+        for (SchedulePlan plan : result.plans()) {
+            List<String> codes = plan.sections().stream().map(Section::subjectCode).toList();
+            assertTrue(codes.containsAll(List.of("A", "C")));
+            assertEquals(2, codes.size());
+        }
+    }
 }

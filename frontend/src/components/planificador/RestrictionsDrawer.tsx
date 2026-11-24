@@ -1,7 +1,12 @@
-import SubjectSelect from '../SubjectSelect'
-import { useEffect, type CSSProperties, type ReactNode } from "react"
-import { DAYS_LIST, HOURS_OPTIONS } from "./constants"
-import type { RestrictionsDrawerProps } from "./types"
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react"
+import { DAYS_LIST, HOURS_OPTIONS, MAX_TARGET_SUBJECTS } from "./constants"
+import type { RestrictionsDrawerProps, SubjectMode } from "./types"
+
+const SUBJECT_MODE_OPTIONS: { mode: SubjectMode; label: string }[] = [
+  { mode: "optional", label: "Opcional" },
+  { mode: "required", label: "Obligatoria" },
+  { mode: "excluded", label: "Excluir" },
+]
 
 function DrawerButton({
   children,
@@ -32,6 +37,8 @@ export default function RestrictionsDrawer({
   setTargetSubjectsCount,
   preferredCommissions,
   setPreferredCommissions,
+  subjectModes,
+  setSubjectModes,
   selectedSubjectConfig,
   setSelectedSubjectConfig,
   subjectGroups,
@@ -54,6 +61,8 @@ export default function RestrictionsDrawer({
   onApply,
   onClose,
 }: RestrictionsDrawerProps) {
+  const [subjectsExpanded, setSubjectsExpanded] = useState(false)
+
   useEffect(() => {
     if (!open) return
     const root = document.documentElement
@@ -65,6 +74,34 @@ export default function RestrictionsDrawer({
   }, [open])
 
   if (!open) return null
+
+  const modeOf = (code: string): SubjectMode => subjectModes[code] ?? "optional"
+  const requiredCount = subjectGroups.filter((group) => modeOf(group.subjectCode) === "required").length
+  const excludedCount = subjectGroups.filter((group) => modeOf(group.subjectCode) === "excluded").length
+  const optionalCount = subjectGroups.length - requiredCount - excludedCount
+  const maxCount = Math.min(MAX_TARGET_SUBJECTS, subjectGroups.length - excludedCount)
+  const freeSlots = Math.max(0, targetSubjectsCount - requiredCount)
+
+  const setMode = (code: string, mode: SubjectMode) => {
+    const next = { ...subjectModes }
+    if (mode === "optional") delete next[code]
+    else next[code] = mode
+    setSubjectModes(next)
+    setRestrictionError(null)
+    const nextRequired = subjectGroups.filter((group) => (next[group.subjectCode] ?? "optional") === "required").length
+    const nextExcluded = subjectGroups.filter((group) => next[group.subjectCode] === "excluded").length
+    const nextMax = Math.min(MAX_TARGET_SUBJECTS, subjectGroups.length - nextExcluded)
+    // La cantidad nunca queda por debajo de las obligatorias ni por encima de lo disponible
+    setTargetSubjectsCount((current) => Math.min(nextMax, Math.max(current, nextRequired)))
+  }
+
+  const summary = targetSubjectsCount === 0
+    ? "Elegí cuántas materias querés cursar."
+    : requiredCount === 0
+      ? `El planificador elige ${targetSubjectsCount} entre ${optionalCount} materias opcionales.`
+      : freeSlots === 0
+        ? `${requiredCount} ${requiredCount === 1 ? "materia fija" : "materias fijas"}, sin lugares libres.`
+        : `${requiredCount} ${requiredCount === 1 ? "fija" : "fijas"} + ${freeSlots} a elegir entre ${optionalCount} opcionales.`
 
   return (
     <div className="drawer-overlay" onMouseDown={onClose}>
@@ -91,7 +128,7 @@ export default function RestrictionsDrawer({
             </button>
           </div>
           <p className="drawer-intro">
-            Configurá el objetivo de cursada, cátedras preferidas y los límites de horarios.
+            Configurá cuántas materias cursar, cuáles fijar o excluir y tus límites de horarios.
           </p>
         </div>
 
@@ -102,12 +139,13 @@ export default function RestrictionsDrawer({
               Definí cuántas materias querés incluir en tu plan para este cuatrimestre.
             </p>
             <div className="drawer-count-grid">
-              {Array.from({ length: Math.min(6, Math.max(1, subjectGroups.length)) }, (_, index) => index + 1).map((count) => (
+              {Array.from({ length: Math.max(1, maxCount) }, (_, index) => index + 1).map((count) => (
                 <button
                   key={count}
                   type="button"
                   className={`choice-chip-btn ${targetSubjectsCount === count ? "active" : ""}`}
-                  onClick={() => setTargetSubjectsCount(targetSubjectsCount === count ? 0 : count)}
+                  disabled={count < requiredCount || count > maxCount}
+                  onClick={() => setTargetSubjectsCount(targetSubjectsCount === count && requiredCount === 0 ? 0 : count)}
                 >
                   {count} {count === 1 ? "materia" : "materias"}
                 </button>
@@ -116,70 +154,128 @@ export default function RestrictionsDrawer({
           </div>
 
           <div className="restriction-group">
-            <strong>Cátedras y comisiones preferidas</strong>
+            <strong>Materias habilitadas</strong>
             <p>
-              Elegí una materia para fijar una comisión específica o dejarla en "Cualquiera".
+              Marcá las que tenés que cursar sí o sí y las que no querés cursar. El resto de los
+              lugares se completa con las opcionales que mejor encajen en tu horario.
             </p>
+            <div className="drawer-subject-summary">
+              <span aria-live="polite">{summary}</span>
+              <button
+                type="button"
+                className="drawer-subject-expand"
+                aria-expanded={subjectsExpanded}
+                aria-controls="drawer-subject-list"
+                onClick={() => setSubjectsExpanded((current) => !current)}
+              >
+                {subjectsExpanded ? "Ocultar materias" : `Elegir materias (${subjectGroups.length})`}
+                <span className="drawer-subject-expand-caret" aria-hidden="true">▾</span>
+              </button>
+            </div>
 
-            <label htmlFor="planner-preferred-subject">Materia</label>
-            <SubjectSelect id="planner-preferred-subject" value={selectedSubjectConfig ?? ''}
-              disabled={!subjectGroups.length}
-              subjects={subjectGroups.map(group => ({ id: group.subjectName, name: group.subjectName,
-                detail: preferredCommissions[group.subjectName] ? `Comisión preferida: ${preferredCommissions[group.subjectName]}` : 'Cualquier comisión' }))}
-              onChange={value => setSelectedSubjectConfig(value || null)} />
-
-            {selectedSubjectConfig && (
-              <div className="drawer-subpanel">
-                <div className="drawer-subpanel-head">
-                  <strong>
-                    Comisiones habilitadas para {selectedSubjectConfig}
-                  </strong>
-                  <button
-                    type="button"
-                    onClick={() => setSelectedSubjectConfig(null)}
-                  >
-                    Cerrar
-                  </button>
-                </div>
-
-                <div className="drawer-radio-list">
-                  <label className="drawer-radio-item">
-                    <input
-                      type="radio"
-                      name={`comm-${selectedSubjectConfig}`}
-                      checked={!preferredCommissions[selectedSubjectConfig]}
-                      onChange={() => {
-                        const updated = { ...preferredCommissions }
-                        delete updated[selectedSubjectConfig]
-                        setPreferredCommissions(updated)
-                      }}
-                    />
-                    <span>Cualquier comisión disponible (Recomendado)</span>
-                  </label>
-
-                  {subjectGroups.find((group) => group.subjectName === selectedSubjectConfig)?.commissions.map((commission) => (
-                    <label
-                      key={commission.id}
-                      className="drawer-radio-item space-between"
-                    >
-                      <div className="drawer-radio-label">
-                        <input
-                          type="radio"
-                          name={`comm-${selectedSubjectConfig}`}
-                          checked={preferredCommissions[selectedSubjectConfig] === commission.professor}
-                          onChange={() => setPreferredCommissions({
-                            ...preferredCommissions,
-                            [selectedSubjectConfig]: commission.professor,
-                          })}
-                        />
-                        <strong>{commission.professor} (Curso: {commission.sectionCode})</strong>
-                      </div>
-                      <span className="drawer-radio-schedule">{commission.scheduleSummary}</span>
-                    </label>
-                  ))}
-                </div>
-              </div>
+            {!subjectsExpanded && requiredCount + excludedCount > 0 && (
+              <ul className="drawer-subject-tags">
+                {subjectGroups
+                  .filter((group) => modeOf(group.subjectCode) !== "optional")
+                  .map((group) => {
+                    const mode = modeOf(group.subjectCode)
+                    return (
+                      <li key={group.subjectCode} className={`drawer-subject-tag ${mode}`}>
+                        <span className="drawer-subject-tag-kind">{mode === "required" ? "Fija" : "Excluida"}</span>
+                        {group.subjectName}
+                        <button
+                          type="button"
+                          aria-label={`Volver ${group.subjectName} a opcional`}
+                          onClick={() => setMode(group.subjectCode, "optional")}
+                        >
+                          ✕
+                        </button>
+                      </li>
+                    )
+                  })}
+              </ul>
             )}
+
+            <ul className="drawer-subject-list" id="drawer-subject-list" hidden={!subjectsExpanded}>
+              {subjectGroups.map((group) => {
+                const mode = modeOf(group.subjectCode)
+                const commissionOpen = selectedSubjectConfig === group.subjectName
+                const preferred = preferredCommissions[group.subjectName]
+                return (
+                  <li key={group.subjectCode} className={`drawer-subject-row mode-${mode}`}>
+                    <div className="drawer-subject-row-main">
+                      <div className="drawer-subject-info">
+                        <strong>{group.subjectName}</strong>
+                        <span>
+                          {group.commissions.length} {group.commissions.length === 1 ? "comisión" : "comisiones"}
+                          {preferred ? ` · Preferida: ${preferred}` : ""}
+                        </span>
+                      </div>
+                      <div className="drawer-subject-controls">
+                        <div className="drawer-mode-toggle" role="radiogroup" aria-label={`Estado de ${group.subjectName}`}>
+                          {SUBJECT_MODE_OPTIONS.map((option) => (
+                            <button
+                              key={option.mode}
+                              type="button"
+                              role="radio"
+                              aria-checked={mode === option.mode}
+                              className={`drawer-mode-btn ${option.mode} ${mode === option.mode ? "active" : ""}`}
+                              onClick={() => setMode(group.subjectCode, option.mode)}
+                            >
+                              {option.label}
+                            </button>
+                          ))}
+                        </div>
+                        <button
+                          type="button"
+                          className="drawer-commission-toggle"
+                          aria-expanded={commissionOpen}
+                          disabled={mode === "excluded"}
+                          onClick={() => setSelectedSubjectConfig(commissionOpen ? null : group.subjectName)}
+                        >
+                          Comisión <span aria-hidden="true">▾</span>
+                        </button>
+                      </div>
+                    </div>
+
+                    {commissionOpen && mode !== "excluded" && (
+                      <div className="drawer-radio-list drawer-subject-commissions">
+                        <label className="drawer-radio-item">
+                          <input
+                            type="radio"
+                            name={`comm-${group.subjectCode}`}
+                            checked={!preferred}
+                            onChange={() => {
+                              const updated = { ...preferredCommissions }
+                              delete updated[group.subjectName]
+                              setPreferredCommissions(updated)
+                            }}
+                          />
+                          <span>Cualquier comisión disponible (Recomendado)</span>
+                        </label>
+                        {group.commissions.map((commission) => (
+                          <label key={commission.id} className="drawer-radio-item space-between">
+                            <div className="drawer-radio-label">
+                              <input
+                                type="radio"
+                                name={`comm-${group.subjectCode}`}
+                                checked={preferred === commission.professor}
+                                onChange={() => setPreferredCommissions({
+                                  ...preferredCommissions,
+                                  [group.subjectName]: commission.professor,
+                                })}
+                              />
+                              <strong>{commission.professor} (Curso: {commission.sectionCode})</strong>
+                            </div>
+                            <span className="drawer-radio-schedule">{commission.scheduleSummary}</span>
+                          </label>
+                        ))}
+                      </div>
+                    )}
+                  </li>
+                )
+              })}
+            </ul>
           </div>
 
           <div className="restriction-group">

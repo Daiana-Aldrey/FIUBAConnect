@@ -72,7 +72,8 @@ public class SchedulerController {
                             preferences.preferredProfessors(),
                             preferences.selectedPlanType(),
                             preferences.targetSubjectCount(),
-                            preferences.weights()
+                            preferences.weights(),
+                            preferences.requiredSubjectCodes()
                     );
                 }
             } catch (Exception ignored) {

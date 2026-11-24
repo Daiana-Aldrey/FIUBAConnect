@@ -1,5 +1,5 @@
 -- ============================================================================
--- V35__seed_lively_demo_data.sql
+-- V39__seed_lively_demo_data.sql
 -- Demostración final: 30 estudiantes nuevos, conversaciones anidadas en los
 -- foros, grupos de estudio, solicitudes de cambio de cátedra y chat, con
 -- votos, notificaciones y actividad para que la plataforma parezca en uso.

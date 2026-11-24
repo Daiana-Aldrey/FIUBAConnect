@@ -1,5 +1,5 @@
 -- ============================================================================
--- V38__seed_more_life.sql
+-- V42__seed_more_life.sql
 -- Más vida para la demo: conversaciones anidadas en publicaciones que todavía
 -- no tenían respuestas, 8 reseñas nuevas y 5 grupos de trabajo adicionales.
 -- Idempotente: marcador invisible en activity_log.metadata (demo_seed='v38').

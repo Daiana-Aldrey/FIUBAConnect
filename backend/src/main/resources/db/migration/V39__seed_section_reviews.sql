@@ -1,5 +1,5 @@
 -- ============================================================================
--- V37__seed_section_reviews.sql
+-- V41__seed_section_reviews.sql
 -- 10 reseñas dummy repartidas en 5 comisiones, con votos y actividad, para
 -- mostrar la funcionalidad de reseñas de comisiones en la demo final.
 -- Idempotente: marcador invisible en activity_log.metadata (demo_seed='v37').

@@ -1,5 +1,5 @@
 -- ============================================================================
--- V36__seed_more_nested_comments.sql
+-- V40__seed_more_nested_comments.sql
 -- Más conversaciones orgánicas sobre publicaciones ya existentes (V8/V9 y
 -- dev), con respuestas anidadas de hasta 3 niveles, votos, aceptadas,
 -- notificaciones y actividad. Respeta descendants_count desnormalizado.
